@@ -121,6 +121,12 @@ export class SyncPushService {
         ),
       'Transaction.delete': (userId, op, sync) =>
         transactions.delete(required(op.entityId), userId, sync),
+      'Transaction.setAlias': async (userId, op) =>
+        transactions.setAlias(
+          required(op.entityId),
+          userId,
+          await input(TransactionAliasInput, op.args?.input),
+        ),
       'Transfer.create': async (userId, op, sync) =>
         transfers.create(
           userId,

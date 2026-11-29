@@ -1,0 +1,429 @@
+/**
+ * Accounts, categories and movements answered on the device, the same way
+ * the API answers them (its mappers, filters and keyset pages), from the
+ * rows the device keeps.
+ */
+import type { LocalContext, RootResolver } from '../local-graphql';
+import type { RowData } from '../types';
+
+type Row = RowData & { id: string };
+
+export const num = (value: unknown): number => (value === null || value === undefined ? 0 : Number(value));
+const bool = (value: unknown): boolean => Boolean(value);
+const str = (value: unknown): string | null => (value === null || value === undefined ? null : String(value));
+
+/** The API's keyset cursors are the row id in base64. */
+export const encodeCursor = (id: string) => btoa(id);
+export const decodeCursor = (cursor: string) => atob(cursor);
+
+/** A connection over an already ordered list (first/after or last/before). */
+export function connection<T extends { id: string }>(
+  items: T[],
+  args: { first?: unknown; after?: unknown; last?: unknown; before?: unknown },
+  max = 200,
+) {
+  const limit = Math.min(num(args.first ?? args.last ?? 20) || 20, max);
+  const backward = !args.first && !args.after && Boolean(args.before);
+  const cursorId = (args.after ?? args.before) as string | undefined;
+  let start = 0;
+  let end = items.length;
+  if (cursorId) {
+    const at = items.findIndex((item) => item.id === decodeCursor(cursorId));
+    if (backward) end = at === -1 ? items.length : at;
+    else start = at === -1 ? 0 : at + 1;
+  }
+  const window = backward ? items.slice(Math.max(start, end - limit), end) : items.slice(start, start + limit);
+  const hasMore = backward ? end - limit > start : start + limit < end;
+  return {
+    totalCount: items.length,
+    edges: window.map((node) => ({ node, cursor: encodeCursor(node.id) })),
+    pageInfo: {
+      hasNextPage: backward ? false : hasMore,
+      hasPreviousPage: backward ? hasMore : start > 0,
+      startCursor: window[0] ? encodeCursor(window[0].id) : null,
+      endCursor: window.at(-1) ? encodeCursor(window.at(-1)!.id) : null,
+    },
+  };
+}
+
+// ── Categories ───────────────────────────────────────────────────────────
+
+export interface CategoryNode {
+  id: string;
+  userId: string | null;
+  parentId: string | null;
+  name: string;
+  originalName: string;
+  key: string | null;
+  kind: string;
+  icon: string | null;
+  color: string | null;
+  sortOrder: number | null;
+  excludeFromTotals: boolean;
+  isDefault: boolean;
+  editable: boolean;
+  hidden: boolean;
+  createdAt: string;
+  parent: CategoryNode | null;
+  children: CategoryNode[];
+}
+
+/** Every category the user sees (theirs and the catalog), named in their language. */
+export async function categoryIndex(ctx: LocalContext): Promise<Map<string, CategoryNode>> {
+  const rows = (await ctx.store.list('Category')) as Row[];
+  const translations = (await ctx.store.list('CategoryTranslation', { where: { locale: ctx.locale } })) as Row[];
+  const hidden = new Set(
+    ((await ctx.store.list('CategoryHidden', { where: { userId: ctx.userId } })) as Row[]).map((h) => String(h.categoryId)),
+  );
+  const nameOf = new Map(translations.map((t) => [String(t.categoryId), String(t.name)]));
+  const index = new Map<string, CategoryNode>();
+  for (const row of rows) {
+    if (row.userId !== null && row.userId !== undefined && row.userId !== ctx.userId) continue;
+    index.set(row.id, {
+      id: row.id,
+      userId: str(row.userId),
+      parentId: str(row.parentId),
+      name: nameOf.get(row.id) ?? String(row.name),
+      originalName: String(row.name),
+      key: str(row.key),
+      kind: String(row.kind ?? 'expense'),
+      icon: str(row.icon),
+      color: str(row.color),
+      sortOrder: row.sortOrder === null || row.sortOrder === undefined ? null : num(row.sortOrder),
+      excludeFromTotals: bool(row.excludeFromTotals),
+      isDefault: bool(row.isDefault),
+      editable: row.userId === ctx.userId && !row.isDefault,
+      hidden: hidden.has(row.id),
+      createdAt: String(row.createdAt),
+      parent: null,
+      children: [],
+    });
+  }
+  for (const node of index.values()) {
+    const parent = node.parentId ? index.get(node.parentId) : undefined;
+    if (parent) {
+      node.parent = parent;
+      parent.children.push(node);
+    }
+  }
+  return index;
+}
+
+const byCatalogOrder = (a: CategoryNode, b: CategoryNode) =>
+  (a.sortOrder ?? Number.MAX_SAFE_INTEGER) - (b.sortOrder ?? Number.MAX_SAFE_INTEGER) || a.name.localeCompare(b.name);
+
+/** The category and every subcategory below it. */
+export function withDescendants(index: Map<string, CategoryNode>, id: string): string[] {
+  const out = [id];
+  const queue = [index.get(id)];
+  while (queue.length) {
+    const node = queue.shift();
+    for (const child of node?.children ?? []) {
+      out.push(child.id);
+      queue.push(child);
+    }
+  }
+  return out;
+}
+
+// ── Accounts ─────────────────────────────────────────────────────────────
+
+export async function accountNodes(ctx: LocalContext): Promise<Map<string, Record<string, unknown>>> {
+  const rows = (await ctx.store.list('Account', { where: { userId: ctx.userId } })) as Row[];
+  const terms = new Map(((await ctx.store.list('CreditCardTerms')) as Row[]).map((t) => [String(t.accountId), t]));
+  const out = new Map<string, Record<string, unknown>>();
+  for (const row of rows) {
+    const t = terms.get(row.id);
+    out.set(row.id, {
+      id: row.id,
+      userId: row.userId,
+      type: row.type,
+      name: row.name,
+      currency: row.currency,
+      balanceCurrent: num(row.balanceCurrent),
+      archived: bool(row.archived),
+      isDefaultCash: bool(row.isDefaultCash),
+      includeInTotal: row.includeInTotal === undefined ? true : bool(row.includeInTotal),
+      metadata: (row.metadata as Record<string, unknown> | null) ?? null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      creditCardTerms: t
+        ? {
+            accountId: row.id,
+            statementDay: num(t.statementDay),
+            paymentDueDay: num(t.paymentDueDay),
+            interestRateAnnual: t.interestRateAnnual === null ? null : num(t.interestRateAnnual),
+            gracePeriodDays: t.gracePeriodDays ?? null,
+            minPaymentRule: t.minPaymentRule ?? null,
+            updatedAt: t.updatedAt,
+          }
+        : null,
+    });
+  }
+  return out;
+}
+
+// ── Movements ────────────────────────────────────────────────────────────
+
+/** What the lists and the detail show of a movement (the API's presentTransaction). */
+export function presentation(row: Row, alias: Row | undefined) {
+  const ownName = str(row.aliasName)?.trim() || null;
+  const isProtected = bool(alias?.isProtected);
+  const isPrivate = bool(row.isPrivate) || bool(alias?.isPrivate) || isProtected;
+  const original = str(row.merchantName)?.trim() || str(row.description)?.trim() || null;
+  const displayName = ownName ?? (alias ? String(alias.displayName) : null) ?? (isPrivate ? 'Movimiento privado' : (original ?? ''));
+  return {
+    displayName,
+    isPrivate,
+    ownPrivate: bool(row.isPrivate),
+    // Never revealed offline (the device doesn't keep a private movement's text).
+    originalLocked: isProtected,
+    aliasRule: alias
+      ? {
+          id: alias.id,
+          displayName: String(alias.displayName),
+          isPrivate: bool(alias.isPrivate) || isProtected,
+          isProtected,
+          pattern: isPrivate ? null : str(alias.pattern),
+        }
+      : null,
+    hasOwnAlias: ownName !== null,
+    originalDescription: isPrivate ? null : original,
+    merchantName: isPrivate ? null : str(row.merchantName),
+    description: isPrivate ? null : str(row.description),
+    notes: isPrivate ? null : str(row.notes),
+  };
+}
+
+export interface MovementCaches {
+  accounts: Map<string, Record<string, unknown>>;
+  categories: Map<string, CategoryNode>;
+  aliases: Map<string, Row>;
+  transfers: Map<string, { transferId: string; direction: 'out' | 'in'; otherId: string; converted: boolean }>;
+}
+
+export async function movementCaches(ctx: LocalContext): Promise<MovementCaches> {
+  const transfers = new Map<string, { transferId: string; direction: 'out' | 'in'; otherId: string; converted: boolean }>();
+  for (const t of (await ctx.store.list('Transfer')) as Row[]) {
+    const converted = Boolean(t.convertedAt);
+    transfers.set(String(t.fromTxnId), { transferId: t.id, direction: 'out', otherId: String(t.toTxnId), converted });
+    transfers.set(String(t.toTxnId), { transferId: t.id, direction: 'in', otherId: String(t.fromTxnId), converted });
+  }
+  return {
+    accounts: await accountNodes(ctx),
+    categories: await categoryIndex(ctx),
+    aliases: new Map(((await ctx.store.list('MerchantAlias', { where: { userId: ctx.userId } })) as Row[]).map((a) => [a.id, a])),
+    transfers,
+  };
+}
+
+export function mapMovement(row: Row, caches: MovementCaches, rowsById?: Map<string, Row>) {
+  const alias = row.aliasId ? caches.aliases.get(String(row.aliasId)) : undefined;
+  const shown = presentation(row, alias);
+  const transfer = caches.transfers.get(row.id);
+  const other = transfer ? rowsById?.get(transfer.otherId) : undefined;
+  const otherAccount = other ? caches.accounts.get(String(other.accountId)) : undefined;
+  return {
+    id: row.id,
+    userId: row.userId,
+    accountId: row.accountId,
+    categoryId: str(row.categoryId),
+    type: row.type,
+    amount: num(row.amount),
+    balanceEffect: row.balanceEffect === null || row.balanceEffect === undefined ? null : num(row.balanceEffect),
+    currency: row.currency,
+    txnDate: row.txnDate,
+    isPending: bool(row.isPending),
+    inProcess: bool(row.inProcess),
+    cancelledAt: row.cancelledAt ?? null,
+    isRecurringInstance: bool(row.isRecurringInstance),
+    source: row.source ?? 'manual',
+    externalId: row.externalId ?? null,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    version: num(row.version) || 1,
+    aliasId: str(row.aliasId),
+    categorySource: row.categorySource ?? null,
+    bankDifference: false,
+    ...shown,
+    account: caches.accounts.get(String(row.accountId)) ?? null,
+    category: row.categoryId ? (caches.categories.get(String(row.categoryId)) ?? null) : null,
+    suggestedCategory: row.suggestedCategoryId ? (caches.categories.get(String(row.suggestedCategoryId)) ?? null) : null,
+    transferDirection: transfer?.direction ?? null,
+    transferId: transfer?.transferId ?? null,
+    transferCounterpart:
+      transfer && other
+        ? {
+            transferId: transfer.transferId,
+            converted: transfer.converted,
+            transactionId: transfer.otherId,
+            accountId: String(other.accountId),
+            accountName: String(otherAccount?.name ?? ''),
+            direction: transfer.direction,
+            keptOnDelete: transfer.converted,
+          }
+        : null,
+    attachments: [],
+    recurringPayment: null,
+    loanPayment: null,
+  };
+}
+
+type Filters = Record<string, unknown>;
+
+/** The API's TransactionFilters, applied to the device's rows. */
+export function filterMovements(
+  rows: Row[],
+  filters: Filters | null | undefined,
+  caches: MovementCaches,
+  pendingTransferSuggestion: Set<string>,
+): Row[] {
+  if (!filters) return rows;
+  const f = filters;
+  const time = (value: unknown) => Date.parse(String(value));
+  let categoryIds: Set<string> | null = null;
+  if (f.categoryIds || f.includeUncategorized) {
+    categoryIds = new Set((f.categoryIds as string[] | undefined ?? []).flatMap((id) => withDescendants(caches.categories, id)));
+  }
+  const oneCategory = f.categoryId ? new Set(withDescendants(caches.categories, String(f.categoryId))) : null;
+  const search = typeof f.search === 'string' ? f.search.trim().toLowerCase() : '';
+  return rows.filter((row) => {
+    if (f.accountId && row.accountId !== f.accountId) return false;
+    if (Array.isArray(f.accountIds) && !f.accountIds.includes(row.accountId)) return false;
+    if (Array.isArray(f.types) && !f.types.includes(row.type)) return false;
+    if (categoryIds) {
+      const inCategories = (row.categoryId && categoryIds.has(String(row.categoryId))) || (f.includeUncategorized && !row.categoryId);
+      if (f.categoriesForExpensesOnly ? row.type === 'expense' && !inCategories : !inCategories) return false;
+    }
+    if (f.uncategorized !== undefined && f.uncategorized !== null) {
+      if (f.uncategorized ? row.categoryId : !row.categoryId) return false;
+    } else if (oneCategory && !oneCategory.has(String(row.categoryId))) return false;
+    if (f.type && row.type !== f.type) return false;
+    if (f.source && row.source !== f.source) return false;
+    if (f.isPending !== undefined && f.isPending !== null && bool(row.isPending) !== f.isPending) return false;
+    if (Array.isArray(f.statuses)) {
+      const status = row.cancelledAt ? 'cancelled' : row.isPending ? 'pending' : 'completed';
+      if (!f.statuses.includes(status)) return false;
+    }
+    if (f.aliasId && (row.aliasId !== f.aliasId || row.aliasName)) return false;
+    if (f.startDate && time(row.txnDate) < time(f.startDate)) return false;
+    if (f.endDate && time(row.txnDate) > time(f.endDate)) return false;
+    if (f.categorizable && (!['expense', 'income'].includes(String(row.type)) || pendingTransferSuggestion.has(row.id))) return false;
+    if (f.hasSuggestion !== undefined && f.hasSuggestion !== null && Boolean(row.suggestedCategoryId) !== f.hasSuggestion) return false;
+    if (search) {
+      const alias = row.aliasId ? caches.aliases.get(String(row.aliasId)) : undefined;
+      const shown = presentation(row, alias);
+      const texts = [str(row.aliasName), !row.aliasName ? str(alias?.displayName) : null];
+      if (!shown.isPrivate) texts.push(str(row.description), str(row.merchantName));
+      if (!texts.some((t) => t?.toLowerCase().includes(search))) return false;
+    }
+    return true;
+  });
+}
+
+/** Newest first, the id breaking ties (the API's order). */
+export const newestFirst = (a: Row, b: Row) =>
+  String(b.txnDate).localeCompare(String(a.txnDate)) || b.id.localeCompare(a.id);
+
+async function movementRows(ctx: LocalContext): Promise<Row[]> {
+  return (await ctx.store.list('Transaction', { where: { userId: ctx.userId } })) as Row[];
+}
+
+async function pendingSuggestions(ctx: LocalContext): Promise<Set<string>> {
+  const rows = (await ctx.store.list('TransferSuggestion', { where: { userId: ctx.userId, status: 'pending' } })) as Row[];
+  return new Set(rows.map((r) => String(r.transactionId)));
+}
+
+/** Counted in totals: confirmed, not cancelled, in a category that counts. */
+export function countsInTotals(row: Row, categories: Map<string, CategoryNode>): boolean {
+  if (row.isPending || row.cancelledAt) return false;
+  const category = row.categoryId ? categories.get(String(row.categoryId)) : undefined;
+  return !(category?.excludeFromTotals || category?.parent?.excludeFromTotals);
+}
+
+export const financeQueries: Record<string, RootResolver> = {
+  async accounts(args, ctx) {
+    let list = [...(await accountNodes(ctx)).values()];
+    if (args.archived !== undefined && args.archived !== null) list = list.filter((a) => a.archived === args.archived);
+    if (args.type) list = list.filter((a) => a.type === args.type);
+    list.sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+    return connection(list as { id: string }[], args, 100);
+  },
+
+  async categories(args, ctx) {
+    const index = await categoryIndex(ctx);
+    return [...index.values()].filter((c) => args.includeHidden || !c.hidden).sort(byCatalogOrder);
+  },
+
+  async transactions(args, ctx) {
+    const caches = await movementCaches(ctx);
+    const all = (await movementRows(ctx)).sort(newestFirst);
+    const rowsById = new Map(all.map((r) => [r.id, r]));
+    const filtered = filterMovements(all, args.filters as Filters, caches, await pendingSuggestions(ctx));
+    const page = connection(filtered, args);
+    return {
+      ...page,
+      edges: page.edges.map((edge) => ({ ...edge, node: mapMovement(edge.node as Row, caches, rowsById) })),
+    };
+  },
+
+  async transaction(args, ctx) {
+    const row = (await ctx.store.get('Transaction', String(args.id))) as Row | null;
+    if (!row || row.userId !== ctx.userId) throw new Error('Transaction not found');
+    const caches = await movementCaches(ctx);
+    const transfer = caches.transfers.get(row.id);
+    const rowsById = new Map<string, Row>([[row.id, row]]);
+    if (transfer) {
+      const other = (await ctx.store.get('Transaction', transfer.otherId)) as Row | null;
+      if (other) rowsById.set(other.id, other);
+    }
+    return mapMovement(row, caches, rowsById);
+  },
+
+  async merchantAliases(_args, ctx) {
+    const rows = (await ctx.store.list('MerchantAlias', { where: { userId: ctx.userId } })) as Row[];
+    return rows.map((a) => ({
+      id: a.id,
+      displayName: a.displayName,
+      pattern: a.isPrivate || a.isProtected ? null : a.pattern,
+      isPrivate: bool(a.isPrivate),
+      isProtected: bool(a.isProtected),
+      active: a.active === undefined ? true : bool(a.active),
+      priority: num(a.priority),
+      matchType: a.matchType ?? 'contains',
+      transferAccountId: a.transferAccountId ?? null,
+      direction: a.direction ?? null,
+      createdAt: a.createdAt,
+      locked: false,
+      matchCount: 0,
+      category: null,
+    }));
+  },
+
+  async transactionSpending(args, ctx) {
+    const caches = await movementCaches(ctx);
+    const rows = filterMovements(await movementRows(ctx), args.filters as Filters, caches, await pendingSuggestions(ctx)).filter(
+      (r) => r.type === 'expense' && countsInTotals(r, caches.categories),
+    );
+    return spendingByCategory(rows, caches.categories);
+  },
+};
+
+/** Spending grouped in the main category (the API's breakdown). */
+export function spendingByCategory(rows: Row[], categories: Map<string, CategoryNode>) {
+  const byCategory = new Map<string, { categoryId: string | null; categoryName: string; amount: number }>();
+  let total = 0;
+  for (const row of rows) {
+    const category = row.categoryId ? categories.get(String(row.categoryId)) : undefined;
+    const main = category?.parent ?? category;
+    const key = main?.id ?? 'none';
+    const entry = byCategory.get(key) ?? { categoryId: main?.id ?? null, categoryName: main?.name ?? 'Sin categoría', amount: 0 };
+    entry.amount = Math.round((entry.amount + num(row.amount)) * 100) / 100;
+    byCategory.set(key, entry);
+    total += num(row.amount);
+  }
+  return {
+    totalExpenses: Math.round(total * 100) / 100,
+    categoryBreakdown: [...byCategory.values()].sort((a, b) => b.amount - a.amount),
+  };
+}

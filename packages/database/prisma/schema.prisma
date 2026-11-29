@@ -49,6 +49,7 @@ enum NotificationType {
   card_unpaid // a credit card's payment wasn't covered by the due date
   movement_cancelled // a bank sync reported a recorded movement deleted: it was marked cancelled
   bank_sync // the result of a scheduled bank sync: updated (new movements) or why it couldn't be
+  import_ready // a file uploaded from the app's offline queue was read: ready to review, or it couldn't be read
 }
 
 // Why a movement looks like a transfer between the user's own accounts.

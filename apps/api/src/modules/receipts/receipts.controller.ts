@@ -1,3 +1,4 @@
+import { isQueued } from '../../common/http/queued-upload';
 import {
   BadRequestException,
   Controller,
@@ -51,7 +52,9 @@ export class ReceiptsController {
   ): Promise<{ id: string; status: ReceiptStatus }> {
     if (!file) throw new BadRequestException('Missing `file` field');
     try {
-      return await this.receipts.upload(req.user.id, file);
+      return await this.receipts.upload(req.user.id, file, {
+        queued: isQueued(req),
+      });
     } catch (error) {
       throw toHttpError(error);
     }

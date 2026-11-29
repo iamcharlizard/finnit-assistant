@@ -867,7 +867,24 @@ export class TransactionsService {
     userId: string,
     transactionId: string,
     file: { buffer: Buffer; size: number; originalname?: string },
+    /** Chosen by the device (offline queue): a retried upload returns the same attachment. */
+    sync: { id?: string } = {},
   ): Promise<Attachment> {
+    if (
+      (await claimClientId(
+        this.prisma,
+        'Attachment',
+        sync.id,
+        userId,
+        `SELECT t."userId" AS owner FROM "Attachment" a JOIN "Transaction" t ON t."id" = a."transactionId" WHERE a."id" = $1`,
+      )) === 'exists'
+    ) {
+      return mapAttachment(
+        await this.prisma.attachment.findUniqueOrThrow({
+          where: { id: sync.id },
+        }),
+      );
+    }
     if (file.size > MAX_ATTACHMENT_BYTES) {
       throw new ValidationError('The file exceeds 10 MB');
     }
@@ -890,7 +907,7 @@ export class TransactionsService {
       );
     }
 
-    const id = randomUUID();
+    const id = sync.id ?? randomUUID();
     const fileKey = S3StorageService.key(
       userId,
       'attachments',
@@ -1302,7 +1319,7 @@ export class TransactionsService {
         anyOf.length === 0
           ? { id: { in: [] } }
           : anyOf.length === 1
-            ? anyOf[0]!
+            ? anyOf[0]
             : { OR: anyOf };
       and.push(
         filters.categoriesForExpensesOnly

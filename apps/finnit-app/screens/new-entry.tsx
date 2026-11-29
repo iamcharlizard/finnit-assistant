@@ -46,12 +46,12 @@ import {
 } from '@finnit/core/receipts/prefill';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
-import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { DuplicateReview } from '@/components/new-entry/duplicate-review';
 import { ReceiptCapture } from '@/components/receipts/receipt-capture';
 import { useReceiptReader } from '@/lib/receipts/use-receipt-reader';
+import { fileQueue } from '@/lib/offline/file-queue';
 import { EntryForm } from '@/components/new-entry/entry-form';
 import { EntryKindPicker } from '@/components/new-entry/entry-kind-picker';
 import {
@@ -86,8 +86,12 @@ export function NewEntryScreen() {
   const gql = useGql();
   // Shortcuts may fill the form in: "Pagar tarjeta" (a transfer to the card
   // with what is left of its cycle) and "Registrar intereses" (an expense).
-  const { action, to, account, amount, category, merchant, due } =
+  const { action, to, account, amount, category, merchant, due, receipt: receiptId, screenshot: screenshotId } =
     useLocalSearchParams<{
+      /** A receipt already read (offline queue, its notification): its review. */
+      receipt?: string;
+      /** A bank app screenshot already read: its review screen. */
+      screenshot?: string;
       action?: string;
       to?: string;
       account?: string;
@@ -147,7 +151,13 @@ export function NewEntryScreen() {
     reader.reset();
   }, [reader.state, reader, accounts, categories, onlyAccount]);
 
-  const [initialApplied, setInitialApplied] = React.useState(!action);
+  const [initialApplied, setInitialApplied] = React.useState(!action && !receiptId && !screenshotId);
+
+  // Screenshots have screens of their own.
+  React.useEffect(() => {
+    if (screenshotId) router.replace({ pathname: '/screenshot/[id]', params: { id: screenshotId } });
+    else if (action === 'screenshot') router.replace('/screenshot-import');
+  }, [action, screenshotId, router]);
 
   function pickKind(kind: EntryKind | 'cardPayment') {
     setSubmitError(null);
@@ -199,6 +209,10 @@ export function NewEntryScreen() {
     )
       pickKind(action);
     else if (action === 'receipt') setStep({ name: 'receipt' });
+    else if (receiptId) {
+      setStep({ name: 'receipt' });
+      void reader.open(receiptId);
+    }
   }
 
   const finish = (message: string) => {
@@ -230,6 +244,7 @@ export function NewEntryScreen() {
         input: buildConfirmInput(entry),
       });
       setBusy(null);
+      await fileQueue.reviewed(receipt.id);
       toast.success(t('receipts.toasts.created'));
       finish(t('newEntry.toasts.expense'));
     } catch (error) {
@@ -344,7 +359,7 @@ export function NewEntryScreen() {
   const backTarget: Step | 'close' | null =
     step.name === 'duplicates'
       ? { name: 'entry' }
-      : step.name === 'entry' && action === 'receipt'
+      : step.name === 'entry' && (action === 'receipt' || receiptId)
         ? { name: 'receipt' }
         : action
           ? 'close'
@@ -375,12 +390,8 @@ export function NewEntryScreen() {
         }}
       />
     );
-  else if (action === 'screenshot' && step.name === 'kind')
-    body = (
-      <Text className="py-6 text-center text-on-surface-variant">
-        {t('common.comingSoon')}
-      </Text>
-    );
+  else if ((action === 'screenshot' || screenshotId) && step.name === 'kind')
+    body = <ActivityIndicator style={{ marginVertical: 32 }} />;
   else if (step.name === 'receipt')
     body = (
       <ReceiptCapture
@@ -388,7 +399,7 @@ export function NewEntryScreen() {
         onPick={(file) => void reader.read(file)}
         onCancel={() => {
           reader.reset();
-          if (action) router.back();
+          if (action || receiptId) router.back();
           else setStep({ name: 'kind' });
         }}
         onManual={() => {

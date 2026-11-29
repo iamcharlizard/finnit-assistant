@@ -19,7 +19,7 @@ export class UploadError extends Error {
   }
 }
 
-async function post(path: string, file: LocalFile, fields: Record<string, string>): Promise<Response> {
+async function post(path: string, file: LocalFile, fields: Record<string, string>, headers: Record<string, string>): Promise<Response> {
   const body = new FormData();
   for (const [key, value] of Object.entries(fields)) body.append(key, value);
   // React Native's FormData takes { uri, name, type } for files.
@@ -27,7 +27,7 @@ async function post(path: string, file: LocalFile, fields: Record<string, string
   const token = readItem('accessToken');
   return fetch(`${API_ORIGIN}${path}`, {
     method: 'POST',
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+    headers: { ...headers, ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body,
   });
 }
@@ -43,14 +43,16 @@ export async function uploadFile<T>(
   file: LocalFile,
   /** Other multipart fields (e.g. a statement's accountId). */
   fields: Record<string, string> = {},
+  /** Extra headers: `Idempotency-Key` and `X-Finnit-Queued` for queued uploads. */
+  headers: Record<string, string> = {},
 ): Promise<T> {
   let response: Response;
   try {
-    response = await post(path, file, fields);
+    response = await post(path, file, fields, headers);
     if (response.status === 401) {
       // Any authenticated query makes the auth exchange refresh the tokens.
       await graphqlClient.query('query Me { me { id } }', {}, { requestPolicy: 'network-only' }).toPromise();
-      response = await post(path, file, fields);
+      response = await post(path, file, fields, headers);
     }
   } catch {
     throw new UploadError(0);

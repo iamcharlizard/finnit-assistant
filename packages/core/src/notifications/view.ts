@@ -21,7 +21,8 @@ export type NotificationType =
   | 'card_due'
   | 'card_unpaid'
   | 'movement_cancelled'
-  | 'bank_sync';
+  | 'bank_sync'
+  | 'import_ready';
 export type NotificationStatus = 'scheduled' | 'sent' | 'read' | 'dismissed';
 
 export interface ApiNotification {
@@ -71,7 +72,8 @@ export function isUnread(status: NotificationStatus): boolean {
  * debts their planning screens, a balance that doesn't match the bank its
  * account, movements left to review (uncategorized, possible transfers)
  * "Por clasificar" across every month, a credit card's reminders its
- * account at that cycle, a bank's update the accounts. Summaries have
+ * account at that cycle, a bank's update the accounts, a file read from
+ * the app's offline queue its review. Summaries have
  * nowhere to go.
  */
 export function notificationHref(
@@ -99,6 +101,16 @@ export function notificationHref(
     case 'bank_sync':
       // How a bank's last update went: its accounts show when they synced.
       return '/accounts';
+    case 'import_ready': {
+      // A file uploaded from the app's offline queue was read: its review.
+      const id = n.relatedEntityId ? encodeURIComponent(n.relatedEntityId) : null;
+      if (!id) return null;
+      if (n.relatedEntityType === 'statement') return `/statements/${id}`;
+      // Receipts and screenshots are reviewed in "Nuevo movimiento" (the app's).
+      if (n.relatedEntityType === 'receipt') return `/new-entry?receipt=${id}`;
+      if (n.relatedEntityType === 'screenshot') return `/new-entry?screenshot=${id}`;
+      return null;
+    }
     case 'card_statement':
     case 'card_due':
     case 'card_unpaid': {

@@ -3070,7 +3070,28 @@
       "wrongType": "{name} no es un PDF ni una imagen.",
       "removeFile": "Quitar {name}",
       "upload": "Adjuntar",
-      "uploading": "Subiendo… {percent}%"
+      "uploading": "Subiendo… {percent}%",
+      "mobile": {
+        "add": "Adjuntar archivo",
+        "camera": "Tomar foto",
+        "library": "Elegir de tus fotos",
+        "document": "Elegir un PDF",
+        "uploading": "Subiendo…",
+        "waiting": "Esperando conexión",
+        "queued": "Lo subiremos cuando vuelvas a tener conexión.",
+        "open": "Abrir {name}",
+        "openFailed": "No pudimos abrir el archivo. Revisa tu conexión.",
+        "discard": "Descartar {name}",
+        "retry": "Reintentar {name}",
+        "failed": {
+          "tooLarge": "Pesa más de 10 MB.",
+          "invalid": "No es un PDF ni una imagen.",
+          "notFound": "El movimiento ya no existe.",
+          "readFailed": "No pudimos leerlo.",
+          "blocked": "El movimiento no se guardó, así que el archivo tampoco.",
+          "failed": "No pudimos subirlo."
+        }
+      }
     },
     "errors": {
       "transfer": "Las transferencias no se pueden eliminar ni cambiar de monto desde aquí.",
@@ -3255,7 +3276,8 @@
       "card_due": "Pago de tarjeta",
       "card_unpaid": "Pago de tarjeta vencido",
       "movement_cancelled": "Movimiento cancelado",
-      "bank_sync": "Actualización del banco"
+      "bank_sync": "Actualización del banco",
+      "import_ready": "Archivo listo"
     }
   },
   "statements": {
@@ -3746,6 +3768,15 @@
       "saved": "{count, plural, one {# movimiento guardado} other {# movimientos guardados}}",
       "savedNone": "Todo ya estaba registrado",
       "discarded": "Captura descartada"
+    },
+    "mobile": {
+      "library": "Elegir de tus fotos",
+      "camera": "Tomar foto",
+      "queued": {
+        "title": "Guardamos tu captura",
+        "hint": "Sin conexión no podemos leerla. La leeremos en cuanto vuelvas a tener señal y te avisaremos para que la revises."
+      },
+      "editTitle": "Editar movimiento"
     }
   },
   "receipts": {
@@ -3819,6 +3850,11 @@
       "created": "Con la foto del ticket.",
       "attached": "Ticket agregado al movimiento que ya tenías.",
       "discarded": "Ticket descartado."
+    },
+    "queued": {
+      "title": "Guardamos tu ticket",
+      "hint": "No hay conexión. Lo leeremos en cuanto vuelva y te avisaremos para que revises el gasto.",
+      "done": "Listo"
     }
   },
   "loans": {
@@ -4488,6 +4524,33 @@
       "archived": "Archivada",
       "includeInTotal": "Cuenta en el total",
       "metadata": "Detalles"
+    },
+    "files": {
+      "title": "Archivos ({count})",
+      "review": "Revisar",
+      "retry": "Reintentar",
+      "statementQueued": "Sin conexión: subiremos el estado de cuenta en cuanto vuelva.",
+      "kind": {
+        "receipt": "Ticket",
+        "screenshot": "Captura",
+        "statement": "Estado de cuenta",
+        "attachment": "Adjunto"
+      },
+      "status": {
+        "waiting": "Esperando conexión",
+        "uploading": "Subiendo…",
+        "reading": "Leyendo…",
+        "ready": "Listo para revisar",
+        "failed": "No se pudo"
+      },
+      "failed": {
+        "tooLarge": "Pesa más de 10 MB",
+        "invalid": "El archivo no es válido",
+        "notFound": "El movimiento ya no existe",
+        "readFailed": "No pudimos leerlo",
+        "blocked": "El movimiento no se guardó en el servidor",
+        "failed": "No se pudo subir"
+      }
     }
   }
 }

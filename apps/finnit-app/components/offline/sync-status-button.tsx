@@ -8,7 +8,7 @@ import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { useToken } from '@finnit/ui-native/theme/theme-root';
 
-import { useSyncState, waitingCount } from '@/lib/offline/use-sync-state';
+import { useFileJobs, useSyncState, waitingCount } from '@/lib/offline/use-sync-state';
 import { SyncSheet } from './sync-sheet';
 
 /**
@@ -21,8 +21,10 @@ export function SyncStatusButton() {
   const status = useSyncState();
   const [open, setOpen] = React.useState(false);
   const muted = useToken('--on-surface-variant');
-  const count = waitingCount(status);
-  const needsUser = status.conflicts.length > 0 || status.rejected.length > 0;
+  const files = useFileJobs();
+  const count = waitingCount(status, files);
+  const needsUser =
+    status.conflicts.length > 0 || status.rejected.length > 0 || files.some((f) => f.status === 'ready' || f.status === 'failed');
   const visible = !status.online || count > 0 || status.signedOut || status.progress !== null;
   if (!visible && !open) return null;
   return (

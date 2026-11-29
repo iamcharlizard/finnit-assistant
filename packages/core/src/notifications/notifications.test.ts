@@ -123,3 +123,13 @@ describe('notifications', () => {
     assert.equal(parseNotificationFilter(undefined), 'all');
   });
 });
+
+describe('import_ready notifications', () => {
+  it('opens the review of what was read', () => {
+    const base = { type: 'import_ready' as const, relatedEntityId: 'abc' };
+    assert.equal(notificationHref({ ...base, relatedEntityType: 'statement' }), '/statements/abc');
+    assert.equal(notificationHref({ ...base, relatedEntityType: 'receipt' }), '/new-entry?receipt=abc');
+    assert.equal(notificationHref({ ...base, relatedEntityType: 'screenshot' }), '/new-entry?screenshot=abc');
+    assert.equal(notificationHref({ ...base, relatedEntityId: null, relatedEntityType: 'receipt' }), null);
+  });
+});

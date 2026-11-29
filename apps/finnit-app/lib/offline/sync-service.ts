@@ -16,6 +16,7 @@ import type { Conflict, OutboxOp } from '@finnit/core/offline/types';
 
 import { readItem, writeItem } from '@/lib/session/storage';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { fileQueue } from './file-queue';
 import { SqliteStore } from './sqlite-store';
 
 const SYNC_CHANGES = `query SyncChanges($cursor: String, $limit: Int) {
@@ -124,6 +125,7 @@ class OfflineSync {
   async start(userId: string, run: GraphqlRunner): Promise<void> {
     if (this.userId === userId && this.store) {
       this.run = run;
+      fileQueue.setRunner(run);
       this.setStatus({ signedOut: false });
       void this.sync();
       return;
@@ -133,6 +135,12 @@ class OfflineSync {
     this.run = run;
     this.store = await SqliteStore.open(userId, await databaseKey(), deviceId());
     await writeItem('lastUser', userId);
+    await fileQueue.attach(
+      this.store,
+      run,
+      (transactionId) => this.transactionState(transactionId),
+      () => this.status.online,
+    );
     await this.refreshStatus({ signedOut: false });
 
     const net = NetInfo.addEventListener((state) => {
@@ -155,6 +163,7 @@ class OfflineSync {
   /** The session ended: the copy and its pending changes stay for the next sign-in. */
   pause(): void {
     this.run = null;
+    fileQueue.setRunner(null);
     this.setStatus({ signedOut: true });
   }
 
@@ -164,6 +173,7 @@ class OfflineSync {
     this.stopWatching = [];
     if (this.writeTimer) clearTimeout(this.writeTimer);
     await this.running?.catch(() => undefined);
+    fileQueue.detach();
     await this.store?.close().catch(() => undefined);
     this.store = null;
     this.userId = null;
@@ -199,6 +209,8 @@ class OfflineSync {
           // Screens reload with what came in.
           if (this.status.lastSyncAt !== before) emitTransactionsChanged(null);
         } while (this.again);
+        // Files go after the changes: an attachment's movement is on the server by now.
+        await fileQueue.process();
       } catch (error) {
         if (__DEV__) console.warn('[offline] sync failed', error);
       } finally {
@@ -221,6 +233,16 @@ class OfflineSync {
     await discardChange(this.store, opId);
     emitTransactionsChanged(null);
     await this.refreshStatus();
+  }
+
+  /** Whether a movement made on the device has reached the server. */
+  private async transactionState(transactionId: string): Promise<'pending' | 'refused' | 'ready'> {
+    if (!this.store) return 'pending';
+    const op = (await this.store.ops()).find((o) =>
+      o.effects.some((e) => e.kind === 'put' && e.entity === 'Transaction' && e.id === transactionId),
+    );
+    if (!op || op.status === 'applied') return 'ready';
+    return op.status === 'rejected' || op.status === 'blocked' ? 'refused' : 'pending';
   }
 
   getStatus(): SyncStatus {

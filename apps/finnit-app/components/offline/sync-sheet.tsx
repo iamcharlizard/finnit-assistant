@@ -15,7 +15,8 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useLocale } from '@/lib/i18n/i18n-provider';
 import { offlineSync } from '@/lib/offline/sync-service';
-import { useSyncState } from '@/lib/offline/use-sync-state';
+import { fileQueue, type FileJob } from '@/lib/offline/file-queue';
+import { useFileJobs, useSyncState } from '@/lib/offline/use-sync-state';
 
 /** "29 nov 2026, 15:42" in Mexico City. */
 function when(iso: string, locale: string): string {
@@ -38,6 +39,16 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
   const status = useSyncState();
   const [resolving, setResolving] = React.useState<Conflict | null>(null);
   const router = useRouter();
+  const files = useFileJobs();
+
+  const review = (job: FileJob) => {
+    if (!job.resultId) return;
+    onClose();
+    if (job.kind === 'receipt') router.push({ pathname: '/new-entry', params: { receipt: job.resultId } });
+    else if (job.kind === 'screenshot') router.push({ pathname: '/screenshot/[id]', params: { id: job.resultId } });
+  };
+  const fileDetail = (job: FileJob) =>
+    job.status === 'failed' && job.error ? t(`files.failed.${job.error}`) : `${t(`files.status.${job.status}`)} · ${when(job.createdAt, locale)}`;
 
   const openRow = (op: OutboxOp) => {
     if (op.entity !== 'Transaction' || !op.entityId) return;
@@ -123,6 +134,31 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
                   action={{ label: t('discard'), onPress: () => void offlineSync.discard(op.opId) }}
                   secondary={op.entity === 'Transaction' && op.kind !== 'delete' ? { label: t('edit'), onPress: () => openRow(op) } : undefined}
                   danger
+                />
+              ))}
+            </Section>
+          ) : null}
+
+          {files.length > 0 ? (
+            <Section title={t('files.title', { count: files.length })}>
+              {files.map((job) => (
+                <Row
+                  key={job.id}
+                  label={`${t(`files.kind.${job.kind}`)} · ${job.name}`}
+                  detail={fileDetail(job)}
+                  danger={job.status === 'failed'}
+                  action={
+                    job.status === 'ready'
+                      ? { label: t('files.review'), onPress: () => review(job) }
+                      : job.status === 'failed'
+                        ? { label: t('files.retry'), onPress: () => void fileQueue.retry(job.id) }
+                        : undefined
+                  }
+                  secondary={
+                    job.status === 'waiting' || job.status === 'failed'
+                      ? { label: t('discard'), onPress: () => void fileQueue.discard(job.id) }
+                      : undefined
+                  }
                 />
               ))}
             </Section>

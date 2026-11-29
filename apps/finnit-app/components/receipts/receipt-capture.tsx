@@ -2,7 +2,7 @@ import * as React from 'react';
 import { ActivityIndicator } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useTranslations } from 'use-intl';
-import { Camera, Image as ImageIcon, ScanLine } from 'lucide-react-native';
+import { Camera, CloudOff, Image as ImageIcon, ScanLine } from 'lucide-react-native';
 
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { useToken } from '@finnit/ui-native/theme/theme-root';
@@ -46,6 +46,19 @@ export function ReceiptCapture({
     }
     const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     if (!result.canceled && result.assets[0]) onPick(toFile(result.assets[0]));
+  }
+
+  if (state.phase === 'queued') {
+    return (
+      <TwView className="items-center gap-3 py-8">
+        <Icon icon={CloudOff} size={36} color="--on-surface-variant" />
+        <Text weight="medium" className="text-center text-base">
+          {t('queued.title')}
+        </Text>
+        <Text className="text-center text-sm text-on-surface-variant">{t('queued.hint')}</Text>
+        <Button label={t('queued.done')} onPress={onCancel} className="w-full" />
+      </TwView>
+    );
   }
 
   if (state.phase === 'uploading' || state.phase === 'reading') {

@@ -4,7 +4,7 @@ import type { ListQuery, LocalStore } from '@finnit/core/offline/store';
 import { sortRows } from '@finnit/core/offline/store';
 import type { Conflict, OpStatus, OutboxOp, RowData, ServerRow, SyncState } from '@finnit/core/offline/types';
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 const MIGRATIONS = [
   `CREATE TABLE IF NOT EXISTS base_rows (entity TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (entity, id));
@@ -15,6 +15,8 @@ const MIGRATIONS = [
    CREATE TABLE IF NOT EXISTS conflicts (op_id TEXT PRIMARY KEY, data TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
    CREATE TABLE IF NOT EXISTS query_cache (op_key TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL);`,
+  // Files waiting to upload (receipts, screenshots, statements, attachments).
+  `CREATE TABLE IF NOT EXISTS file_jobs (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, data TEXT NOT NULL);`,
 ];
 
 const parse = <T,>(text: string): T => JSON.parse(text) as T;
@@ -55,6 +57,20 @@ export class SqliteStore implements LocalStore {
       });
     }
     return store;
+  }
+
+  /** Files waiting to upload, oldest first. */
+  async fileJobs<T>(): Promise<T[]> {
+    const rows = await this.db.getAllAsync<{ data: string }>('SELECT data FROM file_jobs ORDER BY created_at');
+    return rows.map((r) => parse<T>(r.data));
+  }
+
+  async putFileJob(job: { id: string; createdAt: string }): Promise<void> {
+    await this.db.runAsync('INSERT OR REPLACE INTO file_jobs (id, created_at, data) VALUES (?, ?, ?)', [job.id, job.createdAt, JSON.stringify(job)]);
+  }
+
+  async removeFileJob(id: string): Promise<void> {
+    await this.db.runAsync('DELETE FROM file_jobs WHERE id = ?', [id]);
   }
 
   async close(): Promise<void> {

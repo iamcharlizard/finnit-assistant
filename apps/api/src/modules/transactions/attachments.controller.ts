@@ -1,3 +1,4 @@
+import { idempotencyKey } from '../../common/http/queued-upload';
 import {
   BadRequestException,
   Controller,
@@ -55,6 +56,7 @@ export class AttachmentsController {
         req.user.id,
         transactionId,
         file,
+        { id: idempotencyKey(req) },
       );
     } catch (error) {
       throw toHttpError(error);

@@ -17,6 +17,7 @@ import {
   CreateCategoryInput,
   UpdateCategoryInput,
 } from '../categories/dto/category.dto';
+import { TransactionAliasInput } from '../categorization/dto/merchant-alias.dto';
 import { DuplicatesService } from '../duplicates/duplicates.service';
 import {
   CreateTransactionInput,

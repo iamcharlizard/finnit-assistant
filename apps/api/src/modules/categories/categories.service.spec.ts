@@ -4,8 +4,10 @@ import { PrismaService } from '../../services/prisma.service';
 import { ValidationError } from '../../common/exceptions/graphql-error.exception';
 import { TranslationService } from '../translation/translation.service';
 import { CategoriesService } from './categories.service';
+import { syncFields } from '../../../test/utils/sync-fields';
 
 const row = (overrides: Record<string, unknown> = {}) => ({
+  ...syncFields,
   id: 'cat-1',
   userId: 'user-1',
   parentId: null,

@@ -14,6 +14,7 @@ import {
   TransactionSource,
 } from '@finnit/database';
 import { PaginationUtil } from '../../common/utils/pagination.util';
+import { syncFields } from '../../../test/utils/sync-fields';
 
 /** Makes `$transaction(callback)` run the callback against `tx`. */
 const runTransactionWith = (tx: unknown) =>
@@ -1007,6 +1008,7 @@ describe('AccountsService', () => {
     it('should correctly convert Decimal balance to number', () => {
       // Arrange
       const accountWithDecimal = {
+  ...syncFields,
         ...mockAccount,
         balanceCurrent: { toString: () => '1234.56' } as any,
       };

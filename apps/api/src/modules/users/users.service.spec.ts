@@ -4,8 +4,10 @@ import { PrismaService } from '../../services/prisma.service';
 import { ValidationError } from '../../common/exceptions/graphql-error.exception';
 import { UsersService } from './users.service';
 import type { AppLocale } from '../translation/locale';
+import { syncFields } from '../../../test/utils/sync-fields';
 
 const userRow = {
+  ...syncFields,
   id: 'user-1',
   name: 'Ada',
   email: 'ada@example.com',

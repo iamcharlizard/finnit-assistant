@@ -11,10 +11,12 @@ import {
   MerchantAliasesService,
 } from './merchant-aliases.service';
 import { MerchantAliasInput } from './dto/merchant-alias.dto';
+import { syncFields } from '../../../test/utils/sync-fields';
 
 const userId = 'user-1';
 
 const aliasRow = (overrides: Record<string, unknown> = {}) => ({
+  ...syncFields,
   id: 'alias-1',
   userId,
   matchType: AliasMatchType.contains,

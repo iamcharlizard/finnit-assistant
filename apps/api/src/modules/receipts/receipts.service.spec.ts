@@ -24,6 +24,7 @@ import {
 } from '../../common/exceptions/graphql-error.exception';
 import { localToday } from '../../common/utils/local-date.util';
 import { OCR_UNAVAILABLE_MESSAGE, ReceiptsService } from './receipts.service';
+import { syncFields } from '../../../test/utils/sync-fields';
 
 const userId = '11111111-1111-4111-8111-111111111111';
 const receiptId = '22222222-2222-4222-8222-222222222222';
@@ -46,6 +47,7 @@ const ocrLines = (withTotal = true) => [
 ];
 
 const receiptRow = (overrides: Partial<Record<string, unknown>> = {}) => ({
+  ...syncFields,
   id: receiptId,
   userId,
   status: ReceiptStatus.needs_review,

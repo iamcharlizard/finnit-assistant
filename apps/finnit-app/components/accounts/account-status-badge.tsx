@@ -2,7 +2,12 @@ import { useTranslations } from 'use-intl';
 
 import { Badge } from '@finnit/ui-native/components/ui/badge';
 
-/** "Conectada" (imported from a bank), "Manual", "Archivada" or "Tu efectivo". */
+import { useDisplayPreferences } from '@/lib/preferences/display-preferences';
+
+/**
+ * "Conectada" (imported from a bank), "Manual", "Archivada" or "Tu efectivo".
+ * "Conectada" / "Manual" only show with "Mostrar modo de sincronización" on.
+ */
 export function AccountStatusBadge({
   linked,
   archived,
@@ -13,8 +18,10 @@ export function AccountStatusBadge({
   defaultCash?: boolean;
 }) {
   const t = useTranslations('accounts.status');
+  const { showSyncMode } = useDisplayPreferences();
   if (defaultCash) return <Badge variant="muted" label={t('defaultCash')} />;
   if (archived) return <Badge variant="outline" label={t('archived')} />;
+  if (!showSyncMode) return null;
   return linked ? <Badge variant="success" label={t('linked')} /> : <Badge variant="muted" label={t('manual')} />;
 }
 

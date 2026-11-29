@@ -10,11 +10,11 @@ import {
   type LinkOptionsView,
   type LinkTargetState,
 } from '@finnit/core/debts/links';
-import { TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
+import { TwView } from '@finnit/ui-native/lib/tw';
 import { Badge, type BadgeVariant } from '@finnit/ui-native/components/ui/badge';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Select } from '@finnit/ui-native/components/ui/select';
-import { Sheet } from '@finnit/ui-native/components/ui/sheet';
+import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useGql } from '@/lib/graphql/runner';
@@ -95,8 +95,8 @@ export function LinkLoanSheet({
       title={t('title')}
       description={t('description', { amount: amountLabel })}
       closeLabel={tc('close')}
-    >
-      <TwScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 520 }} contentContainerClassName="gap-4 pb-2">
+      footer={<Button label={saving ? t('saving') : t('submit')} onPress={save} disabled={saving || !payment} className="w-full" />}>
+      <SheetBody maxHeight={520}>
         {state.status === 'loading' ? <Text className="text-sm text-on-surface-variant">{t('loading')}</Text> : null}
         {state.status === 'error' ? (
           <TwView className="flex-row items-center gap-2">
@@ -157,8 +157,7 @@ export function LinkLoanSheet({
           </>
         ) : null}
         {error ? <Text className="text-[13px] text-expense">{error}</Text> : null}
-      </TwScrollView>
-      <Button label={saving ? t('saving') : t('submit')} onPress={save} disabled={saving || !payment} className="mt-3 w-full" />
+      </SheetBody>
     </Sheet>
   );
 }

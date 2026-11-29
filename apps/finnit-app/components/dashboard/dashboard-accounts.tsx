@@ -24,6 +24,7 @@ import { useColor } from '@finnit/ui-native/theme/theme-root';
 
 import { TextLink } from '@/components/finance/text-link';
 import { useCollapsedSection } from '@/lib/dashboard/collapsed-sections';
+import { useDisplayPreferences } from '@/lib/preferences/display-preferences';
 
 const ICONS: Record<DashboardAccount['type'], LucideIcon> = {
   debit: Landmark,
@@ -57,6 +58,7 @@ export function DashboardAccounts({
   count: number;
 }) {
   const t = useTranslations('dashboard.accounts');
+  const { showSyncMode } = useDisplayPreferences();
   const router = useRouter();
   const resolve = useColor();
   const [collapsed, toggle] = useCollapsedSection('accounts');
@@ -86,7 +88,7 @@ export function DashboardAccounts({
               accessibilityLabel={[
                 account.name,
                 detail,
-                account.sync.label,
+                showSyncMode ? account.sync.label : null,
                 account.balance,
               ]
                 .filter(Boolean)
@@ -125,9 +127,11 @@ export function DashboardAccounts({
                     {detail}
                   </Text>
                 ) : null}
-                <TwView className="mt-1">
-                  <SyncPill sync={account.sync} />
-                </TwView>
+                {showSyncMode ? (
+                  <TwView className="mt-1">
+                    <SyncPill sync={account.sync} />
+                  </TwView>
+                ) : null}
               </TwView>
               <Text
                 weight="bold"

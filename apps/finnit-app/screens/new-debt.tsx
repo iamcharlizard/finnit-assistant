@@ -1,11 +1,6 @@
 import * as React from 'react';
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
+import { ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from 'urql';
 
 import {
@@ -50,7 +45,7 @@ import {
   type NewDebtKind,
 } from '@finnit/core/debts/types';
 import { todayKey } from '@finnit/core/finance/dates';
-import { TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
+import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
@@ -64,6 +59,7 @@ import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { appHref } from '@/lib/nav/app-href';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { FormSheetScreen } from '@/components/shell/form-sheet';
 
 const isLoanKind = (kind: string): kind is LoanFormType =>
   (LOAN_TYPES as readonly string[]).includes(kind);
@@ -112,7 +108,6 @@ function NewDebtForm({
   const { t } = l;
   const router = useRouter();
   const gql = useGql();
-  const insets = useSafeAreaInsets();
   const today = todayKey();
   const accounts = React.useMemo(
     () => data.accounts.edges.map((e) => e.node),
@@ -241,104 +236,15 @@ function NewDebtForm({
         : loanErrors;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ flex: 1 }}
-    >
-      <TwScrollView
-        keyboardShouldPersistTaps="handled"
-        className="flex-1 bg-popover"
-        contentContainerClassName="gap-4 px-5 pt-6"
-        contentContainerStyle={{ paddingBottom: Math.max(24, insets.bottom) }}
-      >
-        <TwView className="gap-1">
-          <Text accessibilityRole="header" weight="bold" className="text-lg">
-            {t('debts.newTitle')}
-          </Text>
-          <Text className="text-sm text-on-surface-variant">
-            {t('debts.newDescription')}
-          </Text>
-        </TwView>
-
-        <TwView className="gap-2">
-          <Text weight="medium" className="px-1 text-sm">
-            {t('debts.newKindLabel')}
-          </Text>
-          <ToggleGroup
-            accessibilityLabel={t('debts.newKindLabel')}
-            value={kind}
-            options={NEW_DEBT_KINDS.map((value) => ({
-              value,
-              label: t(`debts.newKinds.${value}`),
-            }))}
-            onValueChange={pickKind}
-          />
-          <Text className="px-1 text-xs text-on-surface-variant">
-            {t(`debts.newKindHints.${kind}`)}
-          </Text>
-        </TwView>
-
-        {kind === 'card_installments' ? (
-          <CardInstallmentFields
-            form={card}
-            errors={cardErrors}
-            update={(patch) => {
-              setCard((current) =>
-                withCardInstallmentChange(current, patch, { accounts, today }),
-              );
-              clear(setCardErrors, patch);
-            }}
-            updateRow={(index, patch) => {
-              setCard((current) =>
-                withScheduleRowChange(current, index, patch, {
-                  accounts,
-                  today,
-                }),
-              );
-              clear(setCardErrors, { schedule: null });
-            }}
-            accounts={accounts}
-            today={today}
-          />
-        ) : kind === 'other' ? (
-          <OtherDebtFields
-            form={other}
-            errors={otherErrors}
-            update={(patch) => {
-              setOther((current) => ({ ...current, ...patch }));
-              clear(setOtherErrors, patch);
-            }}
-            accounts={accounts}
-          />
-        ) : (
-          <LoanFields
-            form={loan}
-            errors={loanErrors}
-            update={(patch) => {
-              setLoan((current) => ({ ...current, ...patch }));
-              clear(setLoanErrors, patch);
-            }}
-            accounts={accounts}
-            today={today}
-            afterLender={
-              mergeable ? (
-                <MergeSuggestion candidates={candidates} personal={kind === 'personal'} chosen={mergeChoice} onChoose={setMergeChoice} />
-              ) : null
-            }
-          />
-        )}
-
-        {hasErrors(errors) ? (
-          <Text accessibilityRole="alert" className="text-[13px] text-expense">
-            {t('debts.loan.fixErrors')}
-          </Text>
-        ) : null}
-        {submitError ? (
-          <Text accessibilityRole="alert" className="text-[13px] text-expense">
-            {submitError}
-          </Text>
-        ) : null}
-
+    <FormSheetScreen
+      title={t('debts.newTitle')}
+      description={t('debts.newDescription')}
+      back={{
+        kind: 'close',
+        label: t('common.close'),
+        onPress: () => router.back(),
+      }}
+      footer={
         <TwView className="flex-row gap-3">
           <Button
             variant="outline"
@@ -362,7 +268,86 @@ function NewDebtForm({
             className="flex-1"
           />
         </TwView>
-      </TwScrollView>
-    </KeyboardAvoidingView>
+      }
+    >
+      <TwView className="gap-2">
+        <Text weight="medium" className="px-1 text-sm">
+          {t('debts.newKindLabel')}
+        </Text>
+        <ToggleGroup
+          accessibilityLabel={t('debts.newKindLabel')}
+          value={kind}
+          options={NEW_DEBT_KINDS.map((value) => ({
+            value,
+            label: t(`debts.newKinds.${value}`),
+          }))}
+          onValueChange={pickKind}
+        />
+        <Text className="px-1 text-xs text-on-surface-variant">
+          {t(`debts.newKindHints.${kind}`)}
+        </Text>
+      </TwView>
+
+      {kind === 'card_installments' ? (
+        <CardInstallmentFields
+          form={card}
+          errors={cardErrors}
+          update={(patch) => {
+            setCard((current) =>
+              withCardInstallmentChange(current, patch, { accounts, today }),
+            );
+            clear(setCardErrors, patch);
+          }}
+          updateRow={(index, patch) => {
+            setCard((current) =>
+              withScheduleRowChange(current, index, patch, {
+                accounts,
+                today,
+              }),
+            );
+            clear(setCardErrors, { schedule: null });
+          }}
+          accounts={accounts}
+          today={today}
+        />
+      ) : kind === 'other' ? (
+        <OtherDebtFields
+          form={other}
+          errors={otherErrors}
+          update={(patch) => {
+            setOther((current) => ({ ...current, ...patch }));
+            clear(setOtherErrors, patch);
+          }}
+          accounts={accounts}
+        />
+      ) : (
+        <LoanFields
+          form={loan}
+          errors={loanErrors}
+          update={(patch) => {
+            setLoan((current) => ({ ...current, ...patch }));
+            clear(setLoanErrors, patch);
+          }}
+          accounts={accounts}
+          today={today}
+          afterLender={
+            mergeable ? (
+              <MergeSuggestion candidates={candidates} personal={kind === 'personal'} chosen={mergeChoice} onChoose={setMergeChoice} />
+            ) : null
+          }
+        />
+      )}
+
+      {hasErrors(errors) ? (
+        <Text accessibilityRole="alert" className="text-[13px] text-expense">
+          {t('debts.loan.fixErrors')}
+        </Text>
+      ) : null}
+      {submitError ? (
+        <Text accessibilityRole="alert" className="text-[13px] text-expense">
+          {submitError}
+        </Text>
+      ) : null}
+    </FormSheetScreen>
   );
 }

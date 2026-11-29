@@ -5,6 +5,7 @@ import { MoneyFormatProvider } from '@finnit/ui/components/ui/money-input';
 
 import { AppShell } from '@/components/app-shell';
 import { AmountsVisibilityProvider } from '@/components/privacy/amounts-visibility';
+import { DisplayPreferencesProvider } from '@/components/preferences/display-preferences';
 import { SessionProvider } from '@/components/session-provider';
 import { getCurrentUser, isAdmin } from '@/lib/auth/session';
 import { ADMIN_HOME, adminCanVisit } from '@/lib/nav/sections';
@@ -23,6 +24,12 @@ import {
   parseHideAmounts,
   parsePinSuggestionDismissed,
 } from '@finnit/core/privacy/amounts';
+import {
+  COMPACT_TRANSFERS_COOKIE,
+  SHOW_SYNC_MODE_COOKIE,
+  parseCompactTransfers,
+  parseShowSyncMode,
+} from '@finnit/core/preferences/display';
 
 export default async function AppLayout({
   children,
@@ -59,14 +66,25 @@ export default async function AppLayout({
             store.get(PIN_SUGGESTION_COOKIE)?.value,
           )}
         >
-          <AppShell
-            notificationCount={counts.unread}
-            hasCreditCard={counts.hasCreditCard}
-            sidebarCollapsed={sidebarCollapsed}
-            openNavGroups={openNavGroups}
+          <DisplayPreferencesProvider
+            initial={{
+              compactTransfers: parseCompactTransfers(
+                store.get(COMPACT_TRANSFERS_COOKIE)?.value,
+              ),
+              showSyncMode: parseShowSyncMode(
+                store.get(SHOW_SYNC_MODE_COOKIE)?.value,
+              ),
+            }}
           >
-            {children}
-          </AppShell>
+            <AppShell
+              notificationCount={counts.unread}
+              hasCreditCard={counts.hasCreditCard}
+              sidebarCollapsed={sidebarCollapsed}
+              openNavGroups={openNavGroups}
+            >
+              {children}
+            </AppShell>
+          </DisplayPreferencesProvider>
         </AmountsVisibilityProvider>
       </MoneyFormatProvider>
     </SessionProvider>

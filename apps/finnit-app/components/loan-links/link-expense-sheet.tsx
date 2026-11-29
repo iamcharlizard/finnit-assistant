@@ -4,9 +4,8 @@ import { useTranslations } from 'use-intl';
 import { debtErrorMessage } from '@finnit/core/debts/api';
 import { linkLoanPayment } from '@finnit/core/debts/links';
 import type { DayKey } from '@finnit/core/finance/dates';
-import { TwScrollView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
-import { Sheet } from '@finnit/ui-native/components/ui/sheet';
+import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useGql } from '@/lib/graphql/runner';
@@ -57,12 +56,11 @@ export function LinkExpenseSheet({
       title={t('expense.title')}
       description={t('expense.description', { date: dateLabel, amount: amountLabel })}
       closeLabel={tc('close')}
-    >
-      <TwScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 520 }} contentContainerClassName="gap-4 pb-2">
+      footer={<Button label={saving ? t('saving') : t('expense.submit')} onPress={save} disabled={saving || !transactionId} className="w-full" />}>
+      <SheetBody maxHeight={520}>
         <ExpensePicker occurrenceId={occurrenceId} today={today} value={transactionId} onChange={setTransactionId} />
         {error ? <Text className="text-[13px] text-expense">{error}</Text> : null}
-      </TwScrollView>
-      <Button label={saving ? t('saving') : t('expense.submit')} onPress={save} disabled={saving || !transactionId} className="mt-3 w-full" />
+      </SheetBody>
     </Sheet>
   );
 }

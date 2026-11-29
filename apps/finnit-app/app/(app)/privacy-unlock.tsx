@@ -61,7 +61,7 @@ export default function PrivacyUnlock() {
   }
 
   return (
-    <TwView className="gap-4 bg-popover px-5 pt-6" style={{ paddingBottom: Math.max(24, insets.bottom) }}>
+    <TwView className="gap-4 bg-popover px-9 pt-9" style={{ paddingBottom: Math.max(32, insets.bottom) }}>
       <TwView className="flex-row items-center gap-2">
         <Icon icon={LockKeyhole} size={20} color="--brand-ink" />
         <Text accessibilityRole="header" weight="bold" className="text-lg">

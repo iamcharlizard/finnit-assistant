@@ -33,6 +33,21 @@ const ScrollEndContext = React.createContext<
   ((listener: EndListener) => () => void) | null
 >(null);
 
+const ScrollLockContext = React.createContext<
+  ((locked: boolean) => void) | null
+>(null);
+
+/**
+ * Stops the Screen's scrolling while a component inside it handles its own
+ * vertical gesture (e.g. the accounts' card deck): call it with true when
+ * the finger lands on it and false when it lifts.
+ */
+export function useScreenScrollLock(): (locked: boolean) => void {
+  return React.useContext(ScrollLockContext) ?? noop;
+}
+
+function noop() {}
+
 /**
  * Infinite scroll inside a Screen: `onEnd` runs when the content's end comes
  * near (the lists load their next page). A list outside a Screen never
@@ -61,6 +76,8 @@ interface ScreenProps {
    */
   sticky?: React.ReactNode;
   actions?: React.ReactNode;
+  /** Icon buttons in the header, before the bell (a screen's main action, e.g. "+"). */
+  headerTools?: React.ReactNode;
   back?: boolean;
   /** Pull to refresh. */
   refreshing?: boolean;
@@ -69,6 +86,13 @@ interface ScreenProps {
   loading?: boolean;
   /** Load failed: a retry message instead of the content. */
   error?: unknown;
+  /**
+   * Where the content stops when a scroll ends near the top, measured from
+   * the content's start: the scroll settles at the top or here (e.g. right
+   * past the accounts' card deck, so it shows whole or not at all); past it
+   * the content scrolls freely. The content is made tall enough to get there.
+   */
+  snapTo?: number;
   /** Screens with the bottom bar leave room for it (true for tabs). */
   withBottomNav?: boolean;
   className?: string;
@@ -87,17 +111,21 @@ export function Screen({
   help,
   sticky,
   actions,
+  headerTools,
   back,
   refreshing = false,
   onRefresh,
   loading,
   error,
   withBottomNav = true,
+  snapTo,
   className,
   children,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const t = useTranslations();
+  const [scrollLocked, setScrollLocked] = React.useState(false);
+  const [viewportHeight, setViewportHeight] = React.useState(0);
   // How far the content is pulled down (0 → 1 at PULL_FULL), for the mark.
   const pull = useSharedValue(0);
   // Only a pull shows the loader: refreshes after an edit stay quiet.
@@ -159,20 +187,34 @@ export function Screen({
     <TwView className="flex-1">
       {/* The bar stays put; everything under it scrolls (and pulls to refresh). */}
       <TwView className="px-4 pb-2" style={{ paddingTop: insets.top + 8 }}>
-        <PageHeader title={title} back={back} help={help} />
+        <PageHeader title={title} back={back} help={help} tools={headerTools} />
       </TwView>
       {sticky ? <TwView className="px-4 pb-2">{sticky}</TwView> : null}
-      <View ref={viewport} style={{ flex: 1 }}>
+      <View
+        ref={viewport}
+        style={{ flex: 1 }}
+        onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}
+      >
         <TwAnimatedScrollView
           className="flex-1"
           keyboardShouldPersistTaps="handled"
+          scrollEnabled={!scrollLocked}
           onScroll={onScroll}
           scrollEventThrottle={16}
           contentContainerClassName={cn('gap-5 px-4', className)}
+          snapToOffsets={snapTo != null ? [0, CONTENT_TOP + snapTo] : undefined}
+          snapToEnd={snapTo != null ? false : undefined}
+          // Settling on the snap point is quick, like a page change.
+          decelerationRate={snapTo != null ? 'fast' : undefined}
           contentContainerStyle={{
             paddingTop: CONTENT_TOP,
             paddingBottom:
               insets.bottom + (withBottomNav ? BOTTOM_NAV_SPACE : 24),
+            // Room to scroll to snapTo even with little content.
+            minHeight:
+              snapTo != null && viewportHeight > 0
+                ? viewportHeight + CONTENT_TOP + snapTo
+                : undefined,
           }}
           refreshControl={
             onRefresh ? (
@@ -222,20 +264,22 @@ export function Screen({
               }
             />
           ) : (
-            <ScrollEndContext.Provider value={subscribe}>
-              <StickyContext.Provider value={stickyScroll}>
-                {/* When anything in here changes size, stuck headings
+            <ScrollLockContext.Provider value={setScrollLocked}>
+              <ScrollEndContext.Provider value={subscribe}>
+                <StickyContext.Provider value={stickyScroll}>
+                  {/* When anything in here changes size, stuck headings
                     measure again. */}
-                <View
-                  onLayout={() => {
-                    measurers.current.forEach((measure) => measure());
-                  }}
-                  style={{ gap: 20 }}
-                >
-                  {children}
-                </View>
-              </StickyContext.Provider>
-            </ScrollEndContext.Provider>
+                  <View
+                    onLayout={() => {
+                      measurers.current.forEach((measure) => measure());
+                    }}
+                    style={{ gap: 20 }}
+                  >
+                    {children}
+                  </View>
+                </StickyContext.Provider>
+              </ScrollEndContext.Provider>
+            </ScrollLockContext.Provider>
           )}
         </TwAnimatedScrollView>
         {onRefresh ? (

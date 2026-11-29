@@ -32,6 +32,11 @@ import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
 import { Progress } from '@finnit/ui-native/components/ui/progress';
 import { Segmented } from '@finnit/ui-native/components/ui/segmented';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { SyncPill } from '@finnit/ui-native/components/finance/sync-pill';
+import {
+  TransferGroupCard,
+  type TransferGroupCardProps,
+} from '@finnit/ui-native/components/finance/transfer-group-card';
 import {
   HeadlineLg,
   LabelSm,
@@ -42,6 +47,23 @@ import {
  * (light or dark follows the simulator). Open finnitapp://dev/theme-preview,
  * or ?theme=glass for one palette; ?bar=1 adds the bottom bar on top.
  */
+const TRANSFER: TransferGroupCardProps = {
+  title: 'Transferencia',
+  route: 'BBVA Débito → Nu',
+  amount: '$2,500.00',
+  status: 'completed',
+  statusLabel: 'Completado',
+  out: {
+    id: 'out',
+    label: 'Sale de BBVA Débito',
+    title: 'SPEI enviado a Nu',
+    amount: '-$2,500.00',
+  },
+  in: { id: 'in', label: 'Entra a Nu', amount: '+$2,500.00', income: true },
+  onOpenSide: () => {},
+  onDelete: () => {},
+};
+
 export default function ThemePreview() {
   const insets = useSafeAreaInsets();
   const { theme: only, bar } = useLocalSearchParams<{
@@ -62,7 +84,10 @@ export default function ThemePreview() {
         }}
       >
         {themes.map((theme) => (
-          <TwView key={theme} style={{ height: isAppTheme(only) ? 900 : 640 }}>
+          <TwView
+            key={theme}
+            style={{ minHeight: isAppTheme(only) ? 900 : 640 }}
+          >
             <ThemeRoot theme={theme}>
               <TwView className="gap-3 p-4">
                 <LabelSm>{theme}</LabelSm>
@@ -131,6 +156,48 @@ export default function ThemePreview() {
                     Movimientos
                   </Text>
                 </GlassSurface>
+
+                <LabelSm>Finanzas</LabelSm>
+                <TransferGroupCard {...TRANSFER} />
+                <TransferGroupCard {...TRANSFER} compact />
+                <TwView className="flex-row flex-wrap gap-2">
+                  <SyncPill sync={{ kind: 'manual', label: 'Manual' }} />
+                  <SyncPill
+                    sync={{ kind: 'auto', label: 'Automática · hace 2 h' }}
+                  />
+                  <SyncPill
+                    sync={{ kind: 'failed', label: 'No se actualizó' }}
+                  />
+                </TwView>
+                {[true, false].map((shown) => (
+                  <TwView
+                    key={String(shown)}
+                    className="flex-row items-center justify-between rounded-2xl bg-surface p-4"
+                  >
+                    <TwView>
+                      <Text weight="medium" className="text-sm">
+                        BBVA Débito
+                      </Text>
+                      <Text className="text-xs text-on-surface-variant">
+                        {shown
+                          ? 'Sincronización visible'
+                          : 'Sincronización oculta'}
+                      </Text>
+                      {shown ? (
+                        <SyncPill
+                          sync={{
+                            kind: 'auto',
+                            label: 'Automática · hace 2 h',
+                          }}
+                          className="mt-1"
+                        />
+                      ) : null}
+                    </TwView>
+                    <Text weight="bold" className="text-sm">
+                      $12,480.00
+                    </Text>
+                  </TwView>
+                ))}
               </TwView>
             </ThemeRoot>
           </TwView>

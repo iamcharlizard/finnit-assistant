@@ -5,7 +5,7 @@ import { X } from 'lucide-react-native';
 
 import { useKeyboardHeight } from '../../lib/use-keyboard-height';
 import { cn } from '../../lib/utils';
-import { TwPressable, TwView } from '../../lib/tw';
+import { TwPressable, TwScrollView, TwView } from '../../lib/tw';
 import { Icon } from './icon';
 import { Text } from './text';
 
@@ -88,6 +88,32 @@ function Sheet({ open, onOpenChange, title, description, closeLabel = 'Close', c
   );
 }
 
+interface SheetBodyProps {
+  /** Tallest the body gets before it scrolls (the sheet also stops at 90% of the screen). */
+  maxHeight?: number;
+  /** Classes of the scrolling content (default: `gap-4`). */
+  contentClassName?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * The scrolling part of a Sheet (the web's DialogBody): only it scrolls,
+ * while the title, the × and the `footer` stay put. Ends with room to
+ * spare, so the last field never sits against the footer.
+ */
+function SheetBody({ maxHeight = 560, contentClassName = 'gap-4', children }: SheetBodyProps) {
+  return (
+    <TwScrollView
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="interactive"
+      style={{ maxHeight, flexShrink: 1 }}
+      contentContainerClassName={cn('pb-6', contentClassName)}
+    >
+      {children}
+    </TwScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   backdrop: { backgroundColor: 'rgba(0,0,0,0.4)' },
@@ -95,4 +121,4 @@ const styles = StyleSheet.create({
   shrink: { flexShrink: 1 },
 });
 
-export { Sheet, type SheetProps };
+export { Sheet, SheetBody, type SheetBodyProps, type SheetProps };

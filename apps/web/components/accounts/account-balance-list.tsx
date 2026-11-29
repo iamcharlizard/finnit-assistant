@@ -6,6 +6,8 @@ import { ChevronRight } from 'lucide-react';
 import { Card } from '@finnit/ui/components/ui/card';
 import { Progress } from '@finnit/ui/components/ui/progress';
 import { SyncPill } from '@finnit/ui/components/finance/sync-pill';
+
+import { useDisplayPreferences } from '@/components/preferences/display-preferences';
 import { cn } from '@finnit/ui/lib/utils';
 
 import type { AccountBalanceGroup } from '@finnit/core/accounts/balance-list';
@@ -23,6 +25,7 @@ export function AccountBalanceList({
   onSelect: (id: string) => void;
 }) {
   const t = useTranslations('accounts.balanceList');
+  const { showSyncMode } = useDisplayPreferences();
   return (
     <section
       aria-labelledby="account-balances-title"
@@ -62,7 +65,9 @@ export function AccountBalanceList({
                             .filter(Boolean)
                             .join(' · ') || ' '}
                         </span>
-                        <SyncPill sync={row.sync} className="mt-1.5" />
+                        {showSyncMode ? (
+                          <SyncPill sync={row.sync} className="mt-1.5" />
+                        ) : null}
                       </span>
                       <span className="flex shrink-0 flex-col items-end">
                         <span

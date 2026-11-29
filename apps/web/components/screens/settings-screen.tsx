@@ -4,6 +4,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import {
+  ArrowLeftRight,
   BellRing,
   ChevronRight,
   Fingerprint,
@@ -12,6 +13,7 @@ import {
   Moon,
   Paintbrush,
   Shapes,
+  RefreshCw,
   ShieldCheck,
   Tags,
   Text,
@@ -26,6 +28,7 @@ import { Switch } from '@finnit/ui/components/ui/switch';
 
 import { signOut } from '@/app/login/actions';
 import { useSessionUser } from '@/components/session-provider';
+import { useDisplayPreferences } from '@/components/preferences/display-preferences';
 import { ProfileDialog } from '@/components/settings/profile-dialog';
 import { PrivacySettings } from '@/components/privacy/privacy-settings';
 import { avatarSrc } from '@/lib/profile/avatar';
@@ -37,6 +40,7 @@ export function SettingsScreen() {
   const t = useTranslations('settings');
   const tu = useTranslations('ui.profile');
   const [editingProfile, setEditingProfile] = React.useState(false);
+  const display = useDisplayPreferences();
   // An admin account only runs the panel: no banks, movements, privacy PIN
   // or movement notifications; just its profile and appearance.
   const admin = user.role === 'admin';
@@ -135,6 +139,30 @@ export function SettingsScreen() {
                 />
               </SettingRow>
             </Link>
+            <SettingRow
+              label={t('compactTransfers')}
+              description={t('compactTransfersDescription')}
+              icon={ArrowLeftRight}
+              controlId="compact-transfers"
+            >
+              <Switch
+                id="compact-transfers"
+                checked={display.compactTransfers}
+                onCheckedChange={display.setCompactTransfers}
+              />
+            </SettingRow>
+            <SettingRow
+              label={t('showSyncMode')}
+              description={t('showSyncModeDescription')}
+              icon={RefreshCw}
+              controlId="show-sync-mode"
+            >
+              <Switch
+                id="show-sync-mode"
+                checked={display.showSyncMode}
+                onCheckedChange={display.setShowSyncMode}
+              />
+            </SettingRow>
           </SettingsSection>
 
           <SettingsSection

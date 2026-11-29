@@ -4,12 +4,12 @@ import { useTranslations } from 'use-intl';
 import { todayKey } from '@finnit/core/finance/dates';
 import { goalErrorMessage, saveGoal, type GoalSaveResult, type GoalSaveTarget } from '@finnit/core/goals/api';
 import { NAME_MAX, hasErrors, validateGoalForm, type GoalForm, type GoalFormErrors } from '@finnit/core/goals/form';
-import { TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
+import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { DatePicker } from '@finnit/ui-native/components/ui/date-picker';
 import { Input } from '@finnit/ui-native/components/ui/input';
 import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
-import { Sheet } from '@finnit/ui-native/components/ui/sheet';
+import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useGql } from '@/lib/graphql/runner';
@@ -67,12 +67,7 @@ export function GoalSheet({
         <Button variant="secondary" label={saving ? tf('saving') : isEdit ? tf('save') : tf('create')} onPress={submit} disabled={saving} className="w-full" />
       }
     >
-      <TwScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        style={{ maxHeight: 560, flexShrink: 1 }}
-        contentContainerClassName="gap-4 pb-2"
-      >
+      <SheetBody>
         <Input label={tf('name')} placeholder={tf('namePlaceholder')} value={form.name} onChangeText={(name) => update({ name })} maxLength={NAME_MAX} error={err(errors.name)} />
         <MoneyInput label={tf('target')} value={form.targetAmount} onValueChange={(targetAmount) => update({ targetAmount })} currency={form.currency} error={err(errors.targetAmount)} />
         <TwView className="gap-1">
@@ -101,7 +96,7 @@ export function GoalSheet({
             {submitError}
           </Text>
         ) : null}
-      </TwScrollView>
+      </SheetBody>
     </Sheet>
   );
 }

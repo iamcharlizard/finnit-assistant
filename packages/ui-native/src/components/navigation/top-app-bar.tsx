@@ -59,18 +59,18 @@ function TopAppBar({
           </Text>
           {titleAccessory}
         </TwView>
-        <TwView className="shrink-0 flex-row items-center gap-1">
+        <TwView className="shrink-0 flex-row items-center gap-3">
           {tools}
           {onNotificationsPress ? (
             <TwPressable
               accessibilityRole="button"
               accessibilityLabel={notificationsLabel(notificationCount)}
               onPress={onNotificationsPress}
-              className="size-11 items-center justify-center rounded-full active:bg-accent"
+              className="size-11 items-center justify-center rounded-full bg-track active:bg-accent"
             >
               <Icon icon={Bell} size={22} color="--on-surface-variant" />
               {notificationCount > 0 ? (
-                <TwView className="absolute right-1.5 top-1.5 size-4 items-center justify-center rounded-full bg-[#ba1a1a]">
+                <TwView className="absolute -right-0.5 -top-0.5 size-4 items-center justify-center rounded-full bg-[#ba1a1a]">
                   <Text weight="bold" className="text-[9px] text-white">
                     {notificationCount > 9 ? '9+' : String(notificationCount)}
                   </Text>

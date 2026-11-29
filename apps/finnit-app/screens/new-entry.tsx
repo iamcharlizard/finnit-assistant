@@ -1,10 +1,9 @@
 import * as React from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQuery } from 'urql';
 import { useTranslations } from 'use-intl';
-import { ArrowLeft, Landmark, X } from 'lucide-react-native';
+import { Landmark } from 'lucide-react-native';
 
 import { accountLabel } from '@finnit/core/finance/accounts';
 import { todayKey } from '@finnit/core/finance/dates';
@@ -45,11 +44,8 @@ import {
   prefillFromReceipt,
   type CheckField,
 } from '@finnit/core/receipts/prefill';
-import { TwPressable, TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
-import { useKeyboardHeight } from '@finnit/ui-native/lib/use-keyboard-height';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
-import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
@@ -64,6 +60,7 @@ import {
 } from '@/components/new-entry/transfer-form';
 import { useGql } from '@/lib/graphql/runner';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { FormSheetScreen } from '@/components/shell/form-sheet';
 import {
   legChoice,
   type TransferLegCandidates,
@@ -87,8 +84,6 @@ export function NewEntryScreen() {
   const t = useTranslations();
   const router = useRouter();
   const gql = useGql();
-  const insets = useSafeAreaInsets();
-  const keyboard = useKeyboardHeight();
   // Shortcuts may fill the form in: "Pagar tarjeta" (a transfer to the card
   // with what is left of its cycle) and "Registrar intereses" (an expense).
   const { action, to, account, amount, category, merchant, due } =
@@ -455,8 +450,8 @@ export function NewEntryScreen() {
       />
     );
 
-  // The form's main button, pinned under the scrolling fields: right
-  // above the keyboard while typing.
+  // The form's main button, pinned under the scrolling fields (the sheet's
+  // footer): right above the keyboard while typing.
   const footerAction =
     step.name === 'entry'
       ? {
@@ -482,72 +477,31 @@ export function NewEntryScreen() {
           : null;
 
   return (
-    <TwView className="flex-1 bg-popover">
-      {/* react-native-screens looks for a form sheet's ScrollView along the
-        first-child path and, finding it here (not a direct child, with the
-        footer next to it), forces it to the screen's frame and moves the
-        fields out of view. This empty first child ends that search; the
-        layout below needs no correction. */}
-      <View collapsable={false} />
-      {/* No KeyboardAvoidingView (inside a sheet it moved the whole sheet):
-        the space under the button grows with the keyboard instead. */}
-      <TwScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        className="flex-1"
-        contentContainerClassName="gap-4 px-5 pt-6"
-        contentContainerStyle={{
-          paddingBottom: footerAction ? 16 : Math.max(24, insets.bottom),
-        }}
-      >
-        <TwView className="flex-row items-center gap-2">
-          {backTarget ? (
-            <TwPressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                backTarget === 'close' ? t('common.close') : t('newEntry.back')
-              }
-              onPress={goBack}
-              className="-ml-2 size-11 items-center justify-center rounded-full active:bg-accent"
-            >
-              <Icon icon={backTarget === 'close' ? X : ArrowLeft} size={22} />
-            </TwPressable>
-          ) : null}
-          <Text
-            accessibilityRole="header"
-            weight="bold"
-            className="flex-1 text-lg"
-          >
-            {title}
-          </Text>
-        </TwView>
-        {step.name === 'kind' ? (
-          <Text className="-mt-2 text-sm text-on-surface-variant">
-            {t('newEntry.description')}
-          </Text>
-        ) : null}
-        {body}
-      </TwScrollView>
-      {footerAction ? (
-        <TwView className="px-5 pt-3">
+    <FormSheetScreen
+      title={title}
+      description={step.name === 'kind' ? t('newEntry.description') : undefined}
+      back={
+        backTarget
+          ? {
+              kind: backTarget === 'close' ? 'close' : 'back',
+              label:
+                backTarget === 'close' ? t('common.close') : t('newEntry.back'),
+              onPress: goBack,
+            }
+          : null
+      }
+      footer={
+        footerAction ? (
           <Button
             label={footerAction.label}
             disabled={busy !== null}
             onPress={footerAction.onPress}
             className="w-full"
           />
-        </TwView>
-      ) : null}
-      <View
-        style={{
-          height:
-            keyboard > 0
-              ? keyboard + 12
-              : footerAction
-                ? Math.max(16, insets.bottom)
-                : 0,
-        }}
-      />
-    </TwView>
+        ) : null
+      }
+    >
+      {body}
+    </FormSheetScreen>
   );
 }

@@ -18,7 +18,9 @@ import { S3StorageService } from '../storage/s3-storage.service';
 import { TransactionsService } from '../transactions/transactions.service';
 import { TransfersService } from '../transfers/transfers.service';
 import { TranslationService } from '../translation/translation.service';
+import { BudgetsService } from '../budgets/budgets.service';
 import { ContactsService } from '../contacts/contacts.service';
+import { GoalsService } from '../goals/goals.service';
 import { CardInstallmentsService } from '../debts/card-installments.service';
 import { DebtsService } from '../debts/debts.service';
 import { LoansService } from '../debts/loans.service';
@@ -81,6 +83,8 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         DebtsService,
         LoansService,
         CardInstallmentsService,
+        BudgetsService,
+        GoalsService,
         { provide: RecurringSuggestionsService, useValue: {} },
         { provide: ContactsService, useValue: {} },
         { provide: TranslationService, useValue: {} },
@@ -472,5 +476,75 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
     expect(Number(after.balanceCurrent)).toBe(
       Number(before.balanceCurrent) - 200,
     );
+  });
+
+  it("creates budgets and goals with the device's ids; contributions add to the goal", async () => {
+    const category = await prisma.category.create({
+      data: { userId, name: `Súper ${Date.now()}`, kind: 'expense' },
+    });
+    const budgetId = randomUUID();
+    const goalId = randomUUID();
+    const contributionId = randomUUID();
+    const results = await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'Budget',
+        kind: 'create',
+        entityId: budgetId,
+        args: {
+          input: {
+            year: 2031,
+            month: 1,
+            currency: 'MXN',
+            amountTotal: 5000,
+            categories: [{ categoryId: category.id, capAmount: 1500 }],
+          },
+        },
+      }),
+      op({
+        entity: 'Budget',
+        kind: 'update',
+        entityId: budgetId,
+        args: {
+          input: { categories: [{ categoryId: category.id, capAmount: 1800 }] },
+        },
+      }),
+      op({
+        entity: 'Goal',
+        kind: 'create',
+        entityId: goalId,
+        args: {
+          input: {
+            name: `Viaje ${Date.now()}`,
+            targetAmount: 12000,
+            currency: 'MXN',
+            dueDate: '2027-11-29',
+          },
+        },
+      }),
+      op({
+        entity: 'Goal',
+        kind: 'addContribution',
+        entityId: goalId,
+        args: {
+          input: { goalId, amount: 3000, date: '2026-11-29' },
+          contributionId,
+        },
+      }),
+    ]);
+    expect(results.map((r) => [r.status, r.message ?? null])).toEqual([
+      ['APPLIED', null],
+      ['APPLIED', null],
+      ['APPLIED', null],
+      ['APPLIED', null],
+    ]);
+    const caps = await prisma.bUDGET_CATEGORY.findMany({ where: { budgetId } });
+    expect(caps.map((c) => Number(c.capAmount))).toEqual([1800]);
+    const goal = await prisma.goal.findUniqueOrThrow({ where: { id: goalId } });
+    expect(Number(goal.currentAmount)).toBe(3000);
+    expect(
+      await prisma.goalContribution.findUnique({
+        where: { id: contributionId },
+      }),
+    ).not.toBeNull();
   });
 });

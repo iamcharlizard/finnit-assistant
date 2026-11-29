@@ -23,6 +23,12 @@ import {
   UpdateCategoryInput,
 } from '../categories/dto/category.dto';
 import { TransactionAliasInput } from '../categorization/dto/merchant-alias.dto';
+import { BudgetsService } from '../budgets/budgets.service';
+import {
+  BudgetFromTemplateInput,
+  CreateBudgetInput,
+  UpdateBudgetInput,
+} from '../budgets/dto/budget.dto';
 import { CardInstallmentsService } from '../debts/card-installments.service';
 import { DebtsService } from '../debts/debts.service';
 import {
@@ -36,6 +42,12 @@ import {
   UpdateLoanInput,
 } from '../debts/dto/debt.dto';
 import { LoansService } from '../debts/loans.service';
+import {
+  CreateGoalContributionInput,
+  CreateGoalInput,
+  UpdateGoalInput,
+} from '../goals/dto/goal.dto';
+import { GoalsService } from '../goals/goals.service';
 import { DuplicatesService } from '../duplicates/duplicates.service';
 import {
   CreateRecurringExpenseInput,
@@ -133,6 +145,8 @@ export class SyncPushService {
     debts: DebtsService,
     loans: LoansService,
     cardInstallments: CardInstallmentsService,
+    budgets: BudgetsService,
+    goals: GoalsService,
   ) {
     const recurring = this.recurringExpenses;
     /** An edit or delete of a row the device saw at some version. */
@@ -397,6 +411,58 @@ export class SyncPushService {
       ),
       'DebtPayment.delete': checked('DebtPayment', (userId, op) =>
         debts.deleteHistoricalPayment(required(op.entityId), userId),
+      ),
+
+      'Budget.create': async (userId, op, sync) =>
+        budgets.create(userId, await input(CreateBudgetInput, op.args?.input), {
+          id: required(op.entityId),
+          clientWrittenAt: sync.clientWrittenAt,
+        }),
+      'Budget.createFromTemplate': async (userId, op, sync) => {
+        const value = await input(BudgetFromTemplateInput, op.args?.input);
+        return budgets.createBudgetFromTemplate(
+          userId,
+          value.templateBudgetId,
+          value.year,
+          value.month,
+          { id: required(op.entityId), clientWrittenAt: sync.clientWrittenAt },
+        );
+      },
+      'Budget.update': checked('Budget', async (userId, op) =>
+        budgets.update(
+          required(op.entityId),
+          userId,
+          await input(UpdateBudgetInput, op.args?.input),
+        ),
+      ),
+      'Budget.delete': checked('Budget', (userId, op) =>
+        budgets.delete(required(op.entityId), userId),
+      ),
+      'Goal.create': async (userId, op, sync) =>
+        goals.create(userId, await input(CreateGoalInput, op.args?.input), {
+          id: required(op.entityId),
+          clientWrittenAt: sync.clientWrittenAt,
+        }),
+      'Goal.update': checked('Goal', async (userId, op) =>
+        goals.update(
+          required(op.entityId),
+          userId,
+          await input(UpdateGoalInput, op.args?.input),
+        ),
+      ),
+      'Goal.delete': checked('Goal', (userId, op) =>
+        goals.delete(required(op.entityId), userId),
+      ),
+      'Goal.addContribution': async (userId, op) =>
+        goals.addContribution(
+          userId,
+          await input(CreateGoalContributionInput, op.args?.input),
+          {
+            contributionId: optionalId(op.args?.contributionId),
+          },
+        ),
+      'GoalContribution.delete': checked('GoalContribution', (userId, op) =>
+        goals.removeContribution(required(op.entityId), userId),
       ),
     };
   }

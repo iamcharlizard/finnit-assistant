@@ -86,8 +86,10 @@ export const USER_FIELDS: Record<string, readonly string[]> = {
   // Its status is left out: the daily job marks payments missed, and paying
   // one twice is refused by the API's own rule ("already marked as paid").
   RecurringOccurrence: ['dueDate', 'expectedAmount', 'transactionId'],
-  Budget: ['name', 'amount', 'period', 'startDate', 'endDate'],
-  Goal: ['name', 'targetAmount', 'targetDate', 'priority'],
+  Budget: ['amountTotal', 'currency'],
+  // currentAmount is left out: contributions move it (and add up).
+  Goal: ['name', 'targetAmount', 'dueDate', 'currency'],
+  GoalContribution: ['amount', 'date', 'transactionId'],
 };
 
 /** The user-edited fields that differ between two versions of a row. */

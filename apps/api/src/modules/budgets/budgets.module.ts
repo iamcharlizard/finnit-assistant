@@ -4,5 +4,6 @@ import { BudgetsService } from './budgets.service';
 
 @Module({
   providers: [BudgetsResolver, BudgetsService],
+  exports: [BudgetsService],
 })
 export class BudgetsModule {}

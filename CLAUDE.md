@@ -169,6 +169,7 @@ Migrations with hand-edited SQL wrap their body in `BEGIN; … COMMIT;`: Prisma 
 | `docs/data-dictionary.md` | Field-level data definitions |
 | `docs/database-monorepo-integration.md` | DB ↔ API integration guide |
 | `docs/deployment.md` | API deployment (Dokploy + GitHub Actions) and rollback |
+| `docs/offline-test-plan.md` | On-device test checklist for the offline mode (branch `feat/offline-sync`) |
 | `docs/document-ocr.md` | Receipt photos and statement OCR: engine comparison, design and task list |
 | `packages/database/prisma/schema.prisma` | Authoritative DB schema |
 | `dev-plans/progress.md` | Sprint progress tracker |

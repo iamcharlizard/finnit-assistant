@@ -27,6 +27,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
 COPY --from=pruner /repo/out/full/ ./
 RUN pnpm --filter @finnit/database db:generate \
  && pnpm --filter @finnit/database build \
+ && pnpm --filter @finnit/rules build \
  && pnpm --filter @finnit/api build
 
 # 3. Production dependencies only (no TypeScript, Nest CLI, Jest, ESLint...).
@@ -50,6 +51,7 @@ COPY --from=builder --chown=node:node /repo/packages/database/dist ./packages/da
 COPY --from=builder --chown=node:node /repo/packages/database/generated ./packages/database/generated
 COPY --from=builder --chown=node:node /repo/packages/database/prisma ./packages/database/prisma
 COPY --from=builder --chown=node:node /repo/packages/database/prisma.config.ts ./packages/database/prisma.config.ts
+COPY --from=builder --chown=node:node /repo/packages/rules/dist ./packages/rules/dist
 COPY --from=builder --chown=node:node /repo/apps/api/dist ./apps/api/dist
 COPY --chown=node:node apps/api/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 USER node

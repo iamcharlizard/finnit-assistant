@@ -37,12 +37,7 @@ export interface ParsedStatement {
 }
 
 /** Kinds that increase what the cardholder owes. */
-export const DEBIT_KINDS: ReadonlySet<ImportedLineKind> = new Set([
-  ImportedLineKind.charge,
-  ImportedLineKind.fee,
-  ImportedLineKind.interest,
-  ImportedLineKind.installment,
-]);
+export { DEBIT_KINDS } from '@finnit/rules/statement-lines';
 
 export interface StatementParser {
   /** Stored in StatementImport.parser. */

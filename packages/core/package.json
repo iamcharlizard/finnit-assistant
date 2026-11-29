@@ -14,6 +14,7 @@
     "test": "tsx --test \"src/**/*.test.ts\""
   },
   "dependencies": {
+    "@finnit/rules": "workspace:*",
     "use-intl": "^4.14.9"
   },
   "devDependencies": {

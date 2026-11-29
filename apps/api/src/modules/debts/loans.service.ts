@@ -20,6 +20,11 @@ import {
 } from '@finnit/database';
 import { PrismaService } from '../../services/prisma.service';
 import {
+  claimClientId,
+  clientStamp,
+  withClientId,
+} from '../../common/sync/versioning';
+import {
   ConflictError,
   DebtOverpaymentError,
   NotFoundError,
@@ -141,7 +146,15 @@ export class LoansService {
     userId: string,
     input: CreateDebtInput,
     fromSuggestion?: FromSuggestion,
+    /** Chosen by the device (offline): the new loan's id. */
+    sync: { id?: string; clientWrittenAt?: Date } = {},
   ): Promise<Debt> {
+    if (
+      !input.mergeIntoDebtId &&
+      (await claimClientId(this.prisma, 'Debt', sync.id, userId)) === 'exists'
+    ) {
+      return this.debts.findById(sync.id!, userId);
+    }
     // "Agregar ahí": the new purchase or amount joins a loan already there.
     if (input.mergeIntoDebtId && !fromSuggestion) {
       return this.mergeInto(userId, input);
@@ -365,6 +378,8 @@ export class LoansService {
     const writeDebt = async (tx: Tx) => {
       const debt = await tx.debt.create({
         data: {
+          ...withClientId(sync.id),
+          ...clientStamp(sync.clientWrittenAt),
           userId,
           name,
           description: input.description?.trim() || null,
@@ -1028,6 +1043,12 @@ export class LoansService {
   async recordPayment(
     userId: string,
     input: RecordDebtPaymentInput,
+    /** Chosen by the device (offline): the movement and the debt payment. */
+    ids: {
+      transactionId?: string;
+      paymentId?: string;
+      clientWrittenAt?: Date;
+    } = {},
   ): Promise<Debt> {
     if (!(input.amount > 0)) {
       throw new ValidationError('The payment must be greater than 0');
@@ -1073,9 +1094,12 @@ export class LoansService {
         merchantName: debt.lenderName ?? debt.name,
       },
       {
+        id: ids.transactionId,
+        clientWrittenAt: ids.clientWrittenAt,
         within: async (tx, created) => {
           const payment = await tx.debtPayment.create({
             data: {
+              ...withClientId(ids.paymentId),
               debtId: debt.id,
               transactionId: created.id,
               amount: input.amount,

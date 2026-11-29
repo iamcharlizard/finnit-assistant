@@ -18,6 +18,12 @@ import { S3StorageService } from '../storage/s3-storage.service';
 import { TransactionsService } from '../transactions/transactions.service';
 import { TransfersService } from '../transfers/transfers.service';
 import { TranslationService } from '../translation/translation.service';
+import { ContactsService } from '../contacts/contacts.service';
+import { CardInstallmentsService } from '../debts/card-installments.service';
+import { DebtsService } from '../debts/debts.service';
+import { LoansService } from '../debts/loans.service';
+import { RecurringExpensesService } from '../recurring-expenses/recurring-expenses.service';
+import { RecurringSuggestionsService } from '../recurring-expenses/suggestions/recurring-suggestions.service';
 import {
   SyncChangesService,
   type SyncChangesPage,
@@ -47,7 +53,7 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
     return {
       rows: pages.flatMap((p) => p.rows),
       tombstones: pages.flatMap((p) => p.tombstones),
-      cursor: next!,
+      cursor: next,
     };
   };
 
@@ -71,6 +77,12 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         AccountsService,
         CategoriesService,
         DuplicatesService,
+        RecurringExpensesService,
+        DebtsService,
+        LoansService,
+        CardInstallmentsService,
+        { provide: RecurringSuggestionsService, useValue: {} },
+        { provide: ContactsService, useValue: {} },
         { provide: TranslationService, useValue: {} },
         { provide: S3StorageService, useValue: {} },
         {
@@ -366,5 +378,99 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
       status: 'REJECTED',
       code: 'INSUFFICIENT_BALANCE',
     });
+  });
+
+  it('pays a scheduled payment the server had not generated, found by its date', async () => {
+    const now = new Date();
+    const start = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 10),
+    );
+    const far = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 6, 10),
+    );
+    const expenseId = randomUUID();
+    const [created] = await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'RecurringExpense',
+        kind: 'create',
+        entityId: expenseId,
+        args: {
+          input: {
+            name: `Gimnasio ${Date.now()}`,
+            kind: 'membership',
+            trackingMode: 'manual',
+            frequency: 'monthly',
+            startDate: start.toISOString(),
+            amount: 600,
+            accountId,
+          },
+        },
+      }),
+    ]);
+    expect(created).toMatchObject({ status: 'APPLIED' });
+    const virtualId = `v~${expenseId}~${far.toISOString().slice(0, 10)}`;
+    const pay = op({
+      entity: 'RecurringOccurrence',
+      kind: 'pay',
+      entityId: virtualId,
+      args: {
+        occurrenceId: virtualId,
+        recurringExpenseId: expenseId,
+        scheduleDate: far.toISOString(),
+      },
+    });
+    expect((await pushes.push(userId, 'device-1', [pay]))[0]).toMatchObject({
+      status: 'APPLIED',
+    });
+    // Sent again after a dropped answer: same answer, still one payment.
+    expect((await pushes.push(userId, 'device-1', [pay]))[0]).toMatchObject({
+      status: 'APPLIED',
+    });
+    const paid = await prisma.recurringOccurrence.findMany({
+      where: { recurringExpenseId: expenseId, status: 'paid' },
+    });
+    expect(paid.map((o) => o.dueDate.toISOString())).toEqual([
+      far.toISOString(),
+    ]);
+  });
+
+  it("records a debt payment with the device's ids for the movement and the payment", async () => {
+    const debtId = randomUUID();
+    const transactionId = randomUUID();
+    const paymentId = randomUUID();
+    const before = await prisma.account.findUniqueOrThrow({
+      where: { id: accountId },
+    });
+    const results = await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'Debt',
+        kind: 'create',
+        entityId: debtId,
+        args: {
+          input: { name: 'Préstamo de Ana', kind: 'other', principal: 800 },
+        },
+      }),
+      op({
+        entity: 'Debt',
+        kind: 'recordPayment',
+        entityId: debtId,
+        args: {
+          input: { debtId, accountId, amount: 200, date: '2026-11-20' },
+          transactionId,
+          paymentId,
+        },
+      }),
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['APPLIED', 'APPLIED']);
+    const payment = await prisma.debtPayment.findUniqueOrThrow({
+      where: { id: paymentId },
+    });
+    expect(payment).toMatchObject({ debtId, transactionId });
+    const after = await prisma.account.findUniqueOrThrow({
+      where: { id: accountId },
+    });
+    expect(Number(after.balanceCurrent)).toBe(
+      Number(before.balanceCurrent) - 200,
+    );
   });
 });

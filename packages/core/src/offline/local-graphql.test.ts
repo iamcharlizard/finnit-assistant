@@ -79,10 +79,10 @@ describe('offline GraphQL', () => {
 
   it('serves root fields it has no resolver for from the last server answer', async () => {
     const store = await seeded();
-    const ctx = { ...context(store), persisted: { debtInsights: { totalOwed: 10 } } };
-    assert.equal(operationCoverage('query { debtInsights { totalOwed } }').local, false);
-    const result = await executeLocal('query { debtInsights { totalOwed } accounts(first: 5) { totalCount } }', {}, ctx, LOCAL_ROOTS);
+    const ctx = { ...context(store), persisted: { debtSummary: { totalDebt: 10 } } };
+    assert.equal(operationCoverage('query { debtSummary { totalDebt } }').local, false);
+    const result = await executeLocal('query { debtSummary { totalDebt } accounts(first: 5) { totalCount } }', {}, ctx, LOCAL_ROOTS);
     assert.equal(result.errors, undefined);
-    assert.deepEqual(result.stale, ['debtInsights']);
+    assert.deepEqual(result.stale, ['debtSummary']);
   });
 });

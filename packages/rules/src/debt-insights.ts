@@ -4,6 +4,9 @@
  * projected month by month and what is due soon. Pure; the service loads
  * the rows.
  */
+import { DebtKind, LoanType, type RecurringFrequency } from './enums';
+import { balanceOf, monthlyPaymentOf, totalOwedOf, type LedgerDebt, type Num } from './debt-ledger';
+import { monthlyEquivalent } from './schedule';
 
 /** Chart categories: loan types, cards, other debts and card MSI plans. */
 export type DebtCategory =
@@ -184,5 +187,187 @@ export function upcomingTotals(
     days30: cents(totals.days30),
     days60: cents(totals.days60),
     days90: cents(totals.days90),
+  };
+}
+
+/** Months of income averaged for the debt load. */
+export const INCOME_MONTHS = 3;
+
+/** A debt with what the charts need (`schedule`: its open scheduled payments, if it has a schedule). */
+export interface InsightDebt extends LedgerDebt {
+  id: string;
+  name: string;
+  kind: string;
+  loanType: string | null;
+  interestRateAnnual: Num | null;
+  installmentsTotal: number | null;
+  installmentAmount: Num | null;
+  minPaymentAmount: Num | null;
+  paymentFrequency: RecurringFrequency | null;
+  payments: { amount: Num; date: Date; isHistorical: boolean }[];
+  linkedAccountName: string | null;
+  recurringExpense: { nextDueDate: Date | null; installmentsPaid: number } | null;
+  schedule: DueItem[] | null;
+}
+
+/** A card MSI plan of before card purchases became debts (a recurring expense). */
+export interface InsightPlan {
+  id: string;
+  name: string;
+  amount: Num;
+  frequency: RecurringFrequency;
+  interval: number;
+  active: boolean;
+  installmentsTotal: number;
+  installmentsPaid: number;
+  nextDueDate: Date | null;
+  accountName: string | null;
+}
+
+export interface DebtInsightsResult {
+  byType: { type: DebtCategory; remaining: number; totalOwed: number; paid: number; count: number }[];
+  paidByMonth: PaidMonth[];
+  projection: ProjectedMonth[];
+  upcoming: UpcomingTotals;
+  upcomingMsi: UpcomingTotals;
+  monthlyPayments: number;
+  msiMonthlyPayments: number;
+  averageMonthlyIncome: number;
+  msi: {
+    id: string;
+    debtId?: string;
+    name: string;
+    accountName?: string;
+    installmentAmount: number;
+    installmentsTotal: number;
+    installmentsPaid: number;
+    remaining: number;
+    nextDueDate?: Date;
+  }[];
+}
+
+export function categoryOf(kind: string, loanType: string | null): DebtCategory {
+  if (kind === DebtKind.card) return 'card';
+  if (loanType === LoanType.card_installments) return 'msi';
+  if (kind === DebtKind.loan && loanType) return loanType as DebtCategory;
+  return 'other';
+}
+
+/**
+ * Numbers for the debts charts. Card MSI plans come apart in every figure,
+ * so the screen can show them with or without them: they use a card's
+ * credit line, loans don't.
+ */
+export function debtInsights(input: {
+  today: Date;
+  months: number;
+  horizon: number;
+  debts: InsightDebt[];
+  plans: InsightPlan[];
+  /** Paid occurrences of the MSI plans since the window's first month. */
+  msiPaid: { date: Date; amount: number }[];
+  /** Income of the INCOME_MONTHS before this month (counted in totals). */
+  income: number;
+}): DebtInsightsResult {
+  const { today, debts, plans } = input;
+  const window = lastMonths(today, input.months);
+  const byType = new Map<DebtCategory, { remaining: number; totalOwed: number; paid: number; count: number }>();
+  const add = (type: DebtCategory, values: { remaining: number; totalOwed: number; paid: number }) => {
+    const row = byType.get(type) ?? { remaining: 0, totalOwed: 0, paid: 0, count: 0 };
+    row.remaining += values.remaining;
+    row.totalOwed += values.totalOwed;
+    row.paid += values.paid;
+    row.count += 1;
+    byType.set(type, row);
+  };
+
+  const streams: DebtStream[] = [];
+  const payments: { date: Date; amount: number; bucket: PaymentBucket }[] = [];
+  let monthlyPayments = 0;
+  let msiMonthly = 0;
+  const msi: DebtInsightsResult['msi'] = [];
+  for (const debt of debts) {
+    const remaining = balanceOf(debt);
+    const paid = debt.payments.reduce((s, p) => s + Number(p.amount), 0);
+    const isMsi = debt.loanType === LoanType.card_installments;
+    add(categoryOf(debt.kind, debt.loanType), { remaining, totalOwed: totalOwedOf(debt), paid });
+    for (const p of debt.payments) {
+      payments.push({
+        date: p.date,
+        amount: Number(p.amount),
+        bucket: isMsi ? 'msi' : p.isHistorical ? 'historical' : 'counted',
+      });
+    }
+    if (isMsi) {
+      msi.push({
+        id: debt.id,
+        debtId: debt.id,
+        name: debt.name,
+        accountName: debt.linkedAccountName ?? undefined,
+        installmentAmount: Number(debt.installmentAmount ?? 0),
+        installmentsTotal: debt.installmentsTotal ?? 0,
+        installmentsPaid: debt.recurringExpense?.installmentsPaid ?? 0,
+        remaining,
+        nextDueDate: remaining > 0 ? (debt.recurringExpense?.nextDueDate ?? undefined) : undefined,
+      });
+    }
+    if (remaining <= 0) continue;
+    const monthly = monthlyPaymentOf(debt);
+    if (isMsi) msiMonthly += monthly;
+    else monthlyPayments += monthly;
+    streams.push({
+      isMsi,
+      remaining,
+      schedule: debt.recurringExpense ? debt.schedule : null,
+      monthly,
+      monthlyRate: debt.interestRateAnnual ? Number(debt.interestRateAnnual) / 100 / 12 : 0,
+    });
+  }
+
+  for (const plan of plans) {
+    const left = Math.max(0, plan.installmentsTotal - plan.installmentsPaid);
+    const amount = Number(plan.amount);
+    const remaining = cents(amount * left);
+    const monthly = plan.active && left > 0 ? monthlyEquivalent(amount, plan.frequency, plan.interval) : 0;
+    add('msi', {
+      remaining,
+      totalOwed: cents(amount * plan.installmentsTotal),
+      paid: cents(amount * plan.installmentsPaid),
+    });
+    if (remaining > 0) {
+      msiMonthly += monthly;
+      streams.push({ isMsi: true, remaining, schedule: null, monthly, monthlyRate: 0 });
+    }
+    msi.push({
+      id: plan.id,
+      name: plan.name,
+      accountName: plan.accountName ?? undefined,
+      installmentAmount: amount,
+      installmentsTotal: plan.installmentsTotal,
+      installmentsPaid: plan.installmentsPaid,
+      remaining,
+      nextDueDate: plan.active ? (plan.nextDueDate ?? undefined) : undefined,
+    });
+  }
+  for (const p of input.msiPaid) payments.push({ date: p.date, amount: p.amount, bucket: 'msi' });
+
+  const debtStreams = streams.filter((s) => !s.isMsi);
+  const msiStreams = streams.filter((s) => s.isMsi);
+  return {
+    byType: [...byType.entries()].map(([type, row]) => ({
+      type,
+      remaining: cents(row.remaining),
+      totalOwed: cents(row.totalOwed),
+      paid: cents(row.paid),
+      count: row.count,
+    })),
+    paidByMonth: paidByMonth(window, payments),
+    projection: projectBalances(today, input.horizon, streams),
+    upcoming: upcomingTotals(today, debtStreams),
+    upcomingMsi: upcomingTotals(today, msiStreams),
+    monthlyPayments: cents(monthlyPayments),
+    msiMonthlyPayments: cents(msiMonthly),
+    averageMonthlyIncome: cents(input.income / INCOME_MONTHS),
+    msi,
   };
 }

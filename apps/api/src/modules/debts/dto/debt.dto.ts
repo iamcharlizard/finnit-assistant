@@ -482,6 +482,7 @@ export class CreateDebtInput {
   description?: string;
 
   @Field(() => DebtKind)
+  @IsEnum(DebtKind)
   kind: DebtKind;
 
   @Field(() => Float, {

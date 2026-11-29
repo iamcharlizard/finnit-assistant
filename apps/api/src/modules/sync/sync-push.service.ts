@@ -5,7 +5,12 @@ import { GraphQLError } from 'graphql';
 import { changedUserFields } from '@finnit/rules/sync-fields';
 
 import { ErrorCode } from '../../common/exceptions/graphql-error.exception';
-import type { SyncWrite } from '../../common/sync/versioning';
+import { NotFoundError } from '../../common/exceptions/graphql-error.exception';
+import {
+  expectVersion,
+  type SyncedTable,
+  type SyncWrite,
+} from '../../common/sync/versioning';
 import { PrismaService } from '../../services/prisma.service';
 import { AccountsService } from '../accounts/accounts.service';
 import {
@@ -18,7 +23,26 @@ import {
   UpdateCategoryInput,
 } from '../categories/dto/category.dto';
 import { TransactionAliasInput } from '../categorization/dto/merchant-alias.dto';
+import { CardInstallmentsService } from '../debts/card-installments.service';
+import { DebtsService } from '../debts/debts.service';
+import {
+  AddDebtChargeInput,
+  CreateDebtInput,
+  CreateDebtPaymentInput,
+  RecordDebtPaymentInput,
+  UpdateCardInstallmentInput,
+  UpdateDebtChargeInput,
+  UpdateDebtInput,
+  UpdateLoanInput,
+} from '../debts/dto/debt.dto';
+import { LoansService } from '../debts/loans.service';
 import { DuplicatesService } from '../duplicates/duplicates.service';
+import {
+  CreateRecurringExpenseInput,
+  UpdateRecurringExpenseInput,
+} from '../recurring-expenses/dto/recurring-expense.dto';
+import { RecurringExpensesService } from '../recurring-expenses/recurring-expenses.service';
+import { toDateOnly } from '../recurring-expenses/schedule.util';
 import {
   CreateTransactionInput,
   UpdateTransactionInput,
@@ -78,6 +102,9 @@ const REJECT_CODES = new Set<string>([
   'BAD_USER_INPUT',
 ]);
 
+/** Prefix of the ids devices give scheduled payments the server hadn't generated. */
+const VIRTUAL_ID = 'v~';
+
 /** At most this many changes per push. */
 export const MAX_PUSH_OPS = 100;
 
@@ -102,7 +129,26 @@ export class SyncPushService {
     accounts: AccountsService,
     categories: CategoriesService,
     duplicates: DuplicatesService,
+    private readonly recurringExpenses: RecurringExpensesService,
+    debts: DebtsService,
+    loans: LoansService,
+    cardInstallments: CardInstallmentsService,
   ) {
+    const recurring = this.recurringExpenses;
+    /** An edit or delete of a row the device saw at some version. */
+    const checked =
+      (table: SyncedTable, write: Handler): Handler =>
+      async (userId, op, sync) => {
+        if (op.entityId && !op.entityId.startsWith(VIRTUAL_ID)) {
+          await expectVersion(
+            this.prisma,
+            table,
+            op.entityId,
+            sync.expectedVersion,
+          );
+        }
+        return write(userId, op, sync);
+      };
     this.handlers = {
       'Transaction.create': async (userId, op, sync) => {
         const created = await transactions.create(
@@ -127,9 +173,12 @@ export class SyncPushService {
       'Transaction.restore': async (userId, op, sync) => {
         const row = (op.args?.row ?? {}) as Record<string, unknown>;
         if (row.type !== 'expense' && row.type !== 'income') {
-          throw new GraphQLError('Only an expense or an income can be restored', {
-            extensions: { code: ErrorCode.VALIDATION_ERROR },
-          });
+          throw new GraphQLError(
+            'Only an expense or an income can be restored',
+            {
+              extensions: { code: ErrorCode.VALIDATION_ERROR },
+            },
+          );
         }
         const created = await transactions.create(
           userId,
@@ -147,7 +196,11 @@ export class SyncPushService {
           { clientWrittenAt: sync.clientWrittenAt },
         );
         if (typeof row.notes === 'string' && row.notes) {
-          await transactions.update(created.id, userId, await input(UpdateTransactionInput, { notes: row.notes }));
+          await transactions.update(
+            created.id,
+            userId,
+            await input(UpdateTransactionInput, { notes: row.notes }),
+          );
         }
         return created;
       },
@@ -212,7 +265,195 @@ export class SyncPushService {
           optionalId(op.args?.moveToId) ?? null,
           sync,
         ),
+
+      'RecurringExpense.create': async (userId, op, sync) =>
+        recurring.create(
+          userId,
+          await input(CreateRecurringExpenseInput, op.args?.input),
+          { id: required(op.entityId), clientWrittenAt: sync.clientWrittenAt },
+        ),
+      'RecurringExpense.update': checked(
+        'RecurringExpense',
+        async (userId, op) =>
+          recurring.update(
+            required(op.entityId),
+            userId,
+            await input(UpdateRecurringExpenseInput, op.args?.input),
+          ),
+      ),
+      'RecurringExpense.delete': checked('RecurringExpense', (userId, op) =>
+        recurring.delete(required(op.entityId), userId),
+      ),
+      'RecurringOccurrence.pay': checked(
+        'RecurringOccurrence',
+        async (userId, op) =>
+          recurring.markOccurrencePaid(
+            await this.occurrenceId(userId, op),
+            userId,
+            optionalId(op.args?.transactionId),
+          ),
+      ),
+      'RecurringOccurrence.skip': checked(
+        'RecurringOccurrence',
+        async (userId, op) =>
+          recurring.skipOccurrence(await this.occurrenceId(userId, op), userId),
+      ),
+      'RecurringOccurrence.reopen': checked(
+        'RecurringOccurrence',
+        async (userId, op) =>
+          recurring.reopenOccurrence(
+            await this.occurrenceId(userId, op),
+            userId,
+          ),
+      ),
+      'RecurringOccurrence.reschedule': checked(
+        'RecurringOccurrence',
+        async (userId, op) =>
+          loans.reschedulePayment(
+            userId,
+            await this.occurrenceId(userId, op),
+            new Date(String(op.args?.dueDate)),
+          ),
+      ),
+      'RecurringOccurrence.updateCardInstallment': checked(
+        'RecurringOccurrence',
+        async (userId, op) =>
+          cardInstallments.updateInstallment(
+            userId,
+            await input(UpdateCardInstallmentInput, {
+              ...((op.args?.input as object | undefined) ?? {}),
+              occurrenceId: await this.occurrenceId(userId, op),
+            }),
+          ),
+      ),
+
+      'Debt.create': async (userId, op, sync) => {
+        const value = await input(CreateDebtInput, op.args?.input);
+        const ids = {
+          id: value.mergeIntoDebtId ? undefined : required(op.entityId),
+          clientWrittenAt: sync.clientWrittenAt,
+        };
+        return value.loanType
+          ? loans.create(userId, value, undefined, ids)
+          : debts.create(userId, value, ids);
+      },
+      'Debt.update': checked('Debt', async (userId, op) =>
+        debts.update(
+          required(op.entityId),
+          userId,
+          await input(UpdateDebtInput, op.args?.input),
+        ),
+      ),
+      'Debt.updateLoan': checked('Debt', async (userId, op) =>
+        loans.update(
+          userId,
+          required(op.entityId),
+          await input(UpdateLoanInput, op.args?.input),
+        ),
+      ),
+      'Debt.delete': checked('Debt', (userId, op) =>
+        debts.delete(required(op.entityId), userId),
+      ),
+      'Debt.recordPayment': async (userId, op, sync) => {
+        const value = await input(RecordDebtPaymentInput, op.args?.input);
+        if (value.occurrenceId)
+          value.occurrenceId = await this.occurrenceRef(
+            userId,
+            value.occurrenceId,
+          );
+        if (value.occurrenceIds) {
+          value.occurrenceIds = await Promise.all(
+            value.occurrenceIds.map((id) => this.occurrenceRef(userId, id)),
+          );
+        }
+        return loans.recordPayment(userId, value, {
+          transactionId: optionalId(op.args?.transactionId),
+          paymentId: optionalId(op.args?.paymentId),
+          clientWrittenAt: sync.clientWrittenAt,
+        });
+      },
+      'Debt.createPayment': async (userId, op) =>
+        debts.createPayment(
+          userId,
+          await input(CreateDebtPaymentInput, op.args?.input),
+          {
+            paymentId: optionalId(op.args?.paymentId),
+          },
+        ),
+      'Debt.addCharge': async (userId, op) =>
+        loans.addCharge(
+          userId,
+          await input(AddDebtChargeInput, op.args?.input),
+        ),
+      'DebtCharge.update': checked('DebtCharge', async (userId, op) =>
+        loans.updateCharge(
+          userId,
+          required(op.entityId),
+          await input(UpdateDebtChargeInput, op.args?.input),
+        ),
+      ),
+      'DebtCharge.delete': checked('DebtCharge', (userId, op) =>
+        loans.deleteCharge(userId, required(op.entityId)),
+      ),
+      'DebtPayment.delete': checked('DebtPayment', (userId, op) =>
+        debts.deleteHistoricalPayment(required(op.entityId), userId),
+      ),
     };
+  }
+
+  /**
+   * The server's id of the scheduled payment a change is about. The device
+   * names payments the server hadn't generated with a virtual id
+   * (`v~<expense>~<day>`): it is found (generated first if needed) by its
+   * expense and the date the schedule gives it.
+   */
+  private async occurrenceId(userId: string, op: SyncOp): Promise<string> {
+    const args = op.args ?? {};
+    const id = String(args.occurrenceId ?? op.entityId ?? '');
+    if (!id.startsWith(VIRTUAL_ID)) return id;
+    return this.occurrenceByKey(
+      userId,
+      String(args.recurringExpenseId ?? ''),
+      String(args.scheduleDate ?? ''),
+    );
+  }
+
+  /** An occurrence id inside an input, virtual or not. */
+  private occurrenceRef(userId: string, id: string): Promise<string> {
+    if (!id.startsWith(VIRTUAL_ID)) return Promise.resolve(id);
+    const [expenseId, day] = id.slice(VIRTUAL_ID.length).split('~');
+    return this.occurrenceByKey(
+      userId,
+      expenseId ?? '',
+      `${day}T00:00:00.000Z`,
+    );
+  }
+
+  private async occurrenceByKey(
+    userId: string,
+    expenseId: string,
+    scheduleDate: string,
+  ): Promise<string> {
+    const date = toDateOnly(new Date(scheduleDate));
+    const expense = await this.prisma.recurringExpense.findFirst({
+      where: { id: expenseId, userId },
+    });
+    if (!expense || Number.isNaN(date.getTime())) {
+      throw new NotFoundError('Recurring payment not found');
+    }
+    await this.recurringExpenses.syncOccurrences(expense, date, date);
+    const found = await this.prisma.recurringOccurrence.findFirst({
+      where: {
+        recurringExpenseId: expense.id,
+        OR: [
+          { originalDueDate: date },
+          { dueDate: date, originalDueDate: null },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!found) throw new NotFoundError('Recurring payment not found');
+    return found.id;
   }
 
   /** The changes this push can run (the devices' registry test reads it). */
@@ -350,7 +591,21 @@ async function input<T extends object>(
   value: unknown,
 ): Promise<T> {
   const instance = plainToInstance(type, value ?? {});
-  const errors = await validate(instance, { whitelist: true });
+  let errors = await validate(instance, { whitelist: true });
+  // Dates arrive as JSON strings; where the input wants a Date (the
+  // DateTime scalar's job online), make it one and check again.
+  const dates = errors.filter(
+    (e) =>
+      e.constraints?.isDate &&
+      typeof (instance as Record<string, unknown>)[e.property] === 'string',
+  );
+  if (dates.length > 0) {
+    for (const e of dates) {
+      const record = instance as Record<string, unknown>;
+      record[e.property] = new Date(String(record[e.property]));
+    }
+    errors = await validate(instance, { whitelist: true });
+  }
   if (errors.length > 0) {
     throw new GraphQLError('Invalid change', {
       extensions: {

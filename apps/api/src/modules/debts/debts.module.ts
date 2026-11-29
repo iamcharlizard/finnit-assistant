@@ -31,6 +31,6 @@ import { TransactionsModule } from '../transactions/transactions.module';
     CardInstallmentsService,
     CardInstallmentsResolver,
   ],
-  exports: [DebtsService, CardInstallmentsService],
+  exports: [DebtsService, LoansService, CardInstallmentsService],
 })
 export class DebtsModule {}

@@ -3,7 +3,10 @@ import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 import { Landmark } from 'lucide-react-native';
 
-import { ACCOUNTS_QUERY, type AccountsResult } from '@finnit/core/accounts/request';
+import {
+  ACCOUNTS_QUERY,
+  type AccountsResult,
+} from '@finnit/core/accounts/request';
 import { buildAccountBalanceList } from '@finnit/core/accounts/balance-list';
 import { buildAccounts } from '@finnit/core/accounts/view';
 import { todayKey } from '@finnit/core/finance/dates';
@@ -14,8 +17,8 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { AccountCardStack } from '@/components/accounts/account-card-stack';
 import { AddAccountSheet } from '@/components/accounts/add-account-sheet';
-import { AddAccountTile } from '@/components/accounts/add-account-tile';
 import { AccountBalanceList } from '@/components/accounts/account-balance-list';
+import { HeaderAddButton } from '@/components/shell/header-add-button';
 import { Screen } from '@/components/shell/screen';
 import { useAuth } from '@/contexts/AuthContext';
 import { useView } from '@/lib/graphql/use-view';
@@ -33,6 +36,8 @@ export function AccountsScreen() {
   const l = useLocalizer();
   const [showArchived, setShowArchived] = React.useState(false);
   const [adding, setAdding] = React.useState(false);
+  // Where the content under the card deck starts (the screen's snap point).
+  const [snapTo, setSnapTo] = React.useState<number | undefined>(undefined);
   const today = todayKey();
 
   const { view, loading, error, refreshing, refresh } = useView({
@@ -45,12 +50,19 @@ export function AccountsScreen() {
     }),
   });
   const shown = React.useMemo(
-    () => (view ? buildAccounts(view.all, view.connections, l, { showArchived }) : []),
+    () =>
+      view
+        ? buildAccounts(view.all, view.connections, l, { showArchived })
+        : [],
     [view, l, showArchived],
   );
 
-  const balances = React.useMemo(() => buildAccountBalanceList(shown, today, l), [shown, today, l]);
-  const open = (accountId: string) => router.push({ pathname: '/accounts/[accountId]', params: { accountId } });
+  const balances = React.useMemo(
+    () => buildAccountBalanceList(shown, today, l),
+    [shown, today, l],
+  );
+  const open = (accountId: string) =>
+    router.push({ pathname: '/accounts/[accountId]', params: { accountId } });
 
   const reload = () => refresh();
   useOnTransactionsChanged(reload);
@@ -58,6 +70,13 @@ export function AccountsScreen() {
   return (
     <Screen
       title={t('accounts.title')}
+      snapTo={shown.length > 0 ? snapTo : undefined}
+      headerTools={
+        <HeaderAddButton
+          label={t('accounts.add')}
+          onPress={() => setAdding(true)}
+        />
+      }
       loading={loading}
       error={error}
       refreshing={refreshing}
@@ -74,7 +93,10 @@ export function AccountsScreen() {
           onCreated={(accountId) => {
             setAdding(false);
             reload();
-            router.push({ pathname: '/accounts/[accountId]', params: { accountId } });
+            router.push({
+              pathname: '/accounts/[accountId]',
+              params: { accountId },
+            });
           }}
         />
       ) : null}
@@ -84,7 +106,10 @@ export function AccountsScreen() {
             icon={Landmark}
             title={t('accounts.emptyTitle')}
             description={t('accounts.emptyDescription')}
-            action={{ label: t('accounts.add'), onPress: () => setAdding(true) }}
+            action={{
+              label: t('accounts.add'),
+              onPress: () => setAdding(true),
+            }}
           />
         ) : (
           <TwView className="gap-6">
@@ -93,21 +118,35 @@ export function AccountsScreen() {
               holderName={user?.name ?? ''}
               onSelect={open}
             />
-            <AddAccountTile label={t('accounts.add')} onPress={() => setAdding(true)} />
-            {view.archivedCount > 0 ? (
-              <TwPressable
-                accessibilityRole="switch"
-                accessibilityState={{ checked: showArchived }}
-                onPress={() => setShowArchived((v) => !v)}
-                className="flex-row items-center justify-between gap-3 px-1"
-              >
-                <Text className="text-sm text-on-surface-variant">
-                  {t('accounts.showArchived', { count: String(view.archivedCount) })}
-                </Text>
-                <Switch checked={showArchived} onCheckedChange={setShowArchived} accessibilityLabel={t('accounts.showArchived', { count: String(view.archivedCount) })} />
-              </TwPressable>
-            ) : null}
-            <AccountBalanceList groups={balances} onSelect={open} />
+            {/* Everything under the deck: the screen settles with the deck
+                whole or scrolled just out of sight (this block's top). */}
+            <TwView
+              className="gap-6"
+              onLayout={(event) => setSnapTo(event.nativeEvent.layout.y)}
+            >
+              {view.archivedCount > 0 ? (
+                <TwPressable
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: showArchived }}
+                  onPress={() => setShowArchived((v) => !v)}
+                  className="flex-row items-center justify-between gap-3 px-1"
+                >
+                  <Text className="text-sm text-on-surface-variant">
+                    {t('accounts.showArchived', {
+                      count: String(view.archivedCount),
+                    })}
+                  </Text>
+                  <Switch
+                    checked={showArchived}
+                    onCheckedChange={setShowArchived}
+                    accessibilityLabel={t('accounts.showArchived', {
+                      count: String(view.archivedCount),
+                    })}
+                  />
+                </TwPressable>
+              ) : null}
+              <AccountBalanceList groups={balances} onSelect={open} />
+            </TwView>
           </TwView>
         )
       ) : null}

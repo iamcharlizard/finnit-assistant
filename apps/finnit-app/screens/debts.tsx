@@ -2,7 +2,7 @@ import * as React from 'react';
 import { ScrollView, useWindowDimensions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
-import { Gauge, Landmark, Percent, Plus, Wallet } from 'lucide-react-native';
+import { Gauge, Landmark, Percent, Wallet } from 'lucide-react-native';
 
 import { buildDebtInsightsView } from '@finnit/core/debts/insights-view';
 import { DEBTS_PAGE, DEBTS_QUERY, type DebtsResult } from '@finnit/core/debts/request';
@@ -10,7 +10,6 @@ import { buildDebtsView, type DebtItem } from '@finnit/core/debts/view';
 import { isLoanTabDebt, type NewDebtKind } from '@finnit/core/debts/types';
 import { todayKey } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
-import { Button } from '@finnit/ui-native/components/ui/button';
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 import { Segmented } from '@finnit/ui-native/components/ui/segmented';
 import { Switch } from '@finnit/ui-native/components/ui/switch';
@@ -20,6 +19,7 @@ import { BalanceProjectionChart } from '@/components/debts/insights/balance-proj
 import { DebtTypeBars } from '@/components/debts/insights/debt-type-bars';
 import { DebtCard } from '@/components/debts/debt-card';
 import { SummaryCard } from '@/components/recurring/summary-card';
+import { HeaderAddButton } from '@/components/shell/header-add-button';
 import { Screen } from '@/components/shell/screen';
 import { useView } from '@/lib/graphql/use-view';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
@@ -33,6 +33,8 @@ export function DebtsScreen() {
   const { width } = useWindowDimensions();
   const today = todayKey();
   const [tab, setTab] = React.useState<Tab>('summary');
+  // "Mostrar liquidadas" per list tab (off by default, like the web).
+  const [showPaidOff, setShowPaidOff] = React.useState({ loans: false, other: false });
   const { view, loading, error, refreshing, refresh } = useView({
     query: DEBTS_QUERY,
     variables: { first: DEBTS_PAGE },
@@ -51,6 +53,7 @@ export function DebtsScreen() {
   const loans = view?.all.debts.filter((d) => isLoanTabDebt(d.debt)) ?? [];
   // Cards, card purchases in installments and other debts.
   const others = view?.all.debts.filter((d) => !isLoanTabDebt(d.debt)) ?? [];
+  const tabItems = tab === 'loans' ? loans : tab === 'other' ? others : [];
   const create = (kind: NewDebtKind) => router.push({ pathname: '/new-debt', params: { kind } });
 
   return (
@@ -59,19 +62,33 @@ export function DebtsScreen() {
       help={t('subtitle')}
       sticky={
         view && view.all.debts.length > 0 ? (
-          <Segmented
-            accessibilityLabel={t('title')}
-            options={[
-              { value: 'summary', label: t('tabs.summary') },
-              { value: 'loans', label: t('tabs.loans', { count: loans.length }) },
-              { value: 'other', label: t('tabs.other', { count: others.length }) },
-            ]}
-            value={tab}
-            onValueChange={(next) => setTab(next as Tab)}
-          />
+          <TwView className="gap-3">
+            <Segmented
+              accessibilityLabel={t('title')}
+              options={[
+                { value: 'summary', label: t('tabs.summary') },
+                { value: 'loans', label: t('tabs.loans', { count: loans.length }) },
+                // Short on a phone: cards, their purchases in installments and other debts.
+                { value: 'other', label: t('tabs.otherShort', { count: others.length }) },
+              ]}
+              value={tab}
+              onValueChange={(next) => setTab(next as Tab)}
+            />
+            {/* Fixed with the tabs, so it stays at hand while the list scrolls. */}
+            {tab !== 'summary' && tabItems.some((item) => item.paidOff) ? (
+              <TwView className="flex-row items-center justify-end gap-3">
+                <Text className="text-sm text-on-surface-variant">{t('list.showPaidOff')}</Text>
+                <Switch
+                  checked={showPaidOff[tab]}
+                  onCheckedChange={(on) => setShowPaidOff((current) => ({ ...current, [tab]: on }))}
+                  accessibilityLabel={t('list.showPaidOff')}
+                />
+              </TwView>
+            ) : null}
+          </TwView>
         ) : undefined
       }
-      actions={<Button size="sm" variant="secondary" icon={Plus} label={t('new')} onPress={() => create(tab === 'other' ? 'card_installments' : 'institutional')} />}
+      headerTools={<HeaderAddButton label={t('new')} onPress={() => create(tab === 'other' ? 'card_installments' : 'institutional')} />}
       loading={loading}
       error={error}
       refreshing={refreshing}
@@ -107,7 +124,7 @@ export function DebtsScreen() {
                 <BalanceProjectionChart points={view.insights.projection} paidOffLabel={view.insights.paidOffLabel} />
               </>
             ) : (
-              <DebtCards items={tab === 'loans' ? loans : others} empty={tab === 'loans' ? t('empty.title') : t('otherEmpty.title')} onOpen={open} />
+              <DebtCards items={tabItems} showPaidOff={showPaidOff[tab]} empty={tab === 'loans' ? t('empty.title') : t('otherEmpty.title')} onOpen={open} />
             )}
           </TwView>
         )
@@ -118,21 +135,12 @@ export function DebtsScreen() {
 
 /**
  * A tab's debt cards. Paid-off ones stay hidden unless "Mostrar liquidadas"
- * is on (off by default, like the web).
+ * (fixed with the tabs) is on.
  */
-function DebtCards({ items, empty, onOpen }: { items: DebtItem[]; empty: string; onOpen: (item: DebtItem) => void }) {
-  const t = useTranslations('debts');
-  const [showPaidOff, setShowPaidOff] = React.useState(false);
-  const paidOff = items.filter((item) => item.paidOff).length;
+function DebtCards({ items, showPaidOff, empty, onOpen }: { items: DebtItem[]; showPaidOff: boolean; empty: string; onOpen: (item: DebtItem) => void }) {
   const shown = showPaidOff ? items : items.filter((item) => !item.paidOff);
   return (
     <TwView className="gap-3">
-      {paidOff > 0 ? (
-        <TwView className="flex-row items-center justify-end gap-3">
-          <Text className="text-sm text-on-surface-variant">{t('list.showPaidOff', { count: paidOff })}</Text>
-          <Switch checked={showPaidOff} onCheckedChange={setShowPaidOff} accessibilityLabel={t('list.showPaidOff', { count: paidOff })} />
-        </TwView>
-      ) : null}
       {shown.length === 0 ? <EmptyState icon={Landmark} title={empty} /> : shown.map((item) => <DebtCard key={item.id} item={item} onOpen={() => onOpen(item)} />)}
     </TwView>
   );

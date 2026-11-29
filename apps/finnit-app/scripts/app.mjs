@@ -2,7 +2,7 @@
 // Runs the app against an environment's API: the dev server, a debug build
 // or a release build, on a simulator or a device.
 //
-//   pnpm start                         # dev server; asks the environment
+//   pnpm start                         # dev server; asks where and the environment
 //   pnpm ios                           # debug build; asks where and the environment
 //   pnpm release                       # release build; asks where and the environment
 //
@@ -11,12 +11,16 @@
 //   --env local|testing|production     local = .env.local only (as Expo loads it);
 //                                      testing / production = .env.testing /
 //                                      .env.production, over .env.local
-//   --device | --simulator             ios and release only
+//   --device | --simulator             where it runs. start: the simulator opens the
+//                                      app itself; a device (an iPhone with the debug
+//                                      build installed, on the same Wi-Fi) connects to
+//                                      the dev server over the local network
 //   --onboarding                       dev only: the welcome slides and tour show
 //                                      on every launch (EXPO_PUBLIC_RESET_ONBOARDING=1)
 //
 //   pnpm release --device --env production
 //   pnpm ios --onboarding --env local
+//   pnpm start --device --env testing
 //
 // EXPO_PUBLIC_* values are written into the JS bundle, so the dev server is
 // started with --clear whenever the environment isn't local: a cached bundle
@@ -63,7 +67,6 @@ for (let i = 0; i < args.length; i++) {
   else fail(`Unknown option: ${arg}`);
 }
 if (env !== null && !ENVS.includes(env)) fail(`--env must be one of: ${ENVS.join(', ')}`);
-if (command === 'start' && target) fail('--device / --simulator are for ios and release');
 if (command === 'release' && onboarding) fail('--onboarding is dev only (start or ios)');
 
 /**
@@ -119,7 +122,8 @@ async function choose(question, options) {
   }
 }
 
-if (command !== 'start' && !target) {
+// Without a terminal (e.g. turbo) the dev server just starts, as before.
+if (!target && (command !== 'start' || process.stdin.isTTY)) {
   const places = [
     { value: 'simulator', label: 'Simulator' },
     { value: 'device', label: 'Device (connected iPhone)' },
@@ -161,7 +165,12 @@ if (onboarding) childEnv.EXPO_PUBLIC_RESET_ONBOARDING = '1';
 
 const expoArgs =
   command === 'start'
-    ? ['start', ...(env !== 'local' || onboarding ? ['--clear'] : [])]
+    ? [
+        'start',
+        // The simulator opens the app; a phone finds the server on the network.
+        ...(target === 'device' ? ['--lan'] : target === 'simulator' ? ['--ios'] : []),
+        ...(env !== 'local' || onboarding ? ['--clear'] : []),
+      ]
     : [
         'run:ios',
         ...(target === 'device' ? ['--device'] : []),
@@ -170,6 +179,12 @@ const expoArgs =
 
 const api = childEnv.EXPO_PUBLIC_GRAPHQL_URL ?? '(lib/api/config.ts default)';
 console.log(`\n▸ expo ${expoArgs.join(' ')} · ${env} · API ${api}${onboarding ? ' · onboarding reset' : ''}\n`);
+if (command === 'start' && target === 'device') {
+  console.log(
+    '  Open Finnit on the iPhone (the debug build from `pnpm ios --device`, on the same Wi-Fi as this Mac)\n' +
+      '  and pick this server, or scan the QR code below.\n',
+  );
+}
 
 const expoCli = createRequire(join(APP_DIR, 'package.json')).resolve('expo/bin/cli');
 const child = spawn(process.execPath, [expoCli, ...expoArgs], {

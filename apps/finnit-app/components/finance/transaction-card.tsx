@@ -2,30 +2,25 @@ import type * as React from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
-import { DISPLAY_NAME_MAX } from '@finnit/core/categorize/rename';
 import type { TransactionRow } from '@finnit/core/finance/transactions';
-import { requestErrorMessage } from '@finnit/core/graphql/request';
-import { SET_ALIAS_MUTATION } from '@finnit/core/transaction-detail/api';
+import type { HistoryRow } from '@finnit/core/history/view';
 import { CATEGORY_ICONS } from '@finnit/ui-native/lib/category-icons';
-import { TransactionCard } from '@finnit/ui-native/components/finance/transaction-card';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
+import type { DetailActionKey } from '@/lib/transactions/detail-action';
+import { TransactionCard, type CardTone } from '@finnit/ui-native/components/finance/transaction-card';
 
-import { useGql } from '@/lib/graphql/runner';
-import { useLocalizer } from '@/lib/i18n/i18n-provider';
-import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { ActionsMenu, type MenuAction } from '@/components/shell/actions-menu';
+
 
 /**
  * A movement in a list (history, Clasificar, account, dashboard), like the
- * web's TransactionListCard: the card opens its detail; the pencil renames
- * just this movement.
+ * web's TransactionListCard: the card opens its detail; the "⋮" opens iOS's
+ * menu with what can be done with it (the name is edited in "Editar").
  */
 export function TransactionListCard({
   row,
   category,
   time,
   showStatus = false,
-  editable = true,
-  rename,
   selectable,
   selected,
   onSelectedChange,
@@ -37,8 +32,6 @@ export function TransactionListCard({
   category?: string;
   time?: string;
   showStatus?: boolean;
-  editable?: boolean;
-  rename?: (name: string) => Promise<void>;
   selectable?: boolean;
   selected?: boolean;
   onSelectedChange?: (checked: boolean) => void;
@@ -47,10 +40,38 @@ export function TransactionListCard({
   className?: string;
 }) {
   const t = useTranslations();
-  const l = useLocalizer();
   const router = useRouter();
-  const gql = useGql();
   const pending = row.status === 'pending';
+
+  // The detail opens and runs the chosen action (its sheets and checks live there).
+  const openDetail = (action?: DetailActionKey) =>
+    router.push({ pathname: '/transaction/[id]', params: action ? { id: row.id, action } : { id: row.id } });
+  const menuActions = (r: TransactionRow): MenuAction[] => {
+    const history = r as Partial<HistoryRow>;
+    return [
+      { key: 'details', label: t('transaction.menu.details'), icon: 'info.circle', onPress: () => openDetail() },
+      { key: 'edit', label: t('transaction.edit'), icon: 'pencil', onPress: () => openDetail('edit') },
+      ...(history.convert
+        ? [{ key: 'convert', label: t('transfers.convert.action'), icon: 'arrow.left.arrow.right' as const, onPress: () => openDetail('convert') }]
+        : []),
+      ...(history.turn
+        ? [
+            {
+              key: 'direction',
+              label: t(history.turn.to === 'income' ? 'transaction.direction.toIncome' : 'transaction.direction.toExpense'),
+              icon: history.turn.to === 'income' ? ('arrow.down.left' as const) : ('arrow.up.right' as const),
+              onPress: () => openDetail('direction'),
+            },
+          ]
+        : []),
+      ...(history.canCancel
+        ? [{ key: 'cancel', label: t('transaction.cancel.action'), icon: 'nosign' as const, onPress: () => openDetail('cancel') }]
+        : []),
+      ...(history.deletable
+        ? [{ key: 'delete', label: t('transaction.delete'), icon: 'trash' as const, destructive: true, onPress: () => openDetail('delete') }]
+        : []),
+    ];
+  };
   const cancelled = row.status === 'cancelled';
 
   return (
@@ -81,6 +102,7 @@ export function TransactionListCard({
               : { label: t('finance.completed'), variant: 'completado' }
           : undefined
       }
+      tone={toneOf(row)}
       isPrivate={row.isPrivate}
       privateLabel={t('finance.private')}
       onOpen={() => router.push({ pathname: '/transaction/[id]', params: { id: row.id } })}
@@ -89,28 +111,20 @@ export function TransactionListCard({
       selected={selected}
       onSelectedChange={onSelectedChange}
       selectLabel={selectLabel}
-      rename={
-        editable
-          ? {
-              editLabel: t('transaction.editName', { name: row.title }),
-              inputLabel: t('transaction.nameInput'),
-              maxLength: DISPLAY_NAME_MAX,
-              onSave: async (name) => {
-                try {
-                  if (rename) await rename(name);
-                  else await gql(SET_ALIAS_MUTATION, { id: row.id, input: { displayName: name.trim() || null } });
-                  toast.success(t(name ? 'transaction.toasts.renamed' : 'transaction.toasts.nameRemoved'));
-                  emitTransactionsChanged(row.id);
-                } catch (error) {
-                  toast.error(requestErrorMessage(error, l.t));
-                  throw error;
-                }
-              },
-            }
-          : undefined
-      }
+      menu={<ActionsMenu label={t('transaction.menu.label', { name: row.title })} actions={menuActions(row)} />}
       footer={footer}
       className={className}
     />
   );
+}
+
+/**
+ * The card's background by kind of movement: a transfer side (blue), money
+ * in (green) or out (red). Cancelled ones and adjustments without a
+ * direction stay plain.
+ */
+function toneOf(row: TransactionRow): CardTone | undefined {
+  if (row.status === 'cancelled') return undefined;
+  if ('transferId' in row && row.transferId) return 'transfer';
+  return row.variant === 'neutral' ? undefined : row.variant;
 }

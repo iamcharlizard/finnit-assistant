@@ -212,6 +212,13 @@ export interface TransactionDetailView {
     transferId: string;
     /** Made from an expense/income: "Deshacer transferencia". */
     converted: boolean;
+    /** Where the money went: "Nu → Mi Cuenta" (origin → destination). */
+    route: string;
+    /** The account the money left and the one it entered. */
+    from: string;
+    to: string;
+    /** Which of them this movement is. */
+    side: 'out' | 'in';
   } | null;
   /** An expense/income that can become a transfer; null otherwise. */
   convertSource: ConvertSource | null;
@@ -324,6 +331,11 @@ export function toTransactionDetailView(
               : 'transaction.counterpartFrom',
             { account: counterpart.accountName },
           ),
+          ...transferEnds(
+            counterpart.direction === 'out' ? 'out' : 'in',
+            tx.account ? accountLabel(tx.account) : '—',
+            counterpart.accountName,
+          ),
         }
       : null,
     // A loan's scheduled payment is shown as the loan payment instead.
@@ -380,4 +392,11 @@ export function toTransactionDetailView(
     deleteNotes: deleteNotes(tx, t),
     mergeable: tx.type !== 'adjustment',
   };
+}
+
+/** A transfer's two accounts, from this side's point of view. */
+function transferEnds(side: 'out' | 'in', own: string, other: string) {
+  const from = side === 'out' ? own : other;
+  const to = side === 'out' ? other : own;
+  return { from, to, side, route: `${from} → ${to}` };
 }

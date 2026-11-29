@@ -23,6 +23,7 @@ function initials(name: string) {
 }
 
 function Avatar({ source, name, size = 40, className }: AvatarProps) {
+  const fontSize = Math.round(size * 0.38);
   return (
     <TwView
       accessibilityLabel={name}
@@ -32,7 +33,8 @@ function Avatar({ source, name, size = 40, className }: AvatarProps) {
       {source ? (
         <Image source={source} style={{ width: size, height: size }} />
       ) : (
-        <Text weight="bold" className="text-violet-ink" style={{ fontSize: size * 0.38 }}>
+        // Text's default line height is the body's (24): a bigger font needs its own or it's cut.
+        <Text weight="bold" className="text-violet-ink" style={{ fontSize, lineHeight: Math.round(fontSize * 1.25) }}>
           {initials(name)}
         </Text>
       )}

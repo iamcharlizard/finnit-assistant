@@ -27,6 +27,15 @@
   --color-accent-neon: var(--accent-neon);
   --color-income: var(--income);
   --color-expense: var(--expense);
+  --color-tone-income: var(--tone-income);
+  --color-tone-expense: var(--tone-expense);
+  --color-tone-transfer: var(--tone-transfer);
+  --color-tone-income-strong: var(--tone-income-strong);
+  --color-tone-income-ink: var(--tone-income-ink);
+  --color-tone-expense-strong: var(--tone-expense-strong);
+  --color-tone-expense-ink: var(--tone-expense-ink);
+  --color-tone-transfer-strong: var(--tone-transfer-strong);
+  --color-tone-transfer-ink: var(--tone-transfer-ink);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-ink: var(--brand-ink);

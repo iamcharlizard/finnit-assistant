@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 import {
+  ArrowLeftRight,
   CircleHelp,
   GraduationCap,
   Landmark,
@@ -11,6 +12,7 @@ import {
   LogOut,
   Moon,
   Paintbrush,
+  RefreshCw,
   Shapes,
   ShieldCheck,
   Tags,
@@ -26,6 +28,7 @@ import { SettingsSection } from '@finnit/ui-native/components/settings/settings-
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Segmented } from '@finnit/ui-native/components/ui/segmented';
+import { Switch } from '@finnit/ui-native/components/ui/switch';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
@@ -34,6 +37,7 @@ import { Screen } from '@/components/shell/screen';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocale } from '@/lib/i18n/i18n-provider';
 import { avatarSource } from '@/lib/profile/avatar';
+import { useDisplayPreferences } from '@/lib/preferences/display-preferences';
 import { savePrivacyUnlock } from '@/lib/session/storage';
 import {
   useAppearance,
@@ -52,6 +56,7 @@ export function SettingsScreen() {
   const { user, logout, saveLocale, refreshUser } = useAuth();
   const { locale } = useLocale();
   const { appearance, setAppearance } = useAppearance();
+  const display = useDisplayPreferences();
   const [pinOpen, setPinOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
   if (!user) return null;
@@ -113,6 +118,28 @@ export function SettingsScreen() {
               router.navigate({ pathname: '/history', params: { review: '1' } })
             }
           />
+          <SettingRow
+            label={t('compactTransfers')}
+            description={t('compactTransfersDescription')}
+            icon={ArrowLeftRight}
+          >
+            <Switch
+              checked={display.compactTransfers}
+              onCheckedChange={display.setCompactTransfers}
+              accessibilityLabel={t('compactTransfers')}
+            />
+          </SettingRow>
+          <SettingRow
+            label={t('showSyncMode')}
+            description={t('showSyncModeDescription')}
+            icon={RefreshCw}
+          >
+            <Switch
+              checked={display.showSyncMode}
+              onCheckedChange={display.setShowSyncMode}
+              accessibilityLabel={t('showSyncMode')}
+            />
+          </SettingRow>
         </SettingsSection>
 
         <SettingsSection

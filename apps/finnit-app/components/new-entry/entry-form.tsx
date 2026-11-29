@@ -24,6 +24,7 @@ import { TwView } from '@finnit/ui-native/lib/tw';
 import { DatePicker } from '@finnit/ui-native/components/ui/date-picker';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Input } from '@finnit/ui-native/components/ui/input';
+import { Textarea } from '@finnit/ui-native/components/ui/textarea';
 import { Select } from '@finnit/ui-native/components/ui/select';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
@@ -210,18 +211,15 @@ export function EntryForm({
           </TwView>
         ) : null}
       </TwView>
-      <Input
+      <Textarea
         label={t('fields.note')}
         placeholder={t('fields.notePlaceholder')}
         value={draft.note}
         onChangeText={(note) => set({ note })}
-        multiline
         ref={noteRef}
         returnKeyType="done"
         submitBehavior="blurAndSubmit"
         maxLength={255}
-        className="min-h-20 items-start"
-        textAlignVertical="top"
       />
       {submitError ? (
         <Text accessibilityRole="alert" className="text-sm text-expense">

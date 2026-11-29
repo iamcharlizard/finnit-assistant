@@ -4,11 +4,12 @@ import { Redirect, Stack, useRouter } from 'expo-router';
 import { useAuth } from '@/contexts/AuthContext';
 import { decideOnboarding } from '@/lib/onboarding/onboarding';
 import { AmountsVisibilityProvider } from '@/lib/privacy/amounts-visibility';
+import { DisplayPreferencesProvider } from '@/lib/preferences/display-preferences';
 import { useWidgetSync } from '@/lib/widget/use-widget-sync';
+import { useToken } from '@finnit/ui-native/theme/theme-root';
 
 /** Detail screens pushed over the tabs (declared, as Expo Router 58 expects). */
 const PUSHED_ROUTES = [
-  'transaction/[id]',
   'accounts/[accountId]',
   'planning/debts/[id]',
   'planning/goals/[goalId]',
@@ -24,9 +25,17 @@ const PUSHED_ROUTES = [
  * web's proxy). The tabs show the bottom bar; detail screens push over
  * them; sheets (Más, new movement, a movement's detail) slide up.
  */
+/** Corners of the sheets that fit their content (iOS 26 floats them, rounder suits them). */
+const FIT_SHEET_RADIUS = 52;
+
 export default function AppLayout() {
   const { status, user } = useAuth();
   const router = useRouter();
+  // Sheets that fit their content: iOS 26 floats them off the screen's
+  // edges and sizes them past the content, so the sheet itself is painted
+  // (a transparent one left its bottom showing the screen behind). One
+  // radius all around: the native sheet draws its own outline and shadow.
+  const fitSheetBackground = useToken('--popover');
   useWidgetSync();
 
   // First sign-in on this device: the welcome slides (then the tour),
@@ -53,79 +62,93 @@ export default function AppLayout() {
 
   return (
     <AmountsVisibilityProvider>
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: 'transparent' },
-        }}
-      >
-        <Stack.Screen name="(tabs)" />
-        {PUSHED_ROUTES.map((name) => (
-          <Stack.Screen key={name} name={name} />
-        ))}
-        <Stack.Screen
-          name="new-entry"
-          options={{
-            presentation: 'formSheet',
-            // Full height: below it iOS 26 floats the sheet off the screen's
-            // edges and lifts it to full height when the keyboard opens.
-            sheetAllowedDetents: [1],
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 28,
+      <DisplayPreferencesProvider>
+        <Stack
+          screenOptions={{
+            headerShown: false,
             contentStyle: { backgroundColor: 'transparent' },
           }}
-        />
-        <Stack.Screen
-          name="new-debt"
-          options={{
-            presentation: 'formSheet',
-            // Full height: below it iOS 26 floats the sheet off the screen's
-            // edges and lifts it to full height when the keyboard opens.
-            sheetAllowedDetents: [1],
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 28,
-            contentStyle: { backgroundColor: 'transparent' },
-          }}
-        />
-        <Stack.Screen
-          name="profile"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 28,
-            contentStyle: { backgroundColor: 'transparent' },
-          }}
-        />
-        <Stack.Screen
-          name="privacy-unlock"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 28,
-            contentStyle: { backgroundColor: 'transparent' },
-          }}
-        />
-        <Stack.Screen
-          name="onboarding"
-          options={{
-            presentation: 'fullScreenModal',
-            gestureEnabled: false,
-            animation: 'fade',
-          }}
-        />
-        <Stack.Screen
-          name="more"
-          options={{
-            presentation: 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 28,
-            contentStyle: { backgroundColor: 'transparent' },
-          }}
-        />
-      </Stack>
+        >
+          <Stack.Screen name="(tabs)" />
+          {PUSHED_ROUTES.map((name) => (
+            <Stack.Screen key={name} name={name} />
+          ))}
+          <Stack.Screen
+            name="new-entry"
+            options={{
+              presentation: 'formSheet',
+              // Full height: below it iOS 26 floats the sheet off the screen's
+              // edges and lifts it to full height when the keyboard opens.
+              sheetAllowedDetents: [1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 28,
+              contentStyle: { backgroundColor: 'transparent' },
+            }}
+          />
+          <Stack.Screen
+            name="transaction/[id]"
+            options={{
+              // A movement's detail rises from below, over the list it came
+              // from, as tall as its content (capped by the screen itself).
+              presentation: 'formSheet',
+              sheetAllowedDetents: 'fitToContents',
+              sheetGrabberVisible: true,
+              sheetCornerRadius: FIT_SHEET_RADIUS,
+              contentStyle: { backgroundColor: fitSheetBackground },
+            }}
+          />
+          <Stack.Screen
+            name="new-debt"
+            options={{
+              presentation: 'formSheet',
+              // Full height: below it iOS 26 floats the sheet off the screen's
+              // edges and lifts it to full height when the keyboard opens.
+              sheetAllowedDetents: [1],
+              sheetGrabberVisible: true,
+              sheetCornerRadius: 28,
+              contentStyle: { backgroundColor: 'transparent' },
+            }}
+          />
+          <Stack.Screen
+            name="profile"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: 'fitToContents',
+              sheetGrabberVisible: true,
+              sheetCornerRadius: FIT_SHEET_RADIUS,
+              contentStyle: { backgroundColor: fitSheetBackground },
+            }}
+          />
+          <Stack.Screen
+            name="privacy-unlock"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: 'fitToContents',
+              sheetGrabberVisible: true,
+              sheetCornerRadius: FIT_SHEET_RADIUS,
+              contentStyle: { backgroundColor: fitSheetBackground },
+            }}
+          />
+          <Stack.Screen
+            name="onboarding"
+            options={{
+              presentation: 'fullScreenModal',
+              gestureEnabled: false,
+              animation: 'fade',
+            }}
+          />
+          <Stack.Screen
+            name="more"
+            options={{
+              presentation: 'formSheet',
+              sheetAllowedDetents: 'fitToContents',
+              sheetGrabberVisible: true,
+              sheetCornerRadius: FIT_SHEET_RADIUS,
+              contentStyle: { backgroundColor: fitSheetBackground },
+            }}
+          />
+        </Stack>
+      </DisplayPreferencesProvider>
     </AmountsVisibilityProvider>
   );
 }

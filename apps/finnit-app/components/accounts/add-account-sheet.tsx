@@ -17,7 +17,7 @@ import {
   type ManualAccountForm,
   type ManualAccountType,
 } from '@finnit/core/accounts/form';
-import { TwPressable, TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
+import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Input } from '@finnit/ui-native/components/ui/input';
@@ -25,7 +25,7 @@ import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
 import { NumberInput } from '@finnit/ui-native/components/ui/number-input';
 import { Segmented } from '@finnit/ui-native/components/ui/segmented';
 import { Select } from '@finnit/ui-native/components/ui/select';
-import { Sheet } from '@finnit/ui-native/components/ui/sheet';
+import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useGql } from '@/lib/graphql/runner';
@@ -158,12 +158,7 @@ export function AddAccountSheet({
           ))}
         </TwView>
       ) : (
-        <TwScrollView
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          style={{ maxHeight: 600, flexShrink: 1 }}
-          contentContainerClassName="gap-4 pb-2"
-        >
+        <SheetBody maxHeight={600}>
           <Select<ManualAccountType>
             label={tw('typeQuestion')}
             title={tw('typeQuestion')}
@@ -302,7 +297,7 @@ export function AddAccountSheet({
               {submitError}
             </Text>
           ) : null}
-        </TwScrollView>
+        </SheetBody>
       )}
     </Sheet>
   );

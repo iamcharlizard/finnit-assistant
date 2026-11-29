@@ -835,6 +835,10 @@
         "credit": "Tarjetas de crédito",
         "debit": "Débito",
         "savings": "Ahorro y efectivo"
+      },
+      "tabs": {
+        "credit": "Tarjetas de crédito",
+        "debit": "Cuentas de débito"
       }
     },
     "creditUsage": {
@@ -1417,7 +1421,7 @@
     },
     "list": {
       "title": "Tus deudas",
-      "showPaidOff": "Mostrar liquidadas ({count})"
+      "showPaidOff": "Mostrar liquidadas"
     },
     "card": {
       "rate": "{rate} anual",
@@ -2116,7 +2120,8 @@
     "tabs": {
       "summary": "Resumen",
       "loans": "Préstamos ({count})",
-      "other": "Tarjetas y otras ({count})"
+      "other": "Tarjetas y otras ({count})",
+      "otherShort": "Tarjetas ({count})"
     },
     "otherEmpty": {
       "title": "Sin tarjetas ni otras deudas",
@@ -2331,7 +2336,11 @@
     "theme": "Tema",
     "colorMode": "Modo de color",
     "categories": "Categorías",
-    "categoriesDescription": "Crea las tuyas y oculta las que no usas"
+    "categoriesDescription": "Crea las tuyas y oculta las que no usas",
+    "compactTransfers": "Modo compacto en transferencias",
+    "compactTransfersDescription": "Las transferencias no muestran de qué cuenta sale y a cuál entra",
+    "showSyncMode": "Mostrar modo de sincronización",
+    "showSyncModeDescription": "Las cuentas muestran “Manual” o cuándo se sincronizaron"
   },
   "banks": {
     "title": "Bancos conectados",
@@ -2944,6 +2953,11 @@
     }
   },
   "transaction": {
+    "actionsTitle": "Acciones",
+    "menu": {
+      "label": "Acciones de {name}",
+      "details": "Ver detalle"
+    },
     "markApplied": "Marcar como aplicado",
     "markedApplied": "Marcado como aplicado por el banco",
     "viewDetail": "Ver detalle",
@@ -2958,7 +2972,9 @@
       "date": "Fecha",
       "account": "Cuenta",
       "category": "Categoría",
-      "source": "Origen",
+      "source": "Registro",
+      "origin": "Origen",
+      "destination": "Destino",
       "status": "Estado",
       "merchant": "Comercio",
       "description": "Descripción",
@@ -2969,8 +2985,8 @@
       "loan": "Préstamo"
     },
     "sources": {
-      "manual": "Registrado a mano",
-      "bank": "Banco",
+      "manual": "A mano",
+      "bank": "Sincronizado con el banco",
       "statement": "Estado de cuenta",
       "receipt": "Recibo",
       "sms": "SMS"

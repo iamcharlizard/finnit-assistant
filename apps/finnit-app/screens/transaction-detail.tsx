@@ -1,5 +1,6 @@
 import * as React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 import {
@@ -9,11 +10,10 @@ import {
   Ban,
   CalendarClock,
   CheckCheck,
+  PencilLine,
   CopyCheck,
   CreditCardCheck,
   Landmark,
-  MoreHorizontal,
-  PencilLine,
   RefreshCw,
   Repeat,
   RotateCcw,
@@ -44,7 +44,7 @@ import {
   UNDO_TRANSFER_CONVERSION_MUTATION,
   type ConvertMode,
 } from '@finnit/core/transfers/convert';
-import { TwView } from '@finnit/ui-native/lib/tw';
+import { TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
@@ -56,11 +56,15 @@ import { LinkRecurringSheet } from '@/components/recurring-links/link-recurring-
 import { LinkCardInstallmentSheet } from '@/components/card-installments/link-card-installment-sheet';
 import { ConvertTransferSheet } from '@/components/transfers/convert-transfer-sheet';
 import {
-  ActionsSheet,
+  ActionsList,
   type DetailAction,
-} from '@/components/transaction-detail/actions-sheet';
-import { Screen } from '@/components/shell/screen';
+} from '@/components/transaction-detail/actions-list';
+import { parseDetailAction } from '@/lib/transactions/detail-action';
 import { recalculateBankDifference } from '@finnit/core/transaction-detail/bank-difference';
+import {
+  BodySkeleton,
+  SummarySkeleton,
+} from '@/components/transaction-detail/detail-skeleton';
 import { DirectionSheet } from '@/components/transaction-detail/direction-sheet';
 import { TransactionEditSheet } from '@/components/transaction-detail/transaction-edit-sheet';
 import { TransactionFacts } from '@/components/transaction-detail/transaction-facts';
@@ -73,9 +77,22 @@ import {
   useOnTransactionsChanged,
 } from '@/lib/transactions/events';
 
-/** One movement: its data, edits and deletion (the web's drawer / modal). */
+/** The screen's floating header (status bar aside), left visible above the sheet. */
+const APP_HEADER_SPACE = 88;
+
+/** How long the sheet takes to come up before a confirmation shows over it. */
+const SHEET_SETTLE_MS = 350;
+
+/**
+ * One movement in a sheet rising from below (the web's drawer / modal): its
+ * data, "Editar" and every other action listed under it. The list's "⋮"
+ * menu opens it with `action` to run one right away.
+ */
 export function TransactionDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, action: requested } = useLocalSearchParams<{
+    id: string;
+    action?: string;
+  }>();
   const t = useTranslations('transaction');
   const tx = useTranslations('transfers');
   const tc = useTranslations('common');
@@ -95,14 +112,12 @@ export function TransactionDetailScreen() {
   );
   const [busy, setBusy] = React.useState(false);
   const [merging, setMerging] = React.useState(false);
-  const [menuOpen, setMenuOpen] = React.useState(false);
   const [recurringSheet, setRecurringSheet] = React.useState(false);
 
   const {
     view: data,
     loading,
     error,
-    refreshing,
     refresh,
   } = useView({
     query: TRANSACTION_DETAIL_QUERY,
@@ -161,10 +176,14 @@ export function TransactionDetailScreen() {
     if (!data) return;
     const movementId = data.view.id;
     const note = await statementNote(movementId);
-    Alert.alert(t('cancel.title'), [t('cancel.description'), note].join('\n\n'), [
-      { text: tc('cancel'), style: 'cancel' },
-      { text: t('cancel.confirm'), onPress: () => cancelIt(movementId) },
-    ]);
+    Alert.alert(
+      t('cancel.title'),
+      [t('cancel.description'), note].join('\n\n'),
+      [
+        { text: tc('cancel'), style: 'cancel' },
+        { text: t('cancel.confirm'), onPress: () => cancelIt(movementId) },
+      ],
+    );
   }
 
   async function askDelete() {
@@ -234,6 +253,27 @@ export function TransactionDetailScreen() {
   const view = data?.view;
   const actions: DetailAction[] = view
     ? [
+        {
+          key: 'edit',
+          label: t('edit'),
+          icon: PencilLine,
+          run: () => setEditing(true),
+        },
+        ...(view.inProcess
+          ? [
+              {
+                key: 'applied',
+                label: t('markApplied'),
+                icon: CheckCheck,
+                disabled: busy,
+                run: () =>
+                  run(
+                    () => updateTransaction(view.id, { inProcess: false }, gql),
+                    t('markedApplied'),
+                  ),
+              },
+            ]
+          : []),
         ...(view.convertSource
           ? [
               {
@@ -341,7 +381,11 @@ export function TransactionDetailScreen() {
           ? [
               {
                 key: 'direction',
-                label: t(view.turn.to === 'income' ? 'direction.toIncome' : 'direction.toExpense'),
+                label: t(
+                  view.turn.to === 'income'
+                    ? 'direction.toIncome'
+                    : 'direction.toExpense',
+                ),
                 icon: view.turn.to === 'income' ? ArrowDownLeft : ArrowUpRight,
                 run: () => setTurning(true),
               },
@@ -366,7 +410,10 @@ export function TransactionDetailScreen() {
                 icon: RotateCcw,
                 disabled: busy,
                 run: () =>
-                  run(() => restoreTransaction(view.id, gql), t('cancel.restored')),
+                  run(
+                    () => restoreTransaction(view.id, gql),
+                    t('cancel.restored'),
+                  ),
               },
             ]
           : []),
@@ -384,215 +431,252 @@ export function TransactionDetailScreen() {
           : []),
       ]
     : [];
+  // The sheet fits its content, up to where the screen's header still
+  // shows above it (the sheet adds the home indicator's room below).
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const [fixedHeight, setFixedHeight] = React.useState(0);
+  const [contentHeight, setContentHeight] = React.useState(0);
+  const maxHeight =
+    windowHeight - insets.top - APP_HEADER_SPACE - insets.bottom;
+  const sheetHeight =
+    contentHeight > 0 ? Math.min(maxHeight, contentHeight) : maxHeight;
+
+  // The "⋮" menu's choice, run once the movement has loaded: sheets open
+  // right away (state set while rendering), confirmations after.
+  const [wanted, setWanted] = React.useState(() =>
+    parseDetailAction(requested),
+  );
+  if (
+    wanted &&
+    view &&
+    (wanted === 'edit' || wanted === 'convert' || wanted === 'direction')
+  ) {
+    setWanted(null);
+    if (wanted === 'edit') setEditing(true);
+    else if (wanted === 'convert' && view.convertSource)
+      setConvertSheet('transfer');
+    else if (wanted === 'direction' && view.turn) setTurning(true);
+  }
+  const confirmed = React.useRef(false);
+  React.useEffect(() => {
+    if (!view || confirmed.current) return;
+    const confirm =
+      wanted === 'cancel' && view.canCancel
+        ? askCancel
+        : wanted === 'delete' && view.deleteBlock === null
+          ? askDelete
+          : null;
+    if (!confirm) return;
+    // After the sheet has come up, so the alert shows over it.
+    const timer = setTimeout(() => {
+      confirmed.current = true;
+      void confirm();
+    }, SHEET_SETTLE_MS);
+    return () => clearTimeout(timer);
+    // Runs when the movement arrives; the handlers read the latest state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted, view]);
+
   return (
-    <Screen
-      title={t('detailsTitle')}
-      back
-      withBottomNav={false}
-      loading={loading}
-      error={error}
-      refreshing={refreshing}
-      onRefresh={refresh}
-    >
-      {data && view ? (
-        <TwView className="gap-5">
-          <TransactionSummary
-            view={view}
-            onUnlock={() => router.push('/privacy-unlock')}
-          />
-          {view.bankDifference ? (
-            <TwView className="gap-1 rounded-card bg-track p-4">
-              <Text weight="bold" className="text-sm">
-                {t('bankDifference.title')}
-              </Text>
-              <Text className="text-sm text-on-surface-variant">{t('bankDifference.explain')}</Text>
-            </TwView>
-          ) : null}
-          {/* "Editar" first; every other action in the "⋯" sheet (deleting last, in red). */}
-          <TwView className="flex-row flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              icon={PencilLine}
-              label={t('edit')}
-              onPress={() => setEditing(true)}
+    <TwView className="bg-popover" style={{ height: sheetHeight }}>
+      {/* react-native-screens looks for a sheet's ScrollView along the
+          first-child path and stretches it over the whole sheet: this
+          empty first child ends that search. The scroll fills the sheet
+          anyway and starts under the fixed top, which covers it. */}
+      <View collapsable={false} />
+      <TwScrollView
+        style={StyleSheet.absoluteFill}
+        contentContainerClassName="gap-5 px-5"
+        contentContainerStyle={{
+          paddingTop: fixedHeight + 20,
+          paddingBottom: 24,
+        }}
+        onContentSizeChange={(_, height) => setContentHeight(height)}
+      >
+        {loading && !data ? (
+          <BodySkeleton />
+        ) : error && !data ? (
+          <TwView className="items-center gap-3 py-16">
+            <Text className="text-center text-sm text-on-surface-variant">
+              {tc('unreachable')}
+            </Text>
+            <Button variant="outline" label={tc('retry')} onPress={refresh} />
+          </TwView>
+        ) : null}
+        {data && view ? (
+          <TwView className="gap-5">
+            {view.bankDifference ? (
+              <TwView className="gap-1 rounded-card bg-track p-4">
+                <Text weight="bold" className="text-sm">
+                  {t('bankDifference.title')}
+                </Text>
+                <Text className="text-sm text-on-surface-variant">
+                  {t('bankDifference.explain')}
+                </Text>
+              </TwView>
+            ) : null}
+            <TransactionFacts
+              view={view}
+              merchant={data.form.merchantName}
+              description={data.form.description}
             />
-            {view.inProcess ? (
-              <Button
-                variant="outline"
-                icon={CheckCheck}
-                label={t('markApplied')}
-                disabled={busy}
-                onPress={() =>
-                  run(
-                    () => updateTransaction(view.id, { inProcess: false }, gql),
-                    t('markedApplied'),
-                  )
-                }
+            <ActionsList title={t('actionsTitle')} actions={actions} />
+            {view.deleteBlock ? (
+              <Text className="-mt-2 px-1 text-xs text-on-surface-variant">
+                {t(`deleteBlocked.${view.deleteBlock}`)}
+              </Text>
+            ) : null}
+            {merging ? (
+              <MergeDuplicateSheet
+                transaction={data.transaction}
+                onClose={() => setMerging(false)}
+                onMerged={(keptId) => {
+                  setMerging(false);
+                  toast.success(l.t('duplicates.toasts.merged'));
+                  emitTransactionsChanged(null);
+                  // This one may be the copy that went: show the one that stays.
+                  if (keptId === view.id) refresh();
+                  else
+                    router.replace({
+                      pathname: '/transaction/[id]',
+                      params: { id: keptId },
+                    });
+                }}
               />
             ) : null}
-            {actions.length > 0 ? (
-              <Button
-                variant="outline"
-                size="icon"
-                icon={MoreHorizontal}
-                label={t('moreActions')}
-                className="rounded-full"
-                onPress={() => setMenuOpen(true)}
+            {recurringSheet ? (
+              <LinkRecurringSheet
+                transaction={data.transaction}
+                onClose={() => setRecurringSheet(false)}
+                onLinked={(name) => {
+                  setRecurringSheet(false);
+                  toast.success(t('linkRecurring.done', { name }));
+                  changed();
+                }}
+              />
+            ) : null}
+            {convertSheet && view.convertSource ? (
+              <ConvertTransferSheet
+                source={view.convertSource}
+                mode={convertSheet}
+                onClose={() => setConvertSheet(null)}
+                onConverted={() => {
+                  const mode = convertSheet;
+                  setConvertSheet(null);
+                  toast.success(
+                    tx(
+                      mode === 'cardPayment'
+                        ? 'cardPayment.done'
+                        : 'convert.done',
+                    ),
+                  );
+                  changed();
+                }}
+              />
+            ) : null}
+            {turning && view?.turn ? (
+              <DirectionSheet
+                change={view.turn}
+                account={view.accountLabel}
+                onClose={() => setTurning(false)}
+                onChanged={() => {
+                  setTurning(false);
+                  changed();
+                }}
+              />
+            ) : null}
+            {cardSheet ? (
+              <LinkCardInstallmentSheet
+                transaction={data.transaction}
+                onClose={() => setCardSheet(false)}
+                onChanged={(message) => {
+                  setCardSheet(false);
+                  toast.success(message);
+                  changed();
+                }}
+                onCreate={() => {
+                  setCardSheet(false);
+                  router.push({
+                    pathname: '/new-debt',
+                    params: {
+                      kind: 'card_installments',
+                      account: data.transaction.accountId,
+                      amount: data.transaction.amount.toFixed(2),
+                      date: dayKeyOf(data.transaction.txnDate),
+                      name: view.title,
+                      tx: data.transaction.id,
+                    },
+                  });
+                }}
+              />
+            ) : null}
+            {loanSheet === 'link' ? (
+              <LinkLoanSheet
+                transactionId={view.id}
+                amountLabel={view.amount}
+                onClose={() => setLoanSheet(null)}
+                onLinked={(name) => {
+                  setLoanSheet(null);
+                  toast.success(tl('done', { name }));
+                  changed();
+                }}
+              />
+            ) : null}
+            {loanSheet === 'unlink' && view.loan?.occurrenceId ? (
+              <UnlinkLoanSheet
+                occurrenceId={view.loan.occurrenceId}
+                onClose={() => setLoanSheet(null)}
+                onUnlinked={() => {
+                  setLoanSheet(null);
+                  toast.success(tl('unlink.done'));
+                  changed();
+                }}
+              />
+            ) : null}
+            {editing ? (
+              <TransactionEditSheet
+                open
+                transactionId={view.id}
+                initial={data.form}
+                rules={view.rules}
+                subject={view.name}
+                currency={data.currency}
+                categories={data.categories}
+                categoryKind={data.categoryKind}
+                isTransfer={view.counterpart !== null}
+                imported={view.sourceKind !== 'manual'}
+                today={today}
+                onClose={() => setEditing(false)}
+                onSaved={(didChange) => {
+                  setEditing(false);
+                  if (!didChange) {
+                    toast.info(t('toasts.noChanges'));
+                    return;
+                  }
+                  toast.success(t('toasts.saved'));
+                  changed();
+                }}
               />
             ) : null}
           </TwView>
-          {view.deleteBlock ? (
-            <Text className="-mt-2 text-xs text-on-surface-variant">
-              {t(`deleteBlocked.${view.deleteBlock}`)}
-            </Text>
-          ) : null}
-          <TransactionFacts
+        ) : null}
+      </TwScrollView>
+      {/* Fixed: the movement's card (type, name, amount and the X). */}
+      <TwView
+        onLayout={(event) => setFixedHeight(event.nativeEvent.layout.height)}
+        className="bg-popover px-5 pt-6"
+        style={{ position: 'absolute', left: 0, right: 0, top: 0 }}
+      >
+        {!view && loading ? <SummarySkeleton /> : null}
+        {view ? (
+          <TransactionSummary
             view={view}
-            merchant={data.form.merchantName}
-            description={data.form.description}
+            onUnlock={() => router.push('/privacy-unlock')}
+            onClose={() => router.back()}
           />
-          {merging ? (
-            <MergeDuplicateSheet
-              transaction={data.transaction}
-              onClose={() => setMerging(false)}
-              onMerged={(keptId) => {
-                setMerging(false);
-                toast.success(l.t('duplicates.toasts.merged'));
-                emitTransactionsChanged(null);
-                // This one may be the copy that went: show the one that stays.
-                if (keptId === view.id) refresh();
-                else
-                  router.replace({
-                    pathname: '/transaction/[id]',
-                    params: { id: keptId },
-                  });
-              }}
-            />
-          ) : null}
-          {menuOpen ? (
-            <ActionsSheet
-              title={t('moreActions')}
-              closeLabel={tc('close')}
-              actions={actions}
-              onClose={() => setMenuOpen(false)}
-            />
-          ) : null}
-          {recurringSheet ? (
-            <LinkRecurringSheet
-              transaction={data.transaction}
-              onClose={() => setRecurringSheet(false)}
-              onLinked={(name) => {
-                setRecurringSheet(false);
-                toast.success(t('linkRecurring.done', { name }));
-                changed();
-              }}
-            />
-          ) : null}
-          {convertSheet && view.convertSource ? (
-            <ConvertTransferSheet
-              source={view.convertSource}
-              mode={convertSheet}
-              onClose={() => setConvertSheet(null)}
-              onConverted={() => {
-                const mode = convertSheet;
-                setConvertSheet(null);
-                toast.success(
-                  tx(
-                    mode === 'cardPayment'
-                      ? 'cardPayment.done'
-                      : 'convert.done',
-                  ),
-                );
-                changed();
-              }}
-            />
-          ) : null}
-          {turning && view?.turn ? (
-            <DirectionSheet
-              change={view.turn}
-              account={view.accountLabel}
-              onClose={() => setTurning(false)}
-              onChanged={() => {
-                setTurning(false);
-                changed();
-              }}
-            />
-          ) : null}
-          {cardSheet ? (
-            <LinkCardInstallmentSheet
-              transaction={data.transaction}
-              onClose={() => setCardSheet(false)}
-              onChanged={(message) => {
-                setCardSheet(false);
-                toast.success(message);
-                changed();
-              }}
-              onCreate={() => {
-                setCardSheet(false);
-                router.push({
-                  pathname: '/new-debt',
-                  params: {
-                    kind: 'card_installments',
-                    account: data.transaction.accountId,
-                    amount: data.transaction.amount.toFixed(2),
-                    date: dayKeyOf(data.transaction.txnDate),
-                    name: view.title,
-                    tx: data.transaction.id,
-                  },
-                });
-              }}
-            />
-          ) : null}
-          {loanSheet === 'link' ? (
-            <LinkLoanSheet
-              transactionId={view.id}
-              amountLabel={view.amount}
-              onClose={() => setLoanSheet(null)}
-              onLinked={(name) => {
-                setLoanSheet(null);
-                toast.success(tl('done', { name }));
-                changed();
-              }}
-            />
-          ) : null}
-          {loanSheet === 'unlink' && view.loan?.occurrenceId ? (
-            <UnlinkLoanSheet
-              occurrenceId={view.loan.occurrenceId}
-              onClose={() => setLoanSheet(null)}
-              onUnlinked={() => {
-                setLoanSheet(null);
-                toast.success(tl('unlink.done'));
-                changed();
-              }}
-            />
-          ) : null}
-          {editing ? (
-            <TransactionEditSheet
-              open
-              transactionId={view.id}
-              initial={data.form}
-              rules={view.rules}
-              subject={view.name}
-              currency={data.currency}
-              categories={data.categories}
-              categoryKind={data.categoryKind}
-              isTransfer={view.counterpart !== null}
-              imported={view.sourceKind !== 'manual'}
-              today={today}
-              onClose={() => setEditing(false)}
-              onSaved={(didChange) => {
-                setEditing(false);
-                if (!didChange) {
-                  toast.info(t('toasts.noChanges'));
-                  return;
-                }
-                toast.success(t('toasts.saved'));
-                changed();
-              }}
-            />
-          ) : null}
-        </TwView>
-      ) : null}
-    </Screen>
+        ) : null}
+      </TwView>
+    </TwView>
   );
 }

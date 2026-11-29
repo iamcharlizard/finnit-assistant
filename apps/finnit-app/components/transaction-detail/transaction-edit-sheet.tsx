@@ -31,15 +31,16 @@ import {
 } from '@finnit/core/transaction-detail/form';
 import type { DetailCategory, SimilarCategory } from '@finnit/core/transaction-detail/types';
 import type { EditRules } from '@finnit/core/transaction-detail/view';
-import { TwPressable, TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
+import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { DatePicker } from '@finnit/ui-native/components/ui/date-picker';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Input } from '@finnit/ui-native/components/ui/input';
+import { Textarea } from '@finnit/ui-native/components/ui/textarea';
 import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
 import { Select } from '@finnit/ui-native/components/ui/select';
 import { Separator } from '@finnit/ui-native/components/ui/separator';
-import { Sheet } from '@finnit/ui-native/components/ui/sheet';
+import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Switch } from '@finnit/ui-native/components/ui/switch';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
@@ -147,12 +148,7 @@ export function TransactionEditSheet({
       // Always in view, right above the keyboard while typing.
       footer={<Button label={saving ? t('form.saving') : t('form.save')} onPress={save} disabled={saving} className="w-full" />}
     >
-      <TwScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        style={{ maxHeight: 560, flexShrink: 1 }}
-        contentContainerClassName="gap-4 pb-2"
-      >
+      <SheetBody>
         {imported ? <Text className="text-xs text-on-surface-variant">{t('editImported')}</Text> : null}
         {isTransfer ? <Text className="text-xs text-on-surface-variant">{t('editTransfer')}</Text> : null}
 
@@ -259,15 +255,12 @@ export function TransactionEditSheet({
           />
         ) : null}
         {rules.notes ? (
-          <Input
+          <Textarea
             label={t('form.notes')}
             value={form.notes}
             onChangeText={(v) => set('notes', v)}
             placeholder={t('form.notesPlaceholder')}
             maxLength={NOTES_MAX}
-            multiline
-            className="min-h-24 items-start"
-            textAlignVertical="top"
           />
         ) : null}
 
@@ -276,7 +269,7 @@ export function TransactionEditSheet({
             {failure}
           </Text>
         ) : null}
-      </TwScrollView>
+      </SheetBody>
     </Sheet>
   );
 }

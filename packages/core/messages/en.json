@@ -835,6 +835,10 @@
         "credit": "Credit cards",
         "debit": "Debit",
         "savings": "Savings and cash"
+      },
+      "tabs": {
+        "credit": "Credit cards",
+        "debit": "Debit accounts"
       }
     },
     "creditUsage": {
@@ -1417,7 +1421,7 @@
     },
     "list": {
       "title": "Your debts",
-      "showPaidOff": "Show paid off ({count})"
+      "showPaidOff": "Show paid off"
     },
     "card": {
       "rate": "{rate} a year",
@@ -2116,7 +2120,8 @@
     "tabs": {
       "summary": "Overview",
       "loans": "Loans ({count})",
-      "other": "Cards and other ({count})"
+      "other": "Cards and other ({count})",
+      "otherShort": "Cards ({count})"
     },
     "otherEmpty": {
       "title": "No cards or other debts",
@@ -2331,7 +2336,11 @@
     "theme": "Theme",
     "colorMode": "Color mode",
     "categories": "Categories",
-    "categoriesDescription": "Add your own and hide the ones you don't use"
+    "categoriesDescription": "Add your own and hide the ones you don't use",
+    "compactTransfers": "Compact transfers",
+    "compactTransfersDescription": "Transfers don't list the account the money leaves and the one it enters",
+    "showSyncMode": "Show sync mode",
+    "showSyncModeDescription": "Accounts show “Manual” or when they last synced"
   },
   "banks": {
     "title": "Connected banks",
@@ -2944,6 +2953,11 @@
     }
   },
   "transaction": {
+    "actionsTitle": "Actions",
+    "menu": {
+      "label": "Actions for {name}",
+      "details": "See details"
+    },
     "markApplied": "Mark as applied",
     "markedApplied": "Marked as applied by the bank",
     "viewDetail": "View details",
@@ -2958,7 +2972,9 @@
       "date": "Date",
       "account": "Account",
       "category": "Category",
-      "source": "Source",
+      "source": "Recorded",
+      "origin": "From",
+      "destination": "To",
       "status": "Status",
       "merchant": "Merchant",
       "description": "Description",
@@ -2969,8 +2985,8 @@
       "loan": "Loan"
     },
     "sources": {
-      "manual": "Added by hand",
-      "bank": "Bank",
+      "manual": "By hand",
+      "bank": "Synced from the bank",
       "statement": "Card statement",
       "receipt": "Receipt",
       "sms": "SMS"

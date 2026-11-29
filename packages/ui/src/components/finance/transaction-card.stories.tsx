@@ -1,5 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { ShoppingCart, Tag, Utensils } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  Coffee,
+  ShoppingCart,
+  Tag,
+  Utensils,
+  Wallet,
+} from 'lucide-react';
 import * as React from 'react';
 
 import { SuggestionChip } from './suggestion-chip';
@@ -84,6 +91,42 @@ export const PrivatePending: Story = {
     privateLabel: 'Privado',
     status: { label: 'En proceso', variant: 'info' },
   },
+};
+
+/** Soft backgrounds by kind of movement: money in, money out, between own accounts. */
+export const Tones: Story = {
+  args: {
+    merchant: 'Nómina',
+    category: 'Salario · BBVA Débito',
+    time: '09:00',
+    amount: '+$18,500.00',
+    icon: Wallet,
+    variant: 'income',
+    status: { label: 'Completado', variant: 'completado' },
+  },
+  render: (args) => (
+    <div className="flex flex-col gap-3">
+      <TransactionCard {...args} tone="income" />
+      <TransactionCard
+        {...args}
+        merchant="Starbucks"
+        category="Café y antojos · Revolut"
+        amount="-$250.00"
+        icon={Coffee}
+        variant="expense"
+        tone="expense"
+      />
+      <TransactionCard
+        {...args}
+        merchant="Transferencia a Nu"
+        category="Transferencia · Revolut"
+        amount="-$2,500.00"
+        icon={ArrowLeftRight}
+        variant="expense"
+        tone="transfer"
+      />
+    </div>
+  ),
 };
 
 type CardProps = React.ComponentProps<typeof TransactionCard>;

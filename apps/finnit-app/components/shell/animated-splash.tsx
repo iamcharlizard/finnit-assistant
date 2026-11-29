@@ -1,6 +1,5 @@
 import * as React from 'react';
 import {
-  Appearance,
   Pressable,
   StyleSheet,
   Text,
@@ -22,18 +21,29 @@ import {
   FinnitMark,
   MARK_ASPECT,
 } from '@finnit/ui-native/components/ui/finnit-mark';
+import { AppBackground } from '@finnit/ui-native/theme/theme-root';
+import { THEMES } from '@finnit/ui-native/theme/tokens';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { launchTheme, nativeSplashScheme } from '@/lib/theme/launch-theme';
 
 /*
- * The native splash (app.json, expo-splash-screen) follows the system's
- * light or dark, before the user's own choice applies: read it now, at
- * load, so the first frame here matches it exactly.
+ * The splash wears the user's palette and light/dark (saved on the
+ * device), or the app's defaults. The native splash (app.json) can only
+ * follow the system's light/dark with Finnit's colors, so when they differ
+ * the first frame matches the native one and fades into the user's colors.
  */
-const LAUNCH_SCHEME = Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
-const BACKGROUND = { light: '#f8f9fa', dark: '#12131a' };
-const INK = { light: '#1a1b22', dark: '#f8f9fa' };
-const MUTED = { light: '#5f6170', dark: '#a6a8b6' };
+const LAUNCH = launchTheme();
+const COLORS = THEMES[LAUNCH.theme][LAUNCH.scheme];
+const BACKGROUND = COLORS.tokens['--background'] ?? '#f8f9fa';
+const INK = COLORS.tokens['--on-background'] ?? '#1a1b22';
+const MUTED = COLORS.tokens['--on-surface-variant'] ?? '#5f6170';
+const NATIVE_BACKGROUND = { light: '#f8f9fa', dark: '#12131a' }[
+  nativeSplashScheme()
+];
+const NEEDS_CROSSFADE =
+  BACKGROUND !== NATIVE_BACKGROUND || COLORS.blobs.length > 0;
+const CROSSFADE_MS = 180;
 
 /*
  * The native splash draws its 1024px icon 200pt wide, and the mark fills
@@ -70,6 +80,13 @@ export function AnimatedSplash({ fontsLoaded }: { fontsLoaded: boolean }) {
   const shrink = useSharedValue(0);
   const slide = useSharedValue(0);
   const shown = useSharedValue(1);
+  const themed = useSharedValue(NEEDS_CROSSFADE ? 0 : 1);
+  // From the native splash's colors into the user's, as the native one hides.
+  React.useEffect(() => {
+    if (NEEDS_CROSSFADE) {
+      themed.value = withTiming(1, { duration: CROSSFADE_MS });
+    }
+  }, [themed]);
 
   // The words are measured (in the app's font) before the slide starts.
   const measured = fontsLoaded && textWidth > 0;
@@ -119,6 +136,7 @@ export function AnimatedSplash({ fontsLoaded }: { fontsLoaded: boolean }) {
     transform: [{ translateX: (1 - slide.value) * -24 }],
   }));
   const overlayStyle = useAnimatedStyle(() => ({ opacity: shown.value }));
+  const themedStyle = useAnimatedStyle(() => ({ opacity: themed.value }));
 
   if (gone) return null;
 
@@ -135,10 +153,22 @@ export function AnimatedSplash({ fontsLoaded }: { fontsLoaded: boolean }) {
       onLayout={() => void SplashScreen.hideAsync()}
       style={[
         StyleSheet.absoluteFill,
-        { backgroundColor: BACKGROUND[LAUNCH_SCHEME] },
+        { backgroundColor: NATIVE_BACKGROUND },
         overlayStyle,
       ]}
     >
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: BACKGROUND },
+          themedStyle,
+        ]}
+      >
+        {COLORS.blobs.length > 0 ? (
+          <AppBackground blobs={COLORS.blobs} />
+        ) : null}
+      </Animated.View>
       <Animated.View
         style={[
           styles.abs,
@@ -151,7 +181,7 @@ export function AnimatedSplash({ fontsLoaded }: { fontsLoaded: boolean }) {
           markStyle,
         ]}
       >
-        <FinnitMark width={START_WIDTH} scheme={LAUNCH_SCHEME} />
+        <FinnitMark width={START_WIDTH} scheme={LAUNCH.scheme} />
       </Animated.View>
       {fontsLoaded ? (
         <Animated.View
@@ -163,7 +193,7 @@ export function AnimatedSplash({ fontsLoaded }: { fontsLoaded: boolean }) {
         >
           <Text
             onLayout={(event) => setTextWidth(event.nativeEvent.layout.width)}
-            style={[styles.word, { color: INK[LAUNCH_SCHEME] }]}
+            style={[styles.word, { color: INK }]}
           >
             finnit
           </Text>
@@ -173,7 +203,7 @@ export function AnimatedSplash({ fontsLoaded }: { fontsLoaded: boolean }) {
         <View style={[styles.abs, styles.offline, { top: cy + 72 }]}>
           <Text
             accessibilityRole="alert"
-            style={[styles.message, { color: MUTED[LAUNCH_SCHEME] }]}
+            style={[styles.message, { color: MUTED }]}
           >
             {t('unreachable')}
           </Text>
@@ -182,10 +212,10 @@ export function AnimatedSplash({ fontsLoaded }: { fontsLoaded: boolean }) {
             onPress={retryConnection}
             style={({ pressed }) => [
               styles.retry,
-              { borderColor: MUTED[LAUNCH_SCHEME], opacity: pressed ? 0.6 : 1 },
+              { borderColor: MUTED, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <Text style={[styles.retryLabel, { color: INK[LAUNCH_SCHEME] }]}>
+            <Text style={[styles.retryLabel, { color: INK }]}>
               {t('retry')}
             </Text>
           </Pressable>

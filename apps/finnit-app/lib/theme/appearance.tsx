@@ -10,7 +10,7 @@ import { APP_THEME } from './app-theme';
 /** Light, dark or the system's: the only appearance choice users have (like the web). */
 export type AppearancePreference = 'system' | 'light' | 'dark';
 
-function isAppearance(value: unknown): value is AppearancePreference {
+export function isAppearance(value: unknown): value is AppearancePreference {
   return value === 'system' || value === 'light' || value === 'dark';
 }
 

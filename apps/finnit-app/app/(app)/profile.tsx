@@ -73,7 +73,7 @@ export default function ProfileSheet() {
   if (!user) return null;
 
   return (
-    <TwView className="bg-popover px-3 pt-6" style={{ paddingBottom: Math.max(24, insets.bottom) }}>
+    <TwView className="bg-popover px-7 pt-9" style={{ paddingBottom: Math.max(32, insets.bottom) }}>
       <TwView className="mb-3 flex-row items-center gap-3 px-3">
         <Avatar name={user.name} source={avatarSource(user.avatar)} size={44} />
         <TwView className="min-w-0 flex-1">

@@ -3,7 +3,10 @@
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
 
-import { TransactionCard as Card } from '@finnit/ui/components/finance/transaction-card';
+import {
+  TransactionCard as Card,
+  type CardTone,
+} from '@finnit/ui/components/finance/transaction-card';
 import { toast } from '@finnit/ui/components/ui/toaster';
 
 import { useTransactionDrawer } from '@/components/transaction-detail/transaction-drawer';
@@ -106,6 +109,7 @@ export function TransactionListCard({
                 : { label: t('finance.completed'), variant: 'completado' }
           : undefined
       }
+      tone={toneOf(row)}
       isPrivate={row.isPrivate}
       privateLabel={t('finance.private')}
       onOpen={() => drawer.open(row.id, { onChange: onDetailChange })}
@@ -145,4 +149,15 @@ export function TransactionListCard({
       className={className}
     />
   );
+}
+
+/**
+ * The card's background by kind of movement: a transfer side (blue), money
+ * in (green) or out (red). Cancelled ones and adjustments without a
+ * direction stay plain.
+ */
+function toneOf(row: TransactionRow): CardTone | undefined {
+  if (row.status === 'cancelled') return undefined;
+  if ('transferId' in row && row.transferId) return 'transfer';
+  return row.variant === 'neutral' ? undefined : row.variant;
 }

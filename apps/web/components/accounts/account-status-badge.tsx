@@ -3,9 +3,12 @@ import { Archive, CircleSlash, Link2, PencilLine, Wallet } from 'lucide-react';
 
 import { Badge } from '@finnit/ui/components/ui/badge';
 
+import { useDisplayPreferences } from '@/components/preferences/display-preferences';
+
 /**
  * "Conectada" (imported from a bank), "Manual", "Archivada" or "Tu efectivo"
- * (the cash account every user has).
+ * (the cash account every user has). "Conectada" / "Manual" only show with
+ * "Mostrar modo de sincronización" on.
  */
 export function AccountStatusBadge({
   linked,
@@ -17,6 +20,7 @@ export function AccountStatusBadge({
   defaultCash?: boolean;
 }) {
   const t = useTranslations('accounts.status');
+  const { showSyncMode } = useDisplayPreferences();
   if (defaultCash) {
     return (
       <Badge variant="muted">
@@ -31,6 +35,7 @@ export function AccountStatusBadge({
       </Badge>
     );
   }
+  if (!showSyncMode) return null;
   return linked ? (
     <Badge variant="success">
       <Link2 aria-hidden /> {t('linked')}

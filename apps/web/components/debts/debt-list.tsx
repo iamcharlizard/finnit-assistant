@@ -149,7 +149,7 @@ export function DebtList({
       {paidOffCount > 0 ? (
         <div className="mb-3 flex justify-end">
           <SwitchField
-            label={t('debts.list.showPaidOff', { count: paidOffCount })}
+            label={t('debts.list.showPaidOff')}
             checked={showPaidOff}
             onCheckedChange={setShowPaidOff}
           />

@@ -7,11 +7,11 @@ import { capsSum, hasBudgetErrors, totalBelowCaps, validateBudgetForm, type Budg
 import { budgetCategoryOptions } from '@finnit/core/budgets/options';
 import type { BudgetCategory } from '@finnit/core/budgets/types';
 import { formatMoney } from '@finnit/core/finance/money';
-import { TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
+import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
 import { Select } from '@finnit/ui-native/components/ui/select';
-import { Sheet } from '@finnit/ui-native/components/ui/sheet';
+import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useGql } from '@/lib/graphql/runner';
@@ -98,12 +98,7 @@ export function BudgetSheet({
         />
       }
     >
-      <TwScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        style={{ maxHeight: 560, flexShrink: 1 }}
-        contentContainerClassName="gap-4 pb-2"
-      >
+      <SheetBody>
         <TwView className="gap-1">
           <MoneyInput
             label={tf('total')}
@@ -191,7 +186,7 @@ export function BudgetSheet({
             {submitError}
           </Text>
         ) : null}
-      </TwScrollView>
+      </SheetBody>
     </Sheet>
   );
 }

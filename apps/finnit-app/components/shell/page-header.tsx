@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 import { ArrowLeft, CircleHelp } from 'lucide-react-native';
@@ -23,10 +24,13 @@ export function PageHeader({
   title,
   back,
   help,
+  tools,
 }: {
   title: string;
   back?: boolean;
   help?: string;
+  /** Icon buttons before the bell (e.g. Deudas' "+"). */
+  tools?: React.ReactNode;
 }) {
   const router = useRouter();
   const t = useTranslations();
@@ -54,6 +58,7 @@ export function PageHeader({
           <InfoHint label={title} text={help} icon={CircleHelp} iconSize={20} closeLabel={t('common.close')} />
         ) : null
       }
+      tools={tools}
       notificationCount={unread}
       onNotificationsPress={() => router.push('/notifications')}
       notificationsLabel={(count) =>
@@ -68,7 +73,7 @@ export function PageHeader({
               onPress={() => router.push('/profile')}
               className="size-11 items-center justify-center rounded-full"
             >
-              <Avatar name={user.name} source={avatarSource(user.avatar)} size={36} className="border-2 border-primary" />
+              <Avatar name={user.name} source={avatarSource(user.avatar)} size={44} className="border-2 border-primary" />
             </TwPressable>
           </TourTarget>
         ) : null

@@ -14,6 +14,8 @@ import {
 
 import { SyncPill } from '@finnit/ui/components/finance/sync-pill';
 
+import { useDisplayPreferences } from '@/components/preferences/display-preferences';
+
 import type {
   DashboardAccount,
   DashboardView,
@@ -51,6 +53,7 @@ export function DashboardAccounts({
   count: number;
 }) {
   const t = useTranslations('dashboard.accounts');
+  const { showSyncMode } = useDisplayPreferences();
   return (
     <section
       aria-labelledby="dashboard-accounts"
@@ -94,7 +97,9 @@ export function DashboardAccounts({
                     {account.last4 && account.excluded ? ' · ' : null}
                     {account.excluded ? t('excluded') : null}
                   </span>
-                  <SyncPill sync={account.sync} className="mt-1" />
+                  {showSyncMode ? (
+                    <SyncPill sync={account.sync} className="mt-1" />
+                  ) : null}
                 </span>
                 <span className="shrink-0 text-sm font-semibold text-on-background tabular-nums">
                   {account.balance}

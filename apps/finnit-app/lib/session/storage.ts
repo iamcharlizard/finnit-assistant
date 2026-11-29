@@ -23,6 +23,10 @@ const KEYS = {
   collapsedSections: 'collapsedSections',
   /** The onboarding version seen on this device ("v1"): it isn't shown again. */
   onboarding: 'onboarding',
+  /** '1': transfers don't list their two sides ("Modo compacto en transferencias"). */
+  compactTransfers: 'compactTransfers',
+  /** '0': accounts hide "Manual" / when they synced ("Mostrar modo de sincronización"). */
+  showSyncMode: 'showSyncMode',
 } as const;
 
 type Key = keyof typeof KEYS;

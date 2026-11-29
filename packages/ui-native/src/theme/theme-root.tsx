@@ -95,8 +95,8 @@ export function ThemeRoot({ theme, children }: ThemeRootProps) {
   );
 }
 
-/** CSS `radial-gradient(rx ry at cx cy, color α 0%, transparent 70%)`, in SVG. */
-function AppBackground({ blobs }: { blobs: BackgroundBlob[] }) {
+/** CSS `radial-gradient(rx ry at cx cy, color α 0%, transparent 70%)`, in SVG (Glass's blobs). */
+export function AppBackground({ blobs }: { blobs: BackgroundBlob[] }) {
   const { width, height } = useWindowDimensions();
   return (
     <Svg style={StyleSheet.absoluteFill} width={width} height={height} pointerEvents="none">

@@ -357,7 +357,7 @@ DECLARE owner TEXT;
 BEGIN
   owner := OLD."userId";
   INSERT INTO "SyncTombstone" ("userId", "entity", "rowId", "version")
-    VALUES (owner, 'RecurringEssentialProfile', OLD."id", OLD."version");
+    VALUES (owner, 'RecurringEssentialProfile', OLD."userId", OLD."version");
   RETURN OLD;
 END;
 $$ LANGUAGE plpgsql;

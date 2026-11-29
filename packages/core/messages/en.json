@@ -2953,6 +2953,11 @@
     }
   },
   "transaction": {
+    "actionsTitle": "Actions",
+    "menu": {
+      "label": "Actions for {name}",
+      "details": "See details"
+    },
     "markApplied": "Mark as applied",
     "markedApplied": "Marked as applied by the bank",
     "viewDetail": "View details",
@@ -2967,7 +2972,9 @@
       "date": "Date",
       "account": "Account",
       "category": "Category",
-      "source": "Source",
+      "source": "Recorded",
+      "origin": "From",
+      "destination": "To",
       "status": "Status",
       "merchant": "Merchant",
       "description": "Description",
@@ -2978,8 +2985,8 @@
       "loan": "Loan"
     },
     "sources": {
-      "manual": "Added by hand",
-      "bank": "Bank",
+      "manual": "By hand",
+      "bank": "Synced from the bank",
       "statement": "Card statement",
       "receipt": "Receipt",
       "sms": "SMS"

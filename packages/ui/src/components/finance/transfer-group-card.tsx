@@ -110,7 +110,10 @@ function TransferGroupCard({
     <div
       role="group"
       aria-label={`${title}: ${route}`}
-      className={cn('flex flex-col rounded-2xl bg-surface', className)}
+      className={cn(
+        'flex flex-col rounded-2xl border border-outline bg-tone-transfer',
+        className,
+      )}
       {...props}
     >
       <div
@@ -124,7 +127,7 @@ function TransferGroupCard({
             type="button"
             onClick={() => onOpenSide(out.id)}
             aria-label={openSideLabel(title)}
-            className="-m-2 flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="-m-2 flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left outline-none transition-colors hover:bg-on-background/5 focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             {summary}
           </button>
@@ -184,7 +187,7 @@ function SideRow({
         type="button"
         onClick={() => onOpen(side.id)}
         aria-label={openLabel(side.label)}
-        className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="flex min-h-11 w-full items-center gap-2 rounded-xl px-2 text-left outline-none transition-colors hover:bg-on-background/5 focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
         <Icon aria-hidden className="size-4 shrink-0 text-on-surface-variant" />
         <span className="flex min-w-0 flex-1 flex-col">

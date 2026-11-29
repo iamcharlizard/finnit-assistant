@@ -55,8 +55,21 @@ interface TransactionCardProps {
   renameRequest?: number;
   /** Inside the card, under the row (e.g. a category suggestion). */
   footer?: React.ReactNode;
+  /**
+   * What kind of movement it is, as a soft card background: money in
+   * (green), money out (red) or between own accounts (blue). None: plain.
+   */
+  tone?: CardTone;
   className?: string;
 }
+
+type CardTone = 'income' | 'expense' | 'transfer';
+
+const CARD_BG: Record<CardTone, string> = {
+  income: 'bg-tone-income',
+  expense: 'bg-tone-expense',
+  transfer: 'bg-tone-transfer',
+};
 
 const ICON_BG: Record<CardVariant, string> = {
   income: 'bg-income/10 dark:bg-income/20',
@@ -107,6 +120,7 @@ function TransactionCard({
   rename,
   renameRequest = 0,
   footer,
+  tone,
   className,
 }: TransactionCardProps) {
   const [editing, setEditing] = React.useState(false);
@@ -167,7 +181,15 @@ function TransactionCard({
       data-slot="transaction-card"
       data-selected={selected || undefined}
       className={cn(
-        'group/card relative flex flex-col rounded-2xl bg-surface transition-[background-color,box-shadow] has-[[data-card-open]:hover]:bg-accent data-[selected]:ring-2 data-[selected]:ring-ring/60',
+        'group/card relative flex flex-col rounded-2xl border border-outline transition-[background-color,box-shadow,filter] data-[selected]:ring-2 data-[selected]:ring-ring/60',
+        // Hover: a toned card darkens a little (lightens in dark mode), keeping
+        // its color; a plain one greys.
+        tone
+          ? cn(
+              CARD_BG[tone],
+              'has-[[data-card-open]:hover]:brightness-[0.96] dark:has-[[data-card-open]:hover]:brightness-125',
+            )
+          : 'bg-surface has-[[data-card-open]:hover]:bg-accent',
         className,
       )}
     >
@@ -306,6 +328,7 @@ function TransactionCard({
 
 export {
   TransactionCard,
+  type CardTone,
   type TransactionCardProps,
   type TransactionCardRename,
   type CardVariant,

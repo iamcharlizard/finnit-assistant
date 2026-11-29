@@ -14,6 +14,7 @@ import {
 } from '@finnit/ui-native/components/finance/transfer-group-card';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { ActionsMenu } from '@/components/shell/actions-menu';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useDisplayPreferences } from '@/lib/preferences/display-preferences';
@@ -21,7 +22,8 @@ import { emitTransactionsChanged } from '@/lib/transactions/events';
 
 /**
  * The history's transfer card (ui-native's TransferGroupCard) wired to the
- * detail screen and deletion; compact per "Modo compacto en transferencias".
+ * detail and its "⋮" menu (each side, delete); compact per "Modo compacto
+ * en transferencias".
  */
 export function TransferGroupCard({ group }: { group: TransferGroup }) {
   const t = useTranslations();
@@ -30,6 +32,8 @@ export function TransferGroupCard({ group }: { group: TransferGroup }) {
   const router = useRouter();
   const { compactTransfers } = useDisplayPreferences();
   const [deleting, setDeleting] = React.useState(false);
+  const open = (id: string) =>
+    router.push({ pathname: '/transaction/[id]', params: { id } });
 
   function askDelete() {
     Alert.alert(
@@ -75,12 +79,38 @@ export function TransferGroupCard({ group }: { group: TransferGroup }) {
       out={toSide(group.out, group.outLabel)}
       in={toSide(group.in, group.inLabel)}
       compact={compactTransfers}
-      onOpenSide={(id) =>
-        router.push({ pathname: '/transaction/[id]', params: { id } })
+      onOpenSide={open}
+      menu={
+        <ActionsMenu
+          label={t('transaction.menu.label', { name: group.title })}
+          actions={[
+            {
+              key: 'out',
+              label: t('history.rowMenu.openSide', {
+                account: group.out.accountLabel,
+              }),
+              icon: 'arrow.up.right',
+              onPress: () => open(group.out.id),
+            },
+            {
+              key: 'in',
+              label: t('history.rowMenu.openSide', {
+                account: group.in.accountLabel,
+              }),
+              icon: 'arrow.down.left',
+              onPress: () => open(group.in.id),
+            },
+            {
+              key: 'delete',
+              label: t('history.deleteTransfer'),
+              icon: 'trash',
+              destructive: true,
+              disabled: deleting,
+              onPress: askDelete,
+            },
+          ]}
+        />
       }
-      onDelete={askDelete}
-      deleting={deleting}
-      deleteLabel={t('history.deleteTransfer')}
       openSideLabel={(name) => t('transaction.openDetail', { name })}
     />
   );

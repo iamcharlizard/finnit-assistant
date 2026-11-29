@@ -22,6 +22,18 @@
 
   --income: #006688;
   --expense: #ba1a1a;
+  /* Light backgrounds of movement cards by kind (history): money in,
+     money out, between own accounts. Soft, so lists stay calm. */
+  --tone-income: #e9f6ee;
+  --tone-expense: #fcedec;
+  --tone-transfer: #e9f0fb;
+  /* Pills on those cards (the movement's type): a deeper fill and its ink. */
+  --tone-income-strong: #cdecd9;
+  --tone-income-ink: #1d6a42;
+  --tone-expense-strong: #f7d4d1;
+  --tone-expense-ink: #a1261f;
+  --tone-transfer-strong: #d2e0f7;
+  --tone-transfer-ink: #23549f;
 
   /* Accents used across finance components */
   --brand: #00696e;
@@ -89,6 +101,15 @@
 
   --income: #27dec1;
   --expense: #ffb4ab;
+  --tone-income: #16271e;
+  --tone-expense: #2c1819;
+  --tone-transfer: #16213a;
+  --tone-income-strong: #224a33;
+  --tone-income-ink: #a8e4c0;
+  --tone-expense-strong: #4e2325;
+  --tone-expense-ink: #f5b6b0;
+  --tone-transfer-strong: #243d67;
+  --tone-transfer-ink: #b5ccf5;
 
   --brand: #6c72cb;
   --brand-foreground: #0b0c1a;
@@ -285,6 +306,15 @@
   --color-accent-neon: var(--accent-neon);
   --color-income: var(--income);
   --color-expense: var(--expense);
+  --color-tone-income: var(--tone-income);
+  --color-tone-expense: var(--tone-expense);
+  --color-tone-transfer: var(--tone-transfer);
+  --color-tone-income-strong: var(--tone-income-strong);
+  --color-tone-income-ink: var(--tone-income-ink);
+  --color-tone-expense-strong: var(--tone-expense-strong);
+  --color-tone-expense-ink: var(--tone-expense-ink);
+  --color-tone-transfer-strong: var(--tone-transfer-strong);
+  --color-tone-transfer-ink: var(--tone-transfer-ink);
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-brand-ink: var(--brand-ink);

@@ -3,7 +3,6 @@ import type { LucideIcon } from 'lucide-react-native';
 import { cn } from '@finnit/ui-native/lib/utils';
 import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
-import { Sheet } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 export interface DetailAction {
@@ -15,46 +14,44 @@ export interface DetailAction {
   destructive?: boolean;
 }
 
-/** The movement's "⋯": every action but "Editar", deleting last and in red. */
-export function ActionsSheet({
+/**
+ * The movement's actions inside its detail, under a heading: every one but
+ * "Editar", deleting last (after a line) and in red.
+ */
+export function ActionsList({
   title,
-  closeLabel,
   actions,
-  onClose,
 }: {
   title: string;
-  closeLabel: string;
   actions: DetailAction[];
-  onClose: () => void;
 }) {
+  if (actions.length === 0) return null;
   return (
-    <Sheet
-      open
-      onOpenChange={(next) => !next && onClose()}
-      title={title}
-      closeLabel={closeLabel}
-    >
-      <TwView className="gap-1 pb-2">
-        {actions.map((action) => (
+    <TwView className="gap-2">
+      <Text
+        weight="medium"
+        className="px-1 text-[11px] uppercase tracking-[0.15em] text-on-surface-variant"
+      >
+        {title}
+      </Text>
+      <TwView className="overflow-hidden rounded-[20px] border border-outline bg-surface">
+        {actions.map((action, index) => (
           <TwPressable
             key={action.key}
             accessibilityRole="button"
             accessibilityState={{ disabled: action.disabled }}
             disabled={action.disabled}
-            onPress={() => {
-              onClose();
-              action.run();
-            }}
+            onPress={action.run}
             className={cn(
-              'min-h-12 flex-row items-center gap-3 rounded-xl px-3 active:bg-track',
-              action.destructive && 'mt-2 border-t border-outline pt-2',
+              'min-h-[52px] flex-row items-center gap-3 px-4 active:bg-track',
+              index > 0 && 'border-t border-outline',
               action.disabled && 'opacity-50',
             )}
           >
             <Icon
               icon={action.icon}
               size={18}
-              color={action.destructive ? '--expense' : undefined}
+              color={action.destructive ? '--expense' : '--on-surface-variant'}
             />
             <Text
               weight="medium"
@@ -65,6 +62,6 @@ export function ActionsSheet({
           </TwPressable>
         ))}
       </TwView>
-    </Sheet>
+    </TwView>
   );
 }

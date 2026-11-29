@@ -6,7 +6,6 @@ import {
   categorize,
   categorizeErrorMessage,
   fetchPage,
-  renameTransaction,
   reviewSuggestions,
   suggestCategories,
 } from '@finnit/core/categorize/api';
@@ -270,14 +269,6 @@ export function ReviewList({
                   setSelection(toggleSelection(selected, row.id, checked))
                 }
                 selectLabel={tc('selectRow', { name: row.title })}
-                rename={async (name) => {
-                  const updated = await renameTransaction(
-                    row.id,
-                    { displayName: name, isPrivate: row.name.ownPrivate },
-                    gql,
-                  );
-                  merge([updated]);
-                }}
                 footer={
                   row.suggestion ? (
                     <SuggestionPill

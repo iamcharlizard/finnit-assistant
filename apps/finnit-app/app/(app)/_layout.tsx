@@ -10,7 +10,6 @@ import { useToken } from '@finnit/ui-native/theme/theme-root';
 
 /** Detail screens pushed over the tabs (declared, as Expo Router 58 expects). */
 const PUSHED_ROUTES = [
-  'transaction/[id]',
   'accounts/[accountId]',
   'planning/debts/[id]',
   'planning/goals/[goalId]',
@@ -84,6 +83,18 @@ export default function AppLayout() {
               sheetGrabberVisible: true,
               sheetCornerRadius: 28,
               contentStyle: { backgroundColor: 'transparent' },
+            }}
+          />
+          <Stack.Screen
+            name="transaction/[id]"
+            options={{
+              // A movement's detail rises from below, over the list it came
+              // from, as tall as its content (capped by the screen itself).
+              presentation: 'formSheet',
+              sheetAllowedDetents: 'fitToContents',
+              sheetGrabberVisible: true,
+              sheetCornerRadius: FIT_SHEET_RADIUS,
+              contentStyle: { backgroundColor: fitSheetBackground },
             }}
           />
           <Stack.Screen

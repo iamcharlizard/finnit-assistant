@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import {
   ArrowDownLeft,
   ArrowLeftRight,
@@ -40,6 +41,8 @@ interface TransferGroupCardProps {
   /** Compact mode: no rows for each side, only the route under the title. */
   compact?: boolean;
   onOpenSide: (id: string) => void;
+  /** At the end of the header: the transfer's actions (e.g. a "⋮" menu); replaces the delete button. */
+  menu?: React.ReactNode;
   onDelete?: () => void;
   deleting?: boolean;
   deleteLabel?: string;
@@ -64,6 +67,7 @@ function TransferGroupCard({
   in: inbound,
   compact = false,
   onOpenSide,
+  menu,
   onDelete,
   deleting,
   deleteLabel = 'Delete transfer',
@@ -109,7 +113,10 @@ function TransferGroupCard({
   return (
     <TwView
       accessibilityLabel={`${title}: ${route}`}
-      className={cn('rounded-2xl bg-surface', className)}
+      className={cn(
+        'rounded-2xl border border-outline bg-tone-transfer',
+        className,
+      )}
     >
       <TwView
         className={cn(
@@ -129,21 +136,22 @@ function TransferGroupCard({
         ) : (
           summary
         )}
-        {onDelete ? (
-          <TwPressable
-            accessibilityRole="button"
-            accessibilityLabel={deleteLabel}
-            disabled={deleting}
-            hitSlop={6}
-            onPress={onDelete}
-            className={cn(
-              'size-9 items-center justify-center rounded-full active:bg-accent',
-              deleting && 'opacity-40',
-            )}
-          >
-            <Icon icon={Trash2} size={16} color="--on-surface-variant" />
-          </TwPressable>
-        ) : null}
+        {menu ??
+          (onDelete ? (
+            <TwPressable
+              accessibilityRole="button"
+              accessibilityLabel={deleteLabel}
+              disabled={deleting}
+              hitSlop={6}
+              onPress={onDelete}
+              className={cn(
+                'size-9 items-center justify-center rounded-full active:bg-accent',
+                deleting && 'opacity-40',
+              )}
+            >
+              <Icon icon={Trash2} size={16} color="--on-surface-variant" />
+            </TwPressable>
+          ) : null)}
       </TwView>
       {compact ? null : (
         <TwView className="ml-10 border-l border-outline pb-2 pr-2">
@@ -181,7 +189,7 @@ function SideRow({
       accessibilityRole="button"
       accessibilityLabel={openLabel(side.label)}
       onPress={() => onOpen(side.id)}
-      className="min-h-11 flex-row items-center gap-2 rounded-xl px-3 active:bg-accent"
+      className="min-h-11 flex-row items-center gap-2 rounded-xl px-3 active:opacity-70"
     >
       <Icon icon={icon} size={16} color="--on-surface-variant" />
       <TwView className="min-w-0 flex-1">

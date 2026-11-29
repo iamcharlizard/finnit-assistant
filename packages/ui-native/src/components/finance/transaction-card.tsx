@@ -40,8 +40,23 @@ interface TransactionCardProps {
   /** The pencil next to the name edits it right in the card. */
   rename?: TransactionCardRename;
   footer?: React.ReactNode;
+  /** At the end of the row: the movement's actions (e.g. a "⋮" menu). */
+  menu?: React.ReactNode;
+  /**
+   * What kind of movement it is, as a soft card background: money in
+   * (green), money out (red) or between own accounts (blue). None: plain.
+   */
+  tone?: CardTone;
   className?: string;
 }
+
+type CardTone = 'income' | 'expense' | 'transfer';
+
+const CARD_BG: Record<CardTone, string> = {
+  income: 'bg-tone-income',
+  expense: 'bg-tone-expense',
+  transfer: 'bg-tone-transfer',
+};
 
 const ICON_BG: Record<CardVariant, string> = {
   income: 'bg-income-10 dark:bg-income-20',
@@ -88,6 +103,8 @@ function TransactionCard({
   selectLabel,
   rename,
   footer,
+  menu,
+  tone,
   className,
 }: TransactionCardProps) {
   const [editing, setEditing] = React.useState(false);
@@ -129,12 +146,14 @@ function TransactionCard({
       onPress={onOpen}
       disabled={!onOpen || editing}
       className={cn(
-        'rounded-2xl bg-surface active:bg-accent',
+        'rounded-2xl border border-outline',
+        // Pressed: a toned card dims (keeping its color); a plain one greys.
+        tone ? cn(CARD_BG[tone], 'active:opacity-70') : 'bg-surface active:bg-accent',
         selected && 'border-2 border-ring-60',
         className,
       )}
     >
-      <TwView className="min-h-11 flex-row items-center gap-3 p-4">
+      <TwView className={cn('min-h-11 flex-row items-center gap-3 p-4', menu ? 'pr-1' : null)}>
         {selectable ? (
           <Checkbox
             checked={selected}
@@ -209,10 +228,11 @@ function TransactionCard({
           </Text>
           {status ? <Text className={cn('mt-0.5 text-[11px]', STATUS_COLOR[status.variant])}>{status.label}</Text> : null}
         </TwView>
+        {menu}
       </TwView>
       {footer ? <TwView className="px-4 pb-4">{footer}</TwView> : null}
     </TwPressable>
   );
 }
 
-export { TransactionCard, type CardStatusVariant, type CardVariant, type TransactionCardProps, type TransactionCardRename };
+export { type CardTone, TransactionCard, type CardStatusVariant, type CardVariant, type TransactionCardProps, type TransactionCardRename };

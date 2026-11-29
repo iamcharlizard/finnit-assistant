@@ -247,6 +247,10 @@ describe('transaction detail: view', () => {
       converted: true,
       transactionId: 't-2',
       label: 'Hacia Mi tarjeta',
+      route: 'Nómina → Mi tarjeta',
+      from: 'Nómina',
+      to: 'Mi tarjeta',
+      side: 'out',
     });
     assert.equal(view.convertSource, null);
     assert.deepEqual(toTransactionDetailView(tx(), today, es).convertSource, {

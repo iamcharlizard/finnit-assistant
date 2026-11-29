@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowLeft, X } from 'lucide-react-native';
 
+import { cn } from '@finnit/ui-native/lib/utils';
 import { TwPressable, TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Text } from '@finnit/ui-native/components/ui/text';
@@ -19,6 +20,8 @@ interface FormSheetScreenProps {
   back?: { kind: 'close' | 'back'; label: string; onPress: () => void } | null;
   /** The form's buttons, pinned at the bottom (right above the keyboard while typing). */
   footer?: React.ReactNode;
+  /** Extra classes for the fixed header (e.g. more room above it). */
+  headerClassName?: string;
   children: React.ReactNode;
 }
 
@@ -35,6 +38,7 @@ export function FormSheetScreen({
   description,
   back,
   footer,
+  headerClassName,
   children,
 }: FormSheetScreenProps) {
   const insets = useSafeAreaInsets();
@@ -51,7 +55,7 @@ export function FormSheetScreen({
         search. (No KeyboardAvoidingView either: inside a sheet it moved the
         whole sheet; the room under the body grows with the keyboard.) */}
       <View collapsable={false} />
-      <TwView className="gap-1 px-5 pb-3 pt-6">
+      <TwView className={cn('gap-1 px-5 pb-3 pt-6', headerClassName)}>
         <TwView className="flex-row items-center gap-2">
           {back ? (
             <TwPressable

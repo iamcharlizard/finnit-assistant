@@ -2953,6 +2953,11 @@
     }
   },
   "transaction": {
+    "actionsTitle": "Acciones",
+    "menu": {
+      "label": "Acciones de {name}",
+      "details": "Ver detalle"
+    },
     "markApplied": "Marcar como aplicado",
     "markedApplied": "Marcado como aplicado por el banco",
     "viewDetail": "Ver detalle",
@@ -2967,7 +2972,9 @@
       "date": "Fecha",
       "account": "Cuenta",
       "category": "Categoría",
-      "source": "Origen",
+      "source": "Registro",
+      "origin": "Origen",
+      "destination": "Destino",
       "status": "Estado",
       "merchant": "Comercio",
       "description": "Descripción",
@@ -2978,8 +2985,8 @@
       "loan": "Préstamo"
     },
     "sources": {
-      "manual": "Registrado a mano",
-      "bank": "Banco",
+      "manual": "A mano",
+      "bank": "Sincronizado con el banco",
       "statement": "Estado de cuenta",
       "receipt": "Recibo",
       "sms": "SMS"

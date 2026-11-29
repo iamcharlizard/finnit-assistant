@@ -27,6 +27,14 @@ const KEYS = {
   compactTransfers: 'compactTransfers',
   /** '0': accounts hide "Manual" / when they synced ("Mostrar modo de sincronización"). */
   showSyncMode: 'showSyncMode',
+  /** The key of the offline copy's encrypted database (SQLCipher), per device. */
+  offlineDbKey: 'offlineDbKey',
+  /** This device's id for the offline sync (the server records it with each push). */
+  deviceId: 'deviceId',
+  /** The last signed-in user (the offline copy opens with it, even without a connection). */
+  lastUser: 'lastUser',
+  /** That user's profile, so the app opens without a connection. */
+  cachedMe: 'cachedMe',
 } as const;
 
 type Key = keyof typeof KEYS;

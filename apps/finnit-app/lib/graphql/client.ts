@@ -11,6 +11,7 @@ import {
 import { DEFAULT_LOCALE, type Locale } from '@finnit/core/i18n/locales';
 
 import { GRAPHQL_URL } from '@/lib/api/config';
+import { offlineExchange } from '@/lib/offline/exchange';
 import {
   clearSession,
   privacyUnlockToken,
@@ -91,6 +92,9 @@ function createClient(): Client {
       };
     },
     exchanges: [
+      // First: what the device answers itself (offline copy) never reaches
+      // the cache or the API; the API's answers are kept for offline use.
+      offlineExchange,
       cacheExchange,
       authExchange(async (utils) => {
         let accessToken = readItem('accessToken');

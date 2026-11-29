@@ -15,6 +15,7 @@ import {
 } from '@/lib/graphql/client';
 import { useLocale } from '@/lib/i18n/i18n-provider';
 import { clearWidget } from '@/lib/widget/sync';
+import { offlineSync, type GraphqlRunner } from '@/lib/offline/sync-service';
 import { requestGoogleIdToken, signOutFromGoogle } from '@/lib/google-signin';
 import {
   clearSession,
@@ -141,6 +142,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const endSession = React.useCallback(async () => {
     const provider = readItem('provider');
+    // The offline copy and its pending changes stay on the device (in its
+    // encrypted file): the same user gets them back when signing in again.
+    await offlineSync.stop();
+    await writeItem('cachedMe', null);
     await clearSession();
     // The home screen widget must not keep showing this user's payments.
     clearWidget();
@@ -159,12 +164,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .toPromise();
     const me = result.data?.me;
     if (!me) {
-      // Offline: keep the session and try again later; rejected: sign out.
-      if (result.error?.networkError) return false;
+      // Offline: the user from the last time, so the app opens with its
+      // offline copy; rejected: sign out.
+      if (result.error?.networkError) {
+        const cached = readItem('cachedMe');
+        if (cached) {
+          setUser(JSON.parse(cached) as AuthUser);
+          setStatus('signedIn');
+          return true;
+        }
+        return false;
+      }
       await endSession();
       return false;
     }
-    setUser({ ...me, privacy: result.data!.privacyStatus });
+    const loaded = { ...me, privacy: result.data!.privacyStatus };
+    setUser(loaded);
+    void writeItem('cachedMe', JSON.stringify(loaded));
     setStatus('signedIn');
     if (isLocale(me.locale)) setLocale(me.locale);
     return true;
@@ -207,6 +223,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loading, loadUser, retryKey]);
 
   React.useEffect(() => onSessionEnded(() => void endSession()), [endSession]);
+
+  // The signed-in user's offline copy: opened and kept in sync while signed in.
+  const userId = user?.id ?? null;
+  React.useEffect(() => {
+    if (status !== 'signedIn' || !userId) return;
+    const run: GraphqlRunner = async (query, variables) => {
+      const isMutation = query.trimStart().startsWith('mutation');
+      const result = await (isMutation
+        ? clientRef.current.mutation(query, variables).toPromise()
+        : clientRef.current.query(query, variables, { requestPolicy: 'network-only' }).toPromise());
+      if (result.error) throw result.error;
+      return result.data as never;
+    };
+    void offlineSync.start(userId, run).catch((error: unknown) => {
+      if (__DEV__) console.warn('[offline] could not open the offline copy', error);
+    });
+  }, [status, userId, client]);
 
   const startSession = React.useCallback(
     async (

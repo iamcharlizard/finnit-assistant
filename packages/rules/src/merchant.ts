@@ -47,3 +47,25 @@ export function merchantKey(merchant: string): string {
   return merchant.replace(/\s+/g, '');
 }
 
+
+/** Keys shorter than this are too generic to learn a category from. */
+const MIN_RULE_KEY_LENGTH = 3;
+const MAX_RULE_PATTERN_LENGTH = 200;
+
+/** The text a merchant rule looks at: merchantName, else description. */
+export function ruleText(row: { merchantName?: string | null; description?: string | null }): string | null {
+  return row.merchantName?.trim() || row.description?.trim() || null;
+}
+
+/** Normalized merchant stored as a rule's pattern ("OXXO GAS"). */
+export function rulePattern(text: string | null | undefined): string | null {
+  if (!text) return null;
+  const pattern = normalizeMerchant(text).slice(0, MAX_RULE_PATTERN_LENGTH).trim();
+  return merchantKey(pattern).length >= MIN_RULE_KEY_LENGTH ? pattern : null;
+}
+
+/** Lookup key: the pattern without spaces (banks drop spaces at random). */
+export function ruleKey(text: string | null | undefined): string | null {
+  const pattern = rulePattern(text);
+  return pattern ? merchantKey(pattern) : null;
+}

@@ -380,25 +380,6 @@ export const financeQueries: Record<string, RootResolver> = {
     return mapMovement(row, caches, rowsById);
   },
 
-  async merchantAliases(_args, ctx) {
-    const rows = (await ctx.store.list('MerchantAlias', { where: { userId: ctx.userId } })) as Row[];
-    return rows.map((a) => ({
-      id: a.id,
-      displayName: a.displayName,
-      pattern: a.isPrivate || a.isProtected ? null : a.pattern,
-      isPrivate: bool(a.isPrivate),
-      isProtected: bool(a.isProtected),
-      active: a.active === undefined ? true : bool(a.active),
-      priority: num(a.priority),
-      matchType: a.matchType ?? 'contains',
-      transferAccountId: a.transferAccountId ?? null,
-      direction: a.direction ?? null,
-      createdAt: a.createdAt,
-      locked: false,
-      matchCount: 0,
-      category: null,
-    }));
-  },
 
   async transactionSpending(args, ctx) {
     const caches = await movementCaches(ctx);

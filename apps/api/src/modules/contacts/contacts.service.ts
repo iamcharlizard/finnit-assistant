@@ -6,6 +6,7 @@ import {
   ValidationError,
 } from '../../common/exceptions/graphql-error.exception';
 import { Contact } from './dto/contact.dto';
+import { claimClientId, withClientId } from '../../common/sync/versioning';
 
 type Client = PrismaService | Prisma.TransactionClient;
 
@@ -33,14 +34,27 @@ export class ContactsService {
   }
 
   /** Creates the contact, or returns the one with that name already. */
-  async create(userId: string, name: string): Promise<Contact> {
-    return this.findOrCreate(this.prisma, userId, name);
+  async create(
+    userId: string,
+    name: string,
+    sync: { id?: string } = {},
+  ): Promise<Contact> {
+    // A device sends the same create again after a dropped answer.
+    if (
+      (await claimClientId(this.prisma, 'Contact', sync.id, userId)) ===
+      'exists'
+    ) {
+      return this.findById(this.prisma, userId, sync.id!);
+    }
+    return this.findOrCreate(this.prisma, userId, name, sync.id);
   }
 
   async findOrCreate(
     client: Client,
     userId: string,
     rawName: string,
+    /** Chosen by the device (offline); a contact with that name keeps its id. */
+    id?: string,
   ): Promise<Contact> {
     const name = contactName(rawName);
     if (!name) throw new ValidationError('The name cannot be empty');
@@ -55,7 +69,7 @@ export class ContactsService {
     if (existing) return existing;
     return client.contact.upsert({
       where: { userId_name: { userId, name } },
-      create: { userId, name },
+      create: { ...withClientId(id), userId, name },
       update: {},
       select,
     });

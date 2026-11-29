@@ -4,6 +4,8 @@ import { JSONScalar } from '../../common/scalars/json.scalar';
 import { AccountsModule } from '../accounts/accounts.module';
 import { BudgetsModule } from '../budgets/budgets.module';
 import { CategoriesModule } from '../categories/categories.module';
+import { CategorizationModule } from '../categorization/categorization.module';
+import { ContactsModule } from '../contacts/contacts.module';
 import { DebtsModule } from '../debts/debts.module';
 import { DuplicatesModule } from '../duplicates/duplicates.module';
 import { GoalsModule } from '../goals/goals.module';
@@ -19,6 +21,8 @@ import { SyncResolver } from './sync.resolver';
     AccountsModule,
     BudgetsModule,
     CategoriesModule,
+    CategorizationModule,
+    ContactsModule,
     DebtsModule,
     DuplicatesModule,
     GoalsModule,

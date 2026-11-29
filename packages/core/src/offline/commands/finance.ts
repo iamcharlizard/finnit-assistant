@@ -8,6 +8,7 @@ import { appliedEffect, defaultEffect, effectOf, notCounted, withAmount } from '
 
 import { dayKeyOf } from '../../finance/dates';
 import { recordChange } from '../engine';
+import { autoNameAndCategory } from './catalog';
 import type { LocalContext, RootResolver } from '../local-graphql';
 import { accountNodes, mapMovement, movementCaches, num } from '../resolvers/finance';
 import type { Effect, RowData } from '../types';
@@ -83,6 +84,8 @@ export const financeCommands: Record<string, RootResolver> = {
       updatedAt: now,
       version: 1,
     };
+    // Its automatic name, and without a category the merchant rule's (as the API does on create).
+    Object.assign(row, await autoNameAndCategory(ctx, row));
     await recordChange(ctx.store, clock(ctx), {
       entity: 'Transaction',
       kind: 'create',

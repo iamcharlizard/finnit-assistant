@@ -24,6 +24,11 @@ import {
   regexCheckSql,
 } from './merchant-alias.sql';
 import { visibleCategoryWhere } from '../categories/category-scope';
+import {
+  claimClientId,
+  clientStamp,
+  withClientId,
+} from '../../common/sync/versioning';
 
 /** Aliases per user (each recompute evaluates all of them per movement). */
 export const MAX_ALIASES_PER_USER = 200;
@@ -77,7 +82,15 @@ export class MerchantAliasesService {
   async create(
     userId: string,
     input: MerchantAliasInput,
+    sync: { id?: string; clientWrittenAt?: Date } = {},
   ): Promise<MerchantAlias> {
+    // A device sends the same create again after a dropped answer.
+    if (
+      (await claimClientId(this.prisma, 'MerchantAlias', sync.id, userId)) ===
+      'exists'
+    ) {
+      return this.findOne(userId, sync.id!, false);
+    }
     const data = await this.validate(userId, input);
     const count = await this.prisma.merchantAlias.count({ where: { userId } });
     if (count >= MAX_ALIASES_PER_USER) {
@@ -86,7 +99,14 @@ export class MerchantAliasesService {
       );
     }
     const id = await this.inRecompute(userId, async (tx) => {
-      const row = await tx.merchantAlias.create({ data: { userId, ...data } });
+      const row = await tx.merchantAlias.create({
+        data: {
+          ...withClientId(sync.id),
+          ...clientStamp(sync.clientWrittenAt),
+          userId,
+          ...data,
+        },
+      });
       return row.id;
     });
     return this.findOne(userId, id, true);

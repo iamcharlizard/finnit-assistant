@@ -86,13 +86,10 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         BudgetsService,
         GoalsService,
         { provide: RecurringSuggestionsService, useValue: {} },
-        { provide: ContactsService, useValue: {} },
+        ContactsService,
         { provide: TranslationService, useValue: {} },
         { provide: S3StorageService, useValue: {} },
-        {
-          provide: MerchantAliasesService,
-          useValue: { applyTo: jest.fn().mockResolvedValue(undefined) },
-        },
+        MerchantAliasesService,
         {
           provide: MerchantRulesService,
           useValue: {
@@ -546,5 +543,55 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         where: { id: contributionId },
       }),
     ).not.toBeNull();
+  });
+
+  it('names movements with an automatic name made offline; a contact made twice keeps the first id', async () => {
+    const merchant = `CAFETERIA ${Date.now()}`;
+    const txn = await prisma.transaction.create({
+      data: {
+        userId,
+        accountId,
+        type: TransactionType.expense,
+        amount: 45,
+        balanceEffect: -45,
+        currency: 'MXN',
+        txnDate: new Date('2026-11-20'),
+        merchantName: merchant,
+        source: 'imported',
+      },
+    });
+    const aliasId = randomUUID();
+    const [alias] = await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'MerchantAlias',
+        kind: 'create',
+        entityId: aliasId,
+        args: {
+          input: {
+            matchType: 'contains',
+            pattern: merchant.toLowerCase(),
+            displayName: 'Mi café',
+          },
+        },
+      }),
+    ]);
+    expect(alias).toMatchObject({ status: 'APPLIED' });
+    expect(
+      (await prisma.transaction.findUniqueOrThrow({ where: { id: txn.id } }))
+        .aliasId,
+    ).toBe(aliasId);
+
+    const name = `Ana ${Date.now()}`;
+    const existing = await prisma.contact.create({ data: { userId, name } });
+    const deviceContact = randomUUID();
+    const [contact] = await pushes.push(userId, 'device-2', [
+      op({
+        entity: 'Contact',
+        kind: 'create',
+        entityId: deviceContact,
+        args: { input: { name: name.toUpperCase() } },
+      }),
+    ]);
+    expect(contact).toMatchObject({ status: 'APPLIED', realId: existing.id });
   });
 });

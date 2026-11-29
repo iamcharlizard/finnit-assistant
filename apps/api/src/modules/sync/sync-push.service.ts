@@ -22,7 +22,14 @@ import {
   CreateCategoryInput,
   UpdateCategoryInput,
 } from '../categories/dto/category.dto';
-import { TransactionAliasInput } from '../categorization/dto/merchant-alias.dto';
+import {
+  MerchantAliasInput,
+  TransactionAliasInput,
+} from '../categorization/dto/merchant-alias.dto';
+import { MerchantAliasesService } from '../categorization/merchant-aliases.service';
+import { MerchantRulesService } from '../categorization/merchant-rules.service';
+import { ContactsService } from '../contacts/contacts.service';
+import { CreateContactInput } from '../contacts/dto/contact.dto';
 import { BudgetsService } from '../budgets/budgets.service';
 import {
   BudgetFromTemplateInput,
@@ -90,6 +97,8 @@ export interface SyncOpResult {
   /** CONFLICT: the row as it is on the server now (null when deleted). */
   serverRow?: SyncRowOut | null;
   deleted?: boolean | null;
+  /** APPLIED create that matched an existing row: the server's id for it. */
+  realId?: string | null;
 }
 
 type Handler = (
@@ -147,6 +156,9 @@ export class SyncPushService {
     cardInstallments: CardInstallmentsService,
     budgets: BudgetsService,
     goals: GoalsService,
+    aliases: MerchantAliasesService,
+    rules: MerchantRulesService,
+    contacts: ContactsService,
   ) {
     const recurring = this.recurringExpenses;
     /** An edit or delete of a row the device saw at some version. */
@@ -343,6 +355,10 @@ export class SyncPushService {
 
       'Debt.create': async (userId, op, sync) => {
         const value = await input(CreateDebtInput, op.args?.input);
+        value.lenderContactId = await this.contactRef(
+          userId,
+          value.lenderContactId,
+        );
         const ids = {
           id: value.mergeIntoDebtId ? undefined : required(op.entityId),
           clientWrittenAt: sync.clientWrittenAt,
@@ -358,13 +374,14 @@ export class SyncPushService {
           await input(UpdateDebtInput, op.args?.input),
         ),
       ),
-      'Debt.updateLoan': checked('Debt', async (userId, op) =>
-        loans.update(
+      'Debt.updateLoan': checked('Debt', async (userId, op) => {
+        const value = await input(UpdateLoanInput, op.args?.input);
+        value.lenderContactId = await this.contactRef(
           userId,
-          required(op.entityId),
-          await input(UpdateLoanInput, op.args?.input),
-        ),
-      ),
+          value.lenderContactId,
+        );
+        return loans.update(userId, required(op.entityId), value);
+      }),
       'Debt.delete': checked('Debt', (userId, op) =>
         debts.delete(required(op.entityId), userId),
       ),
@@ -461,6 +478,40 @@ export class SyncPushService {
             contributionId: optionalId(op.args?.contributionId),
           },
         ),
+      'Category.hide': (userId, op) =>
+        categories.hide(userId, required(op.entityId)),
+      'Category.show': (userId, op) =>
+        categories.show(userId, required(op.entityId)),
+      'Contact.create': async (userId, op) =>
+        contacts.create(
+          userId,
+          (await input(CreateContactInput, op.args?.input)).name,
+          {
+            id: required(op.entityId),
+          },
+        ),
+      'MerchantAlias.create': async (userId, op, sync) =>
+        aliases.create(
+          userId,
+          await input(MerchantAliasInput, op.args?.input),
+          {
+            id: required(op.entityId),
+            clientWrittenAt: sync.clientWrittenAt,
+          },
+        ),
+      'MerchantAlias.update': checked('MerchantAlias', async (userId, op) =>
+        aliases.update(
+          userId,
+          required(op.entityId),
+          await input(MerchantAliasInput, op.args?.input),
+        ),
+      ),
+      'MerchantAlias.delete': checked('MerchantAlias', (userId, op) =>
+        aliases.delete(userId, required(op.entityId)),
+      ),
+      'MerchantRule.delete': checked('MerchantRule', (userId, op) =>
+        rules.delete(userId, required(op.entityId)),
+      ),
       'GoalContribution.delete': checked('GoalContribution', (userId, op) =>
         goals.removeContribution(required(op.entityId), userId),
       ),
@@ -482,6 +533,28 @@ export class SyncPushService {
       String(args.recurringExpenseId ?? ''),
       String(args.scheduleDate ?? ''),
     );
+  }
+
+  /**
+   * A contact the device created offline may have matched one already on
+   * the server (same name): its id then is the server's.
+   */
+  private async contactRef(
+    userId: string,
+    id: string | null | undefined,
+  ): Promise<string | undefined> {
+    if (!id) return id ?? undefined;
+    const contact = await this.prisma.contact.findFirst({
+      where: { id, userId },
+      select: { id: true },
+    });
+    if (contact) return id;
+    const created = await this.prisma.syncOperation.findFirst({
+      where: { userId, entity: 'Contact', entityId: id, kind: 'create' },
+      select: { result: true },
+    });
+    const realId = (created?.result as { realId?: unknown } | null)?.realId;
+    return typeof realId === 'string' ? realId : id;
   }
 
   /** An occurrence id inside an input, virtual or not. */
@@ -588,10 +661,21 @@ export class SyncPushService {
       };
     }
     try {
-      await handler(userId, op, {
+      const done = await handler(userId, op, {
         expectedVersion: op.baseVersion,
         clientWrittenAt: op.clientWrittenAt,
       });
+      // A create that found the row already there (a contact with that
+      // name): later changes naming the device's id get this one.
+      const realId = (done as { id?: unknown } | null)?.id;
+      if (
+        op.kind === 'create' &&
+        typeof realId === 'string' &&
+        op.entityId &&
+        realId !== op.entityId
+      ) {
+        return { opId: op.opId, status: 'APPLIED', realId };
+      }
       return { opId: op.opId, status: 'APPLIED' };
     } catch (error) {
       const code =

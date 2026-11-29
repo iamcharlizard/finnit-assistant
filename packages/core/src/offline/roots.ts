@@ -1,10 +1,12 @@
 import { parse, type OperationDefinitionNode } from 'graphql';
 
+import { catalogCommands } from './commands/catalog';
 import { debtCommands } from './commands/debts';
 import { financeCommands } from './commands/finance';
 import { planningCommands } from './commands/planning';
 import { recurringCommands } from './commands/recurring';
 import type { RootResolver } from './local-graphql';
+import { catalogQueries } from './resolvers/catalog';
 import { debtQueries } from './resolvers/debts';
 import { financeQueries } from './resolvers/finance';
 import { planningQueries } from './resolvers/planning';
@@ -12,8 +14,8 @@ import { recurringQueries } from './resolvers/recurring';
 
 /** Every root field the device answers itself, by operation type. */
 export const LOCAL_ROOTS: { Query: Record<string, RootResolver>; Mutation: Record<string, RootResolver> } = {
-  Query: { ...financeQueries, ...recurringQueries, ...debtQueries, ...planningQueries },
-  Mutation: { ...financeCommands, ...recurringCommands, ...debtCommands, ...planningCommands },
+  Query: { ...financeQueries, ...recurringQueries, ...debtQueries, ...planningQueries, ...catalogQueries },
+  Mutation: { ...financeCommands, ...recurringCommands, ...debtCommands, ...planningCommands, ...catalogCommands },
 };
 
 const coverage = new Map<string, { kind: 'query' | 'mutation' | 'subscription'; local: boolean; fields: string[] }>();

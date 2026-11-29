@@ -624,6 +624,7 @@ export class AccountsService {
       includeInTotal: account.includeInTotal,
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
+      version: account.version,
     };
   }
 
@@ -647,6 +648,7 @@ export class AccountsService {
       includeInTotal: account.includeInTotal,
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
+      version: account.version,
       creditCardTerms: account.creditCardTerms
         ? {
             accountId: account.creditCardTerms.accountId,

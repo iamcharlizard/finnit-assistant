@@ -12,9 +12,9 @@ import {
 
 export const CREATE_BUDGET_MUTATION = `mutation CreateBudget($input: CreateBudgetInput!) { createBudget(input: $input) { id } }`;
 
-export const UPDATE_BUDGET_MUTATION = `mutation UpdateBudget($id: String!, $input: UpdateBudgetInput!) { updateBudget(id: $id, input: $input) { id } }`;
+export const UPDATE_BUDGET_MUTATION = `mutation UpdateBudget($id: String!, $input: UpdateBudgetInput!, $expectedVersion: Int) { updateBudget(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
 
-export const DELETE_BUDGET_MUTATION = `mutation DeleteBudget($id: String!) { deleteBudget(id: $id) }`;
+export const DELETE_BUDGET_MUTATION = `mutation DeleteBudget($id: String!, $expectedVersion: Int) { deleteBudget(id: $id, expectedVersion: $expectedVersion) }`;
 
 export const COPY_BUDGET_MUTATION = `mutation CreateBudgetFromTemplate($input: BudgetFromTemplateInput!) { createBudgetFromTemplate(input: $input) { id } }`;
 

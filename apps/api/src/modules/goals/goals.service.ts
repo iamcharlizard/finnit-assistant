@@ -447,6 +447,7 @@ export class GoalsService {
   private mapGoal(goal: Prisma.GoalGetPayload<Record<string, never>>): Goal {
     return {
       id: goal.id,
+      version: goal.version,
       userId: goal.userId,
       name: goal.name,
       targetAmount: Number(goal.targetAmount),

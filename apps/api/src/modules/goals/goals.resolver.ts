@@ -1,4 +1,14 @@
-import { Resolver, Query, Mutation, Args, ID, Float } from '@nestjs/graphql';
+import { expectVersion } from '../../common/sync/versioning';
+import { PrismaService } from '../../services/prisma.service';
+import {
+  Resolver,
+  Query,
+  Mutation,
+  Args,
+  ID,
+  Float,
+  Int,
+} from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { GoalsService } from './goals.service';
 import {
@@ -18,7 +28,10 @@ import { User } from '../../common/types/models/user.model';
 @Resolver(() => Goal)
 @UseGuards(JwtAuthGuard)
 export class GoalsResolver {
-  constructor(private readonly goalsService: GoalsService) {}
+  constructor(
+    private readonly goalsService: GoalsService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Query(() => [Goal])
   async goals(@CurrentUser() user: User): Promise<Goal[]> {
@@ -88,7 +101,15 @@ export class GoalsResolver {
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UpdateGoalInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Goal> {
+    await expectVersion(this.prisma, 'Goal', id, expectedVersion);
     return this.goalsService.update(id, user.id, input);
   }
 
@@ -98,7 +119,15 @@ export class GoalsResolver {
   async deleteGoal(
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<boolean> {
+    await expectVersion(this.prisma, 'Goal', id, expectedVersion);
     return this.goalsService.delete(id, user.id);
   }
 

@@ -188,6 +188,7 @@ export function mapCategory(
 ): Category {
   return {
     id: category.id,
+    version: category.version,
     userId: category.userId || undefined,
     parentId: category.parentId || undefined,
     name: category.name,

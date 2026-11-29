@@ -1,4 +1,4 @@
-import { ObjectType, Field, registerEnumType } from '@nestjs/graphql';
+import { ObjectType, Field, registerEnumType, Int } from '@nestjs/graphql';
 import { AccountType } from '@finnit/database';
 import { AccountMetadata } from './account-metadata.model';
 import { CreditCardTerms } from './credit-card-terms.model';
@@ -10,6 +10,13 @@ registerEnumType(AccountType, {
 
 @ObjectType()
 export class Account {
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Grows on every change: send it back as expectedVersion so a stale edit is refused',
+  })
+  version?: number;
+
   @Field()
   id: string;
 

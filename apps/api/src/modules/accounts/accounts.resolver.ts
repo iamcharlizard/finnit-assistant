@@ -1,4 +1,4 @@
-import { Resolver, Query, Mutation, Args, ID } from '@nestjs/graphql';
+import { Resolver, Query, Mutation, Args, ID, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { AccountsService } from './accounts.service';
 import {
@@ -75,8 +75,17 @@ export class AccountsResolver {
     @CurrentUser() user: User,
     @Args('id') id: string,
     @Args('input') input: UpdateAccountInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Account> {
-    return this.accountsService.update(id, user.id, input);
+    return this.accountsService.update(id, user.id, input, {
+      expectedVersion,
+    });
   }
 
   @Mutation(() => Account)
@@ -102,8 +111,15 @@ export class AccountsResolver {
   async deleteAccount(
     @CurrentUser() user: User,
     @Args('id') id: string,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<boolean> {
-    return this.accountsService.delete(id, user.id);
+    return this.accountsService.delete(id, user.id, { expectedVersion });
   }
 
   @Mutation(() => Account, {

@@ -145,6 +145,11 @@ type Account {
   type: AccountType!
   updatedAt: DateTime!
   userId: String!
+
+  """
+  Grows on every change: send it back as expectedVersion so a stale edit is refused
+  """
+  version: Int
 }
 
 """An account's balance on one day"""
@@ -628,6 +633,11 @@ type Budget {
   id: String!
   month: Int!
   userId: String!
+
+  """
+  Grows on every change: send it back as expectedVersion so a stale edit is refused
+  """
+  version: Int
   year: Int!
 }
 
@@ -866,6 +876,11 @@ type Category {
   parentId: String
   sortOrder: Float
   userId: String
+
+  """
+  Grows on every change: send it back as expectedVersion so a stale edit is refused
+  """
+  version: Int
 }
 
 type CategoryExpense {
@@ -1464,6 +1479,11 @@ type Debt {
   totalToRepay: Float
   updatedAt: DateTime!
   userId: String!
+
+  """
+  Grows on every change: send it back as expectedVersion so a stale edit is refused
+  """
+  version: Int
 }
 
 """Money added to a debt after it was registered"""
@@ -1510,6 +1530,11 @@ type DebtCharge {
   purposeCategoryId: String
   totalToRepay: Float!
   transactionId: String
+
+  """
+  Grows on every change: send it back as expectedVersion so a stale edit is refused
+  """
+  version: Int
 }
 
 """
@@ -1729,6 +1754,11 @@ type Goal {
   name: String!
   targetAmount: Float!
   userId: String!
+
+  """
+  Grows on every change: send it back as expectedVersion so a stale edit is refused
+  """
+  version: Int
 }
 
 type GoalContribution {
@@ -2062,6 +2092,11 @@ type MerchantAlias {
 
   """Matching bank movements are suggested as a transfer to it"""
   transferAccountId: ID
+
+  """
+  Grows on every change: send it back as expectedVersion so a stale edit is refused
+  """
+  version: Int
 }
 
 input MerchantAliasInput {
@@ -2269,7 +2304,11 @@ type Mutation {
   Admin only. Gives a person access: they sign in with the password set here, or with Google using this email.
   """
   createUser(input: CreateUserInput!): AdminUser!
-  deleteAccount(id: String!): Boolean!
+  deleteAccount(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: String!
+  ): Boolean!
 
   """Admin only"""
   deleteAiModel(id: ID!): Boolean!
@@ -2278,8 +2317,14 @@ type Mutation {
   Removes the connection from Finnit; imported transactions stay. Delete the bank login in Syncfy separately.
   """
   deleteBankConnection(id: ID!): Boolean!
-  deleteBudget(id: String!): Boolean!
+  deleteBudget(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: String!
+  ): Boolean!
   deleteCategory(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
     id: String!
 
     """
@@ -2287,17 +2332,37 @@ type Mutation {
     """
     moveToId: String
   ): Boolean!
-  deleteDebt(id: String!): Boolean!
-  deleteDebtCharge(id: ID!): Debt!
+  deleteDebt(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: String!
+  ): Boolean!
+  deleteDebtCharge(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: ID!
+  ): Debt!
 
   """Fails while the goal has contributions"""
-  deleteGoal(id: ID!): Boolean!
+  deleteGoal(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: ID!
+  ): Boolean!
 
   """Deletes a historical payment (one without a movement)"""
   deleteHistoricalDebtPayment(id: ID!): Boolean!
-  deleteMerchantAlias(id: ID!): Boolean!
+  deleteMerchantAlias(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: ID!
+  ): Boolean!
   deleteMerchantRule(id: ID!): Boolean!
-  deleteRecurringExpense(id: ID!): Boolean!
+  deleteRecurringExpense(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: ID!
+  ): Boolean!
   deleteStatementImport(id: ID!): Boolean!
   deleteTransaction(expectedVersion: Int, id: String!): Boolean!
 
@@ -2509,7 +2574,12 @@ type Mutation {
   Checks the privacy PIN; the token unlocks protected automatic names for a few minutes
   """
   unlockPrivacy(pin: String!): PrivacyUnlock!
-  updateAccount(id: String!, input: UpdateAccountInput!): Account!
+  updateAccount(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: String!
+    input: UpdateAccountInput!
+  ): Account!
 
   """Admin only. Turn an AI feature on/off, pick its model and fallbacks"""
   updateAiFeature(input: UpdateAiFeatureInput!, key: AiFeatureKey!): AiFeature!
@@ -2518,29 +2588,64 @@ type Mutation {
   Admin only. Activate/deactivate, set as default, reorder. Deactivating the default unsets it.
   """
   updateAiModel(id: ID!, input: UpdateAiModelInput!): AiModel!
-  updateBudget(id: String!, input: UpdateBudgetInput!): Budget!
+  updateBudget(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: String!
+    input: UpdateBudgetInput!
+  ): Budget!
 
   """
   Changes the day and amount of one installment of a card purchase (optionally moving the next ones to that day of the following months)
   """
   updateCardInstallment(input: UpdateCardInstallmentInput!): Debt!
-  updateCategory(id: String!, input: UpdateCategoryInput!): Category!
-  updateDebt(id: String!, input: UpdateDebtInput!): Debt!
+  updateCategory(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: String!
+    input: UpdateCategoryInput!
+  ): Category!
+  updateDebt(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: String!
+    input: UpdateDebtInput!
+  ): Debt!
 
   """Edits money added to a loan; its installments and deposit follow it"""
-  updateDebtCharge(id: ID!, input: UpdateDebtChargeInput!): Debt!
+  updateDebtCharge(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: ID!
+    input: UpdateDebtChargeInput!
+  ): Debt!
 
   """
   Admin only. Changes platform-wide settings (e.g. turns bank sync off for everyone)
   """
   updateGlobalSettings(input: UpdateGlobalSettingsInput!): GlobalSettings!
-  updateGoal(id: ID!, input: UpdateGoalInput!): Goal!
+  updateGoal(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: ID!
+    input: UpdateGoalInput!
+  ): Goal!
 
   """
   Edits a loan: name, lender, amount, number of payments, date, fees and purpose; recomputes its terms and open payments
   """
-  updateLoan(id: ID!, input: UpdateLoanInput!): Debt!
-  updateMerchantAlias(id: ID!, input: MerchantAliasInput!): MerchantAlias!
+  updateLoan(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: ID!
+    input: UpdateLoanInput!
+  ): Debt!
+  updateMerchantAlias(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: ID!
+    input: MerchantAliasInput!
+  ): MerchantAlias!
 
   """Saves the signed-in user's preferences (e.g. locale)."""
   updateMyPreferences(input: UpdateMyPreferencesInput!): User!
@@ -2548,7 +2653,12 @@ type Mutation {
   """Updates the signed-in user's own profile (name)."""
   updateMyProfile(input: UpdateMyProfileInput!): User!
   updateReceiptImport(id: ID!, input: UpdateReceiptImportInput!): ReceiptImport!
-  updateRecurringExpense(id: ID!, input: UpdateRecurringExpenseInput!): RecurringExpense!
+  updateRecurringExpense(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    id: ID!
+    input: UpdateRecurringExpenseInput!
+  ): RecurringExpense!
   updateScreenshotLine(input: UpdateScreenshotLineInput!, lineId: ID!): ScreenshotImport!
   updateStatementLine(id: ID!, input: UpdateStatementLineInput!): StatementLine!
   updateTransaction(expectedVersion: Int, id: String!, input: UpdateTransactionInput!): Transaction!
@@ -2599,6 +2709,7 @@ enum NotificationType {
   card_statement
   card_unpaid
   debt_due
+  import_ready
   movement_cancelled
   recurring
   summary
@@ -2965,6 +3076,11 @@ type Query {
   syncChanges(cursor: String, limit: Int): SyncPage!
 
   """
+  One of the user's rows as it is now (redacted like syncChanges), null when it's gone: what a client shows after STALE_VERSION
+  """
+  syncRow(entity: String!, id: ID!): SyncRow
+
+  """
   One movement; unlike lists, it includes the original text of private movements
   """
   transaction(id: String!): Transaction!
@@ -3160,6 +3276,11 @@ type RecurringExpense {
   startDate: DateTime!
   trackingMode: RecurringTrackingMode!
   updatedAt: DateTime!
+
+  """
+  Grows on every change: send it back as expectedVersion so a stale edit is refused
+  """
+  version: Int
 }
 
 type RecurringExpenseConnection {

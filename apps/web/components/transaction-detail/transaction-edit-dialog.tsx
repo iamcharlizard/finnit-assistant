@@ -53,6 +53,10 @@ import {
 import { todayKey } from '@finnit/core/finance/dates';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 import { categoryOptions } from '@finnit/core/new-entry/options';
 import {
   SET_ALIAS_MUTATION,
@@ -61,7 +65,10 @@ import {
   transactionErrorMessage,
   updateTransaction,
 } from '@finnit/core/transaction-detail/api';
-import { ownNameUpdate, shownSuggestion } from '@finnit/core/transaction-detail/edit';
+import {
+  ownNameUpdate,
+  shownSuggestion,
+} from '@finnit/core/transaction-detail/edit';
 import {
   DESCRIPTION_MAX,
   MERCHANT_MAX,
@@ -206,6 +213,8 @@ export function TransactionEditDialog({
     setMakingRule((open) => !open);
   }
 
+  const guard = useConflictGuard('Transaction', transactionId);
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const found = validateDetailForm(form, rules, today);
@@ -227,7 +236,8 @@ export function TransactionEditDialog({
       }
       // 2. The movement's own fields.
       const input = buildUpdateInput(form, initial, rules);
-      if (input) await updateTransaction(transactionId, input, gql);
+      if (input)
+        await guard((run) => updateTransaction(transactionId, input, run));
       // 3. Its own name and privacy.
       const own = ownNameUpdate({
         ruleCreated: rule !== null,
@@ -243,6 +253,7 @@ export function TransactionEditDialog({
         rule,
       });
     } catch (error) {
+      if (isConflictReloaded(error)) return exit.close(onClose);
       if (!(error instanceof AliasFormInvalid)) {
         setSubmitError(
           makingRule && !createdRule.current

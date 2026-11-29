@@ -32,10 +32,10 @@ import {
 
 export const CREATE_DEBT_MUTATION = `mutation CreateDebt($input: CreateDebtInput!) { createDebt(input: $input) { id } }`;
 
-export const UPDATE_LOAN_MUTATION = `mutation UpdateLoan($id: ID!, $input: UpdateLoanInput!) { updateLoan(id: $id, input: $input) { id } }`;
-export const UPDATE_DEBT_MUTATION = `mutation UpdateDebt($id: String!, $input: UpdateDebtInput!) { updateDebt(id: $id, input: $input) { id } }`;
+export const UPDATE_LOAN_MUTATION = `mutation UpdateLoan($id: ID!, $input: UpdateLoanInput!, $expectedVersion: Int) { updateLoan(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
+export const UPDATE_DEBT_MUTATION = `mutation UpdateDebt($id: String!, $input: UpdateDebtInput!, $expectedVersion: Int) { updateDebt(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
 
-export const DELETE_DEBT_MUTATION = `mutation DeleteDebt($id: String!) { deleteDebt(id: $id) }`;
+export const DELETE_DEBT_MUTATION = `mutation DeleteDebt($id: String!, $expectedVersion: Int) { deleteDebt(id: $id, expectedVersion: $expectedVersion) }`;
 
 export const CREATE_TRANSFER_MUTATION = `mutation CreateTransfer($input: CreateTransferInput!) { createTransfer(input: $input) { id fromTxnId } }`;
 
@@ -49,11 +49,11 @@ export const LOAN_DRAFT_QUERY = `query LoanDraft($fingerprint: ID!) { recurringS
 
 export const ADD_DEBT_CHARGE_MUTATION = `mutation AddDebtCharge($input: AddDebtChargeInput!) { addDebtCharge(input: $input) { id } }`;
 
-export const UPDATE_DEBT_CHARGE_MUTATION = `mutation UpdateDebtCharge($id: ID!, $input: UpdateDebtChargeInput!) { updateDebtCharge(id: $id, input: $input) { id } }`;
+export const UPDATE_DEBT_CHARGE_MUTATION = `mutation UpdateDebtCharge($id: ID!, $input: UpdateDebtChargeInput!, $expectedVersion: Int) { updateDebtCharge(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
 
 export const RESCHEDULE_LOAN_PAYMENT_MUTATION = `mutation RescheduleLoanPayment($occurrenceId: ID!, $dueDate: DateTime!) { rescheduleLoanPayment(occurrenceId: $occurrenceId, dueDate: $dueDate) { id } }`;
 
-export const DELETE_DEBT_CHARGE_MUTATION = `mutation DeleteDebtCharge($id: ID!) { deleteDebtCharge(id: $id) { id } }`;
+export const DELETE_DEBT_CHARGE_MUTATION = `mutation DeleteDebtCharge($id: ID!, $expectedVersion: Int) { deleteDebtCharge(id: $id, expectedVersion: $expectedVersion) { id } }`;
 
 export const DELETE_HISTORICAL_PAYMENT_MUTATION = `mutation DeleteHistoricalDebtPayment($id: ID!) { deleteHistoricalDebtPayment(id: $id) }`;
 

@@ -5,7 +5,7 @@
  *   SYNC_TEST_DATABASE_URL=postgresql://…/finnit_sync_check pnpm jest sync.integration
  */
 import { randomUUID } from 'node:crypto';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { AccountType, TransactionType } from '@finnit/database';
 
 import { PrismaService } from '../../services/prisma.service';
@@ -20,6 +20,7 @@ import { TransfersService } from '../transfers/transfers.service';
 import { TranslationService } from '../translation/translation.service';
 import { BudgetsService } from '../budgets/budgets.service';
 import { ContactsService } from '../contacts/contacts.service';
+import { GoalsResolver } from '../goals/goals.resolver';
 import { GoalsService } from '../goals/goals.service';
 import { CardInstallmentsService } from '../debts/card-installments.service';
 import { DebtsService } from '../debts/debts.service';
@@ -36,6 +37,7 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
 
 (DATABASE_URL ? describe : describe.skip)('offline sync (integration)', () => {
   let prisma: PrismaService;
+  let moduleRef: TestingModule;
   let changes: SyncChangesService;
   let pushes: SyncPushService;
   let userId: string;
@@ -69,7 +71,7 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = DATABASE_URL;
-    const module = await Test.createTestingModule({
+    moduleRef = await Test.createTestingModule({
       providers: [
         PrismaService,
         SyncChangesService,
@@ -85,6 +87,7 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         CardInstallmentsService,
         BudgetsService,
         GoalsService,
+        GoalsResolver,
         { provide: RecurringSuggestionsService, useValue: {} },
         ContactsService,
         { provide: TranslationService, useValue: {} },
@@ -99,6 +102,7 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         },
       ],
     }).compile();
+    const module = moduleRef;
     prisma = module.get(PrismaService);
     await prisma.$connect();
     changes = module.get(SyncChangesService);
@@ -593,5 +597,34 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
       }),
     ]);
     expect(contact).toMatchObject({ status: 'APPLIED', realId: existing.id });
+  });
+
+  it('refuses a web edit made on an older version, and syncRow shows the current one', async () => {
+    const resolver = moduleRef.get(GoalsResolver);
+    const goal = await prisma.goal.create({
+      data: {
+        userId,
+        name: `Coche ${Date.now()}`,
+        targetAmount: 50000,
+        currency: 'MXN',
+      },
+    });
+    const user = { id: userId } as never;
+    // Another device renames it: version 2.
+    await resolver.updateGoal(
+      user,
+      goal.id,
+      { name: `Auto ${Date.now()}` },
+      goal.version,
+    );
+    await expect(
+      resolver.updateGoal(user, goal.id, { targetAmount: 60000 }, goal.version),
+    ).rejects.toMatchObject({ extensions: { code: 'STALE_VERSION' } });
+    const row = await changes.row(userId, 'Goal', goal.id);
+    expect(row?.version).toBe(goal.version + 1);
+    // Saved on the current version, it goes through.
+    await expect(
+      resolver.updateGoal(user, goal.id, { targetAmount: 60000 }, row!.version),
+    ).resolves.toMatchObject({ targetAmount: 60000 });
   });
 });

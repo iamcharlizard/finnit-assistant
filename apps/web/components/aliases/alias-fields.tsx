@@ -37,6 +37,7 @@ import { MATCH_TYPES, type ApiMerchantAlias } from '@finnit/core/aliases/types';
 import type { CategorizeCategory } from '@finnit/core/categorize/types';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import { useConflictGuard } from '@/hooks/use-conflict-guard';
 import { categoryOptions } from '@finnit/core/new-entry/options';
 import { AliasPreview } from './alias-preview';
 
@@ -92,6 +93,8 @@ export function useAliasEditor({
       ? preview.preview.samples.slice(0, 10).map((s) => s.transactionId)
       : [];
 
+  const guard = useConflictGuard('MerchantAlias', alias?.id ?? null);
+
   /** Asks the API (AI first) for a pattern that covers the example movements. */
   async function suggestPattern() {
     if (!examples.length) return;
@@ -125,7 +128,7 @@ export function useAliasEditor({
     setErrors(found);
     if (hasErrors(found)) throw new AliasFormInvalid();
     try {
-      return await saveAlias(values, alias?.id ?? null, gql);
+      return await guard((run) => saveAlias(values, alias?.id ?? null, run));
     } catch (error) {
       const regex = regexErrorOf(error);
       if (regex) {

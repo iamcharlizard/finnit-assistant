@@ -1224,6 +1224,7 @@ export class RecurringExpensesService {
     const amount = Number(row.amount);
     return {
       id: row.id,
+      version: row.version,
       name: row.name,
       kind: row.kind,
       trackingMode: row.trackingMode,

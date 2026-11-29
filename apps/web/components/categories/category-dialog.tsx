@@ -42,8 +42,11 @@ import {
   isIconKey,
 } from '@finnit/core/finance/categories';
 import { CATEGORY_ICONS } from '@/lib/finance/category-icons';
-import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 
 const NO_PARENT = '';
 
@@ -121,6 +124,8 @@ export function CategoryDialog({
     if ('name' in patch) setError(null);
   }
 
+  const guard = useConflictGuard('Category', category?.id ?? null);
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const found = validateCategoryForm(form);
@@ -129,17 +134,20 @@ export function CategoryDialog({
     setSaving(true);
     setSubmitError(null);
     try {
-      await saveCategory(
-        {
-          ...form,
-          kind,
-          excludeFromTotals: inheritedExclusion || form.excludeFromTotals,
-        },
-        category?.id ?? null,
-        gql,
+      await guard((run) =>
+        saveCategory(
+          {
+            ...form,
+            kind,
+            excludeFromTotals: inheritedExclusion || form.excludeFromTotals,
+          },
+          category?.id ?? null,
+          run,
+        ),
       );
       exit.after(onSaved)(!category);
     } catch (e) {
+      if (isConflictReloaded(e)) return exit.close(onClose);
       setSubmitError(categoryErrorMessage(e, t));
       setSaving(false);
     }

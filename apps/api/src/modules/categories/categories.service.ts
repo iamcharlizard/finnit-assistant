@@ -749,6 +749,7 @@ export class CategoriesService {
   private mapCategory(category: CategoryRow, hidden?: Set<string>): Category {
     return {
       id: category.id,
+      version: category.version,
       userId: category.userId || undefined,
       parentId: category.parentId || undefined,
       name: category.name,

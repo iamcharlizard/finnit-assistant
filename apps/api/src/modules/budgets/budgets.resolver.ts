@@ -1,4 +1,6 @@
-import { Resolver, Query, Mutation, Args } from '@nestjs/graphql';
+import { expectVersion } from '../../common/sync/versioning';
+import { PrismaService } from '../../services/prisma.service';
+import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { BudgetsService } from './budgets.service';
 import {
@@ -18,7 +20,10 @@ import { AppLocale, RequestLocale } from '../translation/locale';
 @Resolver(() => Budget)
 @UseGuards(JwtAuthGuard)
 export class BudgetsResolver {
-  constructor(private readonly budgetsService: BudgetsService) {}
+  constructor(
+    private readonly budgetsService: BudgetsService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Query(() => [Budget])
   async budgets(@CurrentUser() user: User): Promise<Budget[]> {
@@ -76,7 +81,15 @@ export class BudgetsResolver {
     @CurrentUser() user: User,
     @Args('id') id: string,
     @Args('input') input: UpdateBudgetInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Budget> {
+    await expectVersion(this.prisma, 'Budget', id, expectedVersion);
     return this.budgetsService.update(id, user.id, input);
   }
 
@@ -84,7 +97,15 @@ export class BudgetsResolver {
   async deleteBudget(
     @CurrentUser() user: User,
     @Args('id') id: string,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<boolean> {
+    await expectVersion(this.prisma, 'Budget', id, expectedVersion);
     return this.budgetsService.delete(id, user.id);
   }
 

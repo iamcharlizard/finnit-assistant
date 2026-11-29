@@ -6,13 +6,13 @@ import type { SimilarCategory } from '@finnit/core/transaction-detail/types';
 
 /** The detail's mutations, run from client components through /api/graphql. */
 
-export const UPDATE_TRANSACTION_MUTATION = `mutation UpdateTransaction($id: String!, $input: UpdateTransactionInput!) { updateTransaction(id: $id, input: $input) { id } }`;
+export const UPDATE_TRANSACTION_MUTATION = `mutation UpdateTransaction($id: String!, $input: UpdateTransactionInput!, $expectedVersion: Int) { updateTransaction(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
 
 export const SET_ALIAS_MUTATION = `mutation SetTransactionAlias($id: ID!, $input: TransactionAliasInput!) { setTransactionAlias(id: $id, input: $input) { id } }`;
 
-export const DELETE_TRANSACTION_MUTATION = `mutation DeleteTransaction($id: String!) { deleteTransaction(id: $id) }`;
+export const DELETE_TRANSACTION_MUTATION = `mutation DeleteTransaction($id: String!, $expectedVersion: Int) { deleteTransaction(id: $id, expectedVersion: $expectedVersion) }`;
 
-export const DELETE_TRANSFER_MUTATION = `mutation DeleteTransfer($transferId: ID!) { deleteTransfer(transferId: $transferId) }`;
+export const DELETE_TRANSFER_MUTATION = `mutation DeleteTransfer($transferId: ID!, $expectedVersion: Int) { deleteTransfer(transferId: $transferId, expectedVersion: $expectedVersion) }`;
 
 export const REMOVE_ATTACHMENT_MUTATION = `mutation RemoveTransactionAttachment($id: String!) { removeTransactionAttachment(id: $id) }`;
 

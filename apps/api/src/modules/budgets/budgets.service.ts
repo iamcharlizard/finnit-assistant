@@ -510,6 +510,7 @@ export class BudgetsService {
   ): Budget {
     return {
       id: budget.id,
+      version: budget.version,
       userId: budget.userId,
       year: budget.year,
       month: budget.month,

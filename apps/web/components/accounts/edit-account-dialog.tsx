@@ -37,8 +37,11 @@ import {
   type FormErrors,
 } from '@finnit/core/accounts/form';
 import { cardPreview, type AccountSummary } from '@finnit/core/accounts/view';
-import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 import { ArchiveAccountButton } from './archive-account-button';
 import { BankField } from './bank-field';
 import { CreditTermsFields } from './credit-terms-fields';
@@ -90,6 +93,8 @@ export function EditAccountDialog({
     });
   }
 
+  const guard = useConflictGuard('Account', account.id);
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const found = validateEdit(form, initial);
@@ -106,12 +111,15 @@ export function EditAccountDialog({
     setSaving(true);
     setSubmitError(null);
     try {
-      if (totalChanged) await setAccountInTotal(account.id, inTotal, gql);
-      if (metadata || terms) {
-        await saveAccountChanges(account.id, { metadata, terms }, gql);
-      }
+      await guard(async (run) => {
+        if (totalChanged) await setAccountInTotal(account.id, inTotal, run);
+        if (metadata || terms) {
+          await saveAccountChanges(account.id, { metadata, terms }, run);
+        }
+      });
       exit.after(onSaved)();
     } catch (error) {
+      if (isConflictReloaded(error)) return exit.close(onClose);
       setSubmitError(accountErrorMessage(error, t));
     } finally {
       setSaving(false);

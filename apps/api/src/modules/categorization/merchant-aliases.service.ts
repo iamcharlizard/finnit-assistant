@@ -438,6 +438,7 @@ export class MerchantAliasesService {
     const locked = row.isProtected && !unlocked;
     return {
       id: row.id,
+      version: row.version,
       matchType: row.matchType,
       pattern: locked ? null : row.pattern,
       isProtected: row.isProtected,

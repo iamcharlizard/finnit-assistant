@@ -19,9 +19,9 @@ export type { PaymentAction };
 
 export const CREATE_MUTATION = `mutation CreateRecurringExpense($input: CreateRecurringExpenseInput!) { createRecurringExpense(input: $input) { id } }`;
 
-export const UPDATE_MUTATION = `mutation UpdateRecurringExpense($id: ID!, $input: UpdateRecurringExpenseInput!) { updateRecurringExpense(id: $id, input: $input) { id } }`;
+export const UPDATE_MUTATION = `mutation UpdateRecurringExpense($id: ID!, $input: UpdateRecurringExpenseInput!, $expectedVersion: Int) { updateRecurringExpense(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
 
-export const DELETE_MUTATION = `mutation DeleteRecurringExpense($id: ID!) { deleteRecurringExpense(id: $id) }`;
+export const DELETE_MUTATION = `mutation DeleteRecurringExpense($id: ID!, $expectedVersion: Int) { deleteRecurringExpense(id: $id, expectedVersion: $expectedVersion) }`;
 
 export const MARK_PAID_MUTATION = `mutation MarkRecurringPaymentPaid($occurrenceId: ID!) { markRecurringPaymentPaid(occurrenceId: $occurrenceId) { id status } }`;
 

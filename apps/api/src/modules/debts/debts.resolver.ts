@@ -1,4 +1,6 @@
-import { Resolver, Query, Mutation, Args, ID } from '@nestjs/graphql';
+import { expectVersion } from '../../common/sync/versioning';
+import { PrismaService } from '../../services/prisma.service';
+import { Resolver, Query, Mutation, Args, ID, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { LoanType } from '@finnit/database';
 import { DebtsService } from './debts.service';
@@ -38,6 +40,7 @@ export class DebtsResolver {
     private readonly loans: LoansService,
     private readonly tracking: LoanTrackingService,
     private readonly insightsService: DebtInsightsService,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Query(() => DebtInsights, {
@@ -162,7 +165,15 @@ export class DebtsResolver {
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UpdateLoanInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Debt> {
+    await expectVersion(this.prisma, 'Debt', id, expectedVersion);
     return this.loans.update(user.id, id, input);
   }
 
@@ -185,7 +196,15 @@ export class DebtsResolver {
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UpdateDebtChargeInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Debt> {
+    await expectVersion(this.prisma, 'DebtCharge', id, expectedVersion);
     return this.loans.updateCharge(user.id, id, input);
   }
 
@@ -193,7 +212,15 @@ export class DebtsResolver {
   async deleteDebtCharge(
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Debt> {
+    await expectVersion(this.prisma, 'DebtCharge', id, expectedVersion);
     return this.loans.deleteCharge(user.id, id);
   }
 
@@ -235,7 +262,15 @@ export class DebtsResolver {
     @CurrentUser() user: User,
     @Args('id') id: string,
     @Args('input') input: UpdateDebtInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Debt> {
+    await expectVersion(this.prisma, 'Debt', id, expectedVersion);
     return this.debtsService.update(id, user.id, input);
   }
 
@@ -243,7 +278,15 @@ export class DebtsResolver {
   async deleteDebt(
     @CurrentUser() user: User,
     @Args('id') id: string,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<boolean> {
+    await expectVersion(this.prisma, 'Debt', id, expectedVersion);
     return this.debtsService.delete(id, user.id);
   }
 

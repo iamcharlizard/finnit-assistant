@@ -1,10 +1,15 @@
 import { UseGuards } from '@nestjs/common';
-import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Args, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { User } from '../../common/types/models/user.model';
-import { SyncOpResultType, SyncPage, SyncPushInput } from './dto/sync.dto';
+import {
+  SyncOpResultType,
+  SyncPage,
+  SyncPushInput,
+  SyncRow,
+} from './dto/sync.dto';
 import { SyncChangesService } from './sync-changes.service';
 import { SyncPushService } from './sync-push.service';
 
@@ -27,6 +32,19 @@ export class SyncResolver {
     @Args('limit', { type: () => Int, nullable: true }) limit?: number,
   ): Promise<SyncPage> {
     return this.changes.changes(user.id, cursor ?? null, limit);
+  }
+
+  @Query(() => SyncRow, {
+    nullable: true,
+    description:
+      "One of the user's rows as it is now (redacted like syncChanges), null when it's gone: what a client shows after STALE_VERSION",
+  })
+  syncRow(
+    @CurrentUser() user: User,
+    @Args('entity') entity: string,
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<SyncRow | null> {
+    return this.changes.row(user.id, entity, id);
   }
 
   @Mutation(() => [SyncOpResultType], {

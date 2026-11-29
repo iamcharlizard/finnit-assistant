@@ -80,6 +80,13 @@ registerEnumType(DebtChargeDestination, {
 
 @ObjectType()
 export class Debt {
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Grows on every change: send it back as expectedVersion so a stale edit is refused',
+  })
+  version?: number;
+
   @Field(() => ID)
   id: string;
 
@@ -248,6 +255,13 @@ export class Debt {
 
 @ObjectType({ description: 'Money added to a debt after it was registered' })
 export class DebtCharge {
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Grows on every change: send it back as expectedVersion so a stale edit is refused',
+  })
+  version?: number;
+
   @Field(() => ID)
   id: string;
 

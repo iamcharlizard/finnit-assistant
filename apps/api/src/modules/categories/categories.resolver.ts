@@ -6,6 +6,7 @@ import {
   ResolveField,
   Parent,
   Context,
+  Int,
 } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { CategoriesService } from './categories.service';
@@ -157,8 +158,17 @@ export class CategoriesResolver {
     @CurrentUser() user: User,
     @Args('id') id: string,
     @Args('input') input: UpdateCategoryInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Category> {
-    return this.categoriesService.update(id, user.id, input);
+    return this.categoriesService.update(id, user.id, input, {
+      expectedVersion,
+    });
   }
 
   @Mutation(() => Boolean)
@@ -172,8 +182,17 @@ export class CategoriesResolver {
         'Where its movements, budgets, rules and subcategories go (required when in use)',
     })
     moveToId: string | null,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<boolean> {
-    return this.categoriesService.delete(id, user.id, moveToId);
+    return this.categoriesService.delete(id, user.id, moveToId, {
+      expectedVersion,
+    });
   }
 
   @Mutation(() => Boolean, {

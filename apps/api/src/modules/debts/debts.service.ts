@@ -714,6 +714,7 @@ export class DebtsService {
 
     return {
       id: debt.id,
+      version: debt.version,
       userId: debt.userId,
       name: debt.name,
       description: debt.description ?? undefined,
@@ -766,6 +767,7 @@ export class DebtsService {
   mapDebtCharge(charge: DebtRow['charges'][number]): DebtCharge {
     return {
       id: charge.id,
+      version: charge.version,
       debtId: charge.debtId,
       date: charge.date,
       description: charge.description ?? undefined,

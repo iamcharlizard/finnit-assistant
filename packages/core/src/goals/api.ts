@@ -22,9 +22,9 @@ import {
 
 export const CREATE_GOAL_MUTATION = `mutation CreateGoal($input: CreateGoalInput!) { createGoal(input: $input) { id } }`;
 
-export const UPDATE_GOAL_MUTATION = `mutation UpdateGoal($id: ID!, $input: UpdateGoalInput!) { updateGoal(id: $id, input: $input) { id } }`;
+export const UPDATE_GOAL_MUTATION = `mutation UpdateGoal($id: ID!, $input: UpdateGoalInput!, $expectedVersion: Int) { updateGoal(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
 
-export const DELETE_GOAL_MUTATION = `mutation DeleteGoal($id: ID!) { deleteGoal(id: $id) }`;
+export const DELETE_GOAL_MUTATION = `mutation DeleteGoal($id: ID!, $expectedVersion: Int) { deleteGoal(id: $id, expectedVersion: $expectedVersion) }`;
 
 export const ADD_CONTRIBUTION_MUTATION = `mutation AddGoalContribution($input: CreateGoalContributionInput!) { addGoalContribution(input: $input) { id } }`;
 

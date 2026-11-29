@@ -27,9 +27,15 @@ import { Textarea } from '@finnit/ui/components/ui/textarea';
 
 import { todayKey } from '@finnit/core/finance/dates';
 import type { ApiAccount } from '@finnit/core/finance/types';
-import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
-import { accountOptions, categoryOptions } from '@finnit/core/new-entry/options';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
+import {
+  accountOptions,
+  categoryOptions,
+} from '@finnit/core/new-entry/options';
 import {
   recurringErrorMessage,
   saveRecurring,
@@ -153,6 +159,11 @@ export function ExpenseDialog({
     });
   }
 
+  const guard = useConflictGuard(
+    'RecurringExpense',
+    target.mode === 'edit' ? target.id : null,
+  );
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const found = validateRecurringForm(form);
@@ -161,9 +172,10 @@ export function ExpenseDialog({
     setSaving(true);
     setSubmitError(null);
     try {
-      const changed = await saveRecurring(form, target, gql);
+      const changed = await guard((run) => saveRecurring(form, target, run));
       exit.after(onSaved)(changed, form.name.trim());
     } catch (error) {
+      if (isConflictReloaded(error)) return exit.close(onClose);
       setSubmitError(recurringErrorMessage(error, t));
       setSaving(false);
     }

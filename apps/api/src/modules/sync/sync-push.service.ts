@@ -122,6 +122,35 @@ export class SyncPushService {
         ),
       'Transaction.delete': (userId, op, sync) =>
         transactions.delete(required(op.entityId), userId, sync),
+      // Deleted on another device, kept by the user here: it comes back as
+      // a new movement with what the device had.
+      'Transaction.restore': async (userId, op, sync) => {
+        const row = (op.args?.row ?? {}) as Record<string, unknown>;
+        if (row.type !== 'expense' && row.type !== 'income') {
+          throw new GraphQLError('Only an expense or an income can be restored', {
+            extensions: { code: ErrorCode.VALIDATION_ERROR },
+          });
+        }
+        const created = await transactions.create(
+          userId,
+          await input(CreateTransactionInput, {
+            accountId: row.accountId,
+            categoryId: row.categoryId ?? undefined,
+            type: row.type,
+            amount: Number(row.amount),
+            currency: row.currency,
+            txnDate: String(row.txnDate),
+            description: row.description ?? undefined,
+            merchantName: row.merchantName ?? undefined,
+            isPending: Boolean(row.isPending),
+          }),
+          { clientWrittenAt: sync.clientWrittenAt },
+        );
+        if (typeof row.notes === 'string' && row.notes) {
+          await transactions.update(created.id, userId, await input(UpdateTransactionInput, { notes: row.notes }));
+        }
+        return created;
+      },
       'Transaction.setAlias': async (userId, op) =>
         transactions.setAlias(
           required(op.entityId),

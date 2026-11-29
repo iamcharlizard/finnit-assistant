@@ -73,6 +73,11 @@ export class SqliteStore implements LocalStore {
     await this.db.runAsync('DELETE FROM file_jobs WHERE id = ?', [id]);
   }
 
+  /** Deletes a user's offline copy (closed first). */
+  static async delete(userId: string): Promise<void> {
+    await SQLite.deleteDatabaseAsync(`finnit-${userId}.db`).catch(() => undefined);
+  }
+
   async close(): Promise<void> {
     await this.db.closeAsync();
   }

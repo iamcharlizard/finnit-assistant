@@ -4551,6 +4551,19 @@
         "blocked": "The movement wasn't saved on the server",
         "failed": "Couldn't upload"
       }
+    },
+    "signOut": {
+      "pendingTitle": "You have {count, plural, one {# change} other {# changes}} not uploaded",
+      "stillPendingTitle": "{count, plural, one {# change} other {# changes}} couldn't be uploaded",
+      "pendingMessage": "You can sync before signing out, or leave them on this phone: they'll upload when you sign in again with this account.",
+      "offlineMessage": "If you sign out, they stay on this phone and upload when you sign in again with this account.",
+      "syncFirst": "Sync and sign out",
+      "keep": "Sign out anyway",
+      "delete": "Sign out and delete the changes",
+      "cancel": "Cancel",
+      "deleteTitle": "Delete {count, plural, one {# change} other {# changes}}?",
+      "deleteMessage": "They're deleted from this phone along with this account's offline copy. They can't be recovered.",
+      "deleteConfirm": "Delete and sign out"
     }
   }
 }

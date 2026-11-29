@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { avatarSource } from '@/lib/profile/avatar';
 import { APP_THEME } from '@/lib/theme/app-theme';
 import { useAppearance, type AppearancePreference } from '@/lib/theme/appearance';
+import { confirmSignOut } from '@/lib/offline/confirm-sign-out';
 
 const MODES: { value: AppearancePreference; icon: LucideIcon }[] = [
   { value: 'light', icon: Sun },
@@ -65,6 +66,7 @@ export default function ProfileSheet() {
   const t = useTranslations('profileMenu');
   const tm = useTranslations('ui.mode');
   const tt = useTranslations('ui.theme');
+  const tOffline = useTranslations('offline');
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
@@ -132,6 +134,8 @@ export default function ProfileSheet() {
         label={signingOut ? t('signingOut') : t('signOut')}
         onPress={async () => {
           if (signingOut) return;
+          // Changes or files the server doesn't have yet: sync, keep or delete them first.
+          if (!(await confirmSignOut(tOffline))) return;
           setSigningOut(true);
           router.dismissAll();
           await logout();

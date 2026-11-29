@@ -16,6 +16,7 @@ import {
 import { useLocale } from '@/lib/i18n/i18n-provider';
 import { clearWidget } from '@/lib/widget/sync';
 import { offlineSync, type GraphqlRunner } from '@/lib/offline/sync-service';
+import { rawRunner } from '@/lib/graphql/raw-runner';
 import { requestGoogleIdToken, signOutFromGoogle } from '@/lib/google-signin';
 import {
   clearSession,
@@ -228,14 +229,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const userId = user?.id ?? null;
   React.useEffect(() => {
     if (status !== 'signedIn' || !userId) return;
-    const run: GraphqlRunner = async (query, variables) => {
-      const isMutation = query.trimStart().startsWith('mutation');
-      const result = await (isMutation
-        ? clientRef.current.mutation(query, variables).toPromise()
-        : clientRef.current.query(query, variables, { requestPolicy: 'network-only' }).toPromise());
-      if (result.error) throw result.error;
-      return result.data as never;
-    };
+    const run: GraphqlRunner = rawRunner(() => clientRef.current);
     void offlineSync.start(userId, run).catch((error: unknown) => {
       if (__DEV__) console.warn('[offline] could not open the offline copy', error);
     });

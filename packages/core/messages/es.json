@@ -4551,6 +4551,19 @@
         "blocked": "El movimiento no se guardó en el servidor",
         "failed": "No se pudo subir"
       }
+    },
+    "signOut": {
+      "pendingTitle": "Tienes {count, plural, one {# cambio} other {# cambios}} sin subir",
+      "stillPendingTitle": "No se {count, plural, one {pudo subir # cambio} other {pudieron subir # cambios}}",
+      "pendingMessage": "Puedes sincronizar antes de cerrar sesión, o dejarlos en este teléfono: se subirán cuando vuelvas a entrar con esta cuenta.",
+      "offlineMessage": "Si cierras sesión, se quedan guardados en este teléfono y se subirán cuando vuelvas a entrar con esta cuenta.",
+      "syncFirst": "Sincronizar y cerrar sesión",
+      "keep": "Cerrar sesión de todos modos",
+      "delete": "Cerrar sesión y borrar los cambios",
+      "cancel": "Cancelar",
+      "deleteTitle": "¿Borrar {count, plural, one {# cambio} other {# cambios}}?",
+      "deleteMessage": "Se borran de este teléfono junto con la copia sin conexión de esta cuenta. No se pueden recuperar.",
+      "deleteConfirm": "Borrar y cerrar sesión"
     }
   }
 }

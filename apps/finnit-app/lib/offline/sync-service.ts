@@ -221,6 +221,24 @@ class OfflineSync {
     return this.running;
   }
 
+  /** Changes and files not on the server yet (the sign-out warning). */
+  pendingCount(): number {
+    const s = this.status;
+    // Files already uploaded (being read, waiting for review) are on the server.
+    return s.pending.length + s.rejected.length + s.conflicts.length + fileQueue.list().filter((job) => !job.resultId).length;
+  }
+
+  /**
+   * Signing out and dropping what this user has on the phone: the pending
+   * changes, the queued files and the offline copy itself.
+   */
+  async forget(): Promise<void> {
+    const userId = this.userId;
+    for (const job of fileQueue.list()) await fileQueue.discard(job.id);
+    await this.stop();
+    if (userId) await SqliteStore.delete(userId);
+  }
+
   async resolve(opId: string, choice: ConflictChoice): Promise<void> {
     if (!this.store) return;
     await resolveConflict(this.store, this.clock, opId, choice);

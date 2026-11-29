@@ -16,6 +16,7 @@ import { CategoriesService } from '../categories/categories.service';
 import { DuplicatesService } from '../duplicates/duplicates.service';
 import { S3StorageService } from '../storage/s3-storage.service';
 import { TransactionsService } from '../transactions/transactions.service';
+import { TransferSuggestionsService } from '../transfers/transfer-suggestions.service';
 import { TransfersService } from '../transfers/transfers.service';
 import { TranslationService } from '../translation/translation.service';
 import { BudgetsService } from '../budgets/budgets.service';
@@ -89,6 +90,7 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         GoalsService,
         GoalsResolver,
         { provide: RecurringSuggestionsService, useValue: {} },
+        { provide: TransferSuggestionsService, useValue: {} },
         ContactsService,
         { provide: TranslationService, useValue: {} },
         { provide: S3StorageService, useValue: {} },

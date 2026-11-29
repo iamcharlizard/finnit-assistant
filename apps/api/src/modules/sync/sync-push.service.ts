@@ -67,7 +67,9 @@ import {
   UpdateTransactionInput,
 } from '../transactions/dto/transaction.dto';
 import { TransactionsService } from '../transactions/transactions.service';
+import { ResolveTransferSuggestionInput } from '../transfers/dto/transfer-suggestion.dto';
 import { CreateTransferInput } from '../transfers/dto/transfer.dto';
+import { TransferSuggestionsService } from '../transfers/transfer-suggestions.service';
 import { TransfersService } from '../transfers/transfers.service';
 import { SyncChangesService, type SyncRowOut } from './sync-changes.service';
 
@@ -159,6 +161,7 @@ export class SyncPushService {
     aliases: MerchantAliasesService,
     rules: MerchantRulesService,
     contacts: ContactsService,
+    suggestions: TransferSuggestionsService,
   ) {
     const recurring = this.recurringExpenses;
     /** An edit or delete of a row the device saw at some version. */
@@ -477,6 +480,12 @@ export class SyncPushService {
           {
             contributionId: optionalId(op.args?.contributionId),
           },
+        ),
+      'TransferSuggestion.resolve': async (userId, op) =>
+        suggestions.resolve(
+          userId,
+          required(op.entityId),
+          await input(ResolveTransferSuggestionInput, op.args?.input),
         ),
       'Category.hide': (userId, op) =>
         categories.hide(userId, required(op.entityId)),

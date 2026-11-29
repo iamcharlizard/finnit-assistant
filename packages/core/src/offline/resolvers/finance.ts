@@ -383,28 +383,37 @@ export const financeQueries: Record<string, RootResolver> = {
 
   async transactionSpending(args, ctx) {
     const caches = await movementCaches(ctx);
-    const rows = filterMovements(await movementRows(ctx), args.filters as Filters, caches, await pendingSuggestions(ctx)).filter(
-      (r) => r.type === 'expense' && countsInTotals(r, caches.categories),
+    const filters = (args.filters as Filters | undefined) ?? {};
+    if ((filters.type && filters.type !== 'expense') || (Array.isArray(filters.types) && !filters.types.includes('expense'))) {
+      return { totalExpenses: 0, categoryBreakdown: [] };
+    }
+    // A possible transfer waiting for the user's answer isn't spending yet.
+    const suggested = await pendingSuggestions(ctx);
+    const rows = filterMovements(await movementRows(ctx), filters, caches, suggested).filter(
+      (r) => r.type === 'expense' && !r.isPending && !r.cancelledAt && !suggested.has(r.id) && countsInTotals(r, caches.categories),
     );
     return spendingByCategory(rows, caches.categories);
   },
 };
 
 /** Spending grouped in the main category (the API's breakdown). */
+/** The API's spending: confirmed expenses by their own category (none: total only), with each one's share. */
 export function spendingByCategory(rows: Row[], categories: Map<string, CategoryNode>) {
-  const byCategory = new Map<string, { categoryId: string | null; categoryName: string; amount: number }>();
+  const byCategory = new Map<string, number>();
   let total = 0;
   for (const row of rows) {
-    const category = row.categoryId ? categories.get(String(row.categoryId)) : undefined;
-    const main = category?.parent ?? category;
-    const key = main?.id ?? 'none';
-    const entry = byCategory.get(key) ?? { categoryId: main?.id ?? null, categoryName: main?.name ?? 'Sin categoría', amount: 0 };
-    entry.amount = Math.round((entry.amount + num(row.amount)) * 100) / 100;
-    byCategory.set(key, entry);
     total += num(row.amount);
+    if (!row.categoryId) continue;
+    const id = String(row.categoryId);
+    byCategory.set(id, (byCategory.get(id) ?? 0) + num(row.amount));
   }
   return {
-    totalExpenses: Math.round(total * 100) / 100,
-    categoryBreakdown: [...byCategory.values()].sort((a, b) => b.amount - a.amount),
+    totalExpenses: total,
+    categoryBreakdown: [...byCategory].map(([categoryId, amount]) => ({
+      categoryId,
+      categoryName: categories.get(categoryId)?.name ?? 'Unknown',
+      amount,
+      percentage: total > 0 ? Math.round((amount / total) * 10000) / 100 : 0,
+    })),
   };
 }

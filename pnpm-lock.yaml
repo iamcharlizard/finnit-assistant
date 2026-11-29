@@ -555,6 +555,9 @@ importers:
       '@finnit/rules':
         specifier: workspace:*
         version: link:../rules
+      graphql:
+        specifier: ^16.14.0
+        version: 16.14.0
       use-intl:
         specifier: ^4.14.9
         version: 4.14.9(@types/react@19.3.0)(react@19.3.0)

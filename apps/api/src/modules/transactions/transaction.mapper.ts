@@ -253,6 +253,7 @@ export function mapTransaction(
     externalId: transaction.externalId || undefined,
     createdAt: transaction.createdAt,
     updatedAt: transaction.updatedAt,
+    version: transaction.version ?? 1,
     displayName: shown.displayName,
     isPrivate: shown.isPrivate,
     ownPrivate: shown.ownPrivate,

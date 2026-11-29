@@ -1031,6 +1031,7 @@ describe('TransactionsService', () => {
         externalId: undefined, // null is normalized to undefined
         createdAt: mockTransaction.createdAt,
         updatedAt: mockTransaction.updatedAt,
+        version: 1,
         displayName: mockTransaction.merchantName,
         isPrivate: false,
         ownPrivate: false,

@@ -36,6 +36,24 @@ import {
   mapTransaction,
   presentationFields,
 } from '../transactions/transaction.mapper';
+import {
+  claimClientId,
+  clientStamp,
+  expectVersion,
+  withClientId,
+  type SyncWrite,
+} from '../../common/sync/versioning';
+
+/** A transfer's owner: the user of its outgoing side. */
+const TRANSFER_OWNER_SQL = `SELECT t."userId" AS owner FROM "Transfer" r JOIN "Transaction" t ON t."id" = r."fromTxnId" WHERE r."id" = $1`;
+
+/** Ids a device chose for a transfer and its two new sides (offline). */
+export interface TransferIds {
+  id?: string;
+  fromTxnId?: string;
+  toTxnId?: string;
+  clientWrittenAt?: Date;
+}
 
 /** A new transfer looks for its sides this many days around its date. */
 export const LEG_DAYS_WINDOW = 3;
@@ -44,7 +62,24 @@ export const LEG_DAYS_WINDOW = 3;
 export class TransfersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(userId: string, input: CreateTransferInput): Promise<Transfer> {
+  async create(
+    userId: string,
+    input: CreateTransferInput,
+    sync: TransferIds = {},
+  ): Promise<Transfer> {
+    // A device sends the same create again after a dropped answer: the
+    // transfer it made is the answer (no second pair of movements).
+    if (
+      (await claimClientId(
+        this.prisma,
+        'Transfer',
+        sync.id,
+        userId,
+        TRANSFER_OWNER_SQL,
+      )) === 'exists'
+    ) {
+      return this.prisma.$transaction((tx) => this.load(tx, sync.id!));
+    }
     if (input.fromAccountId === input.toAccountId) {
       throw new TransferSameAccountError();
     }
@@ -107,6 +142,7 @@ export class TransfersService {
         existing: Parameters<typeof becomeSide>[1] | null,
         account: { id: string; currency: string },
         effect: number,
+        clientId: string | undefined,
       ): Promise<string> => {
         if (existing) {
           await becomeSide(tx, existing);
@@ -114,6 +150,8 @@ export class TransfersService {
         }
         const created = await tx.transaction.create({
           data: {
+            ...withClientId(clientId),
+            ...clientStamp(sync.clientWrittenAt),
             userId,
             accountId: account.id,
             type: TransactionType.transfer,
@@ -130,11 +168,23 @@ export class TransfersService {
         return created.id;
       };
 
-      const fromTxnId = await sideId(existingFrom, fromAccount, -input.amount);
-      const toTxnId = await sideId(existingTo, toAccount, input.amount);
+      const fromTxnId = await sideId(
+        existingFrom,
+        fromAccount,
+        -input.amount,
+        sync.fromTxnId,
+      );
+      const toTxnId = await sideId(
+        existingTo,
+        toAccount,
+        input.amount,
+        sync.toTxnId,
+      );
 
       const transfer = await tx.transfer.create({
         data: {
+          ...withClientId(sync.id),
+          ...clientStamp(sync.clientWrittenAt),
           fromTxnId,
           toTxnId,
           amount: input.amount,
@@ -151,22 +201,29 @@ export class TransfersService {
         data: { status: TransferSuggestionStatus.accepted },
       });
 
-      // Fetch the complete transfer with transactions
-      const completeTransfer = await tx.transfer.findUnique({
-        where: { id: transfer.id },
-        include: {
-          fromTxn: {
-            include: { alias: TRANSACTION_PRESENTATION_INCLUDE.alias },
-          },
-          toTxn: { include: { alias: TRANSACTION_PRESENTATION_INCLUDE.alias } },
-        },
-      });
-
-      if (!completeTransfer) {
-        throw new Error('Transfer not found after creation');
-      }
-      return this.mapTransfer(completeTransfer);
+      return this.load(tx, transfer.id);
     });
+  }
+
+  /** The complete transfer with both sides, as the API returns it. */
+  private async load(
+    tx: Prisma.TransactionClient,
+    id: string,
+  ): Promise<Transfer> {
+    const completeTransfer = await tx.transfer.findUnique({
+      where: { id },
+      include: {
+        fromTxn: {
+          include: { alias: TRANSACTION_PRESENTATION_INCLUDE.alias },
+        },
+        toTxn: { include: { alias: TRANSACTION_PRESENTATION_INCLUDE.alias } },
+      },
+    });
+
+    if (!completeTransfer) {
+      throw new Error('Transfer not found after creation');
+    }
+    return this.mapTransfer(completeTransfer);
   }
 
   /**
@@ -225,8 +282,13 @@ export class TransfersService {
    * bank) go back to being expenses/income; sides it created are deleted
    * with their balance.
    */
-  async delete(userId: string, transferId: string): Promise<boolean> {
+  async delete(
+    userId: string,
+    transferId: string,
+    sync: SyncWrite = {},
+  ): Promise<boolean> {
     await this.prisma.$transaction(async (tx) => {
+      await expectVersion(tx, 'Transfer', transferId, sync.expectedVersion);
       const transfer = requireTransfer(
         await transferOfMovement(tx, { id: transferId, fromTxn: { userId } }),
       );
@@ -348,6 +410,7 @@ export class TransfersService {
         externalId: string | null;
         createdAt: Date;
         updatedAt: Date;
+        version?: number;
         aliasId?: string | null;
         aliasName?: string | null;
         isPrivate?: boolean;
@@ -385,6 +448,7 @@ export class TransfersService {
         externalId: string | null;
         createdAt: Date;
         updatedAt: Date;
+        version?: number;
         aliasId?: string | null;
         aliasName?: string | null;
         isPrivate?: boolean;
@@ -430,6 +494,7 @@ export class TransfersService {
         externalId: t.fromTxn.externalId ?? undefined,
         createdAt: t.fromTxn.createdAt,
         updatedAt: t.fromTxn.updatedAt,
+        version: t.fromTxn.version ?? 1,
         ...presentationFields(t.fromTxn),
         account: t.fromTxn.account
           ? {
@@ -466,6 +531,7 @@ export class TransfersService {
         externalId: t.toTxn.externalId ?? undefined,
         createdAt: t.toTxn.createdAt,
         updatedAt: t.toTxn.updatedAt,
+        version: t.toTxn.version ?? 1,
         ...presentationFields(t.toTxn),
         account: t.toTxn.account
           ? {

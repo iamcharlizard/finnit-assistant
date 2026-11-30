@@ -148,7 +148,9 @@ export const SYNC_TABLES: SyncTableConfig[] = [
   ),
   // One per user, keyed by it.
   { ...self('RecurringEssentialProfile'), rowId: 'r."userId"' },
-  self('RecurringSuggestionState'),
+  // The AI's names come from the bank text of the movements it read, which
+  // may be private; the phone doesn't use them (suggestions are online).
+  self('RecurringSuggestionState', 'aiName', 'aiLenderName'),
   self('Budget'),
   child(
     'BUDGET_CATEGORY',

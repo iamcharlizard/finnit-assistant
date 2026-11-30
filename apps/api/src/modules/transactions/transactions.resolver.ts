@@ -6,7 +6,9 @@ import {
   ResolveField,
   Parent,
   Context,
-  ID, Int } from '@nestjs/graphql';
+  ID,
+  Int,
+} from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { TransactionsService } from './transactions.service';
 import {
@@ -217,7 +219,9 @@ export class TransactionsResolver {
     @Args('expectedVersion', { type: () => Int, nullable: true })
     expectedVersion?: number,
   ): Promise<Transaction> {
-    return this.transactionsService.update(id, user.id, input, { expectedVersion });
+    return this.transactionsService.update(id, user.id, input, {
+      expectedVersion,
+    });
   }
 
   @Mutation(() => Transaction, {

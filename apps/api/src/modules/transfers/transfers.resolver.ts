@@ -1,4 +1,12 @@
-import { Resolver, Query, Mutation, Args, Float, ID, Int } from '@nestjs/graphql';
+import {
+  Resolver,
+  Query,
+  Mutation,
+  Args,
+  Float,
+  ID,
+  Int,
+} from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { TransfersService } from './transfers.service';
 import { TransferConversionService } from './transfer-conversion.service';
@@ -84,7 +92,9 @@ export class TransfersResolver {
     @Args('expectedVersion', { type: () => Int, nullable: true })
     expectedVersion?: number,
   ): Promise<boolean> {
-    return this.transfersService.delete(user.id, transferId, { expectedVersion });
+    return this.transfersService.delete(user.id, transferId, {
+      expectedVersion,
+    });
   }
 
   @Query(() => [Transaction], {

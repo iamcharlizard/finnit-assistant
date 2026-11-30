@@ -151,12 +151,31 @@ Dispositivo 1 (teléfono) y dispositivo 2 (otro teléfono, simulador o la web):
 - [ ] 16.3 Un cambio que depende de otro rechazado (un gasto en una cuenta creada sin conexión que el servidor no aceptó) queda "bloqueado".
 - [ ] 16.4 Muchos cambios sin conexión (unos 50) suben bien y en orden.
 
+## 17. Casos de la revisión del PR
+
+Después de instalar la versión con los arreglos, la primera sincronización vuelve a bajar todo una vez (cambió el formato de las fechas). Los cambios pendientes se conservan.
+
+- [ ] 17.1 Ten un nombre automático **protegido** o **privado**. Sin conexión, crea un gasto con otro comercio (p. ej. "OXXO"): no toma el nombre protegido ni su categoría. Crea o edita otro nombre automático sin conexión: el historial no se renombra.
+- [ ] 17.2 **Con conexión**: convierte en transferencia dos movimientos ya registrados, borra una transferencia convertida, borra un pago de préstamo ligado a un cargo y edita un nombre automático protegido (con el PIN abierto). Todo funciona; antes respondía "sin conexión".
+- [ ] 17.3 En la web, haz privado un nombre automático que ya tenga movimientos. Sincroniza el teléfono y revisa el archivo de la base (como en 15.1, con la llave del Keychain del simulador): esos movimientos ya no tienen su texto del banco.
+- [ ] 17.4 Presupuesto del mes con un gasto del **día 1** y uno del día 1 del mes siguiente: sin conexión, el gastado cuenta el primero y no el segundo (igual que en la web). El flujo diario de Inicio incluye el día 1.
+- [ ] 17.5 Deja un cambio en conflicto sin resolver y haz otros cambios en otros registros: esos sí suben. Un cambio que el servidor contesta mal ocho veces aparece en "Rechazados" ("No se pudo subir después de varios intentos").
+- [ ] 17.6 Borra en la web una meta, una cuenta y un pago recurrente; edítalos sin conexión en el teléfono. Al sincronizar, "Restaurar editado" los trae de vuelta (la meta con lo que tenía ahorrado). En un ajuste de saldo o un lado de una transferencia, el selector explica por qué no se puede y ofrece "Aceptar".
+- [ ] 17.7 En la web, abre "Editar movimiento", crea un nombre automático y cambia también la categoría: se guarda sin pedir conflicto. Deja la pestaña abierta, edita el mismo movimiento en el teléfono y guarda en la web: ahora sí pide conflicto.
+- [ ] 17.8 Edita el mismo registro dos veces seguidas sin conexión: al sincronizar suben las dos sin conflicto.
+- [ ] 17.9 Con el teléfono **bloqueado** (después de haberlo desbloqueado una vez), la sincronización en segundo plano sube un cambio (forzándola como en 14.2).
+- [ ] 17.10 Toma un ticket y un estado de cuenta sin conexión. En `Documents/offline-files/<usuario>/` del contenedor del simulador hay archivos `.bin` que no se abren como imagen ni PDF (están cifrados). Al volver la conexión se suben y se borran.
+- [ ] 17.11 Jala para actualizar en el historial con un cambio hecho en la web: aparece sin esperar otra sincronización.
+- [ ] 17.12 Cambia el idioma a inglés con cambios pendientes: la hoja los muestra en inglés.
+- [ ] 17.13 Corta la primera descarga (modo avión a la mitad) y vuelve a abrir: sigue desde donde iba (la barra no empieza de cero).
+- [ ] 17.14 Inicia sesión con otra persona en el mismo teléfono: la copia de la primera, si no tenía pendientes, se borra; si tenía, se conserva.
+
 ---
 
 ## Lo que se sabe que necesita conexión
 
-- Convertir un movimiento en transferencia a mano.
+- Convertir movimientos ya registrados en transferencia (con conexión funciona desde el teléfono).
 - Los cargos nuevos que trae un estado de cuenta (el resumen del mes los muestra al sincronizar).
 - Editar los movimientos de una captura en su revisión.
-- Nombres automáticos protegidos con PIN y las sugerencias de patrón con IA.
+- Crear o editar nombres automáticos protegidos con PIN (con conexión funcionan desde el teléfono), las vistas previas con expresiones regulares y las sugerencias de patrón con IA.
 - Conectar o sincronizar un banco, iniciar sesión con Google, el PIN de privacidad, el panel de administración.

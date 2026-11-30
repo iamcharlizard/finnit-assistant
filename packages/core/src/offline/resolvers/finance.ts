@@ -14,21 +14,52 @@ const str = (value: unknown): string | null => (value === null || value === unde
 
 /** The API's keyset cursors are the row id in base64. */
 export const encodeCursor = (id: string) => btoa(id);
-export const decodeCursor = (cursor: string) => atob(cursor);
+export const decodeCursor = (cursor: string) => {
+  try {
+    return atob(cursor);
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * Where a list goes on after a cursor whose row is gone (deleted, or out
+ * of the filter): the first item after it in the list's order, which
+ * `sortKey` gives (the device's cursors carry it after a '|').
+ */
+type Resume<T> = { sortKey: (item: T) => string; descending: boolean };
+
+const cursorParts = (cursor: string) => {
+  const text = decodeCursor(cursor);
+  const at = text.indexOf('|');
+  return at === -1 ? { id: text, key: null } : { id: text.slice(0, at), key: text.slice(at + 1) };
+};
 
 /** A connection over an already ordered list (first/after or last/before). */
 export function connection<T extends { id: string }>(
   items: T[],
   args: { first?: unknown; after?: unknown; last?: unknown; before?: unknown },
   max = 200,
+  resume?: Resume<T>,
 ) {
+  const cursorOf = (item: T) => (resume ? btoa(`${item.id}|${resume.sortKey(item)}`) : encodeCursor(item.id));
   const limit = Math.min(num(args.first ?? args.last ?? 20) || 20, max);
   const backward = !args.first && !args.after && Boolean(args.before);
   const cursorId = (args.after ?? args.before) as string | undefined;
   let start = 0;
   let end = items.length;
   if (cursorId) {
-    const at = items.findIndex((item) => item.id === decodeCursor(cursorId));
+    const { id, key } = cursorParts(cursorId);
+    let at = items.findIndex((item) => item.id === id);
+    if (at === -1 && resume && key !== null) {
+      // Its row is gone: go on from where it was in the order.
+      const next = items.findIndex((item) => {
+        const k = resume.sortKey(item);
+        return resume.descending ? k < key : k > key;
+      });
+      at = (next === -1 ? items.length : next) - 1;
+      if (backward) at += 1;
+    }
     if (backward) end = at === -1 ? items.length : at;
     else start = at === -1 ? 0 : at + 1;
   }
@@ -36,12 +67,12 @@ export function connection<T extends { id: string }>(
   const hasMore = backward ? end - limit > start : start + limit < end;
   return {
     totalCount: items.length,
-    edges: window.map((node) => ({ node, cursor: encodeCursor(node.id) })),
+    edges: window.map((node) => ({ node, cursor: cursorOf(node) })),
     pageInfo: {
       hasNextPage: backward ? false : hasMore,
       hasPreviousPage: backward ? hasMore : start > 0,
-      startCursor: window[0] ? encodeCursor(window[0].id) : null,
-      endCursor: window.at(-1) ? encodeCursor(window.at(-1)!.id) : null,
+      startCursor: window[0] ? cursorOf(window[0]) : null,
+      endCursor: window.at(-1) ? cursorOf(window.at(-1)!) : null,
     },
   };
 }
@@ -360,7 +391,8 @@ export const financeQueries: Record<string, RootResolver> = {
     const all = (await movementRows(ctx)).sort(newestFirst);
     const rowsById = new Map(all.map((r) => [r.id, r]));
     const filtered = filterMovements(all, args.filters as Filters, caches, await pendingSuggestions(ctx));
-    const page = connection(filtered, args);
+    // Newest first: the day, then the id (the order of newestFirst).
+    const page = connection(filtered, args, 200, { sortKey: (r) => `${String(r.txnDate)}|${r.id}`, descending: true });
     return {
       ...page,
       edges: page.edges.map((edge) => ({ ...edge, node: mapMovement(edge.node as Row, caches, rowsById) })),

@@ -54,7 +54,8 @@ const addMonths = (date: Date, months: number) => {
 
 async function openBalance(reader: Reader, ctx: LocalContext) {
   const accounts = (await reader.list('Account', { userId: ctx.userId }))
-    .filter((a) => !a.archived)
+    // Like the total balance on Inicio (and the API): accounts left out of it stay out.
+    .filter((a) => !a.archived && a.includeInTotal !== false)
     .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   return { accounts, balance: accounts.reduce((sum, a) => sum + num(a.balanceCurrent), 0) };
 }

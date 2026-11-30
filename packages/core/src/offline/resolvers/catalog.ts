@@ -216,9 +216,13 @@ export const catalogQueries: Record<string, RootResolver> = {
     if (aliasId) {
       const alias = await reader.get('MerchantAlias', aliasId);
       if (!alias || alias.userId !== ctx.userId) throw new LocalNotFoundError('Alias not found');
-      if (alias.isProtected) throw new LocalRuleError('Enter your privacy PIN', 'PRIVACY_LOCKED');
+      // A protected rule needs the privacy PIN, which only the server checks.
+      if (alias.isProtected) throw new Error('OFFLINE_UNSUPPORTED');
     }
     const { matchType, pattern, priority } = await validateAlias(reader, ctx, args.input as Record<string, unknown>, { preview: true });
+    // Regular expressions are the server's (Postgres) to evaluate: they
+    // differ from JavaScript's, and a slow one must not freeze the phone.
+    if (matchType === 'regex') throw new Error('OFFLINE_UNSUPPORTED');
     const aliases = new Map((await reader.list('MerchantAlias', { userId: ctx.userId })).map((a) => [a.id, a]));
     const matched = (await userMovements(reader, ctx))
       .filter((t) => !textHidden(t) && aliasMatches(matchType, originalText(t as never), pattern))

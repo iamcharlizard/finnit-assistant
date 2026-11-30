@@ -27,6 +27,8 @@ export interface LocalStore {
   deleteBase(keys: { entity: Entity; id: string }[]): Promise<void>;
   /** Base rows whose field equals the value (children of a deleted row). */
   baseWhere(entity: Entity, field: string, value: string): Promise<ServerRow[]>;
+  /** Every base row's key (a full download removes the ones it didn't bring). */
+  baseKeys(): Promise<{ entity: Entity; id: string }[]>;
 
   get(entity: Entity, id: string): Promise<RowData | null>;
   list(entity: Entity, query?: ListQuery): Promise<RowData[]>;
@@ -46,8 +48,12 @@ export interface LocalStore {
   state(): Promise<SyncState>;
   setState(patch: Partial<SyncState>): Promise<void>;
 
-  /** Everything inside runs as one unit (one SQLite transaction). */
-  transaction<T>(work: () => Promise<T>): Promise<T>;
+  /**
+   * Everything `work` does through `tx` runs as one unit (one SQLite
+   * transaction); other writes wait until it ends, so a unit that fails
+   * never takes someone else's write with it.
+   */
+  transaction<T>(work: (tx: LocalStore) => Promise<T>): Promise<T>;
 }
 
 const key = (entity: Entity, id: string) => `${entity}:${id}`;
@@ -106,7 +112,15 @@ export class MemoryStore implements LocalStore {
     return this.base.get(key(entity, id)) ?? null;
   }
   async putBase(rows: ServerRow[]) {
-    for (const row of rows) this.base.set(key(row.entity, row.id), structuredClone(row));
+    for (const row of rows) {
+      // Never an older version over a newer one.
+      const current = this.base.get(key(row.entity, row.id));
+      if (current && current.version > row.version) continue;
+      this.base.set(key(row.entity, row.id), structuredClone(row));
+    }
+  }
+  async baseKeys() {
+    return [...this.base.values()].map((r) => ({ entity: r.entity, id: r.id }));
   }
   async deleteBase(keys: { entity: Entity; id: string }[]) {
     for (const k of keys) this.base.delete(key(k.entity, k.id));
@@ -170,7 +184,33 @@ export class MemoryStore implements LocalStore {
     this.syncState = { ...this.syncState, ...patch };
   }
 
-  async transaction<T>(work: () => Promise<T>) {
-    return work();
+  private queue: Promise<unknown> = Promise.resolve();
+  async transaction<T>(work: (tx: LocalStore) => Promise<T>): Promise<T> {
+    // One unit at a time, like SQLite; its writes are undone if it fails.
+    const run = async () => {
+      const saved = this.snapshot();
+      try {
+        return await work(this);
+      } catch (error) {
+        this.restore(saved);
+        throw error;
+      }
+    };
+    const next = this.queue.then(run, run);
+    this.queue = next.catch(() => undefined);
+    return next;
+  }
+  private snapshot() {
+    return structuredClone({
+      base: this.base,
+      local: this.local,
+      outbox: this.outbox,
+      conflictRows: this.conflictRows,
+      seq: this.seq,
+      syncState: this.syncState,
+    });
+  }
+  private restore(saved: ReturnType<MemoryStore['snapshot']>) {
+    Object.assign(this, saved);
   }
 }

@@ -46,7 +46,7 @@ export function SyncStatusButton() {
             />
           )}
           {count > 0 ? (
-            <TwView className="absolute -right-0.5 -top-0.5 size-4 items-center justify-center rounded-full bg-[#ba1a1a]">
+            <TwView className="absolute -right-0.5 -top-0.5 size-4 items-center justify-center rounded-full bg-expense">
               <Text weight="bold" className="text-[9px] text-white">
                 {count > 9 ? '9+' : String(count)}
               </Text>

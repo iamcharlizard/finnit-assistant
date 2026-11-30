@@ -3,6 +3,7 @@ import NetInfo, { type NetInfoState } from '@react-native-community/netinfo';
 import * as Crypto from 'expo-crypto';
 
 import {
+  DATA_FORMAT,
   discardChange,
   resolveConflict,
   syncOnce,
@@ -14,22 +15,25 @@ import {
 } from '@finnit/core/offline/engine';
 import type { Conflict, OutboxOp } from '@finnit/core/offline/types';
 
-import { readItem, writeItem } from '@/lib/session/storage';
+import { Directory } from 'expo-file-system';
+import { defaultDatabaseDirectory } from 'expo-sqlite';
+
+import { readItem, readItemOrThrow, writeItem, writeItemOrThrow } from '@/lib/session/storage';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
-import { fileQueue } from './file-queue';
+import { deleteQueuedFiles, fileQueue } from './file-queue';
 import { SqliteStore } from './sqlite-store';
 
 const SYNC_CHANGES = `query SyncChanges($cursor: String, $limit: Int) {
   syncChanges(cursor: $cursor, limit: $limit) {
     rows { entity id version data }
     tombstones { entity id version }
-    cursor hasMore entity entityIndex entityCount
+    cursor hasMore entity entityIndex entityCount serverTime reset
   }
 }`;
 
 const SYNC_PUSH = `mutation SyncPush($input: SyncPushInput!) {
   syncPush(input: $input) {
-    opId status code message deleted
+    opId status code message deleted realId version
     serverRow { entity id version data }
   }
 }`;
@@ -51,6 +55,8 @@ export interface SyncStatus {
   pending: OutboxOp[];
   rejected: OutboxOp[];
   conflicts: Conflict[];
+  /** The changes waiting for the user's decision (one per conflict). */
+  held: OutboxOp[];
   lastSyncAt: string | null;
   /** The session ended: changes wait until the user signs in again. */
   signedOut: boolean;
@@ -64,6 +70,7 @@ const INITIAL: SyncStatus = {
   pending: [],
   rejected: [],
   conflicts: [],
+  held: [],
   lastSyncAt: null,
   signedOut: false,
 };
@@ -75,14 +82,59 @@ function hexKey(bytes: Uint8Array): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** The database key, made once per device and kept in the Keychain. */
-async function databaseKey(): Promise<string> {
-  let key = readItem('offlineDbKey');
-  if (!key) {
-    key = hexKey(await Crypto.getRandomBytesAsync(32));
-    await writeItem('offlineDbKey', key);
+/** The users whose offline copy is on this phone (their database files). */
+function copiesOnDevice(): string[] {
+  try {
+    const dir = new Directory(String(defaultDatabaseDirectory));
+    if (!dir.exists) return [];
+    return dir
+      .list()
+      .map((entry) => /^finnit-(.+)\.db$/.exec(entry.name)?.[1])
+      .filter((id): id is string => Boolean(id));
+  } catch {
+    return [];
   }
-  return key;
+}
+
+/**
+ * The database key, made once per device and kept in the Keychain. A key
+ * that can't be read right now (the Keychain failed, the phone is locked)
+ * is never replaced: that would make every copy unreadable. A new key is
+ * made only when there is none and no copy that needed one; copies left
+ * without their key (a restored backup) can't be opened and go away.
+ */
+async function databaseKey(): Promise<string> {
+  const key = readItemOrThrow('offlineDbKey');
+  if (key) return key;
+  for (const userId of copiesOnDevice()) {
+    await SqliteStore.delete(userId);
+    deleteQueuedFiles(userId);
+  }
+  const fresh = hexKey(await Crypto.getRandomBytesAsync(32));
+  await writeItemOrThrow('offlineDbKey', fresh);
+  return fresh;
+}
+
+/**
+ * Other people's copies on this phone with nothing waiting to upload: kept
+ * until another person signs in here, then deleted (theirs come back with
+ * their next sign-in). Copies with pending changes stay for their owner.
+ */
+async function dropIdleCopies(current: string, key: string): Promise<void> {
+  for (const userId of copiesOnDevice()) {
+    if (userId === current) continue;
+    try {
+      const other = await SqliteStore.open(userId, key, 'cleanup');
+      const pending = await other.hasPending();
+      await other.close();
+      if (!pending) {
+        await SqliteStore.delete(userId);
+        deleteQueuedFiles(userId);
+      }
+    } catch {
+      // Unreadable: leave it.
+    }
+  }
 }
 
 function deviceId(): string {
@@ -133,13 +185,19 @@ class OfflineSync {
     await this.stop();
     this.userId = userId;
     this.run = run;
-    this.store = await SqliteStore.open(userId, await databaseKey(), deviceId());
+    const key = await databaseKey();
+    this.store = await SqliteStore.open(userId, key, deviceId());
+    // A copy written before the review fixes: what it kept from the server
+    // (answers that may hold private text) goes; its rows come again.
+    if (((await this.store.state()).dataFormat ?? 1) < DATA_FORMAT) await this.store.clearQueryCache();
     await writeItem('lastUser', userId);
+    void dropIdleCopies(userId, key);
     await fileQueue.attach(
       this.store,
       run,
       (transactionId) => this.transactionState(transactionId),
       () => this.status.online,
+      { userId, keyHex: key },
     );
     await this.refreshStatus({ signedOut: false });
 
@@ -236,7 +294,10 @@ class OfflineSync {
     const userId = this.userId;
     for (const job of fileQueue.list()) await fileQueue.discard(job.id);
     await this.stop();
-    if (userId) await SqliteStore.delete(userId);
+    if (userId) {
+      await SqliteStore.delete(userId);
+      deleteQueuedFiles(userId);
+    }
   }
 
   async resolve(opId: string, choice: ConflictChoice): Promise<void> {
@@ -279,6 +340,7 @@ class OfflineSync {
       ...extra,
       pending: ops.filter((op) => op.status === 'pending' || op.status === 'inflight'),
       rejected: ops.filter((op) => op.status === 'rejected' || op.status === 'blocked'),
+      held: ops.filter((op) => op.status === 'conflict'),
       conflicts,
       bootstrapped: state.bootstrapped,
       lastSyncAt: state.lastSyncAt,

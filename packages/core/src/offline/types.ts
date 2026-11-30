@@ -1,3 +1,5 @@
+import type { StoredLabel } from './labels';
+
 /**
  * The device's offline copy. A row is a server row as `syncChanges` sends it
  * (Prisma column names, dates as ISO strings, decimals as numbers or
@@ -58,13 +60,19 @@ export interface OutboxOp {
   /** What it does locally, replayed over every new server base. */
   effects: Effect[];
   /** A short description for the pending list ("Nuevo gasto · Starbucks"). */
-  label: string;
+  label: StoredLabel;
   status: OpStatus;
   attempts: number;
   /** Not before this time (ISO): backoff after a failed push. */
   nextAttemptAt: string | null;
-  /** When the server took it (ISO); a pull that began after it includes it. */
+  /** When the server took it (ISO). */
   appliedAt: string | null;
+  /** The row's version once the server applied it: it stops replaying when the copy has it. */
+  appliedVersion?: number | null;
+  /** The server's id of the row it made, when not `entityId` (an existing contact, a restored row). */
+  appliedRowId?: string | null;
+  /** Times the server answered RETRY (after 8 it is shown as refused). */
+  retries?: number;
   errorCode: string | null;
   error: string | null;
   /** Rows this change needs that another pending change creates. */
@@ -83,10 +91,12 @@ export interface Conflict {
   /** The server's version now; null when deleted there. */
   server: RowData | null;
   serverVersion: number | null;
-  /** When each side was written (ISO). */
+  /** When each side was written (ISO, both on the server's clock). */
   mineWrittenAt: string;
   serverWrittenAt: string | null;
   createdAt: string;
+  /** Rows a restore needs besides this one (a transfer's sides, a budget's caps, a loan's charges). */
+  related?: Record<string, RowData | RowData[]>;
 }
 
 export interface SyncState {
@@ -99,4 +109,10 @@ export interface SyncState {
   deviceId: string;
   /** The user the copy belongs to. */
   userId: string | null;
+  /** Inside the first download: where it got to (it goes on from there next time). */
+  pullCursor?: string | null;
+  /** How the copy's rows are written; an older one is downloaded again (see DATA_FORMAT). */
+  dataFormat?: number;
+  /** The server's clock minus the device's (ms): write times are compared on the server's clock. */
+  clockSkewMs?: number;
 }

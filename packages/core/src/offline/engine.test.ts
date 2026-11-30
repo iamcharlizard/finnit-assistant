@@ -94,7 +94,7 @@ describe('offline engine', () => {
         { kind: 'put', entity: 'Transaction', id: 'tx', data: { amount: 50 } },
         { kind: 'patch', entity: 'Account', id: 'acc', inc: { balanceCurrent: -50 } },
       ],
-      label: 'Gasto',
+      label: { key: 'newExpense' },
     });
     assert.equal((await store.get('Account', 'acc'))?.balanceCurrent, 950);
 
@@ -123,7 +123,7 @@ describe('offline engine', () => {
       entityId: 'tx',
       args: {},
       effects: [{ kind: 'patch', entity: 'Account', id: 'acc', inc: { balanceCurrent: -100 } }],
-      label: 'Gasto',
+      label: { key: 'newExpense' },
     });
     // Meanwhile the bank sync added income on the server.
     server.put(account(1500, 2));
@@ -146,7 +146,7 @@ describe('offline engine', () => {
       args: { input: { notes: 'mine' } },
       base,
       effects: [{ kind: 'patch', entity: 'Transaction', id: 'tx', set: { notes: 'mine' } }],
-      label: 'Editado',
+      label: { key: 'movementEdited' },
     });
     server.answer((op) => ({
       opId: op.opId,
@@ -181,7 +181,7 @@ describe('offline engine', () => {
       args: {},
       base: (await store.getBase('Transaction', 'tx'))!,
       effects: [{ kind: 'patch', entity: 'Transaction', id: 'tx', set: { notes: 'mine' } }],
-      label: 'Editado',
+      label: { key: 'movementEdited' },
     });
     server.answer((op) => ({
       opId: op.opId,
@@ -205,7 +205,7 @@ describe('offline engine', () => {
       entityId: 'new-acc',
       args: {},
       effects: [{ kind: 'put', entity: 'Account', id: 'new-acc', data: { name: 'X' } }],
-      label: 'Cuenta',
+      label: { key: 'newAccount' },
     });
     await recordChange(store, c, {
       entity: 'Transaction',
@@ -213,7 +213,7 @@ describe('offline engine', () => {
       entityId: 'tx',
       args: {},
       effects: [{ kind: 'put', entity: 'Transaction', id: 'tx', data: { accountId: 'new-acc' } }],
-      label: 'Gasto',
+      label: { key: 'newExpense' },
       dependsOn: ['new-acc'],
     });
     server.answer((op) =>
@@ -262,7 +262,7 @@ describe('offline engine', () => {
       entityId: 'tx',
       args: {},
       effects: [{ kind: 'put', entity: 'Transaction', id: 'tx', data: {} }],
-      label: 'Gasto',
+      label: { key: 'newExpense' },
     });
     const result = await syncOnce(store, server.transport, c);
     assert.equal(result.offline, true);

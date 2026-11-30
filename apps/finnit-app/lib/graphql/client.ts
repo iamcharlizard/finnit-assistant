@@ -5,13 +5,16 @@ import {
   cacheExchange,
   fetchExchange,
   mapExchange,
+  type Exchange,
   type Operation,
 } from 'urql';
+import { filter, merge, pipe, share } from 'wonka';
 
 import { DEFAULT_LOCALE, type Locale } from '@finnit/core/i18n/locales';
 
 import { GRAPHQL_URL } from '@/lib/api/config';
 import { offlineExchange } from '@/lib/offline/exchange';
+import { SYNC_OPERATIONS } from '@/lib/offline/sync-service';
 import {
   clearSession,
   privacyUnlockToken,
@@ -74,6 +77,19 @@ const fetchWithTimeout: typeof fetch = (input, init) => {
   );
 };
 
+/** urql's cache, except for the offline sync's own operations. */
+const cacheUnlessSync: Exchange = (input) => {
+  const cached = cacheExchange(input);
+  return (operations$) => {
+    const shared$ = pipe(operations$, share);
+    const isSync = (operation: Operation) => SYNC_OPERATIONS.has(operationName(operation.query));
+    return merge([
+      input.forward(pipe(shared$, filter(isSync))),
+      cached(pipe(shared$, filter((operation) => !isSync(operation)))),
+    ]);
+  };
+};
+
 function createClient(): Client {
   return new Client({
     url: GRAPHQL_URL,
@@ -95,7 +111,9 @@ function createClient(): Client {
       // First: what the device answers itself (offline copy) never reaches
       // the cache or the API; the API's answers are kept for offline use.
       offlineExchange,
-      cacheExchange,
+      // The sync's own pages skip the cache: a first download would keep
+      // every page (thousands of rows) in memory for the whole session.
+      cacheUnlessSync,
       authExchange(async (utils) => {
         let accessToken = readItem('accessToken');
         return {

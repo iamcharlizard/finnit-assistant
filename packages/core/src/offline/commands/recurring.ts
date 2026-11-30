@@ -5,6 +5,7 @@
  * (see resolvers/recurring); paying one creates it here and the server
  * finds its own by the natural key (expense + schedule date).
  */
+import { opLabel } from '../labels';
 import { debtStatusOf } from '@finnit/rules/debt-ledger';
 import type { RecurringFrequency } from '@finnit/rules/enums';
 import { nextDueDate, toDateOnly } from '@finnit/rules/schedule';
@@ -198,7 +199,6 @@ async function occurrenceChange(
   const found = await occurrenceById(draft, ctx, occurrenceId);
   await build(draft, found);
   const { occurrence, expense } = found;
-  const verb = { pay: 'Pagado', skip: 'Omitido', reopen: 'Reabierto' }[kind];
   await recordChange(ctx.store, clockOf(ctx), {
     entity: 'RecurringOccurrence',
     kind,
@@ -206,7 +206,7 @@ async function occurrenceChange(
     args: { ...occurrenceKey(occurrence), ...extraArgs },
     base: found.virtual ? null : await ctx.store.getBase('RecurringOccurrence', occurrence.id),
     effects: draft.effects,
-    label: `${verb} · ${String(expense.name)} (${String(occurrence.dueDate).slice(0, 10)})`,
+    label: opLabel(({ pay: 'occurrencePaid', skip: 'occurrenceSkipped', reopen: 'occurrenceReopened' } as const)[kind], { name: String(expense.name), day: String(occurrence.dueDate).slice(0, 10) }),
     dependsOn: needs(occurrence.id, expense.id, extraArgs.transactionId),
   });
   return mapOccurrence((await readerOf(ctx).get('RecurringOccurrence', occurrence.id))!);
@@ -269,7 +269,7 @@ export const recurringCommands: Record<string, RootResolver> = {
       entityId: id,
       args: { input },
       effects: [{ kind: 'put', entity: 'RecurringExpense', id, data: row }],
-      label: `Pago recurrente nuevo · ${name}`,
+      label: opLabel('newRecurring', { name }),
       dependsOn: needs(input.accountId, input.categoryId, input.debtId),
     });
     return mapExpense(row);
@@ -355,10 +355,10 @@ export const recurringCommands: Record<string, RootResolver> = {
       effects: draft.effects,
       label:
         input.active === false
-          ? `Pausado · ${String(current.name)}`
+          ? opLabel('recurringPaused', { name: String(current.name) })
           : input.active === true
-            ? `Reactivado · ${String(current.name)}`
-            : `Pago recurrente · ${String(set.name ?? current.name)}`,
+            ? opLabel('recurringResumed', { name: String(current.name) })
+            : opLabel('recurringEdited', { name: String(set.name ?? current.name) }),
       dependsOn: needs(id, input.accountId, input.categoryId, input.debtId),
     });
     return mapExpense((await readerOf(ctx).get('RecurringExpense', id))!);
@@ -382,7 +382,7 @@ export const recurringCommands: Record<string, RootResolver> = {
       args: null,
       base: await ctx.store.getBase('RecurringExpense', id),
       effects: draft.effects,
-      label: `Pago recurrente eliminado · ${String(current.name)}`,
+      label: opLabel('recurringDeleted', { name: String(current.name) }),
       dependsOn: needs(id),
     });
     return true;

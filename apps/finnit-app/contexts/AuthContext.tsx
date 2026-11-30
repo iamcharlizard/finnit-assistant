@@ -26,8 +26,10 @@ import {
   type AuthProviderKind,
 } from '@/lib/session/storage';
 
-// "Mantener sesión iniciada" was off last time: this start ends that session.
-if (readItem('remember') === 'false') void clearSession();
+// "Mantener sesión iniciada" was off last time: this start ends that
+// session. Only when the user opens the app: the system waking it in the
+// background (offline sync, widget) is not "starting it again".
+if (AppState.currentState !== 'background' && readItem('remember') === 'false') void clearSession();
 
 export type UserRole = 'user' | 'admin';
 

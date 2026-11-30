@@ -5,6 +5,8 @@ import { ACCOUNT_DETAIL_QUERY, CARD_SUMMARY_QUERY, OVERVIEW_QUERY } from '../acc
 import { CARD_PERIODS_QUERY } from '../accounts/card-period';
 import { HISTORY_QUERY, historyVariables } from '../history/request';
 import { RESOLVE_TRANSFER_SUGGESTION_MUTATION } from '../transfers/suggestions';
+import { SET_CREDIT_CARD_TERMS_MUTATION } from '../accounts/api';
+import { DELETE_TRANSACTION_MUTATION } from '../transaction-detail/api';
 import { pullChanges, type SyncTransport } from './engine';
 import { executeLocal, type LocalContext } from './local-graphql';
 import { LOCAL_ROOTS, operationCoverage } from './roots';
@@ -137,5 +139,29 @@ describe('offline cards, balances and transfer suggestions', () => {
     assert.equal(after.transferSuggestions.edges.length, 0);
     const [op] = await store.ops();
     assert.deepEqual([op?.entity, op?.kind], ['TransferSuggestion', 'resolve']);
+  });
+
+  it("saves a card's cut-off and due day on the device", async () => {
+    const store = await seeded([row('Account', { id: 'new-card', userId: USER, type: 'credit', name: 'Nueva', currency: 'MXN', balanceCurrent: '0', archived: false, createdAt: day('2026-11-01') })]);
+    assert.equal(operationCoverage(SET_CREDIT_CARD_TERMS_MUTATION).local, true);
+    await run(store, SET_CREDIT_CARD_TERMS_MUTATION, { accountId: 'new-card', input: { statementDay: 5, paymentDueDay: 25 } });
+    const periods = await run(store, CARD_PERIODS_QUERY, { accountId: 'new-card', first: 1 });
+    assert.equal(periods.creditCardPeriods.edges.length, 1);
+    const [op] = await store.ops();
+    assert.deepEqual([op?.entity, op?.kind], ['CreditCardTerms', 'set']);
+  });
+
+  it('goes on after the last row shown even when that row was deleted meanwhile', async () => {
+    const store = await seeded(rows);
+    const variables = { ...historyVariables({ month: 'all' } as never), first: 2 };
+    const ids = (page: Record<string, any>) => page.transactions.edges.map((e: { node: { id: string } }) => e.node.id); // eslint-disable-line @typescript-eslint/no-explicit-any
+    const all = ids(await run(store, HISTORY_QUERY, { ...variables, first: 10 }));
+    const first = await run(store, HISTORY_QUERY, variables);
+    const after = first.transactions.pageInfo.endCursor;
+    // The cursor's row (the second one shown) is deleted before "load more".
+    await run(store, DELETE_TRANSACTION_MUTATION, { id: all[1] });
+    const next = ids(await run(store, HISTORY_QUERY, { ...variables, after }));
+    // The page after it, not the first page again.
+    assert.deepEqual(next, all.slice(2, 4));
   });
 });

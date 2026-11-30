@@ -21,6 +21,7 @@ import { PrismaService } from '../../services/prisma.service';
 import { AccountsService } from '../accounts/accounts.service';
 import {
   CreateAccountInput,
+  CreditCardTermsInput,
   UpdateAccountInput,
 } from '../accounts/dto/account.dto';
 import { CategoriesService } from '../categories/categories.service';
@@ -625,6 +626,16 @@ export class SyncPushService {
           await input(UpdateAccountInput, op.args?.input),
           sync,
         ),
+      'CreditCardTerms.set': checked('CreditCardTerms', async (userId, op) =>
+        accounts.setCreditCardTerms(
+          required(op.entityId),
+          userId,
+          await input(CreditCardTermsInput, op.args?.input),
+        ),
+      ),
+      'CreditCardTerms.remove': checked('CreditCardTerms', (userId, op) =>
+        accounts.removeCreditCardTerms(required(op.entityId), userId),
+      ),
       'Account.delete': (userId, op, sync) =>
         accounts.delete(required(op.entityId), userId, sync),
       'Category.create': async (userId, op, sync) =>

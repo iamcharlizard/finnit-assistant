@@ -4,6 +4,7 @@
  * and the change waits in the outbox for syncPush. Balances move by deltas
  * so they add up with whatever the server did meanwhile.
  */
+import { opLabel } from '../labels';
 import { appliedEffect, defaultEffect, effectOf, notCounted, withAmount } from '@finnit/rules/balance-effect';
 
 import { dayKeyOf } from '../../finance/dates';
@@ -95,7 +96,7 @@ export const financeCommands: Record<string, RootResolver> = {
         { kind: 'put', entity: 'Transaction', id, data: row },
         { kind: 'patch', entity: 'Account', id: account.id, inc: { balanceCurrent: appliedEffect(effect, isPending) } },
       ],
-      label: `${type === 'income' ? 'Ingreso' : 'Gasto'} · ${row.merchantName ?? row.description ?? amount}`,
+      label: opLabel(type === 'income' ? 'newIncome' : 'newExpense', { name: String(row.merchantName ?? row.description ?? amount) }),
       dependsOn: needs(account.id, input.categoryId),
     });
     return showMovement(ctx, id);
@@ -133,7 +134,7 @@ export const financeCommands: Record<string, RootResolver> = {
       args: { input },
       base: await ctx.store.getBase('Transaction', id),
       effects,
-      label: `Editado · ${mapMovement(current, caches).displayName}`,
+      label: opLabel('movementEdited', { name: mapMovement(current, caches).displayName }),
       dependsOn: needs(id, input.categoryId),
     });
     return showMovement(ctx, id);
@@ -153,7 +154,7 @@ export const financeCommands: Record<string, RootResolver> = {
       args: { input },
       base: await ctx.store.getBase('Transaction', id),
       effects: [{ kind: 'patch', entity: 'Transaction', id, set }],
-      label: `Nombre · ${String(set.aliasName ?? current.aliasName ?? current.merchantName ?? current.description ?? '')}`,
+      label: opLabel('movementRenamed', { name: String(set.aliasName ?? current.aliasName ?? current.merchantName ?? current.description ?? '') }),
       dependsOn: needs(id),
     });
     return showMovement(ctx, id);
@@ -184,7 +185,7 @@ export const financeCommands: Record<string, RootResolver> = {
           inc: { balanceCurrent: -appliedEffect(effect, notCounted({ isPending: Boolean(current.isPending), cancelledAt: current.cancelledAt as string | null })) },
         },
       ],
-      label: `Eliminado · ${mapMovement(current, caches).displayName}`,
+      label: opLabel('movementDeleted', { name: mapMovement(current, caches).displayName }),
       dependsOn: needs(id),
     });
     return true;
@@ -251,7 +252,7 @@ export const financeCommands: Record<string, RootResolver> = {
         { kind: 'patch', entity: 'Account', id: String(from.id), inc: { balanceCurrent: -amount } },
         { kind: 'patch', entity: 'Account', id: String(to.id), inc: { balanceCurrent: amount } },
       ],
-      label: `Transferencia · ${String(from.name)} → ${String(to.name)}`,
+      label: opLabel('newTransfer', { from: String(from.name), to: String(to.name) }),
       dependsOn: needs(from.id, to.id),
     });
     return {
@@ -294,7 +295,7 @@ export const financeCommands: Record<string, RootResolver> = {
       args: null,
       base: await ctx.store.getBase('Transfer', transferId),
       effects,
-      label: 'Transferencia eliminada',
+      label: opLabel('transferDeleted'),
       dependsOn: needs(transferId),
     });
     return true;
@@ -361,7 +362,7 @@ export const financeCommands: Record<string, RootResolver> = {
       entityId: id,
       args: { input, openingTxnId },
       effects,
-      label: `Cuenta nueva · ${String(input.name)}`,
+      label: opLabel('newAccount', { name: String(input.name) }),
     });
     return (await accountNodes(ctx)).get(id);
   },
@@ -381,7 +382,65 @@ export const financeCommands: Record<string, RootResolver> = {
       args: { input },
       base: await ctx.store.getBase('Account', id),
       effects: [{ kind: 'patch', entity: 'Account', id, set }],
-      label: `Cuenta · ${String(input.name ?? current.name)}`,
+      label: opLabel('accountEdited', { name: String(input.name ?? current.name) }),
+      dependsOn: needs(id),
+    });
+    return (await accountNodes(ctx)).get(id);
+  },
+
+  async setCreditCardTerms(args, ctx) {
+    const id = String(args.accountId);
+    const input = args.input as Input;
+    const account = await requireRow(ctx, 'Account', id);
+    if (account.type !== 'credit') {
+      const error = new LocalValidationError('Credit card terms only apply to credit accounts');
+      Object.assign(error, { code: 'INVALID_ACCOUNT_TYPE' });
+      throw error;
+    }
+    const isDay = (day: unknown) => Number.isInteger(day) && Number(day) >= 1 && Number(day) <= 31;
+    if (!isDay(input.statementDay) || !isDay(input.paymentDueDay)) {
+      throw new LocalValidationError('statementDay and paymentDueDay must be days of the month (1 to 31)');
+    }
+    const rate = input.interestRateAnnual;
+    if (rate !== null && rate !== undefined && !(num(rate) >= 0 && num(rate) <= 200)) {
+      throw new LocalValidationError('interestRateAnnual must be between 0 and 200');
+    }
+    const current = await ctx.store.get('CreditCardTerms', id);
+    const terms = {
+      id,
+      accountId: id,
+      statementDay: num(input.statementDay),
+      paymentDueDay: num(input.paymentDueDay),
+      interestRateAnnual: rate === null || rate === undefined ? null : num(rate),
+      minPaymentRule: (input.minPaymentRule as string | undefined) ?? null,
+      gracePeriodDays: input.gracePeriodDays === null || input.gracePeriodDays === undefined ? null : num(input.gracePeriodDays),
+      updatedAt: ctx.now.toISOString(),
+      version: num(current?.version) || 1,
+    };
+    await recordChange(ctx.store, clock(ctx), {
+      entity: 'CreditCardTerms',
+      kind: 'set',
+      entityId: id,
+      args: { input },
+      base: await ctx.store.getBase('CreditCardTerms', id),
+      effects: [{ kind: 'put', entity: 'CreditCardTerms', id, data: terms }],
+      label: opLabel('cardTerms', { name: String(account.name) }),
+      dependsOn: needs(id),
+    });
+    return (await accountNodes(ctx)).get(id);
+  },
+
+  async removeCreditCardTerms(args, ctx) {
+    const id = String(args.accountId);
+    const account = await requireRow(ctx, 'Account', id);
+    await recordChange(ctx.store, clock(ctx), {
+      entity: 'CreditCardTerms',
+      kind: 'remove',
+      entityId: id,
+      args: null,
+      base: await ctx.store.getBase('CreditCardTerms', id),
+      effects: [{ kind: 'delete', entity: 'CreditCardTerms', id }],
+      label: opLabel('cardTermsRemoved', { name: String(account.name) }),
       dependsOn: needs(id),
     });
     return (await accountNodes(ctx)).get(id);
@@ -400,7 +459,7 @@ export const financeCommands: Record<string, RootResolver> = {
       args: null,
       base: await ctx.store.getBase('Account', id),
       effects: [{ kind: 'delete', entity: 'Account', id }],
-      label: `Cuenta eliminada · ${String(current.name)}`,
+      label: opLabel('accountDeleted', { name: String(current.name) }),
       dependsOn: needs(id),
     });
     return true;

@@ -159,4 +159,26 @@ describe('offline automatic names', () => {
     const created = (await store.list('Transaction')).find((t) => t.merchantName === 'Oxxo 123');
     assert.deepEqual([created?.aliasId, created?.categoryId, created?.categorySource], ['new-1', 'food', 'rule']);
   });
+
+  it("never lets a private rule (no text on the device) or a regex name movements here", async () => {
+    const hidden = [
+      ...rows,
+      row('MerchantAlias', { id: 'secret', userId: USER, matchType: 'contains', pattern: null, displayName: 'Privado', isPrivate: true, isProtected: true, active: true, priority: 0, createdAt: day('2026-11-02') }),
+      row('MerchantAlias', { id: 'rx', userId: USER, matchType: 'regex', pattern: '^uber', displayName: 'Uber', isPrivate: false, isProtected: false, active: true, priority: 9, createdAt: day('2026-11-03') }),
+      movement('t5', 'FARMACIA', 30, { aliasId: 'secret' }),
+    ];
+    const store = await seeded(hidden);
+    await run(store, CREATE_TRANSACTION_MUTATION, {
+      input: { accountId: 'acc', type: 'expense', amount: 40, currency: 'MXN', txnDate: '2026-11-29', merchantName: 'UBER EATS' },
+    });
+    const created = (await store.list('Transaction')).find((t) => t.merchantName === 'UBER EATS');
+    assert.equal(created?.aliasId ?? null, null);
+    // An alias change recomputes names: the one the server gave stays.
+    await run(store, CREATE_ALIAS_MUTATION, { input: { matchType: 'contains', pattern: 'starbucks', displayName: 'Café', active: true } });
+    assert.equal((await store.get('Transaction', 't5'))?.aliasId, 'secret');
+    assert.equal((await store.get('Transaction', 't3'))?.aliasId ?? null, null);
+    // A regex preview goes to the server.
+    const preview = await executeLocal(PREVIEW_ALIAS_QUERY, { input: { matchType: 'regex', pattern: '^uber', displayName: 'Uber' } }, context(store), LOCAL_ROOTS);
+    assert.match(String(preview.errors?.[0]?.message), /OFFLINE_UNSUPPORTED/);
+  });
 });

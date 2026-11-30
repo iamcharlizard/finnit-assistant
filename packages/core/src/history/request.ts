@@ -29,7 +29,6 @@ import {
   CATEGORY_FIELDS,
   type ApiAccount,
   type ApiCategory,
-  type ApiTransaction,
   type Connection,
 } from '../finance/types';
 import type { Localizer } from '../i18n/translator';

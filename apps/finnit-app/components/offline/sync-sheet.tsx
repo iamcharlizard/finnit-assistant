@@ -3,7 +3,10 @@ import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 import { CloudOff, RefreshCw } from 'lucide-react-native';
 
+import { formatMoney } from '@finnit/core/finance/money';
 import { conflictFields, conflictKind } from '@finnit/core/offline/conflicts';
+import { canRestore, restoreLimit } from '@finnit/core/offline/engine';
+import type { StoredLabel } from '@finnit/core/offline/labels';
 import type { Conflict, OutboxOp } from '@finnit/core/offline/types';
 import { cn } from '@finnit/ui-native/lib/utils';
 import { TwView } from '@finnit/ui-native/lib/tw';
@@ -27,6 +30,28 @@ function when(iso: string, locale: string): string {
   }).format(new Date(iso));
 }
 
+/** A pending change's label in the app's language (older copies kept plain text). */
+function useOpLabel() {
+  const t = useTranslations('offline');
+  return (label: StoredLabel): string => {
+    if (typeof label === 'string') return label;
+    const key = `ops.${label.key}` as never;
+    const text = t.has(key) ? t(key, (label.values ?? {}) as never) : t('ops.unknown');
+    return label.later ? `${text} · ${t('ops.completesOnSync')}` : text;
+  };
+}
+
+/** Why the server refused a change, in words (its own message otherwise). */
+function useRefusal() {
+  const t = useTranslations('offline');
+  return (op: OutboxOp): string => {
+    if (op.status === 'blocked') return t('blocked');
+    const key = `errors.${op.errorCode ?? ''}` as never;
+    if (op.errorCode && t.has(key)) return t(key);
+    return op.error ?? op.errorCode ?? '';
+  };
+}
+
 /**
  * The offline sheet: connection, last sync and "Sincronizar ahora", the
  * changes waiting to upload, the ones the server refused (discard or edit)
@@ -40,6 +65,8 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
   const [resolving, setResolving] = React.useState<Conflict | null>(null);
   const router = useRouter();
   const files = useFileJobs();
+  const labelText = useOpLabel();
+  const refusal = useRefusal();
 
   const review = (job: FileJob) => {
     if (!job.resultId) return;
@@ -109,7 +136,7 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
               {status.conflicts.map((conflict) => (
                 <Row
                   key={conflict.opId}
-                  label={labelOf(status.pending, status.rejected, conflict)}
+                  label={labelOf([...status.held, ...status.pending, ...status.rejected], conflict, labelText, t)}
                   detail={
                     conflictKind(conflict) === 'deleted-there'
                       ? t('deletedThere')
@@ -129,8 +156,8 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
               {status.rejected.map((op) => (
                 <Row
                   key={op.opId}
-                  label={op.label}
-                  detail={op.status === 'blocked' ? t('blocked') : (op.error ?? op.errorCode ?? '')}
+                  label={labelText(op.label)}
+                  detail={refusal(op)}
                   action={{ label: t('discard'), onPress: () => void offlineSync.discard(op.opId) }}
                   secondary={op.entity === 'Transaction' && op.kind !== 'delete' ? { label: t('edit'), onPress: () => openRow(op) } : undefined}
                   danger
@@ -166,7 +193,7 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
 
           <Section title={status.pending.length > 0 ? t('pendingTitle', { count: status.pending.length }) : t('nothingPending')}>
             {status.pending.map((op) => (
-              <Row key={op.opId} label={op.label} detail={when(op.clientWrittenAt, locale)} />
+              <Row key={op.opId} label={labelText(op.label)} detail={when(op.clientWrittenAt, locale)} />
             ))}
           </Section>
         </SheetBody>
@@ -176,8 +203,14 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-function labelOf(pending: OutboxOp[], rejected: OutboxOp[], conflict: Conflict): string {
-  return [...pending, ...rejected].find((op) => op.opId === conflict.opId)?.label ?? conflict.entity;
+function labelOf(
+  ops: OutboxOp[],
+  conflict: Conflict,
+  labelText: (label: StoredLabel) => string,
+  t: ReturnType<typeof useTranslations<'offline'>>,
+): string {
+  const op = ops.find((o) => o.opId === conflict.opId);
+  return op ? labelText(op.label) : t('ops.unknown');
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -222,18 +255,81 @@ function Row({
   );
 }
 
+/** Fields that hold money (shown in the row's currency). */
+const MONEY_FIELDS = new Set([
+  'amount',
+  'amountTotal',
+  'balanceCurrent',
+  'capAmount',
+  'expectedAmount',
+  'installmentAmount',
+  'minPaymentAmount',
+  'openingFee',
+  'periodicFee',
+  'principal',
+  'targetAmount',
+  'totalToRepay',
+]);
+
+/** Fields that name another row: shown by its name. */
+const REFERENCES: Record<string, string> = {
+  accountId: 'Account',
+  linkedAccountId: 'Account',
+  transferAccountId: 'Account',
+  counterpartAccountId: 'Account',
+  categoryId: 'Category',
+  parentId: 'Category',
+  purposeCategoryId: 'Category',
+  lenderContactId: 'Contact',
+};
+
+/** The names of the rows a conflict's fields point at, from the device's copy. */
+function useReferenceNames(conflict: Conflict, fields: { field: string; mine: unknown; server: unknown }[]) {
+  const [names, setNames] = React.useState<Record<string, string>>({});
+  React.useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const store = offlineSync.store;
+      if (!store) return;
+      const out: Record<string, string> = {};
+      for (const f of fields) {
+        const entity = REFERENCES[f.field];
+        if (!entity) continue;
+        for (const id of [f.mine, f.server]) {
+          if (typeof id !== 'string' || out[id]) continue;
+          const row = await store.get(entity, id);
+          if (row?.name) out[id] = String(row.name);
+        }
+      }
+      if (!cancelled) setNames(out);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [conflict.opId, fields]);
+  return names;
+}
+
 /** The two versions side by side, with when each was saved; the user keeps one. */
 function ConflictSheet({ conflict, onClose }: { conflict: Conflict; onClose: () => void }) {
   const t = useTranslations('offline');
   const tc = useTranslations('common');
   const { locale } = useLocale();
   const kind = conflictKind(conflict);
-  const fields = conflictFields(conflict);
-  const show = (value: unknown): string => {
+  const fields = React.useMemo(() => conflictFields(conflict), [conflict]);
+  const names = useReferenceNames(conflict, fields);
+  const currency = String(conflict.mine?.currency ?? conflict.server?.currency ?? 'MXN');
+  const show = (field: string, value: unknown): string => {
     if (value === null || value === undefined || value === '') return t('noValue');
     if (typeof value === 'boolean') return value ? t('yes') : t('no');
+    if (REFERENCES[field] && typeof value === 'string') return names[value] ?? t('noValue');
+    if (MONEY_FIELDS.has(field) && !Number.isNaN(Number(value))) return formatMoney(Number(value), currency, locale);
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/.test(value)) {
+      // A day (stored at midnight UTC): the day itself, not a time in Mexico City.
+      return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
+    }
     if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return when(value, locale);
-    if (typeof value === 'object') return JSON.stringify(value);
+    if (typeof value === 'object') return t('objectFields', { count: Object.keys(value as object).length });
     return String(value);
   };
   const fieldLabel = (field: string) => (t.has(`fields.${field}` as never) ? t(`fields.${field}` as never) : field);
@@ -241,6 +337,9 @@ function ConflictSheet({ conflict, onClose }: { conflict: Conflict; onClose: () 
     void offlineSync.resolve(conflict.opId, choice);
     onClose();
   };
+  // Deleted on the server: "Restaurar" only where the API can bring it back.
+  const restorable = kind !== 'deleted-there' || canRestore(conflict);
+  const limit = kind === 'deleted-there' ? restoreLimit(conflict) : null;
   return (
     <Sheet
       open
@@ -250,14 +349,28 @@ function ConflictSheet({ conflict, onClose }: { conflict: Conflict; onClose: () 
       closeLabel={tc('close')}
       footer={
         <TwView className="gap-2">
+          {limit ? <Text className="text-center text-xs text-on-surface-variant">{t(`restoreLimits.${limit}`)}</Text> : null}
+          {kind === 'deleted-there' && restorable ? (
+            <Text className="text-center text-xs text-on-surface-variant">{t('restoreNote')}</Text>
+          ) : null}
+          {restorable ? (
+            <Button
+              label={kind === 'deleted-here' ? t('keepDeleted') : kind === 'deleted-there' ? t('restoreEdited') : t('keepMine')}
+              onPress={() => choose('mine')}
+              className="w-full"
+            />
+          ) : null}
           <Button
-            label={kind === 'deleted-here' ? t('keepDeleted') : kind === 'deleted-there' ? t('restoreEdited') : t('keepMine')}
-            onPress={() => choose('mine')}
-            className="w-full"
-          />
-          <Button
-            variant="outline"
-            label={kind === 'deleted-there' ? t('keepDeleted') : kind === 'deleted-here' ? t('restoreEdited') : t('keepServer')}
+            variant={restorable ? 'outline' : 'primary'}
+            label={
+              kind === 'deleted-there'
+                ? restorable
+                  ? t('keepDeleted')
+                  : t('acceptDeleted')
+                : kind === 'deleted-here'
+                  ? t('restoreEdited')
+                  : t('keepServer')
+            }
             onPress={() => choose('server')}
             className="w-full"
           />
@@ -285,8 +398,8 @@ function ConflictSheet({ conflict, onClose }: { conflict: Conflict; onClose: () 
               {fieldLabel(f.field)}
             </Text>
             <TwView className="flex-row gap-3">
-              <Text className="flex-1 text-sm">{conflict.mine ? show(f.mine) : t('keepDeleted')}</Text>
-              <Text className="flex-1 text-sm">{conflict.server ? show(f.server) : t('keepDeleted')}</Text>
+              <Text className="flex-1 text-sm">{conflict.mine ? show(f.field, f.mine) : t('keepDeleted')}</Text>
+              <Text className="flex-1 text-sm">{conflict.server ? show(f.field, f.server) : t('keepDeleted')}</Text>
             </TwView>
           </TwView>
         ))}

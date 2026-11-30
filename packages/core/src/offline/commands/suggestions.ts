@@ -4,6 +4,7 @@
  * and the server turns the movement into a transfer when it syncs (its
  * rules: matching the other side, moving balances).
  */
+import { opLabel } from '../labels';
 import { Draft } from '../draft';
 import { recordChange } from '../engine';
 import type { RootResolver } from '../local-graphql';
@@ -24,7 +25,7 @@ export const suggestionCommands: Record<string, RootResolver> = {
     if (suggestion.status !== 'pending') throw new LocalRuleError('This suggestion was already reviewed');
     const movementId = String(suggestion.transactionId);
     const now = ctx.now.toISOString();
-    let label = 'Sugerencia descartada';
+    let label = opLabel('suggestionDismissed');
 
     if (input.action === 'to_account') {
       const accountId = (input.accountId as string | undefined) ?? (suggestion.counterpartAccountId as string | null);
@@ -32,7 +33,7 @@ export const suggestionCommands: Record<string, RootResolver> = {
       const account = await draft.get('Account', accountId);
       if (!account || account.userId !== ctx.userId) throw new LocalNotFoundError('Account not found');
       draft.patch('TransferSuggestion', id, { status: 'accepted', updatedAt: now });
-      label = `Transferencia a ${String(account.name)} · se completa al sincronizar`;
+      label = opLabel('suggestionToAccount', { name: String(account.name) }, true);
     } else if (input.action === 'to_someone') {
       const description = typeof input.description === 'string' ? input.description.trim() || null : null;
       const categoryId = (input.categoryId as string | undefined) || null;
@@ -43,7 +44,7 @@ export const suggestionCommands: Record<string, RootResolver> = {
         updatedAt: now,
       });
       draft.patch('TransferSuggestion', id, { status: 'dismissed', updatedAt: now });
-      label = `Pago a ${description ?? 'alguien'}`;
+      label = description ? opLabel('suggestionToSomeone', { name: description }) : opLabel('suggestionToSomeoneElse');
     } else {
       draft.patch('TransferSuggestion', id, { status: 'dismissed', updatedAt: now });
     }

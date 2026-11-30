@@ -5,6 +5,7 @@
  * (`@finnit/rules/alias-match`); movements whose text the device doesn't
  * keep (private ones) get theirs when the server answers.
  */
+import { opLabel, type OpLabel } from '../labels';
 import { originalText, pickAlias, type AliasCandidate } from '@finnit/rules/alias-match';
 import { ruleKey } from '@finnit/rules/merchant';
 
@@ -27,7 +28,7 @@ const MAX_ALIASES_PER_USER = 200;
 async function record(
   ctx: LocalContext,
   draft: Draft,
-  change: { entity: string; kind: string; entityId: string; args: Input | null; label: string; dependsOn: unknown[]; versioned?: boolean },
+  change: { entity: string; kind: string; entityId: string; args: Input | null; label: OpLabel; dependsOn: unknown[]; versioned?: boolean },
 ) {
   await recordChange(ctx.store, clockOf(ctx), {
     entity: change.entity,
@@ -55,13 +56,26 @@ const candidate = (a: Row): AliasCandidate & { categoryId: string | null } => ({
 });
 
 /**
+ * Whether the device can match a rule itself: it has its text (a private
+ * or protected rule's comes without it, and an empty text would match
+ * every movement) and it isn't a regular expression (Postgres's, not
+ * JavaScript's; the server applies those when it syncs).
+ */
+const matchableHere = (a: AliasCandidate) => a.pattern.trim().length > 0 && a.matchType !== 'regex';
+
+/**
  * The API's recompute: each movement points at the alias that names it now;
  * one without a category (expense or income) takes the alias's, as `rule`.
  */
 export async function applyAliases(reader: Reader, ctx: LocalContext, draft: Draft, movements?: Row[]) {
-  const aliases = (await reader.list('MerchantAlias', { userId: ctx.userId })).map(candidate);
+  const rows = await reader.list('MerchantAlias', { userId: ctx.userId });
+  const aliases = rows.map(candidate).filter(matchableHere);
+  // Rules the device can't evaluate (a private rule's text isn't here; a
+  // regular expression is the server's): their movements keep them.
+  const serverOnly = new Set(rows.map(candidate).filter((a) => !matchableHere(a)).map((a) => a.id));
   for (const t of movements ?? (await userMovements(reader, ctx))) {
     if (textHidden(t)) continue;
+    if (t.aliasId && serverOnly.has(String(t.aliasId))) continue;
     const alias = pickAlias(aliases, originalText(t as never));
     const aliasId = alias?.id ?? null;
     const takesCategory = !t.categoryId && Boolean(alias?.categoryId) && (t.type === 'expense' || t.type === 'income');
@@ -88,7 +102,7 @@ export async function autoNameAndCategory(ctx: LocalContext, row: RowData & { id
       if (rule) Object.assign(set, { categoryId: rule.categoryId, categorySource: 'rule' });
     }
   }
-  const aliases = (await reader.list('MerchantAlias', { userId: ctx.userId })).map(candidate);
+  const aliases = (await reader.list('MerchantAlias', { userId: ctx.userId })).map(candidate).filter(matchableHere);
   const alias = pickAlias(aliases, originalText(row as never));
   if (alias) {
     set.aliasId = alias.id;
@@ -157,7 +171,7 @@ export const catalogCommands: Record<string, RootResolver> = {
       updatedAt: now,
       version: 1,
     });
-    await record(ctx, draft, { entity: 'Category', kind: 'create', entityId: id, args: { input }, label: `Categoría nueva · ${name}`, dependsOn: [parent?.id] });
+    await record(ctx, draft, { entity: 'Category', kind: 'create', entityId: id, args: { input }, label: opLabel('newCategory', { name }), dependsOn: [parent?.id] });
     return (await categoryIndex(ctx)).get(id);
   },
 
@@ -213,7 +227,7 @@ export const catalogCommands: Record<string, RootResolver> = {
       kind: 'update',
       entityId: id,
       args: { input },
-      label: `Categoría · ${String(set.name ?? existing.name)}`,
+      label: opLabel('categoryEdited', { name: String(set.name ?? existing.name) }),
       dependsOn: [id, input.parentId],
       versioned: true,
     });
@@ -272,7 +286,7 @@ export const catalogCommands: Record<string, RootResolver> = {
       kind: 'delete',
       entityId: id,
       args: moveToId ? { moveToId } : null,
-      label: `Categoría eliminada · ${category.name}`,
+      label: opLabel('categoryDeleted', { name: category.name }),
       dependsOn: [id, moveToId],
       versioned: true,
     });
@@ -288,7 +302,7 @@ export const catalogCommands: Record<string, RootResolver> = {
       const rowId = hiddenId(ctx, node.id);
       if (!(await draft.get('CategoryHidden', rowId))) draft.put('CategoryHidden', rowId, { id: rowId, userId: ctx.userId, categoryId: node.id });
     }
-    await record(ctx, draft, { entity: 'Category', kind: 'hide', entityId: id, args: null, label: `Categoría oculta · ${category.name}`, dependsOn: [id] });
+    await record(ctx, draft, { entity: 'Category', kind: 'hide', entityId: id, args: null, label: opLabel('categoryHidden', { name: category.name }), dependsOn: [id] });
     return true;
   },
 
@@ -302,7 +316,7 @@ export const catalogCommands: Record<string, RootResolver> = {
       const rowId = hiddenId(ctx, categoryId);
       if (await draft.get('CategoryHidden', rowId)) draft.delete('CategoryHidden', rowId);
     }
-    await record(ctx, draft, { entity: 'Category', kind: 'show', entityId: id, args: null, label: `Categoría visible · ${category.name}`, dependsOn: [id] });
+    await record(ctx, draft, { entity: 'Category', kind: 'show', entityId: id, args: null, label: opLabel('categoryShown', { name: category.name }), dependsOn: [id] });
     return true;
   },
 
@@ -318,7 +332,7 @@ export const catalogCommands: Record<string, RootResolver> = {
     const now = ctx.now.toISOString();
     const row = { id, userId: ctx.userId, name, createdAt: now, updatedAt: now, version: 1 };
     draft.put('Contact', id, row);
-    await record(ctx, draft, { entity: 'Contact', kind: 'create', entityId: id, args: { input: { name } }, label: `Contacto nuevo · ${name}`, dependsOn: [] });
+    await record(ctx, draft, { entity: 'Contact', kind: 'create', entityId: id, args: { input: { name } }, label: opLabel('newContact', { name }), dependsOn: [] });
     return { id, name, createdAt: now };
   },
 
@@ -340,7 +354,7 @@ export const catalogCommands: Record<string, RootResolver> = {
       kind: 'create',
       entityId: id,
       args: { input },
-      label: `Nombre automático nuevo · ${valid.displayName}`,
+      label: opLabel('newAlias', { name: valid.displayName }),
       dependsOn: [valid.categoryId, valid.transferAccountId],
     });
     const reader = readerOf(ctx);
@@ -363,7 +377,7 @@ export const catalogCommands: Record<string, RootResolver> = {
       kind: 'update',
       entityId: id,
       args: { input },
-      label: `Nombre automático · ${valid.displayName}`,
+      label: opLabel('aliasEdited', { name: valid.displayName }),
       dependsOn: [id, valid.categoryId, valid.transferAccountId],
       versioned: true,
     });
@@ -387,7 +401,7 @@ export const catalogCommands: Record<string, RootResolver> = {
       kind: 'delete',
       entityId: id,
       args: null,
-      label: `Nombre automático eliminado · ${String(alias.displayName)}`,
+      label: opLabel('aliasDeleted', { name: String(alias.displayName) }),
       dependsOn: [id],
       versioned: true,
     });
@@ -405,7 +419,7 @@ export const catalogCommands: Record<string, RootResolver> = {
       kind: 'delete',
       entityId: id,
       args: null,
-      label: `Regla eliminada · ${String(rule.pattern)}`,
+      label: opLabel('ruleDeleted', { name: String(rule.pattern) }),
       dependsOn: [id],
       versioned: true,
     });

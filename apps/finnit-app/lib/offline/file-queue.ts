@@ -1,5 +1,7 @@
+import { AppState } from 'react-native';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Crypto from 'expo-crypto';
+import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync } from 'expo-crypto';
 
 import { RECEIPT_STATUS_QUERY, type ReceiptStatus } from '@finnit/core/receipts/graphql';
 import { SCREENSHOT_STATUS_QUERY } from '@finnit/core/screenshots/graphql';
@@ -25,6 +27,8 @@ export interface FileJob {
   kind: FileJobKind;
   /** The copy kept on the phone (deleted once uploaded). */
   uri: string;
+  /** The copy is encrypted (AES-GCM, the offline copy's key); older ones weren't. */
+  encrypted?: boolean;
   name: string;
   mimeType: string;
   /** Multipart fields (a statement's or screenshot's accountId). */
@@ -54,10 +58,26 @@ const PATHS: Record<Exclude<FileJobKind, 'attachment'>, '/receipts' | '/screensh
   statement: '/statements',
 };
 
-function folder(): Directory {
-  const dir = new Directory(Paths.document, 'offline-files');
+/** Each user's queued files, apart (a user's copies go with their offline copy). */
+function folder(userId: string): Directory {
+  const dir = new Directory(Paths.document, 'offline-files', userId);
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   return dir;
+}
+
+/** Every user's queued files (deleting a user's copy takes theirs). */
+export function deleteQueuedFiles(userId: string): void {
+  try {
+    const dir = new Directory(Paths.document, 'offline-files', userId);
+    if (dir.exists) dir.delete();
+  } catch {
+    // Already gone.
+  }
+}
+
+/** ".pdf", ".png"… for the readable copy an upload sends. */
+function extensionOfName(name: string, mimeType: string): string {
+  return `.${extensionOf({ uri: '', name, mimeType })}`;
 }
 
 function extensionOf(file: LocalFile): string {
@@ -94,22 +114,72 @@ class FileQueue {
   private online: () => boolean = () => false;
   /** Jobs discarded while their upload was running: never saved back. */
   private discarded = new Set<string>();
+  private userId: string | null = null;
+  /** The copies' key (the offline copy's, 256 bits). */
+  private key: AESEncryptionKey | null = null;
+  private stopWatching: (() => void) | null = null;
 
   async attach(
     store: SqliteStore,
     run: Runner,
     waitsFor: (transactionId: string) => Promise<'pending' | 'refused' | 'ready'>,
     online: () => boolean,
+    owner: { userId: string; keyHex: string },
   ): Promise<void> {
     this.store = store;
     this.run = run;
     this.waitsFor = waitsFor;
     this.online = online;
-    // An upload cut short (the app was closed) starts over.
-    for (const job of await store.fileJobs<FileJob>()) {
+    this.userId = owner.userId;
+    this.key = await AESEncryptionKey.import(owner.keyHex, 'hex');
+    const jobs = await store.fileJobs<FileJob>();
+    for (const job of jobs) {
+      // An upload cut short (the app was closed) starts over.
       if (job.status === 'uploading') await store.putFileJob({ ...job, status: 'waiting' } as FileJob);
+      // A copy kept before copies were encrypted: encrypted now.
+      if (!job.encrypted && new File(job.uri).exists) {
+        const sealed = await this.seal(new File(job.uri), job.id);
+        new File(job.uri).delete();
+        await store.putFileJob({ ...job, uri: sealed.uri, encrypted: true } as FileJob);
+      }
     }
+    this.removeStrays(new Set((await store.fileJobs<FileJob>()).map((j) => j.uri)));
+    // Reading a file is followed only while the app is open.
+    const app = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void this.process();
+    });
+    this.stopWatching = () => app.remove();
     await this.reload();
+  }
+
+  /** Copies no job refers to (left by a job removed while its copy wasn't). */
+  private removeStrays(kept: Set<string>): void {
+    if (!this.userId) return;
+    try {
+      for (const entry of folder(this.userId).list()) {
+        if (entry instanceof File && !kept.has(entry.uri)) entry.delete();
+      }
+    } catch {
+      // Nothing to clean.
+    }
+  }
+
+  /** The file encrypted into this user's folder. */
+  private async seal(source: File, id: string): Promise<File> {
+    const sealed = await aesEncryptAsync(await source.bytes(), this.key!);
+    const copy = new File(folder(this.userId!), `${id}.bin`);
+    await copy.write(await sealed.combined());
+    return copy;
+  }
+
+  /** A readable copy for the upload, in the cache (deleted right after). */
+  private async open(job: FileJob): Promise<File> {
+    if (!job.encrypted) return new File(job.uri);
+    const sealed = AESSealedData.fromCombined(await new File(job.uri).bytes());
+    const plain = await aesDecryptAsync(sealed, this.key!);
+    const out = new File(Paths.cache, `upload-${job.id}${extensionOfName(job.name, job.mimeType)}`);
+    await out.write(plain);
+    return out;
   }
 
   setRunner(run: Runner | null): void {
@@ -118,6 +188,10 @@ class FileQueue {
 
   detach(): void {
     if (this.pollTimer) clearTimeout(this.pollTimer);
+    this.stopWatching?.();
+    this.stopWatching = null;
+    this.key = null;
+    this.userId = null;
     this.store = null;
     this.run = null;
     this.jobs = [];
@@ -140,13 +214,15 @@ class FileQueue {
     { fields = {}, transactionId = null }: { fields?: Record<string, string>; transactionId?: string | null } = {},
   ): Promise<FileJob> {
     if (!this.store) throw new Error('OFFLINE_STORE_CLOSED');
+    if (!this.key || !this.userId) throw new Error('OFFLINE_STORE_CLOSED');
     const id = Crypto.randomUUID();
-    const copy = new File(folder(), `${id}.${extensionOf(file)}`);
-    await new File(file.uri).copy(copy);
+    // Kept encrypted: receipts and bank statements say a lot.
+    const copy = await this.seal(new File(file.uri), id);
     const job: FileJob = {
       id,
       kind,
       uri: copy.uri,
+      encrypted: true,
       name: file.name,
       mimeType: file.mimeType,
       fields,
@@ -218,13 +294,16 @@ class FileQueue {
     }
     await this.save({ ...job, status: 'uploading' });
     const path = job.kind === 'attachment' ? (`/transactions/${job.transactionId}/attachments` as const) : PATHS[job.kind];
+    let readable: File | null = null;
     try {
+      readable = await this.open(job);
       const result = await uploadFile<{ id: string; status?: string }>(
         path,
-        { uri: job.uri, name: job.name, mimeType: job.mimeType },
+        { uri: readable.uri, name: job.name, mimeType: job.mimeType },
         job.fields,
         { 'Idempotency-Key': job.id, 'X-Finnit-Queued': '1' },
       );
+      this.dropReadable(job, readable);
       this.deleteCopy(job);
       // Statements and attachments show on their screens from now on (and
       // a job discarded meanwhile is done too).
@@ -235,6 +314,7 @@ class FileQueue {
       }
       await this.save({ ...job, status: 'reading', resultId: result.id, attempts: job.attempts + 1 });
     } catch (error) {
+      if (readable) this.dropReadable(job, readable);
       const { retry, reason } = failure(error);
       if (this.discarded.has(job.id)) {
         this.deleteCopy(job);
@@ -272,6 +352,9 @@ class FileQueue {
   private schedulePoll(): void {
     if (this.pollTimer) clearTimeout(this.pollTimer);
     this.pollTimer = null;
+    // Only online and with the app open: asking with no signal, or in the
+    // background, only spends battery (it goes on when the app comes back).
+    if (!this.online() || AppState.currentState !== 'active') return;
     if (this.jobs.some((j) => j.status === 'reading')) {
       this.pollTimer = setTimeout(() => void this.process(), READ_POLL_MS);
       return;
@@ -283,6 +366,16 @@ class FileQueue {
       .sort((a, b) => a - b)[0];
     if (next !== undefined && this.online()) {
       this.pollTimer = setTimeout(() => void this.process(), Math.max(1_000, next - Date.now()));
+    }
+  }
+
+  /** The decrypted copy made for an upload. */
+  private dropReadable(job: FileJob, readable: File): void {
+    if (!job.encrypted) return;
+    try {
+      if (readable.exists) readable.delete();
+    } catch {
+      // Already gone.
     }
   }
 

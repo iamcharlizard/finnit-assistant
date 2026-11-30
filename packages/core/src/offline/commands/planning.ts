@@ -3,6 +3,7 @@
  * GoalsService leave them; a goal's saved amount moves by deltas, so
  * contributions from two devices add up.
  */
+import { opLabel, type OpLabel } from '../labels';
 import { Draft, readerOf } from '../draft';
 import { recordChange } from '../engine';
 import type { LocalContext, RootResolver } from '../local-graphql';
@@ -19,7 +20,7 @@ type Cap = { categoryId: string; capAmount: number };
 async function record(
   ctx: LocalContext,
   draft: Draft,
-  change: { entity: string; kind: string; entityId: string; args: Input | null; label: string; dependsOn: unknown[]; versioned?: boolean },
+  change: { entity: string; kind: string; entityId: string; args: Input | null; label: OpLabel; dependsOn: unknown[]; versioned?: boolean },
 ) {
   await recordChange(ctx.store, clockOf(ctx), {
     entity: change.entity,
@@ -84,7 +85,7 @@ export const planningCommands: Record<string, RootResolver> = {
       kind: 'create',
       entityId: id,
       args: { input },
-      label: `Presupuesto nuevo · ${monthLabel(input.year, input.month)}`,
+      label: opLabel('newBudget', { month: monthLabel(input.year, input.month) }),
       dependsOn: caps.map((c) => c.categoryId),
     });
     return mapBudget(readerOf(ctx), (await readerOf(ctx).get('Budget', id))!);
@@ -105,7 +106,7 @@ export const planningCommands: Record<string, RootResolver> = {
       kind: 'createFromTemplate',
       entityId: id,
       args: { input },
-      label: `Presupuesto copiado · ${monthLabel(year, month)}`,
+      label: opLabel('budgetCopied', { month: monthLabel(year, month) }),
       dependsOn: [template.id],
     });
     return mapBudget(readerOf(ctx), (await readerOf(ctx).get('Budget', id))!);
@@ -132,7 +133,7 @@ export const planningCommands: Record<string, RootResolver> = {
       kind: 'update',
       entityId: id,
       args: { input },
-      label: `Presupuesto · ${monthLabel(budget.year, budget.month)}`,
+      label: opLabel('budgetEdited', { month: monthLabel(budget.year, budget.month) }),
       dependsOn: [id, ...(caps ?? []).map((c) => c.categoryId)],
       versioned: true,
     });
@@ -150,7 +151,7 @@ export const planningCommands: Record<string, RootResolver> = {
       kind: 'delete',
       entityId: id,
       args: null,
-      label: `Presupuesto eliminado · ${monthLabel(budget.year, budget.month)}`,
+      label: opLabel('budgetDeleted', { month: monthLabel(budget.year, budget.month) }),
       dependsOn: [id],
       versioned: true,
     });
@@ -178,7 +179,7 @@ export const planningCommands: Record<string, RootResolver> = {
       updatedAt: now,
       version: 1,
     });
-    await record(ctx, draft, { entity: 'Goal', kind: 'create', entityId: id, args: { input }, label: `Meta nueva · ${name}`, dependsOn: [] });
+    await record(ctx, draft, { entity: 'Goal', kind: 'create', entityId: id, args: { input }, label: opLabel('newGoal', { name }), dependsOn: [] });
     return mapGoal((await readerOf(ctx).get('Goal', id))!);
   },
 
@@ -202,7 +203,7 @@ export const planningCommands: Record<string, RootResolver> = {
       kind: 'update',
       entityId: id,
       args: { input },
-      label: `Meta · ${String(set.name ?? goal.name)}`,
+      label: opLabel('goalEdited', { name: String(set.name ?? goal.name) }),
       dependsOn: [id],
       versioned: true,
     });
@@ -222,7 +223,7 @@ export const planningCommands: Record<string, RootResolver> = {
       kind: 'delete',
       entityId: id,
       args: null,
-      label: `Meta eliminada · ${String(goal.name)}`,
+      label: opLabel('goalDeleted', { name: String(goal.name) }),
       dependsOn: [id],
       versioned: true,
     });
@@ -253,7 +254,7 @@ export const planningCommands: Record<string, RootResolver> = {
       kind: 'addContribution',
       entityId: goal.id,
       args: { input, contributionId: id },
-      label: `Aporte · ${String(goal.name)}`,
+      label: opLabel('newContribution', { name: String(goal.name) }),
       dependsOn: [goal.id, transactionId],
     });
     return mapContribution(contribution);
@@ -272,7 +273,7 @@ export const planningCommands: Record<string, RootResolver> = {
       kind: 'delete',
       entityId: id,
       args: null,
-      label: `Aporte eliminado · ${String(goal.name)}`,
+      label: opLabel('contributionDeleted', { name: String(goal.name) }),
       dependsOn: [id],
       versioned: true,
     });

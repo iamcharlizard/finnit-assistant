@@ -7,11 +7,13 @@ import {
   type Operation,
   type OperationResult,
 } from 'urql';
-import { filter, fromPromise, merge, mergeMap, pipe, share } from 'wonka';
+import { filter, fromPromise, makeSubject, merge, mergeMap, pipe, share } from 'wonka';
 
 import { todayKey } from '@finnit/core/finance/dates';
 import { executeLocal, type LocalContext } from '@finnit/core/offline/local-graphql';
 import { LOCAL_ROOTS, operationCoverage } from '@finnit/core/offline/roots';
+
+import { privacyUnlockToken } from '@/lib/session/storage';
 
 import { offlineSync, SYNC_OPERATIONS } from './sync-service';
 
@@ -34,7 +36,14 @@ function cacheKey(operation: Operation, text: string): string {
       : Array.isArray(value)
         ? value.map(stable)
         : value;
-  return `${operationName(operation)}:${text.length}:${JSON.stringify(stable(operation.variables ?? {}))}`;
+  return `${operationName(operation)}:${hash(text)}:${JSON.stringify(stable(operation.variables ?? {}))}`;
+}
+
+/** A short stable hash of an operation's text (two operations with one name never share a key). */
+function hash(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return h.toString(36);
 }
 
 const texts = new WeakMap<object, string>();
@@ -57,6 +66,9 @@ function localError(operation: Operation, error: unknown): OperationResult {
   );
 }
 
+/** A result that says only the server can do it. */
+const isOffline = (result: OperationResult) => result.error?.networkError?.message === 'OFFLINE';
+
 function offlineError(operation: Operation): OperationResult {
   return makeErrorResult(operation, new CombinedError({ networkError: new Error('OFFLINE') }));
 }
@@ -71,6 +83,9 @@ function offlineError(operation: Operation): OperationResult {
  */
 export const offlineExchange: Exchange = ({ forward }) => (operations$) => {
   const shared$ = pipe(operations$, share);
+  // What the device can't do itself (OFFLINE_UNSUPPORTED: a server rule, the
+  // privacy PIN) goes to the API whenever there is a connection.
+  const toServer = makeSubject<Operation>();
 
   const isLocalCandidate = (operation: Operation) =>
     operation.kind !== 'teardown' &&
@@ -116,12 +131,22 @@ export const offlineExchange: Exchange = ({ forward }) => (operations$) => {
   const local$ = pipe(
     shared$,
     filter(isLocalCandidate),
-    mergeMap((operation) => fromPromise(runLocal(operation, null))),
+    mergeMap((operation) =>
+      fromPromise(
+        runLocal(operation, null).then((result) => {
+          if (isOffline(result) && offlineSync.getStatus().online) {
+            toServer.next(operation);
+            return null;
+          }
+          return result;
+        }),
+      ),
+    ),
+    filter((result): result is OperationResult => result !== null),
   );
 
   const network$ = pipe(
-    shared$,
-    filter((operation) => !isLocalCandidate(operation)),
+    merge([pipe(shared$, filter((operation) => !isLocalCandidate(operation))), toServer.source]),
     forward,
     mergeMap((result) => {
       const { operation } = result;
@@ -131,8 +156,11 @@ export const offlineExchange: Exchange = ({ forward }) => (operations$) => {
       }
       const key = cacheKey(operation, textOf(operation));
       if (result.data && !result.error) {
-        // Kept for later without a connection.
-        void store.cacheQuery(key, result.data, new Date().toISOString()).catch(() => undefined);
+        // Kept for later without a connection, unless the privacy PIN is
+        // open: then it may show private text, which the phone never keeps.
+        if (!privacyUnlockToken()) {
+          void store.cacheQuery(key, result.data, new Date().toISOString()).catch(() => undefined);
+        }
         return fromPromise(Promise.resolve(result));
       }
       if (!result.error?.networkError) return fromPromise(Promise.resolve(result));

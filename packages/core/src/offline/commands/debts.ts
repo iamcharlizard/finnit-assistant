@@ -6,6 +6,7 @@
  * show meanwhile (the loan, the charge, the new name), and the server's
  * full result arrives with the next sync.
  */
+import { opLabel, type OpLabel } from '../labels';
 import { appliedEffect, effectOf, notCounted } from '@finnit/rules/balance-effect';
 import { allocatePayment } from '@finnit/rules/loan-math';
 import { dueDatesBetween, toDateOnly } from '@finnit/rules/schedule';
@@ -185,7 +186,7 @@ function chargeFields(input: Input): RowData {
 async function record(
   ctx: LocalContext,
   draft: Draft,
-  change: { entity: string; kind: string; entityId: string; args: Input | null; label: string; dependsOn: unknown[]; versioned?: boolean },
+  change: { entity: string; kind: string; entityId: string; args: Input | null; label: OpLabel; dependsOn: unknown[]; versioned?: boolean },
 ) {
   await recordChange(ctx.store, clockOf(ctx), {
     entity: change.entity,
@@ -269,7 +270,7 @@ export const debtCommands: Record<string, RootResolver> = {
       kind: 'recordPayment',
       entityId: debt.id,
       args: { input, transactionId, paymentId },
-      label: `Pago · ${String(debt.name)}`,
+      label: opLabel('debtPayment', { name: String(debt.name) }),
       dependsOn: [debt.id, account.id, input.categoryId, input.occurrenceId, ...((input.occurrenceIds as string[] | undefined) ?? [])],
     });
     return showDebt(readerOf(ctx), ctx, debt.id);
@@ -304,7 +305,7 @@ export const debtCommands: Record<string, RootResolver> = {
       kind: 'createPayment',
       entityId: ledger.row.id,
       args: { input, paymentId },
-      label: `Pago · ${String(ledger.row.name)}`,
+      label: opLabel('debtPayment', { name: String(ledger.row.name) }),
       dependsOn: [ledger.row.id, transactionId],
     });
     return payment;
@@ -343,7 +344,7 @@ export const debtCommands: Record<string, RootResolver> = {
       args: { ...occurrenceKey(occurrence), dueDate },
       base: virtual ? null : await ctx.store.getBase('RecurringOccurrence', occurrence.id),
       effects: draft.effects,
-      label: `Pago movido · ${String(expense.name)} (${dueDate.slice(0, 10)})`,
+      label: opLabel('paymentMoved', { name: String(expense.name), day: dueDate.slice(0, 10) }),
       dependsOn: needs(occurrence.id, expense.id),
     });
     return showDebt(readerOf(ctx), ctx, String(expense.debtId));
@@ -368,7 +369,7 @@ export const debtCommands: Record<string, RootResolver> = {
       kind: 'delete',
       entityId: id,
       args: null,
-      label: `Pago anterior eliminado · ${String(debt.name)}`,
+      label: opLabel('historicalPaymentDeleted', { name: String(debt.name) }),
       dependsOn: [id],
       versioned: true,
     });
@@ -390,7 +391,7 @@ export const debtCommands: Record<string, RootResolver> = {
         kind: 'create',
         entityId: target.row.id,
         args: { input },
-        label: `Agregado a ${String(target.row.name)} · se completa al sincronizar`,
+        label: opLabel('addedToLoan', { name: String(target.row.name) }, true),
         dependsOn: [target.row.id, input.paymentAccountId, input.depositAccountId],
       });
       return showDebt(readerOf(ctx), ctx, target.row.id);
@@ -410,7 +411,7 @@ export const debtCommands: Record<string, RootResolver> = {
       kind: 'create',
       entityId: id,
       args: { input },
-      label: input.loanType ? `Préstamo nuevo · ${String(input.name)} · se completa al sincronizar` : `Deuda nueva · ${String(input.name)}`,
+      label: input.loanType ? opLabel('newLoan', { name: String(input.name) }, true) : opLabel('newDebt', { name: String(input.name) }),
       dependsOn: [input.linkedAccountId, input.paymentAccountId, input.depositAccountId, input.categoryId, input.purposeCategoryId, input.lenderContactId],
     });
     return showDebt(readerOf(ctx), ctx, id);
@@ -450,7 +451,7 @@ export const debtCommands: Record<string, RootResolver> = {
       kind: 'update',
       entityId: id,
       args: { input },
-      label: `Deuda · ${String(set.name ?? ledger.row.name)}`,
+      label: opLabel('debtEdited', { name: String(set.name ?? ledger.row.name) }),
       dependsOn: [id, input.linkedAccountId, input.purposeCategoryId],
       versioned: true,
     });
@@ -479,7 +480,7 @@ export const debtCommands: Record<string, RootResolver> = {
       kind: 'updateLoan',
       entityId: id,
       args: { input },
-      label: `Préstamo · ${String(set.name ?? ledger.row.name)}${termsChanged ? ' · se completa al sincronizar' : ''}`,
+      label: opLabel('loanEdited', { name: String(set.name ?? ledger.row.name) }, termsChanged),
       dependsOn: [id, input.lenderContactId, input.purposeCategoryId],
       versioned: true,
     });
@@ -519,8 +520,9 @@ export const debtCommands: Record<string, RootResolver> = {
       entity: 'Debt',
       kind: 'addCharge',
       entityId: ledger.row.id,
-      args: { input },
-      label: `Monto agregado · ${String(ledger.row.name)} · se completa al sincronizar`,
+      // Its id: a resend doesn't add it twice, and the copy's row is the server's.
+      args: { input, chargeId: id },
+      label: opLabel('chargeAdded', { name: String(ledger.row.name) }, true),
       dependsOn: [ledger.row.id, input.depositAccountId, input.purposeCategoryId],
     });
     return showDebt(readerOf(ctx), ctx, ledger.row.id);
@@ -540,7 +542,7 @@ export const debtCommands: Record<string, RootResolver> = {
       kind: 'update',
       entityId: id,
       args: { input },
-      label: `Monto editado · ${String(ledger.row.name)} · se completa al sincronizar`,
+      label: opLabel('chargeEdited', { name: String(ledger.row.name) }, true),
       dependsOn: [id, input.depositAccountId, input.purposeCategoryId],
       versioned: true,
     });
@@ -563,7 +565,7 @@ export const debtCommands: Record<string, RootResolver> = {
       kind: 'delete',
       entityId: id,
       args: null,
-      label: `Monto eliminado · ${String(ledger.row.name)}`,
+      label: opLabel('chargeDeleted', { name: String(ledger.row.name) }),
       dependsOn: [id],
       versioned: true,
     });
@@ -589,7 +591,7 @@ export const debtCommands: Record<string, RootResolver> = {
       args: { ...occurrenceKey(occurrence), input },
       base: virtual ? null : await ctx.store.getBase('RecurringOccurrence', occurrence.id),
       effects: draft.effects,
-      label: `Mensualidad · ${String(expense.name)}${input.shiftFollowing ? ' · se completa al sincronizar' : ''}`,
+      label: opLabel('installmentEdited', { name: String(expense.name) }, Boolean(input.shiftFollowing)),
       dependsOn: needs(occurrence.id, expense.id),
     });
     return showDebt(readerOf(ctx), ctx, String(expense.debtId));
@@ -623,7 +625,7 @@ export const debtCommands: Record<string, RootResolver> = {
       kind: 'delete',
       entityId: id,
       args: null,
-      label: `Deuda eliminada · ${String(ledger.row.name)}`,
+      label: opLabel('debtDeleted', { name: String(ledger.row.name) }),
       dependsOn: [id],
       versioned: true,
     });

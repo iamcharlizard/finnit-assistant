@@ -113,33 +113,73 @@ async function cascaded(
  * Saves a pull page in the server layer. Screens are rebuilt by
  * `finishPull` once the whole window is in, so a change pushed just before
  * isn't counted twice in between (its effect replayed on a base that
- * already has it).
+ * already has it). Changes that create a row under a parent deleted on
+ * the server are refused: they can't apply there.
  */
 export async function mergePullPage(
   store: LocalStore,
   page: { rows: ServerRow[]; tombstones: { entity: Entity; id: string }[] },
-): Promise<{ entity: Entity; id: string }[]> {
+): Promise<{ touched: { entity: Entity; id: string }[]; gone: { entity: Entity; id: string }[] }> {
   const gone = [...page.tombstones, ...(await cascaded(store, page.tombstones))];
   await store.putBase(page.rows);
   await store.deleteBase(gone);
-  return [...page.rows.map((r) => ({ entity: r.entity, id: r.id })), ...gone];
+  if (gone.length > 0) await refuseOrphans(store, gone);
+  return { touched: [...page.rows.map((r) => ({ entity: r.entity, id: r.id })), ...gone], gone };
+}
+
+/** Pending changes that put a child of a row now deleted on the server. */
+async function refuseOrphans(store: LocalStore, gone: { entity: Entity; id: string }[]): Promise<void> {
+  const parents = new Map<string, { entity: Entity; field: string }[]>();
+  for (const parent of gone) {
+    for (const child of CASCADES[parent.entity] ?? []) {
+      const list = parents.get(parent.id) ?? [];
+      list.push(child);
+      parents.set(parent.id, list);
+    }
+  }
+  if (parents.size === 0) return;
+  for (const op of await store.ops(['pending', 'blocked'])) {
+    const orphan = op.effects.some(
+      (e) =>
+        e.kind === 'put' &&
+        [...parents.entries()].some(([parentId, children]) =>
+          children.some((c) => c.entity === e.entity && e.data[c.field] === parentId),
+        ),
+    );
+    if (orphan) await store.updateOp(op.opId, { status: 'rejected', errorCode: 'PARENT_DELETED', error: null });
+  }
 }
 
 /**
- * The window is complete: the changes the server applied before the pull
- * began are in its rows now, so they stop replaying, and screens are
- * rebuilt from the new base.
+ * The window is complete: changes the server applied are in its rows now
+ * once the copy has the version they left (or their row is gone), so they
+ * stop replaying, and screens are rebuilt from the new base. A change
+ * without a version (a delete) stops once a pull that began after it ends.
  */
 export async function finishPull(
   store: LocalStore,
   touched: { entity: Entity; id: string }[],
+  gone: { entity: Entity; id: string }[],
   appliedBefore: string,
+  extra: { entity: Entity; id: string }[] = [],
 ): Promise<void> {
-  const applied = (await store.ops(['applied'])).filter(
-    (op) => op.appliedAt !== null && op.appliedAt <= appliedBefore,
-  );
-  for (const op of applied) await store.removeOp(op.opId);
+  const goneKeys = new Set(gone.map((k) => keyOf(k.entity, k.id)));
+  const done: OutboxOp[] = [];
+  for (const op of await store.ops(['applied'])) {
+    const rowId = op.appliedRowId ?? op.entityId;
+    if (op.appliedVersion !== null && op.appliedVersion !== undefined && rowId) {
+      if (goneKeys.has(keyOf(op.entity, rowId))) {
+        done.push(op);
+        continue;
+      }
+      const base = await store.getBase(op.entity, rowId);
+      if (base && base.version >= op.appliedVersion) done.push(op);
+      continue;
+    }
+    if (op.appliedAt !== null && op.appliedAt <= appliedBefore) done.push(op);
+  }
+  for (const op of done) await store.removeOp(op.opId);
   const keys = new Map<string, { entity: Entity; id: string }>();
-  for (const k of [...touched, ...touchedKeys(applied)]) keys.set(keyOf(k.entity, k.id), k);
+  for (const k of [...touched, ...extra, ...touchedKeys(done)]) keys.set(keyOf(k.entity, k.id), k);
   await rebuild(store, [...keys.values()]);
 }

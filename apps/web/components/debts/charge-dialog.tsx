@@ -79,6 +79,7 @@ export function ChargeDialog({
   today,
   onClose,
   onSaved,
+  editedPayments = false,
 }: {
   debt: ApiDebt;
   /** The amount being edited; a new one when missing. */
@@ -88,6 +89,8 @@ export function ChargeDialog({
   today: DayKey;
   onClose: () => void;
   onSaved: () => void;
+  /** Some open payment of it was changed by hand: new terms would drop that. */
+  editedPayments?: boolean;
 }) {
   // Closes with the exit animation before telling the parent.
   const exit = useDialogExit();
@@ -191,6 +194,14 @@ export function ChargeDialog({
           </DialogHeader>
 
           <DialogBody>
+            {editedPayments ? (
+              <p
+                role="alert"
+                className="rounded-input bg-highlight/10 p-3 text-sm text-on-background"
+              >
+                {t('debts.chargeSchedule.termsWarning')}
+              </p>
+            ) : null}
             <Input
               label={tf('descriptionLabel')}
               value={form.description}

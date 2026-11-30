@@ -14,6 +14,7 @@ import { TransactionsModule } from '../transactions/transactions.module';
 import { TransfersModule } from '../transfers/transfers.module';
 import { SyncChangesService } from './sync-changes.service';
 import { SyncPushService } from './sync-push.service';
+import { SyncRetentionService } from './sync-retention.service';
 import { SyncResolver } from './sync.resolver';
 
 @Module({
@@ -30,6 +31,12 @@ import { SyncResolver } from './sync.resolver';
     TransactionsModule,
     TransfersModule,
   ],
-  providers: [JSONScalar, SyncChangesService, SyncPushService, SyncResolver],
+  providers: [
+    JSONScalar,
+    SyncChangesService,
+    SyncPushService,
+    SyncRetentionService,
+    SyncResolver,
+  ],
 })
 export class SyncModule {}

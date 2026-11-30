@@ -451,7 +451,7 @@ export class TransactionsService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
-      await expectVersion(tx, 'Transaction', id, sync.expectedVersion);
+      await expectVersion(tx, 'Transaction', id, sync.expectedVersion, userId);
       // The balance only reflects confirmed transactions: undo the old effect
       // and apply the new one (amount and/or pending state may change).
       // Its direction stays (an adjustment or the incoming side of a
@@ -670,7 +670,7 @@ export class TransactionsService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await expectVersion(tx, 'Transaction', id, sync.expectedVersion);
+      await expectVersion(tx, 'Transaction', id, sync.expectedVersion, userId);
       const transfer = await transferOfMovement(tx, {
         OR: [{ fromTxnId: id }, { toTxnId: id }],
       });

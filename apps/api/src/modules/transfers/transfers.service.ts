@@ -37,11 +37,12 @@ import {
   presentationFields,
 } from '../transactions/transaction.mapper';
 import {
+  type SyncWrite,
   claimClientId,
   clientStamp,
   expectVersion,
+  freshClientId,
   withClientId,
-  type SyncWrite,
 } from '../../common/sync/versioning';
 
 /** A transfer's owner: the user of its outgoing side. */
@@ -150,7 +151,7 @@ export class TransfersService {
         }
         const created = await tx.transaction.create({
           data: {
-            ...withClientId(clientId),
+            ...withClientId(await freshClientId(tx, 'Transaction', clientId)),
             ...clientStamp(sync.clientWrittenAt),
             userId,
             accountId: account.id,
@@ -288,7 +289,13 @@ export class TransfersService {
     sync: SyncWrite = {},
   ): Promise<boolean> {
     await this.prisma.$transaction(async (tx) => {
-      await expectVersion(tx, 'Transfer', transferId, sync.expectedVersion);
+      await expectVersion(
+        tx,
+        'Transfer',
+        transferId,
+        sync.expectedVersion,
+        userId,
+      );
       const transfer = requireTransfer(
         await transferOfMovement(tx, { id: transferId, fromTxn: { userId } }),
       );

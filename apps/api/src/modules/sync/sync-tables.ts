@@ -119,13 +119,17 @@ export const SYNC_TABLES: SyncTableConfig[] = [
     'JOIN "Transaction" p ON p."id" = r."fromTxnId"',
     'p."userId"',
   ),
-  child(
-    'Attachment',
-    'JOIN "Transaction" p ON p."id" = r."transactionId"',
-    'p."userId"',
-    'fileKey',
-    'fileUrl',
-  ),
+  {
+    ...child(
+      'Attachment',
+      'JOIN "Transaction" p ON p."id" = r."transactionId" LEFT JOIN "MerchantAlias" a ON a."id" = p."aliasId"',
+      'p."userId"',
+    ),
+    // A private movement's file names can say what it was ("ticket-oxxo.jpg").
+    data: `${minus('fileKey', 'fileUrl', 'fileName')} || jsonb_build_object('fileName',
+      CASE WHEN p."isPrivate" OR COALESCE(a."isPrivate", false) OR COALESCE(a."isProtected", false)
+      THEN NULL ELSE r."fileName" END)`,
+  },
   {
     table: 'TransactionTag',
     rowId: `r."transactionId"||':'||r."tagId"`,

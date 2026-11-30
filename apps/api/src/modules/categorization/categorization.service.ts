@@ -124,6 +124,23 @@ type CategoryRow = Prisma.CategoryGetPayload<{
  * merchant rules, and pending suggestions (rules first, then one AI batch)
  * the user accepts or rejects.
  */
+/** What says a movement is private (its own flag, or its automatic name's). */
+const PRIVACY_SELECT = {
+  isPrivate: true,
+  alias: { select: { isPrivate: true, isProtected: true } },
+} as const;
+
+/**
+ * Whether a movement's bank text may become a merchant rule: a private
+ * movement's text never does (rules sync to devices and show in lists).
+ */
+function isShareable(row: {
+  isPrivate: boolean;
+  alias: { isPrivate: boolean; isProtected: boolean } | null;
+}): boolean {
+  return !row.isPrivate && !row.alias?.isPrivate && !row.alias?.isProtected;
+}
+
 @Injectable()
 export class CategorizationService {
   private readonly logger = new Logger(CategorizationService.name);
@@ -385,7 +402,12 @@ export class CategorizationService {
       async (tx) => {
         const rows = await tx.transaction.findMany({
           where: { id: { in: unique }, userId },
-          select: { id: true, merchantName: true, description: true },
+          select: {
+            id: true,
+            merchantName: true,
+            description: true,
+            ...PRIVACY_SELECT,
+          },
         });
         if (rows.length === 0) return 0;
         const { count } = await tx.transaction.updateMany({
@@ -401,7 +423,9 @@ export class CategorizationService {
           await this.rules.learn(
             tx,
             userId,
-            rows.map((row) => ({ text: ruleText(row), categoryId })),
+            rows
+              .filter(isShareable)
+              .map((row) => ({ text: ruleText(row), categoryId })),
           );
         }
         return count;
@@ -512,6 +536,7 @@ export class CategorizationService {
             merchantName: true,
             description: true,
             suggestedCategoryId: true,
+            ...PRIVACY_SELECT,
           },
         });
         if (rows.length === 0) return 0;
@@ -528,7 +553,7 @@ export class CategorizationService {
         await this.rules.learn(
           tx,
           userId,
-          rows.map((row) => ({
+          rows.filter(isShareable).map((row) => ({
             text: ruleText(row),
             categoryId: row.suggestedCategoryId!,
           })),

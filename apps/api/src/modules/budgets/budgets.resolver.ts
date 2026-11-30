@@ -1,4 +1,4 @@
-import { expectVersion } from '../../common/sync/versioning';
+import { versionedCall } from '../../common/sync/versioning';
 import { PrismaService } from '../../services/prisma.service';
 import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
@@ -89,8 +89,14 @@ export class BudgetsResolver {
     })
     expectedVersion?: number | null,
   ): Promise<Budget> {
-    await expectVersion(this.prisma, 'Budget', id, expectedVersion);
-    return this.budgetsService.update(id, user.id, input);
+    return versionedCall(
+      this.prisma,
+      'Budget',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.budgetsService.update(id, user.id, input),
+    );
   }
 
   @Mutation(() => Boolean)
@@ -105,8 +111,14 @@ export class BudgetsResolver {
     })
     expectedVersion?: number | null,
   ): Promise<boolean> {
-    await expectVersion(this.prisma, 'Budget', id, expectedVersion);
-    return this.budgetsService.delete(id, user.id);
+    return versionedCall(
+      this.prisma,
+      'Budget',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.budgetsService.delete(id, user.id),
+    );
   }
 
   @Mutation(() => Budget)

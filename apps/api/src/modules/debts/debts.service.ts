@@ -385,6 +385,22 @@ export class DebtsService {
     input: CreateDebtPaymentInput,
     ids: { paymentId?: string } = {},
   ): Promise<DebtPayment> {
+    // A retried push: the payment was already made.
+    if (
+      (await claimClientId(
+        this.prisma,
+        'DebtPayment',
+        ids.paymentId,
+        userId,
+        `SELECT d."userId" AS owner FROM "DebtPayment" p JOIN "Debt" d ON d."id" = p."debtId" WHERE p."id" = $1`,
+      )) === 'exists'
+    ) {
+      return this.mapDebtPayment(
+        await this.prisma.debtPayment.findUniqueOrThrow({
+          where: { id: ids.paymentId },
+        }),
+      );
+    }
     if (!(input.amount > 0)) {
       throw new ValidationError('The payment must be greater than 0');
     }

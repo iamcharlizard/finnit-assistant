@@ -1,4 +1,4 @@
-import { expectVersion } from '../../common/sync/versioning';
+import { versionedCall } from '../../common/sync/versioning';
 import { PrismaService } from '../../services/prisma.service';
 import { Resolver, Query, Mutation, Args, ID, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
@@ -173,8 +173,14 @@ export class DebtsResolver {
     })
     expectedVersion?: number | null,
   ): Promise<Debt> {
-    await expectVersion(this.prisma, 'Debt', id, expectedVersion);
-    return this.loans.update(user.id, id, input);
+    return versionedCall(
+      this.prisma,
+      'Debt',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.loans.update(user.id, id, input),
+    );
   }
 
   @Mutation(() => Debt, {
@@ -204,8 +210,14 @@ export class DebtsResolver {
     })
     expectedVersion?: number | null,
   ): Promise<Debt> {
-    await expectVersion(this.prisma, 'DebtCharge', id, expectedVersion);
-    return this.loans.updateCharge(user.id, id, input);
+    return versionedCall(
+      this.prisma,
+      'DebtCharge',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.loans.updateCharge(user.id, id, input),
+    );
   }
 
   @Mutation(() => Debt)
@@ -220,8 +232,14 @@ export class DebtsResolver {
     })
     expectedVersion?: number | null,
   ): Promise<Debt> {
-    await expectVersion(this.prisma, 'DebtCharge', id, expectedVersion);
-    return this.loans.deleteCharge(user.id, id);
+    return versionedCall(
+      this.prisma,
+      'DebtCharge',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.loans.deleteCharge(user.id, id),
+    );
   }
 
   @Mutation(() => Debt, {
@@ -270,8 +288,14 @@ export class DebtsResolver {
     })
     expectedVersion?: number | null,
   ): Promise<Debt> {
-    await expectVersion(this.prisma, 'Debt', id, expectedVersion);
-    return this.debtsService.update(id, user.id, input);
+    return versionedCall(
+      this.prisma,
+      'Debt',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.debtsService.update(id, user.id, input),
+    );
   }
 
   @Mutation(() => Boolean)
@@ -286,8 +310,14 @@ export class DebtsResolver {
     })
     expectedVersion?: number | null,
   ): Promise<boolean> {
-    await expectVersion(this.prisma, 'Debt', id, expectedVersion);
-    return this.debtsService.delete(id, user.id);
+    return versionedCall(
+      this.prisma,
+      'Debt',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.debtsService.delete(id, user.id),
+    );
   }
 
   @Mutation(() => DebtPayment)

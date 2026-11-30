@@ -1,13 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@finnit/database';
 import { plainToInstance, type ClassConstructor } from 'class-transformer';
-import { validate } from 'class-validator';
+import { validate, type ValidationError as FieldError } from 'class-validator';
 import { GraphQLError } from 'graphql';
 import { changedUserFields } from '@finnit/rules/sync-fields';
 
 import { ErrorCode } from '../../common/exceptions/graphql-error.exception';
-import { NotFoundError } from '../../common/exceptions/graphql-error.exception';
 import {
-  expectVersion,
+  NotFoundError,
+  ValidationError,
+} from '../../common/exceptions/graphql-error.exception';
+import {
+  isSyncedTable,
+  rowVersion,
+  versionedCall,
   type SyncedTable,
   type SyncWrite,
 } from '../../common/sync/versioning';
@@ -99,8 +105,28 @@ export interface SyncOpResult {
   /** CONFLICT: the row as it is on the server now (null when deleted). */
   serverRow?: SyncRowOut | null;
   deleted?: boolean | null;
-  /** APPLIED create that matched an existing row: the server's id for it. */
+  /** APPLIED: the server's id of the row, when it isn't the device's (an existing contact, a restored row). */
   realId?: string | null;
+  /** APPLIED: the row's version after the change. */
+  version?: number | null;
+  /** APPLIED: the version the device made it on (recorded to recognize its own later edits). */
+  baseVersion?: number | null;
+}
+
+/** Ops whose handler may answer with a row other than the device's id. */
+const MAY_MAP_ID = new Set(['Contact.create']);
+
+/** A claimed op older than this was cut short (the API restarted): it runs again. */
+const STALE_CLAIM_MS = 2 * 60_000;
+
+/** A row as the device has it (column names, JSON values). */
+type Row = Record<string, unknown>;
+/** Rows a restore needs besides the restored one. */
+interface Related {
+  from?: Row;
+  to?: Row;
+  caps?: Row[];
+  charges?: Row[];
 }
 
 type Handler = (
@@ -164,21 +190,386 @@ export class SyncPushService {
     suggestions: TransferSuggestionsService,
   ) {
     const recurring = this.recurringExpenses;
-    /** An edit or delete of a row the device saw at some version. */
+    /**
+     * An edit or delete of a row the device saw at some version: the check
+     * and the service's writes run in one database transaction.
+     */
     const checked =
       (table: SyncedTable, write: Handler): Handler =>
       async (userId, op, sync) => {
-        if (op.entityId && !op.entityId.startsWith(VIRTUAL_ID)) {
-          await expectVersion(
-            this.prisma,
-            table,
-            op.entityId,
-            sync.expectedVersion,
+        if (!op.entityId || op.entityId.startsWith(VIRTUAL_ID)) {
+          return write(userId, op, sync);
+        }
+        return versionedCall(
+          this.prisma,
+          table,
+          op.entityId,
+          userId,
+          sync.expectedVersion,
+          () => write(userId, op, sync),
+        );
+      };
+    /**
+     * Deleted on another device, kept by the user here ("Restaurar"): the
+     * row comes back as a new one built from what the device had, with the
+     * id the device chose (`newId`), so a resend doesn't make it twice.
+     * `related` carries the rows it needs (a transfer's sides, a budget's
+     * caps, a loan's charges).
+     */
+    const restore =
+      (
+        build: (
+          row: Row,
+          related: Related,
+          userId: string,
+          newId: string,
+          sync: SyncWrite,
+        ) => Promise<unknown>,
+      ): Handler =>
+      async (userId, op, sync) => {
+        const row = (op.args?.row ?? null) as Row | null;
+        if (!row) throw new ValidationError('Nothing to restore');
+        return build(
+          row,
+          op.args?.related ?? {},
+          userId,
+          required(optionalId(op.args?.newId)),
+          sync,
+        );
+      };
+    const restored: Record<string, Handler> = {
+      'Transaction.restore': restore(
+        async (row, _related, userId, newId, sync) => {
+          if (row.type !== 'expense' && row.type !== 'income') {
+            throw new ValidationError(
+              'Only an expense or an income comes back on its own; restore its transfer instead',
+            );
+          }
+          const created = await transactions.create(
+            userId,
+            await input(CreateTransactionInput, {
+              accountId: row.accountId,
+              categoryId: row.categoryId ?? undefined,
+              type: row.type,
+              amount: Number(row.amount),
+              currency: row.currency,
+              txnDate: String(row.txnDate),
+              description: row.description ?? undefined,
+              merchantName: row.merchantName ?? undefined,
+              isPending: Boolean(row.isPending),
+            }),
+            { id: newId, clientWrittenAt: sync.clientWrittenAt },
+          );
+          if (typeof row.notes === 'string' && row.notes) {
+            await transactions.update(
+              created.id,
+              userId,
+              await input(UpdateTransactionInput, { notes: row.notes }),
+            );
+          }
+          if (typeof row.aliasName === 'string' && row.aliasName) {
+            await transactions.setAlias(
+              created.id,
+              userId,
+              await input(TransactionAliasInput, {
+                displayName: row.aliasName,
+              }),
+            );
+          }
+          return created;
+        },
+      ),
+      'Transfer.restore': restore(async (row, related, userId, newId, sync) => {
+        const from = related.from;
+        const to = related.to;
+        if (!from || !to)
+          throw new ValidationError(
+            "The transfer's sides aren't on this device",
+          );
+        return transfers.create(
+          userId,
+          await input(CreateTransferInput, {
+            fromAccountId: from.accountId,
+            toAccountId: to.accountId,
+            amount: Number(row.amount ?? from.amount),
+            description: from.description ?? undefined,
+            txnDate: String(from.txnDate),
+          }),
+          { id: newId, clientWrittenAt: sync.clientWrittenAt },
+        );
+      }),
+      'Account.restore': restore(async (row, _related, userId, newId, sync) =>
+        accounts.create(
+          userId,
+          await input(CreateAccountInput, {
+            type: row.type,
+            name: row.name,
+            currency: row.currency,
+            initialBalance: Number(row.balanceCurrent ?? 0),
+            ...(row.metadata && typeof row.metadata === 'object'
+              ? { metadata: row.metadata }
+              : {}),
+          }),
+          { id: newId, clientWrittenAt: sync.clientWrittenAt },
+        ),
+      ),
+      'Category.restore': restore(async (row, _related, userId, newId, sync) =>
+        categories.create(
+          userId,
+          await input(CreateCategoryInput, {
+            parentId: row.parentId ?? undefined,
+            name: row.name,
+            kind: row.kind ?? undefined,
+            icon: row.icon ?? null,
+            color: row.color ?? null,
+            sortOrder: row.sortOrder ?? undefined,
+            excludeFromTotals: Boolean(row.excludeFromTotals),
+          }),
+          { id: newId, clientWrittenAt: sync.clientWrittenAt },
+        ),
+      ),
+      'RecurringExpense.restore': restore(
+        async (row, _related, userId, newId, sync) => {
+          if (row.debtId)
+            throw new ValidationError(
+              "A loan's payments come back with the loan",
+            );
+          return recurring.create(
+            userId,
+            await input(CreateRecurringExpenseInput, {
+              name: row.name,
+              kind: row.kind,
+              trackingMode: row.trackingMode,
+              frequency: row.frequency,
+              interval: row.interval ?? undefined,
+              startDate: text(row.startDate),
+              endDate: row.endDate ? text(row.endDate) : undefined,
+              amount: Number(row.amount),
+              isVariableAmount: Boolean(row.isVariableAmount),
+              currency: row.currency ?? undefined,
+              accountId: row.accountId ?? undefined,
+              categoryId: row.categoryId ?? undefined,
+              merchantPattern: row.merchantPattern ?? undefined,
+              notes: row.notes ?? undefined,
+            }),
+            { id: newId, clientWrittenAt: sync.clientWrittenAt },
+          );
+        },
+      ),
+      'Debt.restore': restore(async (row, related, userId, newId, sync) => {
+        const charges = related.charges ?? [];
+        const principal =
+          Number(row.principal ?? 0) ||
+          charges.reduce((sum, c) => sum + Number(c.principal ?? 0), 0);
+        const common = {
+          name: row.name,
+          description: row.description ?? undefined,
+          kind: row.kind,
+          principal,
+          interestRateAnnual:
+            row.interestRateAnnual === null ||
+            row.interestRateAnnual === undefined
+              ? undefined
+              : Number(row.interestRateAnnual),
+          startDate: row.startDate ? text(row.startDate) : undefined,
+          lenderName: row.lenderName ?? undefined,
+          lenderContactId: row.lenderContactId ?? undefined,
+          linkedAccountId: row.linkedAccountId ?? undefined,
+        };
+        const ids = { id: newId, clientWrittenAt: sync.clientWrittenAt };
+        if (!row.loanType) {
+          return debts.create(
+            userId,
+            await input(CreateDebtInput, {
+              ...common,
+              minPaymentAmount:
+                row.minPaymentAmount === null ||
+                row.minPaymentAmount === undefined
+                  ? undefined
+                  : Number(row.minPaymentAmount),
+              dueDate: row.dueDate ? text(row.dueDate) : undefined,
+            }),
+            ids,
           );
         }
-        return write(userId, op, sync);
-      };
+        // A loan comes back with its terms; its payments and charges don't.
+        const first = charges[0];
+        return loans.create(
+          userId,
+          await input(CreateDebtInput, {
+            ...common,
+            loanType: row.loanType,
+            paymentFrequency: row.paymentFrequency ?? undefined,
+            installmentsTotal: row.installmentsTotal ?? undefined,
+            installmentAmount:
+              row.installmentAmount === null ||
+              row.installmentAmount === undefined
+                ? undefined
+                : Number(row.installmentAmount),
+            totalToRepay:
+              row.totalToRepay === null || row.totalToRepay === undefined
+                ? undefined
+                : Number(row.totalToRepay),
+            interestMode: row.interestMode ?? undefined,
+            includesVat: Boolean(row.includesVat),
+            openingFee:
+              row.openingFee === null || row.openingFee === undefined
+                ? undefined
+                : Number(row.openingFee),
+            periodicFee:
+              row.periodicFee === null || row.periodicFee === undefined
+                ? undefined
+                : Number(row.periodicFee),
+            firstPaymentDate: first?.firstPaymentDate
+              ? text(first.firstPaymentDate)
+              : undefined,
+            lendingMethod: row.lendingMethod ?? undefined,
+            destination: 'purchase',
+          }),
+          undefined,
+          ids,
+        );
+      }),
+      'DebtCharge.restore': restore(async (row, _related, userId, newId) =>
+        loans.addCharge(
+          userId,
+          await input(AddDebtChargeInput, {
+            debtId: row.debtId,
+            date: String(row.date),
+            description: row.description ?? undefined,
+            principal: Number(row.principal),
+            installments: row.installments ?? undefined,
+            interestMode: row.interestMode ?? undefined,
+            interestRateAnnual:
+              row.interestRateAnnual === null ||
+              row.interestRateAnnual === undefined
+                ? undefined
+                : Number(row.interestRateAnnual),
+            includesVat: Boolean(row.includesVat),
+            totalToRepay:
+              row.totalToRepay === null || row.totalToRepay === undefined
+                ? undefined
+                : Number(row.totalToRepay),
+            firstPaymentDate: row.firstPaymentDate
+              ? text(row.firstPaymentDate)
+              : undefined,
+            destination: 'purchase',
+          }),
+          { chargeId: newId },
+        ),
+      ),
+      'DebtPayment.restore': restore(async (row, _related, userId, newId) => {
+        if (!row.isHistorical)
+          throw new ValidationError(
+            'A payment made with a movement comes back with that movement',
+          );
+        return debts.createPayment(
+          userId,
+          await input(CreateDebtPaymentInput, {
+            debtId: row.debtId,
+            isHistorical: true,
+            amount: Number(row.amount),
+            date: String(row.date),
+          }),
+          { paymentId: newId },
+        );
+      }),
+      'Budget.restore': restore(async (row, related, userId, newId, sync) =>
+        budgets.create(
+          userId,
+          await input(CreateBudgetInput, {
+            year: Number(row.year),
+            month: Number(row.month),
+            currency: row.currency,
+            amountTotal:
+              row.amountTotal === null || row.amountTotal === undefined
+                ? undefined
+                : Number(row.amountTotal),
+            categories: (related.caps ?? []).map((c) => ({
+              categoryId: c.categoryId,
+              capAmount: Number(c.capAmount),
+            })),
+          }),
+          { id: newId, clientWrittenAt: sync.clientWrittenAt },
+        ),
+      ),
+      'Goal.restore': restore(async (row, _related, userId, newId, sync) => {
+        // Restored already (a resend): its saved amount came back then.
+        const existing = await this.prisma.goal.findFirst({
+          where: { id: newId, userId },
+          select: { id: true },
+        });
+        if (existing) return existing;
+        const goal = await goals.create(
+          userId,
+          await input(CreateGoalInput, {
+            name: row.name,
+            targetAmount: Number(row.targetAmount),
+            dueDate: row.dueDate ? text(row.dueDate) : undefined,
+            currency: row.currency,
+          }),
+          { id: newId, clientWrittenAt: sync.clientWrittenAt },
+        );
+        // What it had saved comes back as one contribution.
+        const saved = Number(row.currentAmount ?? 0);
+        if (saved > 0 && saved < Number(row.targetAmount)) {
+          await goals.addContribution(
+            userId,
+            await input(CreateGoalContributionInput, {
+              goalId: goal.id,
+              amount: saved,
+              date: new Date().toISOString(),
+            }),
+          );
+        }
+        return goal;
+      }),
+      'GoalContribution.restore': restore(
+        async (row, _related, userId, newId) =>
+          goals.addContribution(
+            userId,
+            await input(CreateGoalContributionInput, {
+              goalId: row.goalId,
+              transactionId: row.transactionId ?? undefined,
+              amount: Number(row.amount),
+              date: String(row.date),
+            }),
+            { contributionId: newId },
+          ),
+      ),
+      'Contact.restore': restore(async (row, _related, userId, newId, sync) =>
+        contacts.create(userId, String(row.name), {
+          id: newId,
+          clientWrittenAt: sync.clientWrittenAt,
+        }),
+      ),
+      'MerchantAlias.restore': restore(
+        async (row, _related, userId, newId, sync) => {
+          if (typeof row.pattern !== 'string' || !row.pattern) {
+            throw new ValidationError(
+              "A private rule's text isn't on this device: create it again",
+            );
+          }
+          return aliases.create(
+            userId,
+            await input(MerchantAliasInput, {
+              matchType: row.matchType,
+              pattern: row.pattern,
+              displayName: row.displayName,
+              categoryId: row.categoryId ?? null,
+              isPrivate: Boolean(row.isPrivate),
+              priority: Number(row.priority ?? 0),
+              active: row.active === undefined ? true : Boolean(row.active),
+              transferAccountId: row.transferAccountId ?? null,
+              direction: row.direction ?? null,
+            }),
+            { id: newId, clientWrittenAt: sync.clientWrittenAt },
+          );
+        },
+      ),
+    };
     this.handlers = {
+      ...restored,
       'Transaction.create': async (userId, op, sync) => {
         const created = await transactions.create(
           userId,
@@ -197,48 +588,13 @@ export class SyncPushService {
         ),
       'Transaction.delete': (userId, op, sync) =>
         transactions.delete(required(op.entityId), userId, sync),
-      // Deleted on another device, kept by the user here: it comes back as
-      // a new movement with what the device had.
-      'Transaction.restore': async (userId, op, sync) => {
-        const row = (op.args?.row ?? {}) as Record<string, unknown>;
-        if (row.type !== 'expense' && row.type !== 'income') {
-          throw new GraphQLError(
-            'Only an expense or an income can be restored',
-            {
-              extensions: { code: ErrorCode.VALIDATION_ERROR },
-            },
-          );
-        }
-        const created = await transactions.create(
-          userId,
-          await input(CreateTransactionInput, {
-            accountId: row.accountId,
-            categoryId: row.categoryId ?? undefined,
-            type: row.type,
-            amount: Number(row.amount),
-            currency: row.currency,
-            txnDate: String(row.txnDate),
-            description: row.description ?? undefined,
-            merchantName: row.merchantName ?? undefined,
-            isPending: Boolean(row.isPending),
-          }),
-          { clientWrittenAt: sync.clientWrittenAt },
-        );
-        if (typeof row.notes === 'string' && row.notes) {
-          await transactions.update(
-            created.id,
-            userId,
-            await input(UpdateTransactionInput, { notes: row.notes }),
-          );
-        }
-        return created;
-      },
-      'Transaction.setAlias': async (userId, op) =>
+      'Transaction.setAlias': checked('Transaction', async (userId, op) =>
         transactions.setAlias(
           required(op.entityId),
           userId,
           await input(TransactionAliasInput, op.args?.input),
         ),
+      ),
       'Transfer.create': async (userId, op, sync) =>
         transfers.create(
           userId,
@@ -341,7 +697,7 @@ export class SyncPushService {
           loans.reschedulePayment(
             userId,
             await this.occurrenceId(userId, op),
-            new Date(String(op.args?.dueDate)),
+            validDate(op.args?.dueDate),
           ),
       ),
       'RecurringOccurrence.updateCardInstallment': checked(
@@ -418,6 +774,7 @@ export class SyncPushService {
         loans.addCharge(
           userId,
           await input(AddDebtChargeInput, op.args?.input),
+          { chargeId: optionalId(op.args?.chargeId) },
         ),
       'DebtCharge.update': checked('DebtCharge', async (userId, op) =>
         loans.updateCharge(
@@ -481,22 +838,31 @@ export class SyncPushService {
             contributionId: optionalId(op.args?.contributionId),
           },
         ),
-      'TransferSuggestion.resolve': async (userId, op) =>
-        suggestions.resolve(
+      'TransferSuggestion.resolve': async (userId, op) => {
+        const id = required(op.entityId);
+        // Reviewed meanwhile (another device): the device wanted it reviewed too.
+        const current = await this.prisma.transferSuggestion.findFirst({
+          where: { id, userId },
+          select: { status: true },
+        });
+        if (current && current.status !== 'pending') return true;
+        return suggestions.resolve(
           userId,
-          required(op.entityId),
+          id,
           await input(ResolveTransferSuggestionInput, op.args?.input),
-        ),
+        );
+      },
       'Category.hide': (userId, op) =>
         categories.hide(userId, required(op.entityId)),
       'Category.show': (userId, op) =>
         categories.show(userId, required(op.entityId)),
-      'Contact.create': async (userId, op) =>
+      'Contact.create': async (userId, op, sync) =>
         contacts.create(
           userId,
           (await input(CreateContactInput, op.args?.input)).name,
           {
             id: required(op.entityId),
+            clientWrittenAt: sync.clientWrittenAt,
           },
         ),
       'MerchantAlias.create': async (userId, op, sync) =>
@@ -535,13 +901,9 @@ export class SyncPushService {
    */
   private async occurrenceId(userId: string, op: SyncOp): Promise<string> {
     const args = op.args ?? {};
-    const id = String(args.occurrenceId ?? op.entityId ?? '');
-    if (!id.startsWith(VIRTUAL_ID)) return id;
-    return this.occurrenceByKey(
-      userId,
-      String(args.recurringExpenseId ?? ''),
-      String(args.scheduleDate ?? ''),
-    );
+    const id = text(args.occurrenceId ?? op.entityId ?? '');
+    // A virtual id names its expense and day itself: those win over args.
+    return this.occurrenceRef(userId, id);
   }
 
   /**
@@ -621,52 +983,101 @@ export class SyncPushService {
     return results;
   }
 
+  /**
+   * Runs one change once: its opId is claimed first (a unique row), so a
+   * second push of the same change (two sends at once, a resend after a
+   * dropped answer) waits for, or gets, the first one's answer instead of
+   * running it again. A claim left by a run cut short is taken over.
+   */
   private async apply(
     userId: string,
     deviceId: string,
     op: SyncOp,
   ): Promise<SyncOpResult> {
-    const done = await this.prisma.syncOperation.findUnique({
-      where: { userId_opId: { userId, opId: op.opId } },
-    });
-    if (done) return done.result as unknown as SyncOpResult;
-
-    const result = await this.run(userId, op);
-    // A transient failure is not recorded: the device sends it again.
-    if (result.status !== 'RETRY') {
-      await this.prisma.syncOperation
-        .create({
-          data: {
-            userId,
-            opId: op.opId,
-            deviceId,
-            kind: op.kind,
-            entity: op.entity,
-            entityId: op.entityId ?? null,
-            clientWrittenAt: op.clientWrittenAt,
-            status: result.status,
-            result: result as never,
-          },
-        })
-        .catch((error: unknown) =>
-          this.logger.warn(`Sync op ${op.opId} not recorded: ${String(error)}`),
-        );
+    const claim = {
+      userId,
+      opId: op.opId,
+      deviceId,
+      kind: op.kind,
+      entity: op.entity,
+      entityId: op.entityId ?? null,
+      clientWrittenAt: op.clientWrittenAt,
+    };
+    try {
+      await this.prisma.syncOperation.create({
+        data: { ...claim, status: 'PENDING', result: {} as never },
+      });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      const done = await this.prisma.syncOperation.findUnique({
+        where: { userId_opId: { userId, opId: op.opId } },
+      });
+      if (done && done.status !== 'PENDING') {
+        return done.result as unknown as SyncOpResult;
+      }
+      const age = done ? Date.now() - done.receivedAt.getTime() : 0;
+      if (age < STALE_CLAIM_MS) {
+        return {
+          opId: op.opId,
+          status: 'RETRY',
+          message: 'Already being applied',
+        };
+      }
+      // Cut short (the API restarted mid-change): it runs again.
+      await this.prisma.syncOperation.update({
+        where: { userId_opId: { userId, opId: op.opId } },
+        data: { receivedAt: new Date() },
+      });
     }
-    return result;
+
+    let result: SyncOpResult;
+    try {
+      result = await this.run(userId, deviceId, op);
+    } catch (error) {
+      this.logger.warn(
+        `Sync op ${op.entity}.${op.kind} crashed: ${String(error)}`,
+      );
+      result = {
+        opId: op.opId,
+        status: 'RETRY',
+        message: error instanceof Error ? error.message : null,
+      };
+    }
+    // A transient failure is not kept: the device sends it again.
+    if (result.status === 'RETRY') {
+      await this.prisma.syncOperation
+        .delete({ where: { userId_opId: { userId, opId: op.opId } } })
+        .catch(() => undefined);
+      return result;
+    }
+    await this.prisma.syncOperation
+      .update({
+        where: { userId_opId: { userId, opId: op.opId } },
+        data: { status: result.status, result: result as never },
+      })
+      .catch((error: unknown) =>
+        this.logger.warn(`Sync op ${op.opId} not recorded: ${String(error)}`),
+      );
+    // What the device gets: the versions are the server's bookkeeping.
+    const { baseVersion: _base, ...answer } = result;
+    void _base;
+    return answer;
   }
 
   private async run(
     userId: string,
+    deviceId: string,
     op: SyncOp,
     retried = false,
   ): Promise<SyncOpResult> {
-    const handler = this.handlers[`${op.entity}.${op.kind}`];
+    const key = `${op.entity}.${op.kind}`;
+    const handler = this.handlers[key];
     if (!handler) {
       return {
         opId: op.opId,
         status: 'REJECTED',
         code: 'UNSUPPORTED',
-        message: `${op.entity}.${op.kind} can't sync yet`,
+        message: `${key} can't sync yet`,
       };
     }
     try {
@@ -674,39 +1085,46 @@ export class SyncPushService {
         expectedVersion: op.baseVersion,
         clientWrittenAt: op.clientWrittenAt,
       });
-      // A create that found the row already there (a contact with that
-      // name): later changes naming the device's id get this one.
-      const realId = (done as { id?: unknown } | null)?.id;
-      if (
-        op.kind === 'create' &&
-        typeof realId === 'string' &&
-        op.entityId &&
-        realId !== op.entityId
-      ) {
-        return { opId: op.opId, status: 'APPLIED', realId };
-      }
-      return { opId: op.opId, status: 'APPLIED' };
+      return this.applied(op, done, key);
     } catch (error) {
-      const code =
-        error instanceof GraphQLError
-          ? String(error.extensions.code ?? '')
-          : '';
-      if (code === ErrorCode.STALE_VERSION && op.entityId && !retried) {
+      const code = errorCode(error);
+      if (
+        code === (ErrorCode.STALE_VERSION as string) &&
+        op.entityId &&
+        !retried
+      ) {
         const server = await this.changes.row(userId, op.entity, op.entityId);
         if (!server) return this.conflict(op, null);
+        // The row only moved by this device's own earlier changes (two
+        // edits made offline one after the other): not a conflict.
+        if (await this.onlyMine(userId, deviceId, op, server.version)) {
+          return this.run(
+            userId,
+            deviceId,
+            { ...op, baseVersion: server.version },
+            true,
+          );
+        }
         // Only what the user edits counts: a moved balance or a new
         // suggestion isn't a reason to ask.
         const changed = op.baseValues
           ? changedUserFields(op.entity, op.baseValues, server.data)
           : ['?'];
         if (changed.length === 0) {
-          return this.run(userId, { ...op, baseVersion: server.version }, true);
+          return this.run(
+            userId,
+            deviceId,
+            { ...op, baseVersion: server.version },
+            true,
+          );
         }
         return this.conflict(op, server);
       }
       if (
-        code === ErrorCode.DELETED ||
-        (code === ErrorCode.NOT_FOUND && op.kind !== 'create' && op.entityId)
+        code === (ErrorCode.DELETED as string) ||
+        (code === (ErrorCode.NOT_FOUND as string) &&
+          op.kind !== 'create' &&
+          op.entityId)
       ) {
         const server = op.entityId
           ? await this.changes.row(userId, op.entity, op.entityId)
@@ -714,6 +1132,27 @@ export class SyncPushService {
         if (!server && op.kind === 'delete')
           return { opId: op.opId, status: 'APPLIED' };
         if (!server) return this.conflict(op, null);
+      }
+      // The device's id is already in use by its own row: this create (or
+      // a part of it) was applied before.
+      if (
+        isUniqueViolation(error) &&
+        primaryKeyViolation(error) &&
+        isCreate(op.kind)
+      ) {
+        return this.applied(op, null, key);
+      }
+      const prismaCode = knownPrismaCode(error);
+      if (prismaCode) {
+        return {
+          opId: op.opId,
+          status: 'REJECTED',
+          code: prismaCode,
+          message:
+            error instanceof Error
+              ? (error.message.split('\n').pop() ?? null)
+              : null,
+        };
       }
       if (REJECT_CODES.has(code)) {
         return {
@@ -734,6 +1173,61 @@ export class SyncPushService {
     }
   }
 
+  /** APPLIED, with the row's id when the server's differs and its version now. */
+  private async applied(
+    op: SyncOp,
+    done: unknown,
+    key: string,
+  ): Promise<SyncOpResult> {
+    const returned = (done as { id?: unknown } | null)?.id;
+    const mapsId =
+      (MAY_MAP_ID.has(key) || op.kind === 'restore') &&
+      typeof returned === 'string' &&
+      returned !== op.entityId;
+    const rowId = mapsId ? returned : (op.entityId ?? null);
+    const version =
+      rowId && isSyncedTable(op.entity) && !rowId.startsWith(VIRTUAL_ID)
+        ? await rowVersion(this.prisma, op.entity, rowId).catch(() => null)
+        : null;
+    return {
+      opId: op.opId,
+      status: 'APPLIED',
+      ...(mapsId && { realId: returned }),
+      version,
+      baseVersion: op.baseVersion ?? null,
+    };
+  }
+
+  /**
+   * Whether the row is at the version this device's last applied change to
+   * it left: nobody else wrote it since, so a later edit made on the same
+   * base is this device's next step, not a conflict.
+   */
+  private async onlyMine(
+    userId: string,
+    deviceId: string,
+    op: SyncOp,
+    serverVersion: number,
+  ): Promise<boolean> {
+    if (!op.entityId) return false;
+    const last = await this.prisma.syncOperation.findFirst({
+      where: {
+        userId,
+        entity: op.entity,
+        entityId: op.entityId,
+        status: 'APPLIED',
+      },
+      orderBy: { receivedAt: 'desc' },
+      select: { deviceId: true, result: true },
+    });
+    const result = last?.result as SyncOpResult | null | undefined;
+    return (
+      last?.deviceId === deviceId &&
+      result?.version === serverVersion &&
+      (result.baseVersion ?? null) === (op.baseVersion ?? null)
+    );
+  }
+
   private conflict(op: SyncOp, server: SyncRowOut | null): SyncOpResult {
     return {
       opId: op.opId,
@@ -752,17 +1246,9 @@ async function input<T extends object>(
   const instance = plainToInstance(type, value ?? {});
   let errors = await validate(instance, { whitelist: true });
   // Dates arrive as JSON strings; where the input wants a Date (the
-  // DateTime scalar's job online), make it one and check again.
-  const dates = errors.filter(
-    (e) =>
-      e.constraints?.isDate &&
-      typeof (instance as Record<string, unknown>)[e.property] === 'string',
-  );
-  if (dates.length > 0) {
-    for (const e of dates) {
-      const record = instance as Record<string, unknown>;
-      record[e.property] = new Date(String(record[e.property]));
-    }
+  // DateTime scalar's job online), make it one, nested inputs too, and
+  // check again.
+  if (fixDates(instance as Record<string, unknown>, errors)) {
     errors = await validate(instance, { whitelist: true });
   }
   if (errors.length > 0) {
@@ -774,6 +1260,89 @@ async function input<T extends object>(
     });
   }
   return instance;
+}
+
+/** Turns the date strings validation refused into Dates; true when it changed any. */
+function fixDates(
+  target: Record<string, unknown>,
+  errors: FieldError[],
+): boolean {
+  let changed = false;
+  for (const e of errors) {
+    const value = target[e.property];
+    if (e.constraints?.isDate && typeof value === 'string') {
+      target[e.property] = new Date(value);
+      changed = true;
+    }
+    if (e.children?.length && value && typeof value === 'object') {
+      changed =
+        fixDates(value as Record<string, unknown>, e.children) || changed;
+    }
+  }
+  return changed;
+}
+
+/** A date from a change, or VALIDATION_ERROR (never an Invalid Date reaching the database). */
+function validDate(value: unknown): Date {
+  const date = new Date(String(value));
+  if (value === null || value === undefined || Number.isNaN(date.getTime())) {
+    throw new ValidationError('Invalid date');
+  }
+  return date;
+}
+
+/** A JSON value as text: strings as they are, dates as ISO, the rest by String. */
+function text(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value instanceof Date) return value.toISOString();
+  if (value === null || value === undefined) return '';
+  if (
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    typeof value === 'bigint'
+  ) {
+    return value.toString();
+  }
+  return JSON.stringify(value) ?? '';
+}
+
+function errorCode(error: unknown): string {
+  return error instanceof GraphQLError ? text(error.extensions.code ?? '') : '';
+}
+
+const isCreate = (kind: string) =>
+  kind === 'create' ||
+  kind === 'restore' ||
+  kind.startsWith('add') ||
+  kind === 'recordPayment' ||
+  kind === 'createPayment';
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  );
+}
+
+/** The duplicate is a row's primary key (the device's id), not another unique rule. */
+function primaryKeyViolation(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
+  const target = (error.meta as { target?: unknown } | undefined)?.target;
+  const fields = Array.isArray(target)
+    ? target.map((field) => text(field))
+    : [text(target ?? '')];
+  return (
+    fields.length === 1 && (fields[0] === 'id' || fields[0].endsWith('_pkey'))
+  );
+}
+
+/** Database refusals that won't change by retrying: a duplicate, a missing row it needs. */
+function knownPrismaCode(error: unknown): string | null {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return null;
+  if (error.code === 'P2002') return ErrorCode.CONFLICT;
+  if (error.code === 'P2003' || error.code === 'P2025')
+    return ErrorCode.NOT_FOUND;
+  return null;
 }
 
 function required(id: string | null | undefined): string {

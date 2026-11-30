@@ -95,6 +95,23 @@ export async function notifyImportRead(
   status: string,
 ): Promise<void> {
   if (status !== 'needs_review' && status !== 'failed') return;
+  // One notice per import and outcome (a file read again says nothing new).
+  const already = await prisma.notification.findFirst({
+    where: {
+      userId,
+      type: NotificationType.import_ready,
+      relatedEntityId: id,
+      relatedEntityType: kind,
+      title: {
+        in: [
+          importNoticeTexts('es', kind, status === 'needs_review').title,
+          importNoticeTexts('en', kind, status === 'needs_review').title,
+        ],
+      },
+    },
+    select: { id: true },
+  });
+  if (already) return;
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { locale: true },

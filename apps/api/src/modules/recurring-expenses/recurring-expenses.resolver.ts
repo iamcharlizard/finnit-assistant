@@ -1,4 +1,4 @@
-import { expectVersion } from '../../common/sync/versioning';
+import { versionedCall } from '../../common/sync/versioning';
 import { PrismaService } from '../../services/prisma.service';
 import { Resolver, Query, Mutation, Args, ID, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
@@ -90,8 +90,14 @@ export class RecurringExpensesResolver {
     })
     expectedVersion?: number | null,
   ): Promise<RecurringExpense> {
-    await expectVersion(this.prisma, 'RecurringExpense', id, expectedVersion);
-    return this.service.update(id, user.id, input);
+    return versionedCall(
+      this.prisma,
+      'RecurringExpense',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.service.update(id, user.id, input),
+    );
   }
 
   @Mutation(() => Boolean)
@@ -106,8 +112,14 @@ export class RecurringExpensesResolver {
     })
     expectedVersion?: number | null,
   ): Promise<boolean> {
-    await expectVersion(this.prisma, 'RecurringExpense', id, expectedVersion);
-    return this.service.delete(id, user.id);
+    return versionedCall(
+      this.prisma,
+      'RecurringExpense',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.service.delete(id, user.id),
+    );
   }
 
   @Mutation(() => RecurringOccurrence, {

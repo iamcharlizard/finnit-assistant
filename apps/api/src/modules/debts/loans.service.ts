@@ -131,6 +131,11 @@ interface FromSuggestion {
  * recurring expense linked to the debt), payments made before registering
  * them, charges that add to them, and payments made from an account.
  */
+/** A debt payment's owner: its debt's user. */
+const PAYMENT_OWNER_SQL = `SELECT d."userId" AS owner FROM "DebtPayment" p JOIN "Debt" d ON d."id" = p."debtId" WHERE p."id" = $1`;
+/** A charge's owner: its debt's user. */
+const CHARGE_OWNER_SQL = `SELECT d."userId" AS owner FROM "DebtCharge" c JOIN "Debt" d ON d."id" = c."debtId" WHERE c."id" = $1`;
+
 @Injectable()
 export class LoansService {
   constructor(
@@ -618,7 +623,23 @@ export class LoansService {
   }
 
   /** Money added to a loan: another personal loan or a financed purchase. */
-  async addCharge(userId: string, input: AddDebtChargeInput): Promise<Debt> {
+  async addCharge(
+    userId: string,
+    input: AddDebtChargeInput,
+    /** Chosen by the device (offline): a retried push doesn't add it twice. */
+    ids: { chargeId?: string } = {},
+  ): Promise<Debt> {
+    if (
+      (await claimClientId(
+        this.prisma,
+        'DebtCharge',
+        ids.chargeId,
+        userId,
+        CHARGE_OWNER_SQL,
+      )) === 'exists'
+    ) {
+      return this.debts.findById(input.debtId, userId);
+    }
     const debt = await this.prisma.debt.findFirst({
       where: { id: input.debtId, userId },
       include: DEBT_INCLUDE,
@@ -638,7 +659,12 @@ export class LoansService {
           })
         : null;
       const created = await tx.debtCharge.create({
-        data: { ...charge, debtId: debt.id, transactionId: deposit?.id },
+        data: {
+          ...withClientId(ids.chargeId),
+          ...charge,
+          debtId: debt.id,
+          transactionId: deposit?.id,
+        },
       });
       if (scheduleName) {
         await this.createChargeSchedule(tx, userId, debt, {
@@ -1050,6 +1076,18 @@ export class LoansService {
       clientWrittenAt?: Date;
     } = {},
   ): Promise<Debt> {
+    // A retried push: the payment (and its movement) were already made.
+    if (
+      (await claimClientId(
+        this.prisma,
+        'DebtPayment',
+        ids.paymentId,
+        userId,
+        PAYMENT_OWNER_SQL,
+      )) === 'exists'
+    ) {
+      return this.debts.findById(input.debtId, userId);
+    }
     if (!(input.amount > 0)) {
       throw new ValidationError('The payment must be greater than 0');
     }

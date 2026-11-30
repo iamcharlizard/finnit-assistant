@@ -198,6 +198,22 @@ export class GoalsService {
     /** Chosen by the device (offline). */
     ids: { contributionId?: string } = {},
   ): Promise<GoalContribution> {
+    // A retried push: the contribution was already added.
+    if (
+      (await claimClientId(
+        this.prisma,
+        'GoalContribution',
+        ids.contributionId,
+        userId,
+        `SELECT g."userId" AS owner FROM "GoalContribution" c JOIN "Goal" g ON g."id" = c."goalId" WHERE c."id" = $1`,
+      )) === 'exists'
+    ) {
+      return this.mapGoalContribution(
+        await this.prisma.goalContribution.findUniqueOrThrow({
+          where: { id: ids.contributionId },
+        }),
+      );
+    }
     if (!(input.amount > 0)) {
       throw new ValidationError('The contribution must be greater than 0');
     }

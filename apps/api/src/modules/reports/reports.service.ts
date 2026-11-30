@@ -207,7 +207,8 @@ export class ReportsService {
    */
   async getCashFlowBaseline(userId: string): Promise<CashFlowBaseline> {
     const accounts = await this.prisma.account.findMany({
-      where: { userId, archived: false },
+      // Like the total balance on Inicio: accounts left out of it stay out.
+      where: { userId, archived: false, includeInTotal: true },
     });
 
     const currentBalance = accounts.reduce(
@@ -282,7 +283,8 @@ export class ReportsService {
   ): Promise<WhatIfResult> {
     // Get current total balance
     const accounts = await this.prisma.account.findMany({
-      where: { userId, archived: false },
+      // Like the total balance on Inicio: accounts left out of it stay out.
+      where: { userId, archived: false, includeInTotal: true },
     });
 
     const startingBalance = accounts.reduce(

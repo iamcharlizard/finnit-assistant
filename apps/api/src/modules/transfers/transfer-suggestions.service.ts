@@ -288,7 +288,13 @@ export class TransferSuggestionsService {
               displayName: description,
               categoryId,
             });
-          } else if (categoryId) {
+          } else if (
+            categoryId &&
+            !movement.isPrivate &&
+            !movement.alias?.isPrivate &&
+            !movement.alias?.isProtected
+          ) {
+            // A private movement's text never becomes a rule.
             await this.rules.learn(this.prisma, userId, [{ text, categoryId }]);
           }
         }

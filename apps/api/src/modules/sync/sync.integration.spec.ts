@@ -33,6 +33,7 @@ import {
   type SyncChangesPage,
 } from './sync-changes.service';
 import { SyncPushService, type SyncOp } from './sync-push.service';
+import { SyncRetentionService } from './sync-retention.service';
 
 const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
 
@@ -77,6 +78,7 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         PrismaService,
         SyncChangesService,
         SyncPushService,
+        SyncRetentionService,
         TransactionsService,
         TransfersService,
         AccountsService,
@@ -628,5 +630,244 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
     await expect(
       resolver.updateGoal(user, goal.id, { targetAmount: 60000 }, row!.version),
     ).resolves.toMatchObject({ targetAmount: 60000 });
+  });
+
+  it('sends dates as ISO instants in UTC, whatever the column type', async () => {
+    const id = randomUUID();
+    await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'Transaction',
+        kind: 'create',
+        entityId: id,
+        args: {
+          input: {
+            accountId,
+            type: 'expense',
+            amount: 5,
+            currency: 'MXN',
+            txnDate: '2026-11-01',
+            description: 'Día 1',
+          },
+        },
+      }),
+    ]);
+    const row = await changes.row(userId, 'Transaction', id);
+    // txnDate is a DATE column; createdAt a timestamp without zone.
+    expect(row?.data.txnDate).toBe('2026-11-01T00:00:00.000Z');
+    expect(String(row?.data.createdAt)).toMatch(
+      /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+    );
+  });
+
+  it("says nothing about another user's row, not even its version", async () => {
+    const theirs = await prisma.goal.create({
+      data: {
+        userId: otherUserId,
+        name: `Ajeno ${Date.now()}`,
+        targetAmount: 100,
+        currency: 'MXN',
+      },
+    });
+    const [result] = await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'Goal',
+        kind: 'update',
+        entityId: theirs.id,
+        baseVersion: 0,
+        args: { input: { name: 'Mío' } },
+      }),
+    ]);
+    // As if it didn't exist: deleted from the user's point of view, no version.
+    expect(result).toMatchObject({ status: 'CONFLICT', deleted: true });
+    expect(result?.serverRow ?? null).toBeNull();
+    expect(
+      (await prisma.goal.findUniqueOrThrow({ where: { id: theirs.id } })).name,
+    ).toBe(theirs.name);
+  });
+
+  it('applies two offline edits of the same row from one device without asking', async () => {
+    const goal = await prisma.goal.create({
+      data: {
+        userId,
+        name: `Viaje ${Date.now()}`,
+        targetAmount: 1000,
+        currency: 'MXN',
+      },
+    });
+    const base = (await changes.row(userId, 'Goal', goal.id))!;
+    const results = await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'Goal',
+        kind: 'update',
+        entityId: goal.id,
+        baseVersion: base.version,
+        baseValues: base.data,
+        args: { input: { name: `Viaje A ${Date.now()}` } },
+      }),
+      op({
+        entity: 'Goal',
+        kind: 'update',
+        entityId: goal.id,
+        baseVersion: base.version,
+        baseValues: base.data,
+        args: { input: { targetAmount: 2000 } },
+      }),
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['APPLIED', 'APPLIED']);
+    expect(results[1]?.version).toBe(base.version + 2);
+    // The same two edits from another device than the one that made the first: a conflict.
+    const again = (await changes.row(userId, 'Goal', goal.id))!;
+    await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'Goal',
+        kind: 'update',
+        entityId: goal.id,
+        baseVersion: again.version,
+        baseValues: again.data,
+        args: { input: { name: `Viaje B ${Date.now()}` } },
+      }),
+    ]);
+    const [other] = await pushes.push(userId, 'device-2', [
+      op({
+        entity: 'Goal',
+        kind: 'update',
+        entityId: goal.id,
+        baseVersion: again.version,
+        baseValues: again.data,
+        args: { input: { targetAmount: 3000 } },
+      }),
+    ]);
+    expect(other?.status).toBe('CONFLICT');
+  });
+
+  it('runs a change once when the same push arrives twice at the same time', async () => {
+    const goal = await prisma.goal.create({
+      data: {
+        userId,
+        name: `Fondo ${Date.now()}`,
+        targetAmount: 1000,
+        currency: 'MXN',
+      },
+    });
+    const contribution = op({
+      entity: 'Goal',
+      kind: 'addContribution',
+      entityId: goal.id,
+      args: {
+        input: { goalId: goal.id, amount: 100, date: '2026-11-20' },
+        contributionId: randomUUID(),
+      },
+    });
+    const both = await Promise.all([
+      pushes.push(userId, 'device-1', [contribution]),
+      pushes.push(userId, 'device-1', [contribution]),
+    ]);
+    expect(
+      both
+        .flat()
+        .map((r) => r.status)
+        .sort(),
+    ).toEqual(expect.arrayContaining(['APPLIED']));
+    expect(
+      await prisma.goalContribution.count({ where: { goalId: goal.id } }),
+    ).toBe(1);
+    expect(
+      Number(
+        (await prisma.goal.findUniqueOrThrow({ where: { id: goal.id } }))
+          .currentAmount,
+      ),
+    ).toBe(100);
+  });
+
+  it('restores a goal deleted on another device, with what it had saved, once', async () => {
+    const goal = await prisma.goal.create({
+      data: {
+        userId,
+        name: `Bici ${Date.now()}`,
+        targetAmount: 500,
+        currentAmount: 120,
+        currency: 'MXN',
+      },
+    });
+    const mine = (await changes.row(userId, 'Goal', goal.id))!.data;
+    await prisma.goal.delete({ where: { id: goal.id } });
+    const newId = randomUUID();
+    const restore = op({
+      entity: 'Goal',
+      kind: 'restore',
+      entityId: goal.id,
+      args: { row: mine, newId },
+    });
+    const [first] = await pushes.push(userId, 'device-1', [restore]);
+    expect(first).toMatchObject({ status: 'APPLIED', realId: newId });
+    const [resent] = await pushes.push(userId, 'device-1', [
+      { ...restore, opId: randomUUID() },
+    ]);
+    expect(resent?.status).toBe('APPLIED');
+    const back = await prisma.goal.findUniqueOrThrow({ where: { id: newId } });
+    expect(Number(back.currentAmount)).toBe(120);
+    expect(
+      await prisma.goal.count({ where: { userId, name: goal.name } }),
+    ).toBe(1);
+  });
+
+  it("sends a rule's movements again when it becomes private, without their text", async () => {
+    const aliases = moduleRef.get(MerchantAliasesService);
+    const id = randomUUID();
+    await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'Transaction',
+        kind: 'create',
+        entityId: id,
+        args: {
+          input: {
+            accountId,
+            type: 'expense',
+            amount: 7,
+            currency: 'MXN',
+            txnDate: '2026-11-22',
+            description: 'FARMACIA SECRETA',
+          },
+        },
+      }),
+    ]);
+    const alias = await aliases.create(userId, {
+      matchType: 'contains',
+      pattern: 'farmacia secreta',
+      displayName: 'Salud',
+    } as never);
+    const before = await pullAll(null);
+    await aliases.update(userId, alias.id, {
+      matchType: 'contains',
+      pattern: 'farmacia secreta',
+      displayName: 'Salud',
+      isPrivate: true,
+    } as never);
+    const after = await pullAll(before.cursor);
+    const movement = after.rows.find(
+      (r) => r.entity === 'Transaction' && r.id === id,
+    );
+    expect(movement?.data).toMatchObject({
+      description: null,
+      privateHidden: true,
+    });
+  });
+
+  it('makes a device that is behind the cleaned-up deletions download everything again', async () => {
+    const first = await pullAll(null);
+    const gone = await prisma.contact.create({
+      data: { userId, name: `Borrado ${Date.now()}` },
+    });
+    await prisma.contact.delete({ where: { id: gone.id } });
+    await prisma.syncTombstone.updateMany({
+      where: { rowId: gone.id },
+      data: { deletedAt: new Date('2020-01-01') },
+    });
+    await moduleRef.get(SyncRetentionService).run(new Date());
+    expect(
+      await prisma.syncTombstone.count({ where: { rowId: gone.id } }),
+    ).toBe(0);
+    const page = await changes.changes(userId, first.cursor, 50);
+    expect(page.reset).toBe(true);
   });
 });

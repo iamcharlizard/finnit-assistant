@@ -17,7 +17,7 @@ describe('import notice', () => {
     const create = jest.fn().mockResolvedValue({});
     const prisma = {
       user: { findUnique: jest.fn().mockResolvedValue({ locale: 'es' }) },
-      notification: { create },
+      notification: { create, findFirst: jest.fn().mockResolvedValue(null) },
     } as unknown as PrismaService;
     await notifyImportRead(
       prisma,
@@ -37,5 +37,18 @@ describe('import notice', () => {
     });
     await notifyImportRead(prisma, 'u1', 'screenshot', 'shot-1', 'processing');
     expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not notify the same outcome of an import twice', async () => {
+    const create = jest.fn().mockResolvedValue({});
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ locale: 'es' }) },
+      notification: {
+        create,
+        findFirst: jest.fn().mockResolvedValue({ id: 'n1' }),
+      },
+    } as unknown as PrismaService;
+    await notifyImportRead(prisma, 'u1', 'receipt', 'r-1', 'failed');
+    expect(create).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { expectVersion } from '../../common/sync/versioning';
+import { versionedCall } from '../../common/sync/versioning';
 import { PrismaService } from '../../services/prisma.service';
 import {
   Resolver,
@@ -109,8 +109,14 @@ export class GoalsResolver {
     })
     expectedVersion?: number | null,
   ): Promise<Goal> {
-    await expectVersion(this.prisma, 'Goal', id, expectedVersion);
-    return this.goalsService.update(id, user.id, input);
+    return versionedCall(
+      this.prisma,
+      'Goal',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.goalsService.update(id, user.id, input),
+    );
   }
 
   @Mutation(() => Boolean, {
@@ -127,8 +133,14 @@ export class GoalsResolver {
     })
     expectedVersion?: number | null,
   ): Promise<boolean> {
-    await expectVersion(this.prisma, 'Goal', id, expectedVersion);
-    return this.goalsService.delete(id, user.id);
+    return versionedCall(
+      this.prisma,
+      'Goal',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.goalsService.delete(id, user.id),
+    );
   }
 
   @Mutation(() => GoalContribution)

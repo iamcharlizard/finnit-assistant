@@ -406,7 +406,7 @@ model Account {
   @@unique([userId, name])
   @@index([userId])
   @@index([userId, type])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 model CreditCardTerms {
@@ -475,7 +475,7 @@ model Category {
   @@unique([userId, key], name: "category_user_key_unique")
   @@index([userId])
   @@index([parentId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 /// A "forgot my privacy PIN" link (the token is stored hashed; single use).
@@ -525,7 +525,7 @@ model CategoryHidden {
 
   @@id([userId, categoryId])
   @@index([categoryId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 /// Category name per locale ('es' | 'en'). Child rows of Category (cascade).
@@ -632,7 +632,7 @@ model Transaction {
   @@index([aliasId])
   @@index([userId, cancelledAt])
   @@index([suggestedCategoryId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 enum DuplicateSuggestionStatus {
@@ -666,7 +666,7 @@ model DuplicateSuggestion {
   @@unique([keepTxnId, dropTxnId])
   @@index([userId, status])
   @@index([dropTxnId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 /// Display name (and optional category / privacy) for the movements whose
@@ -707,7 +707,7 @@ model MerchantAlias {
   @@index([userId, active])
   @@index([categoryId])
   @@index([transferAccountId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 /// Learned merchant -> category (feature 16): created when the user
@@ -732,7 +732,7 @@ model MerchantRule {
 
   @@unique([userId, pattern])
   @@index([categoryId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 model Transfer {
@@ -786,7 +786,7 @@ model TransferSuggestion {
   @@index([userId, status])
   @@index([counterpartTransactionId])
   @@index([counterpartAccountId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 // Files live in the private S3 bucket (fileKey); they are only served by the
@@ -857,7 +857,7 @@ model RecurringExpense {
   @@unique([userId, name])
   @@index([userId, active])
   @@index([accountId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 /// The user's answers to the "¿qué podrías recortar?" questionnaire: the AI
@@ -875,7 +875,7 @@ model RecurringEssentialProfile {
   syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
   clientUpdatedAt DateTime?
 
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 model RecurringOccurrence {
@@ -944,7 +944,7 @@ model RecurringSuggestionState {
 
   @@unique([userId, fingerprint])
   @@index([aiCategoryId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 model StatementImport {
@@ -987,7 +987,7 @@ model StatementImport {
   @@unique([accountId, periodEnd])
   @@unique([userId, fileHash])
   @@index([userId, createdAt(sort: Desc)])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 model Budget {
@@ -1010,7 +1010,7 @@ model Budget {
 
   @@unique([userId, year, month])
   @@index([userId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 model BUDGET_CATEGORY {
@@ -1053,7 +1053,7 @@ model Goal {
   updatedAt       DateTime  @default(now()) @updatedAt
 
   @@unique([userId, name])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 model GoalContribution {
@@ -1141,7 +1141,7 @@ model Debt {
   clientUpdatedAt DateTime?
 
   @@index([userId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 /// A person the user deals with (e.g. who lent them money). Only the name
@@ -1163,7 +1163,7 @@ model Contact {
 
   @@unique([userId, name])
   @@index([userId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 /// Money added to a debt after it was created: another personal loan, or a
@@ -1285,7 +1285,7 @@ model Notification {
   updatedAt       DateTime  @default(now()) @updatedAt
 
   @@index([userId, status])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 // A bank login held by the aggregator (Syncfy credential). Finnit stores only
@@ -1316,7 +1316,7 @@ model BankConnection {
   clientUpdatedAt DateTime?
 
   @@index([userId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 // Finnit user <-> aggregator user (e.g. Syncfy id_user).
@@ -1454,7 +1454,7 @@ model Tag {
 
   @@unique([userId, name])
   @@index([userId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 model TransactionTag {
@@ -1565,7 +1565,7 @@ model ReceiptImport {
   @@index([suggestedAccountId])
   @@index([suggestedCategoryId])
   @@index([matchedTransactionId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 /// A screenshot of a bank app's movement list: the account it shows and
@@ -1605,7 +1605,7 @@ model ScreenshotImport {
   @@unique([userId, fileHash])
   @@index([userId, createdAt(sort: Desc)])
   @@index([accountId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 /// Merchant tax ID (RFC) → name → category. userId null = global entry
@@ -1632,7 +1632,7 @@ model MerchantTaxId {
   @@unique([userId, taxId])
   @@index([taxId])
   @@index([categoryId])
-  @@index([syncTxid])
+  @@index([userId, syncTxid])
 }
 
 /// A deleted row, for the devices' offline copies (written by database triggers).
@@ -1646,6 +1646,8 @@ model SyncTombstone {
   deletedAt DateTime @default(now())
 
   @@index([userId, syncTxid])
+  @@index([entity, rowId])
+  @@index([deletedAt])
 }
 
 /// A change a device sent with syncPush: replaying the same opId returns this result.
@@ -1664,4 +1666,15 @@ model SyncOperation {
   result          Json
 
   @@unique([userId, opId])
+  @@index([userId, entity, entityId])
+  @@index([receivedAt])
+}
+
+/// Offline sync upkeep, one row (id 1): deletions recorded by transactions
+/// at or below `tombstoneFloor` were cleaned up, so a device whose cursor
+/// is behind it downloads everything again.
+model SyncRetention {
+  id             Int      @id
+  tombstoneFloor BigInt   @default(0)
+  updatedAt      DateTime @default(now())
 }

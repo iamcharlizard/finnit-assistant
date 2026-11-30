@@ -3786,11 +3786,21 @@ type SyncOpResultType {
   message: String
   opId: ID!
 
+  """
+  APPLIED: the server's id of the row the change made, when it isn't the device's (a contact that already existed, a restored row)
+  """
+  realId: ID
+
   """CONFLICT: the row on the server now"""
   serverRow: SyncRow
 
   """APPLIED, CONFLICT, REJECTED or RETRY"""
   status: String!
+
+  """
+  APPLIED: the version the row has after the change (the device stops replaying it once its copy has that version)
+  """
+  version: Int
 }
 
 """A page of what changed since the cursor (the first one: everything)"""
@@ -3805,7 +3815,15 @@ type SyncPage {
 
   """More pages in this pull"""
   hasMore: Boolean!
+
+  """
+  The cursor is older than what the server keeps: the device downloads everything again (its pending changes stay)
+  """
+  reset: Boolean!
   rows: [SyncRow!]!
+
+  """The server's clock when it answered (devices compare it with theirs)"""
+  serverTime: DateTime!
   tombstones: [SyncDeletion!]!
 }
 

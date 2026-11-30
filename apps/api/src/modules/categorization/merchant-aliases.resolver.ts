@@ -1,4 +1,4 @@
-import { expectVersion } from '../../common/sync/versioning';
+import { versionedCall } from '../../common/sync/versioning';
 import { PrismaService } from '../../services/prisma.service';
 import {
   Args,
@@ -145,12 +145,14 @@ export class MerchantAliasesResolver {
     })
     expectedVersion?: number | null,
   ): Promise<MerchantAlias> {
-    await expectVersion(this.prisma, 'MerchantAlias', id, expectedVersion);
-    return this.aliases.update(
-      user.id,
+    return versionedCall(
+      this.prisma,
+      'MerchantAlias',
       id,
-      input,
-      await this.unlocked(req, user),
+      user.id,
+      expectedVersion,
+      async () =>
+        this.aliases.update(user.id, id, input, await this.unlocked(req, user)),
     );
   }
 
@@ -167,7 +169,14 @@ export class MerchantAliasesResolver {
     })
     expectedVersion?: number | null,
   ): Promise<boolean> {
-    await expectVersion(this.prisma, 'MerchantAlias', id, expectedVersion);
-    return this.aliases.delete(user.id, id, await this.unlocked(req, user));
+    return versionedCall(
+      this.prisma,
+      'MerchantAlias',
+      id,
+      user.id,
+      expectedVersion,
+      async () =>
+        this.aliases.delete(user.id, id, await this.unlocked(req, user)),
+    );
   }
 }

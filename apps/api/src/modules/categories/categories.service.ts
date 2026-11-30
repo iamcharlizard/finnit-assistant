@@ -300,7 +300,7 @@ export class CategoriesService {
 
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
-        await expectVersion(tx, 'Category', id, sync.expectedVersion);
+        await expectVersion(tx, 'Category', id, sync.expectedVersion, userId);
         const row = await tx.category.update({
           where: { id },
           data: {
@@ -420,7 +420,7 @@ export class CategoriesService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      await expectVersion(tx, 'Category', id, sync.expectedVersion);
+      await expectVersion(tx, 'Category', id, sync.expectedVersion, userId);
       if (target) {
         const to = target.id;
         // Subcategories go under the target's root.

@@ -164,9 +164,25 @@ export class MerchantAliasesService {
   ): Promise<MerchantAlias> {
     await this.ensureChangeable(userId, id, unlocked);
     const data = await this.validate(userId, input);
-    await this.inRecompute(userId, (tx) =>
-      tx.merchantAlias.update({ where: { id }, data }),
-    );
+    await this.inRecompute(userId, async (tx) => {
+      const before = await tx.merchantAlias.findUniqueOrThrow({
+        where: { id },
+        select: { isPrivate: true, isProtected: true },
+      });
+      const updated = await tx.merchantAlias.update({ where: { id }, data });
+      // Its movements show (or hide) their bank text by its privacy: the
+      // devices get them again, as they are now.
+      if (
+        before.isPrivate !== updated.isPrivate ||
+        before.isProtected !== updated.isProtected
+      ) {
+        await tx.$executeRaw`
+          UPDATE "Transaction"
+          SET "syncTxid" = pg_current_xact_id()::text::bigint
+          WHERE "aliasId" = ${id}`;
+      }
+      return updated;
+    });
     return this.findOne(userId, id, unlocked);
   }
 

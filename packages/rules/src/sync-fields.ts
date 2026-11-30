@@ -90,7 +90,16 @@ export const USER_FIELDS: Record<string, readonly string[]> = {
   // currentAmount is left out: contributions move it (and add up).
   Goal: ['name', 'targetAmount', 'dueDate', 'currency'],
   GoalContribution: ['amount', 'date', 'transactionId'],
+  BUDGET_CATEGORY: ['categoryId', 'capAmount'],
+  CreditCardTerms: ['statementDay', 'paymentDueDay', 'interestRateAnnual', 'gracePeriodDays', 'minPaymentRule'],
+  MerchantRule: ['pattern', 'categoryId'],
+  TransferSuggestion: ['status', 'counterpartAccountId'],
+  Notification: ['status'],
+  Tag: ['name', 'color'],
 };
+
+/** Columns that never make a conflict: bookkeeping, not what anyone edits. */
+const BOOKKEEPING = new Set(['id', 'userId', 'version', 'syncTxid', 'updatedAt', 'createdAt', 'clientUpdatedAt']);
 
 /** The user-edited fields that differ between two versions of a row. */
 export function changedUserFields(
@@ -98,6 +107,7 @@ export function changedUserFields(
   a: Record<string, unknown>,
   b: Record<string, unknown>,
 ): string[] {
-  const fields = USER_FIELDS[entity] ?? Object.keys({ ...a, ...b });
+  const fields =
+    USER_FIELDS[entity] ?? Object.keys({ ...a, ...b }).filter((field) => !BOOKKEEPING.has(field));
   return fields.filter((field) => JSON.stringify(a[field] ?? null) !== JSON.stringify(b[field] ?? null));
 }

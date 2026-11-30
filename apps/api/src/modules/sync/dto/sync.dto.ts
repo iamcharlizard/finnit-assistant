@@ -71,6 +71,18 @@ export class SyncPage {
 
   @Field(() => Int)
   entityCount: number;
+
+  @Field({
+    description:
+      "The server's clock when it answered (devices compare it with theirs)",
+  })
+  serverTime: Date;
+
+  @Field({
+    description:
+      'The cursor is older than what the server keeps: the device downloads everything again (its pending changes stay)',
+  })
+  reset: boolean;
 }
 
 @InputType()
@@ -157,4 +169,18 @@ export class SyncOpResultType {
     description: 'CONFLICT: it was deleted on the server',
   })
   deleted?: boolean | null;
+
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      "APPLIED: the server's id of the row the change made, when it isn't the device's (a contact that already existed, a restored row)",
+  })
+  realId?: string | null;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'APPLIED: the version the row has after the change (the device stops replaying it once its copy has that version)',
+  })
+  version?: number | null;
 }

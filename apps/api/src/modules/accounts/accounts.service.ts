@@ -55,11 +55,12 @@ import {
   NICKNAME_MAX_LENGTH,
 } from '../../common/types/models/account-metadata.model';
 import {
+  type SyncWrite,
   claimClientId,
   clientStamp,
+  freshClientId,
   versioned,
   withClientId,
-  type SyncWrite,
 } from '../../common/sync/versioning';
 
 /** Description of the adjustment that records an account's opening balance. */
@@ -108,7 +109,9 @@ export class AccountsService {
         if (input.initialBalance !== 0) {
           await tx.transaction.create({
             data: {
-              ...withClientId(sync.openingTxnId),
+              ...withClientId(
+                await freshClientId(tx, 'Transaction', sync.openingTxnId),
+              ),
               userId,
               accountId: account.id,
               type: TransactionType.adjustment,
@@ -207,6 +210,7 @@ export class AccountsService {
       this.prisma,
       'Account',
       id,
+      userId,
       sync.expectedVersion,
       (db) =>
         db.account.update({
@@ -515,8 +519,13 @@ export class AccountsService {
       );
     }
 
-    await versioned(this.prisma, 'Account', id, sync.expectedVersion, (db) =>
-      db.account.delete({ where: { id } }),
+    await versioned(
+      this.prisma,
+      'Account',
+      id,
+      userId,
+      sync.expectedVersion,
+      (db) => db.account.delete({ where: { id } }),
     );
 
     return true;

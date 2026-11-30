@@ -48,7 +48,8 @@ export function FormSheetScreen({
   const bottom = keyboard > 0 ? keyboard + 12 : Math.max(16, insets.bottom);
 
   return (
-    <TwView className="flex-1 bg-popover">
+    // Never flattened: see the ScrollView's wrapper below.
+    <TwView collapsable={false} className="flex-1 bg-popover">
       {/* react-native-screens looks for a form sheet's ScrollView along the
         first-child path and, finding it, forces it to the screen's frame
         and moves the fields out of view. This empty first child ends that
@@ -79,19 +80,26 @@ export function FormSheetScreen({
           <Text className="text-sm text-on-surface-variant">{description}</Text>
         ) : null}
       </TwView>
-      <TwScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        className="flex-1"
-        contentContainerClassName="gap-4 px-5 pt-1"
-        contentContainerStyle={{
-          paddingBottom: footer
-            ? footerHeight + BODY_END_SPACE
-            : bottom + BODY_END_SPACE,
-        }}
-      >
-        {children}
-      </TwScrollView>
+      {/* On iOS 26 it also takes any ScrollView among the direct children
+        of the screen's SafeAreaView (where this root lands if Fabric
+        flattens it) and sets it to the whole sheet's frame, from its top:
+        the fields slid up under the title. A view that is never flattened
+        keeps the ScrollView out of that search. */}
+      <View collapsable={false} style={{ flex: 1 }}>
+        <TwScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          className="flex-1"
+          contentContainerClassName="gap-4 px-5 pt-1"
+          contentContainerStyle={{
+            paddingBottom: footer
+              ? footerHeight + BODY_END_SPACE
+              : bottom + BODY_END_SPACE,
+          }}
+        >
+          {children}
+        </TwScrollView>
+      </View>
       {footer ? (
         <TwView
           onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}

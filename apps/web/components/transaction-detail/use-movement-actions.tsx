@@ -35,6 +35,8 @@ export interface MovementForActions {
   deleteNotes?: ReadonlyArray<string>;
   /** "Marcar como cancelado" applies (an expense or income on a card). */
   canCancel: boolean;
+  /** Its version when the screen loaded (a change made elsewhere since is a conflict). */
+  version?: number | null;
 }
 
 /**
@@ -57,8 +59,15 @@ export function useMovementActions({
   const [busy, setBusy] = React.useState(false);
   // The movement being confirmed for deletion: its version is read now, so
   // an edit made elsewhere before "Eliminar" is caught.
-  const [deletingId, setDeletingId] = React.useState<string | null>(null);
-  const guard = useConflictGuard('Transaction', deletingId);
+  const [deleting, setDeleting] = React.useState<{
+    id: string;
+    version: number | null;
+  } | null>(null);
+  const guard = useConflictGuard(
+    'Transaction',
+    deleting?.id ?? null,
+    deleting?.version,
+  );
 
   const run = React.useCallback(
     async (action: () => Promise<void>, done: string, after: () => void) => {
@@ -74,7 +83,7 @@ export function useMovementActions({
           toast.error(transactionErrorMessage(error, l.t));
       } finally {
         setBusy(false);
-        setDeletingId(null);
+        setDeleting(null);
       }
     },
     [l],
@@ -92,7 +101,7 @@ export function useMovementActions({
   }
 
   async function askDelete(movement: MovementForActions) {
-    setDeletingId(movement.id);
+    setDeleting({ id: movement.id, version: movement.version ?? null });
     const note = movement.canCancel ? await statementNote(movement.id) : null;
     setConfirm({
       title: tt('deleteTitle'),

@@ -162,6 +162,7 @@ export function ExpenseDialog({
   const guard = useConflictGuard(
     'RecurringExpense',
     target.mode === 'edit' ? target.id : null,
+    subject.mode === 'edit' ? subject.expense.version : null,
   );
 
   async function submit(event: React.FormEvent) {

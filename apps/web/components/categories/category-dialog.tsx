@@ -124,7 +124,11 @@ export function CategoryDialog({
     if ('name' in patch) setError(null);
   }
 
-  const guard = useConflictGuard('Category', category?.id ?? null);
+  const guard = useConflictGuard(
+    'Category',
+    category?.id ?? null,
+    category?.version,
+  );
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

@@ -136,7 +136,11 @@ export function ChargeDialog({
     });
   }
 
-  const guard = useConflictGuard('DebtCharge', charge?.id ?? null);
+  const guard = useConflictGuard(
+    'DebtCharge',
+    charge?.id ?? null,
+    charge?.version,
+  );
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

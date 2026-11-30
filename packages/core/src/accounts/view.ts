@@ -52,6 +52,8 @@ export function groupOf(type: AccountType): AccountGroupKey {
 }
 
 export interface AccountSummary {
+  /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
+  version?: number | null;
   id: string;
   type: AccountType;
   group: AccountGroupKey;
@@ -227,6 +229,7 @@ export function buildAccounts(
       archived: account.archived,
       defaultCash: Boolean(account.isDefaultCash),
       includedInTotal: account.includeInTotal !== false,
+      version: account.version ?? null,
       currency: account.currency,
       balance: formatMoney(
         isCredit ? credit!.owed : account.balanceCurrent,

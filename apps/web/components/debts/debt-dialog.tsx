@@ -90,6 +90,7 @@ export function DebtDialog({
   const guard = useConflictGuard(
     'Debt',
     target.mode === 'edit' ? target.id : null,
+    debt?.version,
   );
 
   async function submit(event: React.FormEvent) {

@@ -5,6 +5,8 @@
 export type AccountType = 'cash' | 'credit' | 'debit' | 'ewallet' | 'savings';
 
 export interface ApiAccount {
+  /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
+  version?: number | null;
   id: string;
   name: string;
   type: AccountType;
@@ -38,11 +40,13 @@ export interface AccountDesign {
 }
 
 export const ACCOUNT_FIELDS =
-  'id name type currency balanceCurrent archived isDefaultCash includeInTotal metadata { bank last4 creditLimit nickname design { primaryColor secondaryColor } } creditCardTerms { statementDay paymentDueDay interestRateAnnual }';
+  'id version name type currency balanceCurrent archived isDefaultCash includeInTotal metadata { bank last4 creditLimit nickname design { primaryColor secondaryColor } } creditCardTerms { statementDay paymentDueDay interestRateAnnual }';
 
 export type TransactionType = 'income' | 'expense' | 'transfer' | 'adjustment';
 
 export interface ApiTransaction {
+  /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
+  version?: number | null;
   id: string;
   type: TransactionType;
   /** Always positive; `balanceEffect` (or `type`) gives the direction. */
@@ -103,7 +107,7 @@ export interface ApiTransaction {
 }
 
 export const TRANSACTION_FIELDS =
-  'id type amount balanceEffect currency txnDate description merchantName displayName isPrivate ownPrivate aliasId aliasRule { id displayName isPrivate isProtected } hasOwnAlias isPending inProcess cancelledAt source transferDirection transferId accountId account { id name type metadata { nickname } } category { id name parentId excludeFromTotals }';
+  'id version type amount balanceEffect currency txnDate description merchantName displayName isPrivate ownPrivate aliasId aliasRule { id displayName isPrivate isProtected } hasOwnAlias isPending inProcess cancelledAt source transferDirection transferId accountId account { id name type metadata { nickname } } category { id name parentId excludeFromTotals }';
 
 export type CategorySource = 'manual' | 'rule' | 'ai' | 'bank';
 

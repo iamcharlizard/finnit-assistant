@@ -21,7 +21,7 @@ export const COPY_BUDGET_MUTATION = `mutation CreateBudgetFromTemplate($input: B
 /** What the dialog saves: a new budget for a month, or an existing one. */
 export type BudgetTarget =
   | { mode: 'create'; month: MonthRef; currency: string }
-  | { mode: 'edit'; id: string };
+  | { mode: 'edit'; id: string; version?: number | null };
 
 export async function saveBudget(
   form: BudgetForm,

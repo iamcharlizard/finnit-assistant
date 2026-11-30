@@ -100,6 +100,7 @@ export interface EditSaved {
  */
 export function TransactionEditDialog({
   transactionId,
+  version,
   initial,
   rules,
   subject,
@@ -111,6 +112,8 @@ export function TransactionEditDialog({
   onSaved,
 }: {
   transactionId: string;
+  /** The movement's version when the detail loaded (edits made elsewhere since are a conflict). */
+  version?: number | null;
   initial: DetailForm;
   rules: EditRules;
   /** Its name as the name section sees it. */
@@ -213,7 +216,7 @@ export function TransactionEditDialog({
     setMakingRule((open) => !open);
   }
 
-  const guard = useConflictGuard('Transaction', transactionId);
+  const guard = useConflictGuard('Transaction', transactionId, version);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -229,9 +232,13 @@ export function TransactionEditDialog({
       // 1. The automatic name, with this movement's category.
       let rule = createdRule.current;
       if (makingRule && !rule) {
-        rule = await editor.save({
-          categoryId: form.categoryId || undefined,
-        });
+        // The new rule names this movement: that change is this save's,
+        // not someone else's (the movement's own fields go next).
+        rule = await guard.own(() =>
+          editor.save({
+            categoryId: form.categoryId || undefined,
+          }),
+        );
         createdRule.current = rule;
       }
       // 2. The movement's own fields.

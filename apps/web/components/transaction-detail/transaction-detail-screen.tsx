@@ -160,6 +160,7 @@ export function TransactionDetailScreen({
       accountLabel: view.accountLabel,
       deleteNotes: view.deleteNotes,
       canCancel: view.canCancel,
+      version: data.transaction.version ?? null,
     });
 
   function recalculate(accountId: string) {
@@ -423,6 +424,7 @@ export function TransactionDetailScreen({
       {dialog === 'edit' ? (
         <TransactionEditDialog
           transactionId={view.id}
+          version={data.transaction.version ?? null}
           initial={data.form}
           rules={view.rules}
           subject={view.name}

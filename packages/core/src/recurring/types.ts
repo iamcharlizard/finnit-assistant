@@ -47,6 +47,8 @@ export const TRACKING_MODES = [
 export const CURRENCIES = ['MXN', 'USD', 'EUR'] as const;
 
 export interface ApiRecurringExpense {
+  /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
+  version?: number | null;
   id: string;
   name: string;
   kind: RecurringKind;
@@ -77,7 +79,7 @@ export interface ApiRecurringExpense {
 export type EssentialLevel = 'essential' | 'reducible' | 'dispensable';
 
 export const RECURRING_EXPENSE_FIELDS =
-  'id name kind trackingMode frequency interval startDate endDate amount isVariableAmount currency accountId categoryId merchantPattern installmentsTotal installmentsPaid active notes nextDueDate monthlyCost debtId essentialLevel essentialReason';
+  'id version name kind trackingMode frequency interval startDate endDate amount isVariableAmount currency accountId categoryId merchantPattern installmentsTotal installmentsPaid active notes nextDueDate monthlyCost debtId essentialLevel essentialReason';
 
 /** A due payment. Reminder-only expenses have no occurrence and no status. */
 export interface ApiRecurringPayment {

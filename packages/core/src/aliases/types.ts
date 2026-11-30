@@ -16,6 +16,8 @@ export interface AliasSpending {
 }
 
 export interface ApiMerchantAlias {
+  /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
+  version?: number | null;
   id: string;
   matchType: AliasMatchType;
   /** Null for a protected rule until the privacy PIN is entered. */
@@ -41,7 +43,7 @@ export interface ApiMerchantAlias {
 }
 
 export const MERCHANT_ALIAS_FIELDS =
-  'id matchType pattern displayName category { id name parentId } isPrivate isProtected locked priority active transferAccountId direction matchCount createdAt';
+  'id version matchType pattern displayName category { id name parentId } isPrivate isProtected locked priority active transferAccountId direction matchCount createdAt';
 
 /** The list's extra fields: spending this month and year ($monthFrom… variables). */
 export const ALIAS_SPENDING_FIELDS =

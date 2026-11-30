@@ -93,7 +93,11 @@ export function useAliasEditor({
       ? preview.preview.samples.slice(0, 10).map((s) => s.transactionId)
       : [];
 
-  const guard = useConflictGuard('MerchantAlias', alias?.id ?? null);
+  const guard = useConflictGuard(
+    'MerchantAlias',
+    alias?.id ?? null,
+    alias?.version,
+  );
 
   /** Asks the API (AI first) for a pattern that covers the example movements. */
   async function suggestPattern() {

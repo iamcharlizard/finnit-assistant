@@ -111,6 +111,7 @@ export function GoalDialog({
   const guard = useConflictGuard(
     'Goal',
     target.mode === 'edit' ? target.id : null,
+    subject.mode === 'edit' ? subject.goal.version : null,
   );
 
   async function submit(event: React.FormEvent) {

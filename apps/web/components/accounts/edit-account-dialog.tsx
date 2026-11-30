@@ -93,7 +93,7 @@ export function EditAccountDialog({
     });
   }
 
-  const guard = useConflictGuard('Account', account.id);
+  const guard = useConflictGuard('Account', account.id, account.version);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

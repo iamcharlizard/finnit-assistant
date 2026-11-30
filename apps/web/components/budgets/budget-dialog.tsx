@@ -107,6 +107,7 @@ export function BudgetDialog({
   const guard = useConflictGuard(
     'Budget',
     target.mode === 'edit' ? target.id : null,
+    target.mode === 'edit' ? target.version : null,
   );
 
   async function submit(event: React.FormEvent) {

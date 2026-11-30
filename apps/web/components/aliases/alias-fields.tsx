@@ -97,6 +97,7 @@ export function useAliasEditor({
     'MerchantAlias',
     alias?.id ?? null,
     alias?.version,
+    alias as Record<string, unknown> | null,
   );
 
   /** Asks the API (AI first) for a pattern that covers the example movements. */

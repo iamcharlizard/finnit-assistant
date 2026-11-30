@@ -112,6 +112,9 @@ export function GoalDialog({
     'Goal',
     target.mode === 'edit' ? target.id : null,
     subject.mode === 'edit' ? subject.goal.version : null,
+    subject.mode === 'edit'
+      ? (subject.goal as unknown as Record<string, unknown>)
+      : null,
   );
 
   async function submit(event: React.FormEvent) {

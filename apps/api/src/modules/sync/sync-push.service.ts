@@ -513,7 +513,8 @@ export class SyncPushService {
         );
         // What it had saved comes back as one contribution.
         const saved = Number(row.currentAmount ?? 0);
-        if (saved > 0 && saved < Number(row.targetAmount)) {
+        // A reached goal comes back reached (a contribution may reach the target).
+        if (saved > 0) {
           await goals.addContribution(
             userId,
             await input(CreateGoalContributionInput, {
@@ -1080,6 +1081,8 @@ export class SyncPushService {
     deviceId: string,
     op: SyncOp,
     retried = false,
+    /** The version the device made it on (a retry runs it on the server's). */
+    sentBase: number | null = op.baseVersion ?? null,
   ): Promise<SyncOpResult> {
     const key = `${op.entity}.${op.kind}`;
     const handler = this.handlers[key];
@@ -1096,7 +1099,7 @@ export class SyncPushService {
         expectedVersion: op.baseVersion,
         clientWrittenAt: op.clientWrittenAt,
       });
-      return this.applied(op, done, key);
+      return this.applied(op, done, key, sentBase);
     } catch (error) {
       const code = errorCode(error);
       if (
@@ -1114,6 +1117,7 @@ export class SyncPushService {
             deviceId,
             { ...op, baseVersion: server.version },
             true,
+            sentBase,
           );
         }
         // Only what the user edits counts: a moved balance or a new
@@ -1127,6 +1131,7 @@ export class SyncPushService {
             deviceId,
             { ...op, baseVersion: server.version },
             true,
+            sentBase,
           );
         }
         return this.conflict(op, server);
@@ -1151,7 +1156,7 @@ export class SyncPushService {
         primaryKeyViolation(error) &&
         isCreate(op.kind)
       ) {
-        return this.applied(op, null, key);
+        return this.applied(op, null, key, sentBase);
       }
       const prismaCode = knownPrismaCode(error);
       if (prismaCode) {
@@ -1189,6 +1194,8 @@ export class SyncPushService {
     op: SyncOp,
     done: unknown,
     key: string,
+    /** Recorded as the change's base: what the device sent, so its next edits are recognized. */
+    sentBase: number | null,
   ): Promise<SyncOpResult> {
     const returned = (done as { id?: unknown } | null)?.id;
     const mapsId =
@@ -1205,7 +1212,7 @@ export class SyncPushService {
       status: 'APPLIED',
       ...(mapsId && { realId: returned }),
       version,
-      baseVersion: op.baseVersion ?? null,
+      baseVersion: sentBase,
     };
   }
 

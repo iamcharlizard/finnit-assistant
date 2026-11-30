@@ -93,7 +93,12 @@ export function EditAccountDialog({
     });
   }
 
-  const guard = useConflictGuard('Account', account.id, account.version);
+  const guard = useConflictGuard('Account', account.id, account.version, {
+    // The account's own fields under the API's names (the balance isn't one).
+    name: account.name,
+    archived: account.archived,
+    includeInTotal: account.includedInTotal,
+  });
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

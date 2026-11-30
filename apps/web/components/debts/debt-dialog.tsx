@@ -91,6 +91,7 @@ export function DebtDialog({
     'Debt',
     target.mode === 'edit' ? target.id : null,
     debt?.version,
+    debt as unknown as Record<string, unknown> | null,
   );
 
   async function submit(event: React.FormEvent) {

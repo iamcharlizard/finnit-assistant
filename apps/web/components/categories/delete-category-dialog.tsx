@@ -78,7 +78,12 @@ export function DeleteCategoryDialog({
   const inUse = refs ? isInUse(refs) : false;
   const ready = refs !== null && (!inUse || Boolean(moveTo));
 
-  const guard = useConflictGuard('Category', category.id, category.version);
+  const guard = useConflictGuard(
+    'Category',
+    category.id,
+    category.version,
+    category as unknown as Record<string, unknown>,
+  );
 
   async function confirm() {
     setDeleting(true);

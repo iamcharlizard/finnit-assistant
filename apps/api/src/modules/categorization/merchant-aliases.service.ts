@@ -180,6 +180,12 @@ export class MerchantAliasesService {
           UPDATE "Transaction"
           SET "syncTxid" = pg_current_xact_id()::text::bigint
           WHERE "aliasId" = ${id}`;
+        // Their attachments' file names too (hidden for private movements).
+        await tx.$executeRaw`
+          UPDATE "Attachment" a
+          SET "syncTxid" = pg_current_xact_id()::text::bigint
+          FROM "Transaction" t
+          WHERE a."transactionId" = t."id" AND t."aliasId" = ${id}`;
       }
       return updated;
     });

@@ -60,7 +60,12 @@ export function LoanDetailsTab({
   const td = useTranslations('debts.detail');
   const [form, setForm] = React.useState<LoanEditForm | null>(null);
   // The version is read when editing starts.
-  const guard = useConflictGuard('Debt', form ? debt.id : null, debt.version);
+  const guard = useConflictGuard(
+    'Debt',
+    form ? debt.id : null,
+    debt.version,
+    debt as unknown as Record<string, unknown>,
+  );
   const [errors, setErrors] = React.useState<LoanEditErrors>({});
   const [saving, setSaving] = React.useState(false);
   const fields = loanEditFields(debt);

@@ -1,3 +1,5 @@
+import { USER_FIELDS } from '@finnit/rules/sync-fields';
+
 /**
  * What differs between an edit the web tried to save and the row as it is
  * now (after STALE_VERSION): the fields the edit sent whose value is
@@ -52,4 +54,26 @@ export function conflictRows(
       rows.push({ field, mine: value, current: current[field] });
   }
   return rows;
+}
+
+/**
+ * The fields a user edits that changed between what the page showed
+ * (`before`, the loaded object or the row read when the dialog opened) and
+ * the row now. Only fields `before` has are compared. Empty: the row only
+ * moved by something derived (a balance, a goal's saved amount, a status a
+ * job set), not by someone's edit, so a save can go on.
+ */
+export function editedSince(
+  entity: string,
+  before: Record<string, unknown>,
+  now: Record<string, unknown>,
+): string[] {
+  const fields = USER_FIELDS[entity] ?? [];
+  return fields.filter((field) => {
+    if (!(field in before) || !(field in now)) return false;
+    const was = before[field];
+    const a = normalizeValue(was, was);
+    const b = normalizeValue(now[field], was);
+    return JSON.stringify(a) !== JSON.stringify(b);
+  });
 }

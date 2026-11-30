@@ -101,6 +101,7 @@ export interface EditSaved {
 export function TransactionEditDialog({
   transactionId,
   version,
+  loaded,
   initial,
   rules,
   subject,
@@ -114,6 +115,8 @@ export function TransactionEditDialog({
   transactionId: string;
   /** The movement's version when the detail loaded (edits made elsewhere since are a conflict). */
   version?: number | null;
+  /** The movement as the detail loaded it (to tell an edit elsewhere from a derived change). */
+  loaded?: Record<string, unknown> | null;
   initial: DetailForm;
   rules: EditRules;
   /** Its name as the name section sees it. */
@@ -216,7 +219,7 @@ export function TransactionEditDialog({
     setMakingRule((open) => !open);
   }
 
-  const guard = useConflictGuard('Transaction', transactionId, version);
+  const guard = useConflictGuard('Transaction', transactionId, version, loaded);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();

@@ -136,7 +136,8 @@ async function readyBatch(store: LocalStore, now: string): Promise<OutboxOp[]> {
   // changes of other rows go on.
   const held = new Set<string>();
   for (const op of all) {
-    if (op.status === 'conflict') {
+    // A conflict holds its row; so does a change still on its way up.
+    if (op.status === 'conflict' || op.status === 'inflight') {
       if (op.entityId) held.add(op.entityId);
       for (const id of createdIds(op)) held.add(id);
     }
@@ -195,6 +196,21 @@ async function relatedRows(store: LocalStore, entity: Entity, mine: RowData | nu
 }
 
 /**
+ * Changes left "on their way up" by a push that never answered (the app
+ * was closed or the system stopped the background task mid-push): they go
+ * back to pending and are sent again (the server answers a resend with the
+ * first answer). Only one push runs at a time on a device, so any change
+ * still marked inflight when a push starts was cut short.
+ */
+export async function recoverInterrupted(store: LocalStore): Promise<number> {
+  return store.transaction(async (tx) => {
+    const cut = await tx.ops(['inflight']);
+    for (const op of cut) await tx.updateOp(op.opId, { status: 'pending', nextAttemptAt: null });
+    return cut.length;
+  });
+}
+
+/**
  * Sends the pending changes in order, in batches. A change waits behind an
  * open conflict on its row (and so do the changes that need it); changes
  * of other rows go on. One that needs a refused change is blocked.
@@ -206,6 +222,7 @@ export async function pushPending(
 ): Promise<{ sent: number; stoppedByNetwork: boolean }> {
   const state = await store.state();
   const skew = state.clockSkewMs ?? 0;
+  await recoverInterrupted(store);
   let sent = 0;
   for (;;) {
     const ready = await store.transaction((tx) => readyBatch(tx, clock.now().toISOString()));

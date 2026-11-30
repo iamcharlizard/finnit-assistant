@@ -870,4 +870,104 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
     const page = await changes.changes(userId, first.cursor, 50);
     expect(page.reset).toBe(true);
   });
+
+  it('applies any number of offline edits of one row from one device without asking', async () => {
+    const goal = await prisma.goal.create({
+      data: {
+        userId,
+        name: `Tres ${Date.now()}`,
+        targetAmount: 1000,
+        currency: 'MXN',
+      },
+    });
+    const base = (await changes.row(userId, 'Goal', goal.id))!;
+    const edit = (input: Record<string, unknown>) =>
+      op({
+        entity: 'Goal',
+        kind: 'update',
+        entityId: goal.id,
+        baseVersion: base.version,
+        baseValues: base.data,
+        args: { input },
+      });
+    const results = await pushes.push(userId, 'device-1', [
+      edit({ name: `Tres A ${Date.now()}` }),
+      edit({ targetAmount: 2000 }),
+      edit({ targetAmount: 3000 }),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([
+      'APPLIED',
+      'APPLIED',
+      'APPLIED',
+    ]);
+    expect(
+      Number(
+        (await prisma.goal.findUniqueOrThrow({ where: { id: goal.id } }))
+          .targetAmount,
+      ),
+    ).toBe(3000);
+  });
+
+  it("sends a movement's attachments again when it becomes private, without their file names", async () => {
+    const movement = await prisma.transaction.create({
+      data: {
+        userId,
+        accountId,
+        type: TransactionType.expense,
+        amount: 9,
+        balanceEffect: -9,
+        currency: 'MXN',
+        txnDate: new Date(),
+        description: 'CLINICA',
+        source: 'manual',
+      },
+    });
+    await prisma.attachment.create({
+      data: {
+        transactionId: movement.id,
+        fileName: 'ticket-clinica.jpg',
+        fileType: 'image/jpeg',
+      },
+    });
+    const before = await pullAll(null);
+    await prisma.transaction.update({
+      where: { id: movement.id },
+      data: { isPrivate: true },
+    });
+    const after = await pullAll(before.cursor);
+    const attachment = after.rows.find(
+      (r) => r.entity === 'Attachment' && r.data.transactionId === movement.id,
+    );
+    expect(attachment?.data.fileName).toBeNull();
+  });
+
+  it('restores a reached goal reached', async () => {
+    const goal = await prisma.goal.create({
+      data: {
+        userId,
+        name: `Lograda ${Date.now()}`,
+        targetAmount: 500,
+        currentAmount: 500,
+        currency: 'MXN',
+      },
+    });
+    const mine = (await changes.row(userId, 'Goal', goal.id))!.data;
+    await prisma.goal.delete({ where: { id: goal.id } });
+    const newId = randomUUID();
+    const [result] = await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'Goal',
+        kind: 'restore',
+        entityId: goal.id,
+        args: { row: mine, newId },
+      }),
+    ]);
+    expect(result?.status).toBe('APPLIED');
+    expect(
+      Number(
+        (await prisma.goal.findUniqueOrThrow({ where: { id: newId } }))
+          .currentAmount,
+      ),
+    ).toBe(500);
+  });
 });

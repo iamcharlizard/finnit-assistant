@@ -140,6 +140,7 @@ export function ChargeDialog({
     'DebtCharge',
     charge?.id ?? null,
     charge?.version,
+    charge as Record<string, unknown> | undefined,
   );
 
   async function submit(event: React.FormEvent) {

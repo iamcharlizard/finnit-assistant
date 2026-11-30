@@ -128,6 +128,7 @@ export function CategoryDialog({
     'Category',
     category?.id ?? null,
     category?.version,
+    category as unknown as Record<string, unknown> | null,
   );
 
   async function submit(event: React.FormEvent) {

@@ -4,6 +4,7 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 
 import type { GqlRunner } from '@finnit/core/graphql/request';
+import { editedSince } from '@finnit/core/sync/conflict-diff';
 
 import { useConflictAsk } from '@/components/conflicts/conflict-provider';
 import { GraphqlRequestError, gql } from '@/lib/graphql/client';
@@ -45,16 +46,24 @@ const isMutation = (query: string) => query.trimStart().startsWith('mutation');
  * else": after each one the version is read again, unless the row had
  * already moved before it (that change wasn't this action's).
  *
+ * A newer version where only derived fields moved (a balance, a goal's
+ * saved amount, a status a job set) is no one's edit: the save goes on, on
+ * the new version, without asking. `loaded` is the row the page showed
+ * (its field names as the API's columns: name, targetAmount…), to tell.
+ *
  * `entity` is the API's table name ("RecurringExpense", "Goal"…).
  */
 export function useConflictGuard(
   entity: string,
   id: string | null | undefined,
   known?: number | null,
+  loaded?: Record<string, unknown> | null,
 ) {
   const ask = useConflictAsk();
   const router = useRouter();
   const version = React.useRef<number | null>(known ?? null);
+  /** What the form was filled from: the page's row, or the row read at the version used. */
+  const seen = React.useRef<Record<string, unknown> | null>(loaded ?? null);
   // Read at save time: confirm callbacks are often made before the id is set.
   const current = React.useRef(id);
   React.useEffect(() => {
@@ -76,20 +85,26 @@ export function useConflictGuard(
   );
 
   React.useEffect(() => {
-    if (known !== undefined && known !== null) {
-      version.current = known;
-      return;
-    }
     let cancelled = false;
-    version.current = null;
+    const page = known !== undefined && known !== null;
+    version.current = page ? known : null;
     void read(id).then((row) => {
-      if (!cancelled && version.current === null)
-        version.current = row?.version ?? null;
+      if (cancelled || !row) return;
+      // The row as the form shows it: read now when it's still the page's version.
+      if (!page && version.current === null) version.current = row.version;
+      if (row.version === version.current) seen.current = row.data;
     });
     return () => {
       cancelled = true;
     };
   }, [read, id, known]);
+
+  /** Takes the row as it is now as the save's starting point. */
+  const adopt = (row: Row) => {
+    if (!row) return;
+    version.current = row.version;
+    seen.current = row.data;
+  };
 
   /**
    * Runs a step of the save that changes the row on its own (outside the
@@ -104,9 +119,8 @@ export function useConflictGuard(
         version.current = (await read(rowId))?.version ?? null;
       const before = (await read(rowId))?.version ?? null;
       const result = await work();
-      if (before !== null && before === version.current) {
-        version.current = (await read(rowId))?.version ?? version.current;
-      }
+      if (before !== null && before === version.current)
+        adopt(await read(rowId));
       return result;
     },
     [read],
@@ -119,6 +133,7 @@ export function useConflictGuard(
       if (rowId && version.current === null) {
         version.current = (await read(rowId))?.version ?? null;
       }
+      let quietRetries = 0;
       for (;;) {
         let sent: Record<string, unknown> | null = null;
         let versioned = false;
@@ -136,9 +151,8 @@ export function useConflictGuard(
             // this action's doing, unless the row had moved already.
             const before = (await read(rowId))?.version ?? null;
             const data = await gql<R>(query, variables);
-            if (before !== null && before === version.current) {
-              version.current = (await read(rowId))?.version ?? version.current;
-            }
+            if (before !== null && before === version.current)
+              adopt(await read(rowId));
             return data;
           }
           versioned = true;
@@ -149,7 +163,9 @@ export function useConflictGuard(
             expectedVersion: version.current,
           }).then(async (data) => {
             // Saved: the next change to this row (in this save or the next) starts from its new version.
-            version.current = (await read(rowId))?.version ?? null;
+            const row = await read(rowId);
+            if (row) adopt(row);
+            else version.current = null;
             return data;
           });
         };
@@ -158,9 +174,20 @@ export function useConflictGuard(
         } catch (error) {
           if (!versioned || !isConflict(error)) throw error;
           const row = await read(rowId);
+          // Only derived fields moved: nobody edited it, save on the new version.
+          if (
+            row &&
+            seen.current &&
+            quietRetries < 2 &&
+            editedSince(entity, seen.current, row.data).length === 0
+          ) {
+            quietRetries += 1;
+            adopt(row);
+            continue;
+          }
           const choice = await ask({ mine: sent, current: row?.data ?? null });
           if (choice === 'mine' && row) {
-            version.current = row.version;
+            adopt(row);
             continue;
           }
           router.refresh();
@@ -168,7 +195,7 @@ export function useConflictGuard(
         }
       }
     },
-    [ask, read, router],
+    [ask, read, router, entity],
   );
 
   return React.useMemo(() => Object.assign(guard, { own }), [guard, own]);

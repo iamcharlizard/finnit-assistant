@@ -163,6 +163,9 @@ export function ExpenseDialog({
     'RecurringExpense',
     target.mode === 'edit' ? target.id : null,
     subject.mode === 'edit' ? subject.expense.version : null,
+    subject.mode === 'edit'
+      ? (subject.expense as unknown as Record<string, unknown>)
+      : null,
   );
 
   async function submit(event: React.FormEvent) {

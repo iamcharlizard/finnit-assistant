@@ -257,4 +257,18 @@ describe('offline engine (review fixes)', () => {
     const state = await store.state();
     assert.deepEqual([state.cursor, state.lastPullAt], ['kept', null]);
   });
+
+  it('sends again a change left on its way up when the app was closed mid-push', async () => {
+    const store = new MemoryStore();
+    const api = server([row('Goal', 'g1', { name: 'A' })]);
+    const c = clock();
+    await pullChanges(store, api.transport, c);
+    const op = await recordChange(store, c, { entity: 'Goal', kind: 'update', entityId: 'g1', args: {}, effects: [patch('Goal', 'g1', { name: 'B' })], label: { key: 'goalEdited' } });
+    // The push never answered: the app died with it inflight.
+    await store.updateOp(op.opId, { status: 'inflight' });
+    api.pushed.length = 0;
+    await pushPending(store, api.transport, c);
+    assert.deepEqual(api.pushed.map((p) => p.entityId), ['g1']);
+    assert.equal((await store.ops())[0]?.status, 'applied');
+  });
 });

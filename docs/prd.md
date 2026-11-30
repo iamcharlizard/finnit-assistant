@@ -293,6 +293,7 @@ Detailed, verified status per feature and platform: [features.md](./features.md)
 - **Goals**: create, list and progress (contributions not exposed yet).
 - **Notifications**: list and mark as read (nothing generates them yet).
 - **Reports**: monthly summary, cash flow projection, "What If" scenarios.
+- **Offline sync (in progress, branch `feat/offline-sync`)**: every user-owned table keeps a version, the writing transaction's id and a record of deletions (database triggers); `syncChanges` pulls changes since a cursor bounded by the oldest running transaction (dates as ISO in UTC, private text redacted) and `syncPush` applies a device's queued changes in order through the existing services (device ids, claimed op ids, version checks in the write's transaction, conflicts only on user-edited fields, restore of rows deleted elsewhere); edits and deletes from the web send the version they were made on; deletions and pushed changes are kept 90 days.
 
 **Architecture:** code-first NestJS GraphQL (11 modules), cursor pagination, DTOs separate from Prisma entities, typed errors, JWT guards with per-user isolation.
 
@@ -310,6 +311,7 @@ Detailed, verified status per feature and platform: [features.md](./features.md)
 - First-run onboarding: welcome slides and a guided tour over the real screens (spotlight and card, `@finnit/ui-native/components/tour`), once per device for new accounts; replay from Settings.
 - iOS home screen widget "Calendario y pagos" (medium): the month's calendar and the payments still to make in due order, built with `expo-widgets`; the app schedules one entry per day and refreshes it on open, after payment changes and in the background; it honors "Ocultar montos".
 - Loan detail with the web's tabs, registering payments (split across pending payments or as abonos), adding and editing purchases, editing the loan, rescheduling a payment; paid-off filter; same-lender merge suggestion.
+- Offline mode (in progress, branch `feat/offline-sync`): an encrypted SQLite copy per user (SQLCipher) answers the app's own GraphQL operations on the device and queues writes; sync on reconnect, foreground, after changes, on demand and in the background (~15 min); crossed-out cloud with a sync sheet (pending, refused, conflicts with keep mine/theirs/restore, queued files); receipts, screenshots, statements and attachments picked offline are kept encrypted and uploaded later; sign-out asks about pending changes. On-device checks: `docs/offline-test-plan.md`.
 - Pending (see `docs/features.md` → App móvil): screenshot import, creating/editing recurring payments, deleting debts, accounts, statement reconciliation, categories and automatic names editors, profile editing; not yet tested signed in on a device.
 
 ### 🟡 **WEB APP (Next.js) — UI with mock data**
@@ -317,6 +319,7 @@ Detailed, verified status per feature and platform: [features.md](./features.md)
 - `packages/ui` (`@finnit/ui`): shared web component library built on shadcn/ui + Radix UI + Tailwind v4, with web equivalents of every mobile component and design tokens ported from the mobile app (adjusted to meet WCAG 2.1 AA contrast).
 - `apps/storybook`: Storybook 10 documenting all components (79 stories, light/dark), audited with axe-core: 0 WCAG 2.1 AA violations.
 - Pending: GraphQL data, real authentication, create forms, file upload, Vercel deployment.
+- Edits made on another device: edit dialogs and deletions send the version the page loaded with; when someone else changed what the user edits, a dialog shows both and the user keeps theirs or the current one (a change only to derived values, like a balance, saves without asking).
 
 ---
 
@@ -324,5 +327,5 @@ Detailed, verified status per feature and platform: [features.md](./features.md)
 - Multi-user/shared accounts.
 - Advanced AI recommendations beyond categorization.
 - Tax reporting tools.
-- Offline mode.
+- Offline mode on the web (the mobile app has it; see Scope Implemented).
 - Subscription billing.

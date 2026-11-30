@@ -120,7 +120,7 @@ describe('ReportsService', () => {
       currency: 'MXN',
     });
     expect(prisma.account.findMany).toHaveBeenCalledWith({
-      where: { userId: 'user-1', archived: false },
+      where: { userId: 'user-1', archived: false, includeInTotal: true },
     });
   });
 

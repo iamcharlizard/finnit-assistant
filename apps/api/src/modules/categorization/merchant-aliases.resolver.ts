@@ -1,3 +1,5 @@
+import { versionedCall } from '../../common/sync/versioning';
+import { PrismaService } from '../../services/prisma.service';
 import {
   Args,
   Context,
@@ -7,6 +9,7 @@ import {
   Query,
   ResolveField,
   Resolver,
+  Int,
 } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -37,6 +40,7 @@ export class MerchantAliasesResolver {
     private readonly aliases: MerchantAliasesService,
     private readonly patterns: AliasPatternService,
     private readonly privacy: PrivacyService,
+    private readonly prisma: PrismaService,
   ) {}
 
   private unlocked(req: object, user: User): Promise<boolean> {
@@ -133,12 +137,22 @@ export class MerchantAliasesResolver {
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: MerchantAliasInput,
     @Context('req') req: object,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<MerchantAlias> {
-    return this.aliases.update(
-      user.id,
+    return versionedCall(
+      this.prisma,
+      'MerchantAlias',
       id,
-      input,
-      await this.unlocked(req, user),
+      user.id,
+      expectedVersion,
+      async () =>
+        this.aliases.update(user.id, id, input, await this.unlocked(req, user)),
     );
   }
 
@@ -147,7 +161,22 @@ export class MerchantAliasesResolver {
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
     @Context('req') req: object,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<boolean> {
-    return this.aliases.delete(user.id, id, await this.unlocked(req, user));
+    return versionedCall(
+      this.prisma,
+      'MerchantAlias',
+      id,
+      user.id,
+      expectedVersion,
+      async () =>
+        this.aliases.delete(user.id, id, await this.unlocked(req, user)),
+    );
   }
 }

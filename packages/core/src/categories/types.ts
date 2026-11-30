@@ -1,5 +1,7 @@
 /** A category as the settings screen gets it from the API. */
 export interface SettingsCategory {
+  /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
+  version?: number | null;
   id: string;
   name: string;
   parentId: string | null;
@@ -18,7 +20,7 @@ export interface SettingsCategory {
 export type CategoryKind = 'expense' | 'income';
 
 export const SETTINGS_CATEGORY_FIELDS =
-  'id name parentId key kind icon sortOrder isDefault hidden editable excludeFromTotals';
+  'id version name parentId key kind icon sortOrder isDefault hidden editable excludeFromTotals';
 
 export const CATEGORY_KINDS: ReadonlyArray<CategoryKind> = [
   'expense',

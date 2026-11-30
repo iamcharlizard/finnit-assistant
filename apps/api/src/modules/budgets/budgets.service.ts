@@ -16,6 +16,11 @@ import { Prisma } from '@finnit/database';
 import { loadCategoryI18n } from '../categories/category-names';
 import { countedInTotalsWhere } from '../categories/category-scope';
 import { AppLocale, DEFAULT_LOCALE } from '../translation/locale';
+import {
+  claimClientId,
+  clientStamp,
+  withClientId,
+} from '../../common/sync/versioning';
 
 /**
  * The budget month in UTC, like the dates imported from banks and statements
@@ -64,7 +69,17 @@ export function capSpendingWhere(
 export class BudgetsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(userId: string, input: CreateBudgetInput): Promise<Budget> {
+  async create(
+    userId: string,
+    input: CreateBudgetInput,
+    sync: { id?: string; clientWrittenAt?: Date } = {},
+  ): Promise<Budget> {
+    // A device sends the same create again after a dropped answer.
+    if (
+      (await claimClientId(this.prisma, 'Budget', sync.id, userId)) === 'exists'
+    ) {
+      return this.findById(sync.id!, userId);
+    }
     // Check if budget already exists for this month/year
     const existing = await this.prisma.budget.findFirst({
       where: { userId, year: input.year, month: input.month },
@@ -76,6 +91,8 @@ export class BudgetsService {
 
     const budget = await this.prisma.budget.create({
       data: {
+        ...withClientId(sync.id),
+        ...clientStamp(sync.clientWrittenAt),
         userId,
         year: input.year,
         month: input.month,
@@ -437,7 +454,13 @@ export class BudgetsService {
     templateBudgetId: string,
     year: number,
     month: number,
+    sync: { id?: string; clientWrittenAt?: Date } = {},
   ): Promise<Budget> {
+    if (
+      (await claimClientId(this.prisma, 'Budget', sync.id, userId)) === 'exists'
+    ) {
+      return this.findById(sync.id!, userId);
+    }
     // Check if budget already exists for this month/year
     const existing = await this.prisma.budget.findFirst({
       where: { userId, year, month },
@@ -458,6 +481,8 @@ export class BudgetsService {
 
     const budget = await this.prisma.budget.create({
       data: {
+        ...withClientId(sync.id),
+        ...clientStamp(sync.clientWrittenAt),
         userId,
         year,
         month,
@@ -485,6 +510,7 @@ export class BudgetsService {
   ): Budget {
     return {
       id: budget.id,
+      version: budget.version,
       userId: budget.userId,
       year: budget.year,
       month: budget.month,

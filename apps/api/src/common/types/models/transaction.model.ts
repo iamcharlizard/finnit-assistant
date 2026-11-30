@@ -131,6 +131,12 @@ export class Transaction {
   @Field()
   updatedAt: Date;
 
+  @Field(() => Int, {
+    description:
+      'Grows on every change: send it back as expectedVersion so a stale edit is refused',
+  })
+  version: number;
+
   @Field(() => Account, { nullable: true })
   account?: Account;
 

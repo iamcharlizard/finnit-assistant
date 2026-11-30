@@ -412,6 +412,16 @@ Producción queda con los usuarios, contraseñas, conexiones bancarias y archivo
 
 Para volver atrás: `pnpm db:promote --list` muestra las bases guardadas junto a producción y `pnpm db:promote --rollback <base>_before_<fecha>` regresa una. La producción del momento se guarda como `<base>_rolledback_<fecha>`. Las bases guardadas no se borran solas: cuando ya no hagan falta, `DROP DATABASE "<nombre>";` dentro del contenedor de producción.
 
+## Sincronización sin conexión (app móvil)
+
+La app guarda una copia de los datos del usuario y la sincroniza con `syncChanges` (bajar) y `syncPush` (subir). Lo que importa al operar la API:
+
+- **Migraciones `20261130090000_offline_sync` y `20261202090000_sync_maintenance`.** Agregan columnas, índices y triggers a unas 37 tablas en una sola transacción. Mientras corren, esas tablas quedan bloqueadas (`ACCESS EXCLUSIVE`): aplícalas en un horario de poco uso. Si el contenedor viejo sigue atendiendo durante `migrate deploy`, sus escrituras esperan hasta que termine la migración. Las dos tienen rollback en `packages/database/scripts/rollbacks/` (primero el de `sync_maintenance`).
+- **Transacciones largas.** La descarga de cada dispositivo avanza hasta la transacción más vieja que sigue abierta en todo el servidor de Postgres (`pg_snapshot_xmin`). Por eso, una transacción abierta durante minutos (una sincronización bancaria enorme, una sesión olvidada con `BEGIN` en psql) detiene la descarga de todos los dispositivos mientras dura. No se pierde nada, pero no llega nada nuevo. La API cierra sus propias sesiones que se quedan en una transacción sin hacer nada (`idle_in_transaction_session_timeout` = 60 s en `PrismaService`); para las tuyas, cierra la sesión o haz `ROLLBACK`. `pg_dump` y `pnpm db:pull` no la frenan, porque solo leen.
+- **Retención.** Cada día a las 4:15 (Ciudad de México), `SyncRetentionService` borra los borrados (`SyncTombstone`) y los cambios recibidos (`SyncOperation`) de más de 90 días, y guarda hasta dónde borró en `SyncRetention.tombstoneFloor`. Un dispositivo que no sincronizó en ese tiempo recibe `reset` y descarga todo de nuevo; sus cambios pendientes se conservan.
+- **Versiones viejas de la app.** No mandan versiones, así que su último cambio gana, como antes.
+
+
 ## Rollback
 
 - **Código:** cada despliegue publica `sha-<commit>`. En Dokploy cambia la imagen a `ghcr.io/iamcharlizard/finnit-api:sha-<commit anterior>` y pulsa *Deploy*. Para volver al flujo automático, regresa la imagen a `:latest` (production) o `:testing` (testing).

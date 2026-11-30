@@ -1,6 +1,8 @@
 import '@/lib/i18n/intl-polyfills';
 // Defines the widget's background refresh (it must load with the bundle).
 import { registerWidgetRefresh } from '@/lib/widget/background';
+// Defines the offline copy's background sync (it must load with the bundle too).
+import { registerOfflineSync } from '@/lib/offline/background';
 import '../global.css';
 
 import {
@@ -33,6 +35,7 @@ import { AppearanceProvider, useAppearance } from '@/lib/theme/appearance';
 // The native splash stays until AnimatedSplash draws the same frame.
 void SplashScreen.preventAutoHideAsync();
 void registerWidgetRefresh();
+void registerOfflineSync();
 
 export default function RootLayout() {
   const [loaded] = useFonts({

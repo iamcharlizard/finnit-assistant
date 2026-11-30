@@ -54,6 +54,14 @@ import {
   HEX_COLOR,
   NICKNAME_MAX_LENGTH,
 } from '../../common/types/models/account-metadata.model';
+import {
+  type SyncWrite,
+  claimClientId,
+  clientStamp,
+  freshClientId,
+  versioned,
+  withClientId,
+} from '../../common/sync/versioning';
 
 /** Description of the adjustment that records an account's opening balance. */
 export const OPENING_BALANCE_DESCRIPTION = 'Initial balance';
@@ -65,7 +73,20 @@ export const BALANCE_UPDATE_DESCRIPTION = 'Balance update';
 export class AccountsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(userId: string, input: CreateAccountInput): Promise<Account> {
+  async create(
+    userId: string,
+    input: CreateAccountInput,
+    sync: { id?: string; openingTxnId?: string; clientWrittenAt?: Date } = {},
+  ): Promise<Account> {
+    // A device sends the same create again after a dropped answer.
+    if (
+      (await claimClientId(this.prisma, 'Account', sync.id, userId)) ===
+      'exists'
+    ) {
+      return this.mapAccount(
+        await this.prisma.account.findUniqueOrThrow({ where: { id: sync.id } }),
+      );
+    }
     const metadata = this.mergeMetadata(undefined, input.metadata);
 
     // The account and its opening balance are created together. The opening
@@ -74,6 +95,8 @@ export class AccountsService {
       .$transaction(async (tx) => {
         const account = await tx.account.create({
           data: {
+            ...withClientId(sync.id),
+            ...clientStamp(sync.clientWrittenAt),
             userId,
             type: input.type,
             name: input.name,
@@ -86,6 +109,9 @@ export class AccountsService {
         if (input.initialBalance !== 0) {
           await tx.transaction.create({
             data: {
+              ...withClientId(
+                await freshClientId(tx, 'Transaction', sync.openingTxnId),
+              ),
               userId,
               accountId: account.id,
               type: TransactionType.adjustment,
@@ -161,6 +187,7 @@ export class AccountsService {
     id: string,
     userId: string,
     input: UpdateAccountInput,
+    sync: SyncWrite = {},
   ): Promise<Account> {
     const existingAccount = await this.prisma.account.findFirst({
       where: { id, userId },
@@ -179,17 +206,28 @@ export class AccountsService {
       ? this.mergeMetadata(existingAccount.metadata, input.metadata)
       : undefined;
 
-    const updatedAccount = await this.prisma.account.update({
-      where: { id },
-      data: {
-        ...(input.name !== undefined && { name: input.name }),
-        ...(input.archived !== undefined && { archived: input.archived }),
-        ...(input.includeInTotal !== undefined && {
-          includeInTotal: input.includeInTotal,
+    const updatedAccount = await versioned(
+      this.prisma,
+      'Account',
+      id,
+      userId,
+      sync.expectedVersion,
+      (db) =>
+        db.account.update({
+          where: { id },
+          data: {
+            ...(sync.clientWrittenAt && {
+              clientUpdatedAt: sync.clientWrittenAt,
+            }),
+            ...(input.name !== undefined && { name: input.name }),
+            ...(input.archived !== undefined && { archived: input.archived }),
+            ...(input.includeInTotal !== undefined && {
+              includeInTotal: input.includeInTotal,
+            }),
+            ...(metadata && { metadata }),
+          },
         }),
-        ...(metadata && { metadata }),
-      },
-    });
+    );
 
     return this.mapAccount(updatedAccount);
   }
@@ -457,7 +495,11 @@ export class AccountsService {
     return Array.from({ length: span }, (_, i) => addDayKeys(to, -i));
   }
 
-  async delete(id: string, userId: string): Promise<boolean> {
+  async delete(
+    id: string,
+    userId: string,
+    sync: SyncWrite = {},
+  ): Promise<boolean> {
     const account = await this.prisma.account.findFirst({
       where: { id, userId },
       include: { transactions: true },
@@ -477,9 +519,14 @@ export class AccountsService {
       );
     }
 
-    await this.prisma.account.delete({
-      where: { id },
-    });
+    await versioned(
+      this.prisma,
+      'Account',
+      id,
+      userId,
+      sync.expectedVersion,
+      (db) => db.account.delete({ where: { id } }),
+    );
 
     return true;
   }
@@ -586,6 +633,7 @@ export class AccountsService {
       includeInTotal: account.includeInTotal,
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
+      version: account.version,
     };
   }
 
@@ -609,6 +657,7 @@ export class AccountsService {
       includeInTotal: account.includeInTotal,
       createdAt: account.createdAt,
       updatedAt: account.updatedAt,
+      version: account.version,
       creditCardTerms: account.creditCardTerms
         ? {
             accountId: account.creditCardTerms.accountId,

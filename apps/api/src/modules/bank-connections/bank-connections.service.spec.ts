@@ -26,10 +26,12 @@ import {
   SyncfyCredential,
   SyncfyError,
 } from './syncfy/syncfy.client';
+import { syncFields } from '../../../test/utils/sync-fields';
 
 const userId = 'user-1';
 
 const connectionRow = (overrides: Record<string, unknown> = {}) => ({
+  ...syncFields,
   id: 'conn-1',
   userId,
   provider: BankProvider.syncfy,
@@ -64,6 +66,7 @@ const credential = (
 });
 
 const linkedRow = (overrides: Record<string, unknown> = {}) => ({
+  ...syncFields,
   id: 'linked-card',
   bankConnectionId: 'conn-1',
   accountId: 'card-1',

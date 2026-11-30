@@ -9,6 +9,8 @@ export interface ApiBudgetCap {
 }
 
 export interface ApiBudget {
+  /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
+  version?: number | null;
   id: string;
   year: number;
   month: number;
@@ -19,7 +21,7 @@ export interface ApiBudget {
 }
 
 export const BUDGET_FIELDS =
-  'id year month currency amountTotal categories { id categoryId capAmount }';
+  'id version year month currency amountTotal categories { id categoryId capAmount }';
 
 /** One cap's spending: the category and its subcategories, confirmed only. */
 export interface ApiBudgetUsage {

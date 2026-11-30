@@ -124,6 +124,8 @@ export interface ApiDebtPayment {
 }
 
 export interface ApiDebtCharge {
+  /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
+  version?: number | null;
   id: string;
   date: string;
   description: string | null;
@@ -152,6 +154,8 @@ export interface ApiDebtCharge {
 }
 
 export interface ApiDebt {
+  /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
+  version?: number | null;
   id: string;
   name: string;
   /** Loans: what the first amount was (first purchase, what it was for). */
@@ -209,7 +213,7 @@ export interface ApiDebt {
 }
 
 export const DEBT_FIELDS =
-  'id name description kind principal interestRateAnnual minPaymentAmount startDate dueDate linkedAccountId loanType status lenderName lenderContactId lendingMethod paymentFrequency installmentsTotal installmentsPaid installmentAmount totalToRepay interestMode includesVat openingFee periodicFee destination depositAddsToBalance purposeCategoryId purchaseTransactionId nextPaymentDate recurringExpenseId remainingBalance totalPaid historicalPaid totalOwed monthlyPayment createdAt';
+  'id version name description kind principal interestRateAnnual minPaymentAmount startDate dueDate linkedAccountId loanType status lenderName lenderContactId lendingMethod paymentFrequency installmentsTotal installmentsPaid installmentAmount totalToRepay interestMode includesVat openingFee periodicFee destination depositAddsToBalance purposeCategoryId purchaseTransactionId nextPaymentDate recurringExpenseId remainingBalance totalPaid historicalPaid totalOwed monthlyPayment createdAt';
 
 /** A debt with its payments and charges (the loan's page). */
 export interface ApiDebtDetail extends ApiDebt {
@@ -217,7 +221,7 @@ export interface ApiDebtDetail extends ApiDebt {
   charges: ApiDebtCharge[];
 }
 
-export const DEBT_DETAIL_FIELDS = `${DEBT_FIELDS} payments { id transactionId isHistorical amount date } charges { id date description principal totalToRepay installments installmentsPaid firstPaymentDate interestMode interestRateAnnual includesVat destination transactionId depositAccountId depositCountsAsIncome depositAddsToBalance purposeCategoryId lendingMethod }`;
+export const DEBT_DETAIL_FIELDS = `${DEBT_FIELDS} payments { id transactionId isHistorical amount date } charges { id version date description principal totalToRepay installments installmentsPaid firstPaymentDate interestMode interestRateAnnual includesVat destination transactionId depositAccountId depositCountsAsIncome depositAddsToBalance purposeCategoryId lendingMethod }`;
 
 export type ScheduleStatus = 'upcoming' | 'paid' | 'skipped' | 'missed';
 

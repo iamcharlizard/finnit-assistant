@@ -65,6 +65,7 @@ import {
   BodySkeleton,
   SummarySkeleton,
 } from '@/components/transaction-detail/detail-skeleton';
+import { AttachmentsSection } from '@/components/transaction-detail/attachments-section';
 import { DirectionSheet } from '@/components/transaction-detail/direction-sheet';
 import { TransactionEditSheet } from '@/components/transaction-detail/transaction-edit-sheet';
 import { TransactionFacts } from '@/components/transaction-detail/transaction-facts';
@@ -527,6 +528,11 @@ export function TransactionDetailScreen() {
                 {t(`deleteBlocked.${view.deleteBlock}`)}
               </Text>
             ) : null}
+            <AttachmentsSection
+              transactionId={view.id}
+              attachments={view.attachments}
+              onChanged={changed}
+            />
             {merging ? (
               <MergeDuplicateSheet
                 transaction={data.transaction}

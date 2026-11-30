@@ -1,0 +1,35 @@
+{
+  "name": "@finnit/rules",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure finance rules shared by the API and the apps (offline): balances, schedules, card cycles, loans.",
+  "sideEffects": false,
+  "exports": {
+    "./*": {
+      "types": "./src/*.ts",
+      "react-native": "./src/*.ts",
+      "import": "./src/*.ts",
+      "require": "./dist/*.js",
+      "default": "./dist/*.js"
+    }
+  },
+  "typesVersions": {
+    "*": {
+      "*": ["dist/*.d.ts"]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check-types": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . --max-warnings 0",
+    "test": "tsx --test \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@finnit/eslint-config": "workspace:*",
+    "@finnit/typescript-config": "workspace:*",
+    "@types/node": "^25.9.1",
+    "eslint": "^10.4.0",
+    "tsx": "^4.22.3",
+    "typescript": "5.9.3"
+  }
+}

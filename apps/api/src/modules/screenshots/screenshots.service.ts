@@ -11,6 +11,7 @@ import {
   TransactionSource,
 } from '@finnit/database';
 import { PrismaService } from '../../services/prisma.service';
+import { notifyImportRead } from '../notifications/import-notice';
 import {
   ConflictError,
   NotFoundError,
@@ -122,6 +123,8 @@ export class ScreenshotsService {
   async upload(
     userId: string,
     file: UploadedReceiptFile,
+    /** Uploaded from the app's offline queue: notify when it's read. */
+    { queued = false }: { queued?: boolean } = {},
   ): Promise<{ id: string; status: ReceiptStatus }> {
     if (file.size > MAX_RECEIPT_BYTES) {
       throw new ValidationError('The file exceeds 10 MB');
@@ -138,7 +141,7 @@ export class ScreenshotsService {
       where: { userId_fileHash: { userId, fileHash } },
     });
     if (existing?.status === ReceiptStatus.failed) {
-      this.processInBackground(existing.id);
+      this.processInBackground(existing.id, queued);
       return { id: existing.id, status: ReceiptStatus.processing };
     }
     if (existing?.status === ReceiptStatus.discarded) {
@@ -184,15 +187,33 @@ export class ScreenshotsService {
       throw error;
     }
 
-    this.processInBackground(id);
+    this.processInBackground(id, queued);
     return { id, status: ReceiptStatus.uploaded };
   }
 
-  private processInBackground(id: string) {
+  private processInBackground(id: string, queued = false) {
     // In-process (single API replica). The client polls `screenshotImport`.
-    void this.process(id).catch((error: Error) =>
-      this.logger.error(`Screenshot ${id} processing crashed`, error),
-    );
+    void this.process(id)
+      .then(() => (queued ? this.notifyRead(id) : undefined))
+      .catch((error: Error) =>
+        this.logger.error(`Screenshot ${id} processing crashed`, error),
+      );
+  }
+
+  /** A queued upload was read: tell the user (they weren't watching). */
+  private async notifyRead(id: string): Promise<void> {
+    const row = await this.prisma.screenshotImport.findUnique({
+      where: { id },
+      select: { userId: true, status: true },
+    });
+    if (row)
+      await notifyImportRead(
+        this.prisma,
+        row.userId,
+        'screenshot',
+        id,
+        row.status,
+      );
   }
 
   /** OCR → rules → (AI) → account → lines. Never throws. */

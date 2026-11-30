@@ -786,7 +786,10 @@ export class BankConnectionsService {
           description: true,
           merchantName: true,
           aliasName: true,
-          alias: { select: { displayName: true } },
+          isPrivate: true,
+          alias: {
+            select: { displayName: true, isPrivate: true, isProtected: true },
+          },
         },
       });
       if (!movement) return null;
@@ -803,11 +806,16 @@ export class BankConnectionsService {
       select: { locale: true },
     });
     const texts = cancelledTexts(user?.locale ?? 'es', {
+      // A private movement is named by its own name or its rule's, never
+      // by its bank text (notifications reach the devices).
       name:
         movement.aliasName ||
         movement.alias?.displayName ||
-        movement.merchantName ||
-        movement.description ||
+        (movement.isPrivate ||
+        movement.alias?.isPrivate ||
+        movement.alias?.isProtected
+          ? null
+          : movement.merchantName || movement.description) ||
         '—',
       amount: Number(movement.amount),
       currency: movement.currency,

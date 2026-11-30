@@ -35,8 +35,11 @@ import {
 import { budgetCategoryOptions } from '@finnit/core/budgets/options';
 import type { BudgetCategory } from '@finnit/core/budgets/types';
 import { formatMoney } from '@finnit/core/finance/money';
-import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 import { CapField } from './cap-field';
 
 /**
@@ -101,6 +104,12 @@ export function BudgetDialog({
     });
   }
 
+  const guard = useConflictGuard(
+    'Budget',
+    target.mode === 'edit' ? target.id : null,
+    target.mode === 'edit' ? target.version : null,
+  );
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const found = validateBudgetForm(form);
@@ -109,9 +118,10 @@ export function BudgetDialog({
     setSaving(true);
     setSubmitError(null);
     try {
-      await saveBudget(form, target, gql);
+      await guard((run) => saveBudget(form, target, run));
       exit.after(onSaved)();
     } catch (error) {
+      if (isConflictReloaded(error)) return exit.close(onClose);
       setSubmitError(budgetErrorMessage(error, t));
       setSaving(false);
     }

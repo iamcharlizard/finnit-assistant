@@ -17,6 +17,13 @@ import {
 } from '../translation/translation.service';
 import { APP_LOCALES, AppLocale, DEFAULT_LOCALE } from '../translation/locale';
 import { pickableCategoryWhere, visibleCategoryWhere } from './category-scope';
+import {
+  claimClientId,
+  clientStamp,
+  expectVersion,
+  withClientId,
+  type SyncWrite,
+} from '../../common/sync/versioning';
 
 /** Every query loads the names per locale, so `name` resolves without N+1. */
 const translations = { select: { locale: true, name: true } } as const;
@@ -146,7 +153,27 @@ export class CategoriesService {
    * creation (see TranslationService). A subcategory may hang from a
    * catalog category or from one of the user's own roots.
    */
-  async create(userId: string, input: CreateCategoryInput): Promise<Category> {
+  async create(
+    userId: string,
+    input: CreateCategoryInput,
+    sync: { id?: string; clientWrittenAt?: Date } = {},
+  ): Promise<Category> {
+    // A device sends the same create again after a dropped answer.
+    if (
+      (await claimClientId(this.prisma, 'Category', sync.id, userId)) ===
+      'exists'
+    ) {
+      return this.mapCategory(
+        await this.prisma.category.findUniqueOrThrow({
+          where: { id: sync.id },
+          include: {
+            translations,
+            children: { include: { translations } },
+            parent: { include: { translations } },
+          },
+        }),
+      );
+    }
     const typedName = input.name.trim();
     if (!typedName) {
       throw new ValidationError('Category name is required');
@@ -168,6 +195,8 @@ export class CategoriesService {
     try {
       const category = await this.prisma.category.create({
         data: {
+          ...withClientId(sync.id),
+          ...clientStamp(sync.clientWrittenAt),
           userId,
           parentId: parent?.id ?? null,
           name,
@@ -202,6 +231,7 @@ export class CategoriesService {
     id: string,
     userId: string,
     input: UpdateCategoryInput,
+    sync: SyncWrite = {},
   ): Promise<Category> {
     const existing = await this.prisma.category.findFirst({
       where: { id, ...visibleCategoryWhere(userId) },
@@ -270,9 +300,11 @@ export class CategoriesService {
 
     try {
       const updated = await this.prisma.$transaction(async (tx) => {
+        await expectVersion(tx, 'Category', id, sync.expectedVersion, userId);
         const row = await tx.category.update({
           where: { id },
           data: {
+            ...clientStamp(sync.clientWrittenAt),
             parentId,
             kind,
             excludeFromTotals,
@@ -356,6 +388,7 @@ export class CategoriesService {
     id: string,
     userId: string,
     moveToId?: string | null,
+    sync: SyncWrite = {},
   ): Promise<boolean> {
     const category = await this.ownCategory(userId, id);
     const refs = await this.references(userId, id);
@@ -387,6 +420,7 @@ export class CategoriesService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      await expectVersion(tx, 'Category', id, sync.expectedVersion, userId);
       if (target) {
         const to = target.id;
         // Subcategories go under the target's root.
@@ -715,6 +749,7 @@ export class CategoriesService {
   private mapCategory(category: CategoryRow, hidden?: Set<string>): Category {
     return {
       id: category.id,
+      version: category.version,
       userId: category.userId || undefined,
       parentId: category.parentId || undefined,
       name: category.name,

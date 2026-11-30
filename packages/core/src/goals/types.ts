@@ -3,6 +3,8 @@
  * selections that fetch them.
  */
 export interface ApiGoal {
+  /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
+  version?: number | null;
   id: string;
   name: string;
   targetAmount: number;
@@ -14,7 +16,7 @@ export interface ApiGoal {
 }
 
 export const GOAL_FIELDS =
-  'id name targetAmount currentAmount currency dueDate createdAt';
+  'id version name targetAmount currentAmount currency dueDate createdAt';
 
 export interface ApiGoalProjection {
   goalId: string;

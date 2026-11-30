@@ -15,6 +15,10 @@ export enum ErrorCode {
   DEBT_OVERPAYMENT = 'DEBT_OVERPAYMENT',
   PRIVACY_LOCKED = 'PRIVACY_LOCKED',
   TOO_MANY_REQUESTS = 'TOO_MANY_REQUESTS',
+  /** The row changed since the version the caller saw (another device or tab). */
+  STALE_VERSION = 'STALE_VERSION',
+  /** The row was deleted (offline sync: a create or edit of something gone). */
+  DELETED = 'DELETED',
 }
 
 export class FinnitGraphQLError extends GraphQLError {
@@ -110,5 +114,27 @@ export class PrivacyLockedError extends FinnitGraphQLError {
 export class TooManyRequestsError extends FinnitGraphQLError {
   constructor(message = 'Too many attempts. Try again in a few minutes.') {
     super(message, ErrorCode.TOO_MANY_REQUESTS);
+  }
+}
+
+/**
+ * The row changed after the version the caller edited: someone else (another
+ * device, another tab) saved first. `extensions.currentVersion` says which
+ * version is there now, so the caller can reload and decide.
+ */
+export class StaleVersionError extends GraphQLError {
+  constructor(entity: string, id: string, currentVersion: number) {
+    super(`${entity} changed since you opened it`, {
+      extensions: { code: ErrorCode.STALE_VERSION, entity, id, currentVersion },
+    });
+  }
+}
+
+/** The row was deleted: it can't be edited, and its id can't be created again. */
+export class DeletedRowError extends GraphQLError {
+  constructor(entity: string, id: string) {
+    super(`${entity} was deleted`, {
+      extensions: { code: ErrorCode.DELETED, entity, id },
+    });
   }
 }

@@ -41,7 +41,8 @@ export function useNotificationActions(
         }
         router.refresh();
       }
-      if (item.href) {
+      // Receipts and screenshots read from the app's offline queue are reviewed in the app.
+      if (item.href && !item.href.startsWith('/new-entry')) {
         onNavigate?.();
         router.push(item.href);
       }

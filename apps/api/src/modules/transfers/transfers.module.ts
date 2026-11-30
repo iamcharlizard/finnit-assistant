@@ -14,6 +14,6 @@ import { DuplicatesModule } from '../duplicates/duplicates.module';
     TransferConversionService,
     TransferSuggestionsService,
   ],
-  exports: [TransferSuggestionsService, DuplicatesModule],
+  exports: [TransferSuggestionsService, DuplicatesModule, TransfersService],
 })
 export class TransfersModule {}

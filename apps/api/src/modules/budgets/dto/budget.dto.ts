@@ -1,5 +1,14 @@
 import { ObjectType, Field, InputType, Int, Float } from '@nestjs/graphql';
-import { IsString, IsNumber, IsOptional, Min, Max } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsArray,
+  IsString,
+  IsNumber,
+  IsOptional,
+  Min,
+  Max,
+  ValidateNested,
+} from 'class-validator';
 
 @ObjectType()
 export class BudgetCategory {
@@ -18,6 +27,13 @@ export class BudgetCategory {
 
 @ObjectType()
 export class Budget {
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Grows on every change: send it back as expectedVersion so a stale edit is refused',
+  })
+  version?: number;
+
   @Field()
   id: string;
 
@@ -78,6 +94,9 @@ export class CreateBudgetInput {
   amountTotal?: number;
 
   @Field(() => [BudgetCategoryInput])
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BudgetCategoryInput)
   categories: BudgetCategoryInput[];
 }
 
@@ -109,6 +128,9 @@ export class UpdateBudgetInput {
 
   @Field(() => [BudgetCategoryInput], { nullable: true })
   @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => BudgetCategoryInput)
   categories?: BudgetCategoryInput[];
 }
 

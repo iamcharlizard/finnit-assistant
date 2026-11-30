@@ -9,6 +9,7 @@ import en from '@finnit/core/messages/en.json';
 import es from '@finnit/core/messages/es.json';
 
 import { setRequestLocale } from '@/lib/graphql/client';
+import { setOfflineLocale } from '@/lib/offline/exchange';
 import { readItem, writeItem } from '@/lib/session/storage';
 
 const MESSAGES = { es, en } as const;
@@ -46,9 +47,11 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   // Before the first request, so the API answers in this language.
   setRequestLocale(locale);
+  setOfflineLocale(locale);
 
   const setLocale = React.useCallback((next: Locale) => {
     setRequestLocale(next);
+    setOfflineLocale(next);
     setLocaleState(next);
     void writeItem('locale', next);
   }, []);

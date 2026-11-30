@@ -24,8 +24,11 @@ import {
 } from '@/components/admin/confirm-dialog';
 import { useDisplayPreferences } from '@/components/preferences/display-preferences';
 import { useTransactionDrawer } from '@/components/transaction-detail/transaction-drawer';
-import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 import {
   deleteTransfer,
   transactionErrorMessage,
@@ -49,6 +52,8 @@ export function TransferGroupCard({
   const router = useRouter();
   const [confirm, setConfirm] = React.useState<ConfirmRequest | null>(null);
   const [deleting, setDeleting] = React.useState(false);
+  // Read while the deletion is being confirmed.
+  const guard = useConflictGuard('Transfer', confirm ? group.transferId : null);
 
   function askDelete() {
     setConfirm({
@@ -59,14 +64,15 @@ export function TransferGroupCard({
       onConfirm: () => {
         setConfirm(null);
         setDeleting(true);
-        deleteTransfer(group.transferId, gql)
+        guard((run) => deleteTransfer(group.transferId, run))
           .then(() => {
             toast.success(t('history.transferDeleted'));
             onDetailChange?.();
             router.refresh();
           })
           .catch((error: unknown) => {
-            toast.error(transactionErrorMessage(error, l.t));
+            if (!isConflictReloaded(error))
+              toast.error(transactionErrorMessage(error, l.t));
           })
           .finally(() => setDeleting(false));
       },

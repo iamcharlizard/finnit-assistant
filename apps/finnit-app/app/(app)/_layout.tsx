@@ -85,6 +85,20 @@ export default function AppLayout() {
               contentStyle: { backgroundColor: 'transparent' },
             }}
           />
+          {(['screenshot-import', 'screenshot/[id]'] as const).map((name) => (
+            <Stack.Screen
+              key={name}
+              name={name}
+              options={{
+                // Like new-entry: full height, so the review's list has room.
+                presentation: 'formSheet',
+                sheetAllowedDetents: [1],
+                sheetGrabberVisible: true,
+                sheetCornerRadius: 28,
+                contentStyle: { backgroundColor: 'transparent' },
+              }}
+            />
+          ))}
           <Stack.Screen
             name="transaction/[id]"
             options={{

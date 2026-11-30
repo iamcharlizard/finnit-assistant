@@ -18,6 +18,11 @@ import {
 } from '../../common/exceptions/graphql-error.exception';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 import {
+  claimClientId,
+  clientStamp,
+  withClientId,
+} from '../../common/sync/versioning';
+import {
   CreateRecurringExpenseInput,
   RecurringExpense,
   RecurringExpenseConnection,
@@ -81,8 +86,24 @@ export class RecurringExpensesService {
   async create(
     userId: string,
     input: CreateRecurringExpenseInput,
+    sync: { id?: string; clientWrittenAt?: Date } = {},
   ): Promise<RecurringExpense> {
-    const data = await this.prepareCreate(userId, input);
+    // A device sends the same create again after a dropped answer.
+    if (
+      (await claimClientId(
+        this.prisma,
+        'RecurringExpense',
+        sync.id,
+        userId,
+      )) === 'exists'
+    ) {
+      return this.findById(sync.id!, userId);
+    }
+    const data = {
+      ...(await this.prepareCreate(userId, input)),
+      ...withClientId(sync.id),
+      ...clientStamp(sync.clientWrittenAt),
+    };
     try {
       const expense = await this.prisma.recurringExpense.create({ data });
       await this.syncOccurrences(expense);
@@ -1203,6 +1224,7 @@ export class RecurringExpensesService {
     const amount = Number(row.amount);
     return {
       id: row.id,
+      version: row.version,
       name: row.name,
       kind: row.kind,
       trackingMode: row.trackingMode,

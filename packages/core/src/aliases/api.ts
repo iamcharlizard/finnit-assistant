@@ -15,9 +15,9 @@ import {
 
 export const CREATE_ALIAS_MUTATION = `mutation CreateMerchantAlias($input: MerchantAliasInput!) { createMerchantAlias(input: $input) { ${MERCHANT_ALIAS_FIELDS} } }`;
 
-export const UPDATE_ALIAS_MUTATION = `mutation UpdateMerchantAlias($id: ID!, $input: MerchantAliasInput!) { updateMerchantAlias(id: $id, input: $input) { ${MERCHANT_ALIAS_FIELDS} } }`;
+export const UPDATE_ALIAS_MUTATION = `mutation UpdateMerchantAlias($id: ID!, $input: MerchantAliasInput!, $expectedVersion: Int) { updateMerchantAlias(id: $id, input: $input, expectedVersion: $expectedVersion) { ${MERCHANT_ALIAS_FIELDS} } }`;
 
-export const DELETE_ALIAS_MUTATION = `mutation DeleteMerchantAlias($id: ID!) { deleteMerchantAlias(id: $id) }`;
+export const DELETE_ALIAS_MUTATION = `mutation DeleteMerchantAlias($id: ID!, $expectedVersion: Int) { deleteMerchantAlias(id: $id, expectedVersion: $expectedVersion) }`;
 
 export const PREVIEW_ALIAS_QUERY = `query PreviewMerchantAlias($input: MerchantAliasInput!, $aliasId: ID) { previewMerchantAlias(input: $input, aliasId: $aliasId) { ${ALIAS_PREVIEW_FIELDS} } }`;
 

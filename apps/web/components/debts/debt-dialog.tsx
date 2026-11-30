@@ -32,8 +32,11 @@ import {
 import type { ApiDebt } from '@finnit/core/debts/types';
 import { OtherDebtFields } from './other-debt-fields';
 import type { ApiAccount } from '@finnit/core/finance/types';
-import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 
 /**
  * Create or edit a debt. Mounted while open, so it starts from the debt's
@@ -84,6 +87,13 @@ export function DebtDialog({
     });
   }
 
+  const guard = useConflictGuard(
+    'Debt',
+    target.mode === 'edit' ? target.id : null,
+    debt?.version,
+    debt as unknown as Record<string, unknown> | null,
+  );
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const found = validateDebtForm(form, { paid: debt?.totalPaid ?? 0 });
@@ -92,9 +102,10 @@ export function DebtDialog({
     setSaving(true);
     setSubmitError(null);
     try {
-      const changed = await saveDebt(form, target, gql);
+      const changed = await guard((run) => saveDebt(form, target, run));
       exit.after(onSaved)(changed, form.name.trim());
     } catch (error) {
+      if (isConflictReloaded(error)) return exit.close(onClose);
       setSubmitError(debtErrorMessage(error, t));
       setSaving(false);
     }

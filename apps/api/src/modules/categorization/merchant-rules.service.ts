@@ -2,42 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@finnit/database';
 import { PrismaService } from '../../services/prisma.service';
 import { NotFoundError } from '../../common/exceptions/graphql-error.exception';
-import {
-  merchantKey,
-  normalizeMerchant,
-} from '../recurring-expenses/suggestions/detect';
+import { merchantKey, ruleKey, rulePattern } from '@finnit/rules/merchant';
 import { mapCategory } from '../transactions/transaction.mapper';
 import { MerchantRule } from './dto/merchant-rule.dto';
 
 type Db = Prisma.TransactionClient | PrismaService;
 
-/** Keys shorter than this are too generic to learn from. */
-const MIN_KEY_LENGTH = 3;
-const MAX_PATTERN_LENGTH = 200;
-
-/** The text a rule looks at: merchantName, else description. */
-export function ruleText(row: {
-  merchantName?: string | null;
-  description?: string | null;
-}): string | null {
-  return row.merchantName?.trim() || row.description?.trim() || null;
-}
-
-/**
- * Normalized merchant stored as the rule's pattern ("OXXO GAS"), using the
- * same normalization as the recurring-payment detection.
- */
-export function rulePattern(text: string | null | undefined): string | null {
-  if (!text) return null;
-  const pattern = normalizeMerchant(text).slice(0, MAX_PATTERN_LENGTH).trim();
-  return merchantKey(pattern).length >= MIN_KEY_LENGTH ? pattern : null;
-}
-
-/** Lookup key: the pattern without spaces (banks drop spaces at random). */
-export function ruleKey(text: string | null | undefined): string | null {
-  const pattern = rulePattern(text);
-  return pattern ? merchantKey(pattern) : null;
-}
+// One home for the rule keys (the devices match offline with them too).
+export { ruleKey, rulePattern, ruleText } from '@finnit/rules/merchant';
 
 export interface RuleMatch {
   ruleId: string;

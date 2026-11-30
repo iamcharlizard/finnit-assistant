@@ -7,6 +7,7 @@ import {
   type User,
 } from '@finnit/database';
 import { DeepMockProxy, mockDeep } from 'jest-mock-extended';
+import { syncFields } from './sync-fields';
 
 export type MockPrismaService = DeepMockProxy<PrismaClient>;
 
@@ -29,6 +30,7 @@ export const createMockPrismaService = (): MockPrismaService => {
 // Common mock data factories. Typed as the Prisma rows, so a schema change
 // that adds a required column fails here instead of drifting silently.
 export const mockUserData: User = {
+  ...syncFields,
   id: 'user-1',
   name: 'Test User',
   email: 'test@example.com',
@@ -53,6 +55,7 @@ export const mockUserData: User = {
 };
 
 export const mockAccountData: Account = {
+  ...syncFields,
   id: 'account-1',
   userId: 'user-1',
   type: 'cash',
@@ -69,6 +72,7 @@ export const mockAccountData: Account = {
 };
 
 export const mockTransactionData: Transaction = {
+  ...syncFields,
   id: 'transaction-1',
   userId: 'user-1',
   accountId: 'account-1',
@@ -99,6 +103,7 @@ export const mockTransactionData: Transaction = {
 };
 
 export const mockCategoryData: Category = {
+  ...syncFields,
   id: 'category-1',
   userId: 'user-1',
   parentId: null,

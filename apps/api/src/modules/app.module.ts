@@ -33,6 +33,7 @@ import { WaitlistModule } from './waitlist/waitlist.module';
 import { PrismaModule } from '../services/prisma.module';
 import { HealthController } from '../controllers/health.controller';
 import { THROTTLER_OPTIONS } from '../common/throttling/throttling';
+import { SyncModule } from './sync/sync.module';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -81,6 +82,7 @@ function envFlag(name: string, fallback: boolean): boolean {
     ReceiptsModule,
     ScreenshotsModule,
     WaitlistModule,
+    SyncModule,
   ],
   controllers: [HealthController],
 })

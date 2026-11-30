@@ -1,4 +1,6 @@
-import { Resolver, Query, Mutation, Args, ID } from '@nestjs/graphql';
+import { versionedCall } from '../../common/sync/versioning';
+import { PrismaService } from '../../services/prisma.service';
+import { Resolver, Query, Mutation, Args, ID, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { LoanType } from '@finnit/database';
 import { DebtsService } from './debts.service';
@@ -38,6 +40,7 @@ export class DebtsResolver {
     private readonly loans: LoansService,
     private readonly tracking: LoanTrackingService,
     private readonly insightsService: DebtInsightsService,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Query(() => DebtInsights, {
@@ -162,8 +165,22 @@ export class DebtsResolver {
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UpdateLoanInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Debt> {
-    return this.loans.update(user.id, id, input);
+    return versionedCall(
+      this.prisma,
+      'Debt',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.loans.update(user.id, id, input),
+    );
   }
 
   @Mutation(() => Debt, {
@@ -185,16 +202,44 @@ export class DebtsResolver {
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UpdateDebtChargeInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Debt> {
-    return this.loans.updateCharge(user.id, id, input);
+    return versionedCall(
+      this.prisma,
+      'DebtCharge',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.loans.updateCharge(user.id, id, input),
+    );
   }
 
   @Mutation(() => Debt)
   async deleteDebtCharge(
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Debt> {
-    return this.loans.deleteCharge(user.id, id);
+    return versionedCall(
+      this.prisma,
+      'DebtCharge',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.loans.deleteCharge(user.id, id),
+    );
   }
 
   @Mutation(() => Debt, {
@@ -235,16 +280,44 @@ export class DebtsResolver {
     @CurrentUser() user: User,
     @Args('id') id: string,
     @Args('input') input: UpdateDebtInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<Debt> {
-    return this.debtsService.update(id, user.id, input);
+    return versionedCall(
+      this.prisma,
+      'Debt',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.debtsService.update(id, user.id, input),
+    );
   }
 
   @Mutation(() => Boolean)
   async deleteDebt(
     @CurrentUser() user: User,
     @Args('id') id: string,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<boolean> {
-    return this.debtsService.delete(id, user.id);
+    return versionedCall(
+      this.prisma,
+      'Debt',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.debtsService.delete(id, user.id),
+    );
   }
 
   @Mutation(() => DebtPayment)

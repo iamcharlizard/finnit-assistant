@@ -17,88 +17,26 @@ import {
   dueDatesAfter,
   toDateOnly,
 } from '../recurring-expenses/schedule.util';
+import { chargeDueDates, splitInstallments } from './loan-math';
 import {
-  chargeDueDates,
-  debtBalance,
-  FinancedCharge,
-  splitInstallments,
-} from './loan-math';
+  debtStatusOf,
+  initialChargeId,
+  isLoanContainer,
+  isScheduledByCharges,
+} from '@finnit/rules/debt-ledger';
 
 type Client = Prisma.TransactionClient;
 
-type DebtWithLedger = Prisma.DebtGetPayload<{
-  include: { payments: true; charges: true };
-}>;
-
-/** Balance of a debt loaded with its payments and charges. */
-export function balanceOf(debt: DebtWithLedger): number {
-  return debtBalance({
-    principal: Number(debt.principal),
-    totalToRepay: debt.totalToRepay === null ? null : Number(debt.totalToRepay),
-    charges: debt.charges.map((c) => ({
-      totalToRepay: Number(c.totalToRepay),
-    })),
-    payments: debt.payments.map((p) => ({ amount: Number(p.amount) })),
-  });
-}
-
-/** Everything ever owed: initial total + charges (the "deuda total"). */
-export function totalOwedOf(debt: DebtWithLedger): number {
-  const initial = Number(debt.totalToRepay ?? debt.principal);
-  const charges = debt.charges.reduce(
-    (sum, c) => sum + Number(c.totalToRepay),
-    0,
-  );
-  return Math.round((initial + charges) * 100) / 100;
-}
-
-/**
- * What a loan scheduled by its charges pays in installments: the initial
- * amount (on the debt's start date) when it has a term, plus every charge
- * with a term.
- */
-export function financedCharges(debt: {
-  description: string | null;
-  startDate: Date | null;
-  principal: Prisma.Decimal;
-  totalToRepay: Prisma.Decimal | null;
-  installmentsTotal: number | null;
-  charges: {
-    id: string;
-    date: Date;
-    description: string | null;
-    totalToRepay: Prisma.Decimal;
-    installments: number | null;
-    installmentsPaid: number;
-    firstPaymentDate: Date | null;
-  }[];
-}): FinancedCharge[] {
-  const charges: FinancedCharge[] = [];
-  if (debt.installmentsTotal && debt.startDate) {
-    charges.push({
-      date: debt.startDate,
-      totalToRepay: Number(debt.totalToRepay ?? debt.principal),
-      installments: debt.installmentsTotal,
-      description: debt.description,
-      chargeId: null,
-    });
-  }
-  for (const charge of debt.charges) {
-    if (charge.installments) {
-      charges.push({
-        date: charge.date,
-        totalToRepay: Number(charge.totalToRepay),
-        installments: charge.installments,
-        installmentsPaid: charge.installmentsPaid,
-        firstPaymentDate: charge.firstPaymentDate,
-        description: charge.description,
-        chargeId: charge.id,
-      });
-    }
-  }
-  // By purchase date: each payment lists what it covers in that order.
-  return charges.sort((a, b) => a.date.getTime() - b.date.getTime());
-}
+// The pure rules live in @finnit/rules (shared with the apps, offline).
+export {
+  balanceOf,
+  financedCharges,
+  initialChargeId,
+  isLoanContainer,
+  isPurchaseFinancing,
+  isScheduledByCharges,
+  totalOwedOf,
+} from '@finnit/rules/debt-ledger';
 
 /**
  * Marks the debt paid off when nothing is owed (and stops its schedule), or
@@ -112,10 +50,7 @@ export async function syncDebtStatus(tx: Client, debtId: string) {
   if (!debt) return;
 
   // Nothing owed yet (a personal loan started at 0) is not paid off.
-  const status =
-    balanceOf(debt) > 0 || totalOwedOf(debt) <= 0
-      ? DebtStatus.active
-      : DebtStatus.paid_off;
+  const status: DebtStatus = debtStatusOf(debt);
   if (status !== debt.status) {
     await tx.debt.update({ where: { id: debtId }, data: { status } });
   }
@@ -259,21 +194,6 @@ export function defaultPurchaseDate(firstPaymentDate: Date): Date {
 }
 
 /**
- * Purchase financing and personal loans are containers: every purchase or
- * amount, the first one too, is a DebtCharge; the debt only keeps the
- * loan's own data (name, lender, frequency, schedule).
- */
-export function isLoanContainer(debt: { loanType: LoanType | null }) {
-  return (
-    debt.loanType === LoanType.purchase_financing ||
-    debt.loanType === LoanType.personal
-  );
-}
-
-/** Id of the charge holding a container's first amount. */
-export const initialChargeId = (debtId: string) => `initial-${debtId}`;
-
-/**
  * Moves a container's first amount from the debt to a charge, exactly as
  * migration 20261128090000_loan_containers does: the charge gets the terms
  * `financedCharges` derived from the debt, so the balance and the schedule
@@ -342,23 +262,4 @@ export async function moveInitialAmountToCharge(tx: Client, debtId: string) {
       lendingMethod: debt.lendingMethod,
     },
   });
-}
-
-export function isPurchaseFinancing(debt: { loanType: LoanType | null }) {
-  return debt.loanType === LoanType.purchase_financing;
-}
-
-/**
- * Loans whose payments come from their charges, each split into its own
- * installments: purchase financing, and personal loans without a fixed
- * payment (e.g. a purchase on the lender's card at 3 MSI).
- */
-export function isScheduledByCharges(debt: {
-  loanType: LoanType | null;
-  installmentAmount: Prisma.Decimal | number | null;
-}) {
-  return (
-    isPurchaseFinancing(debt) ||
-    (debt.loanType === LoanType.personal && debt.installmentAmount === null)
-  );
 }

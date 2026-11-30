@@ -32,8 +32,11 @@ import {
 } from '@finnit/core/debts/loan-edit';
 import type { ApiDebtDetail } from '@finnit/core/debts/types';
 import type { DayKey } from '@finnit/core/finance/dates';
-import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 
 /**
  * What defines the loan. Read mode lists it; edit mode changes the name,
@@ -56,6 +59,13 @@ export function LoanDetailsTab({
   const { t, locale } = useLocalizer();
   const td = useTranslations('debts.detail');
   const [form, setForm] = React.useState<LoanEditForm | null>(null);
+  // The version is read when editing starts.
+  const guard = useConflictGuard(
+    'Debt',
+    form ? debt.id : null,
+    debt.version,
+    debt as unknown as Record<string, unknown>,
+  );
   const [errors, setErrors] = React.useState<LoanEditErrors>({});
   const [saving, setSaving] = React.useState(false);
   const fields = loanEditFields(debt);
@@ -89,11 +99,15 @@ export function LoanDetailsTab({
     }
     setSaving(true);
     try {
-      await updateLoan(debt.id, input, gql);
+      await guard((run) => updateLoan(debt.id, input, run));
       toast.success(td('detailsSaved'));
       setForm(null);
       onSaved();
     } catch (error) {
+      if (isConflictReloaded(error)) {
+        setForm(null);
+        return;
+      }
       toast.error(debtErrorMessage(error, t));
     } finally {
       setSaving(false);

@@ -1,4 +1,6 @@
-import { Resolver, Query, Mutation, Args, ID } from '@nestjs/graphql';
+import { versionedCall } from '../../common/sync/versioning';
+import { PrismaService } from '../../services/prisma.service';
+import { Resolver, Query, Mutation, Args, ID, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { RecurringExpensesService } from './recurring-expenses.service';
 import {
@@ -20,7 +22,10 @@ import { User } from '../../common/types/models/user.model';
 @Resolver(() => RecurringExpense)
 @UseGuards(JwtAuthGuard)
 export class RecurringExpensesResolver {
-  constructor(private readonly service: RecurringExpensesService) {}
+  constructor(
+    private readonly service: RecurringExpensesService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   @Query(() => RecurringExpenseConnection)
   async recurringExpenses(
@@ -77,16 +82,44 @@ export class RecurringExpensesResolver {
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UpdateRecurringExpenseInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<RecurringExpense> {
-    return this.service.update(id, user.id, input);
+    return versionedCall(
+      this.prisma,
+      'RecurringExpense',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.service.update(id, user.id, input),
+    );
   }
 
   @Mutation(() => Boolean)
   async deleteRecurringExpense(
     @CurrentUser() user: User,
     @Args('id', { type: () => ID }) id: string,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
   ): Promise<boolean> {
-    return this.service.delete(id, user.id);
+    return versionedCall(
+      this.prisma,
+      'RecurringExpense',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.service.delete(id, user.id),
+    );
   }
 
   @Mutation(() => RecurringOccurrence, {

@@ -22,6 +22,7 @@ import {
 } from '../../../common/exceptions/graphql-error.exception';
 import { suggestionFingerprint } from './detect';
 import { RecurringSuggestionsService } from './recurring-suggestions.service';
+import { syncFields } from '../../../../test/utils/sync-fields';
 
 const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 const userId = 'user-1';
@@ -80,6 +81,7 @@ const accountRow = {
 };
 
 const stateRow = (overrides: Record<string, unknown> = {}) => ({
+  ...syncFields,
   id: 'state-1',
   userId,
   fingerprint,
@@ -337,6 +339,7 @@ describe('RecurringSuggestionsService', () => {
 
   describe('accept', () => {
     const expenseRow = {
+  ...syncFields,
       id: 'rec-1',
       userId,
       name: 'Netflix',

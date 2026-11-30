@@ -10,16 +10,21 @@ import { Select } from '@finnit/ui-native/components/ui/select';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { UploadError, uploadFile, type LocalFile } from '@/lib/files/upload';
+import { fileQueue } from '@/lib/offline/file-queue';
+import { offlineSync } from '@/lib/offline/sync-service';
 
 /** "Subir estado de cuenta": the card and the PDF, uploaded straight to the API. */
 export function StatementUpload({
   cards,
   initialAccountId,
   onUploaded,
+  onQueued,
 }: {
   cards: { value: string; label: string }[];
   initialAccountId?: string;
   onUploaded: (id: string) => void;
+  /** No connection: the PDF waits on the phone and uploads when it's back. */
+  onQueued: () => void;
 }) {
   const t = useTranslations('statements');
   const tc = useTranslations('common');
@@ -42,12 +47,29 @@ export function StatementUpload({
     if (!file) return setError(t('upload.fileRequired'));
     setUploading(true);
     setError(null);
+    const queue = async () => {
+      await fileQueue.enqueue('statement', file, { fields: { accountId } });
+      setFile(null);
+      onQueued();
+    };
     try {
+      if (!offlineSync.getStatus().online) {
+        await queue();
+        return;
+      }
       const { id } = await uploadFile<{ id: string }>('/statements', file, { accountId });
       setFile(null);
       onUploaded(id);
     } catch (e) {
       const status = e instanceof UploadError ? e.status : 0;
+      if (status === 0) {
+        try {
+          await queue();
+          return;
+        } catch {
+          // Couldn't keep it either: say why below.
+        }
+      }
       setError(t(status === 0 ? 'uploadErrors.network' : status === 413 ? 'uploadErrors.tooLarge' : status === 415 || status === 400 ? 'uploadErrors.notPdf' : 'uploadErrors.failed'));
     } finally {
       setUploading(false);

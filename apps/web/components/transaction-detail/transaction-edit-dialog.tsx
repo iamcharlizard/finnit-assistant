@@ -53,6 +53,10 @@ import {
 import { todayKey } from '@finnit/core/finance/dates';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 import { categoryOptions } from '@finnit/core/new-entry/options';
 import {
   SET_ALIAS_MUTATION,
@@ -61,7 +65,10 @@ import {
   transactionErrorMessage,
   updateTransaction,
 } from '@finnit/core/transaction-detail/api';
-import { ownNameUpdate, shownSuggestion } from '@finnit/core/transaction-detail/edit';
+import {
+  ownNameUpdate,
+  shownSuggestion,
+} from '@finnit/core/transaction-detail/edit';
 import {
   DESCRIPTION_MAX,
   MERCHANT_MAX,
@@ -93,6 +100,8 @@ export interface EditSaved {
  */
 export function TransactionEditDialog({
   transactionId,
+  version,
+  loaded,
   initial,
   rules,
   subject,
@@ -104,6 +113,10 @@ export function TransactionEditDialog({
   onSaved,
 }: {
   transactionId: string;
+  /** The movement's version when the detail loaded (edits made elsewhere since are a conflict). */
+  version?: number | null;
+  /** The movement as the detail loaded it (to tell an edit elsewhere from a derived change). */
+  loaded?: Record<string, unknown> | null;
   initial: DetailForm;
   rules: EditRules;
   /** Its name as the name section sees it. */
@@ -206,6 +219,8 @@ export function TransactionEditDialog({
     setMakingRule((open) => !open);
   }
 
+  const guard = useConflictGuard('Transaction', transactionId, version, loaded);
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const found = validateDetailForm(form, rules, today);
@@ -220,14 +235,19 @@ export function TransactionEditDialog({
       // 1. The automatic name, with this movement's category.
       let rule = createdRule.current;
       if (makingRule && !rule) {
-        rule = await editor.save({
-          categoryId: form.categoryId || undefined,
-        });
+        // The new rule names this movement: that change is this save's,
+        // not someone else's (the movement's own fields go next).
+        rule = await guard.own(() =>
+          editor.save({
+            categoryId: form.categoryId || undefined,
+          }),
+        );
         createdRule.current = rule;
       }
       // 2. The movement's own fields.
       const input = buildUpdateInput(form, initial, rules);
-      if (input) await updateTransaction(transactionId, input, gql);
+      if (input)
+        await guard((run) => updateTransaction(transactionId, input, run));
       // 3. Its own name and privacy.
       const own = ownNameUpdate({
         ruleCreated: rule !== null,
@@ -243,6 +263,7 @@ export function TransactionEditDialog({
         rule,
       });
     } catch (error) {
+      if (isConflictReloaded(error)) return exit.close(onClose);
       if (!(error instanceof AliasFormInvalid)) {
         setSubmitError(
           makingRule && !createdRule.current

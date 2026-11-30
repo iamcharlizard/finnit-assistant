@@ -7,6 +7,7 @@ import {
   Parent,
   Context,
   ID,
+  Int,
 } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { TransactionsService } from './transactions.service';
@@ -215,8 +216,12 @@ export class TransactionsResolver {
     @CurrentUser() user: User,
     @Args('id') id: string,
     @Args('input') input: UpdateTransactionInput,
+    @Args('expectedVersion', { type: () => Int, nullable: true })
+    expectedVersion?: number,
   ): Promise<Transaction> {
-    return this.transactionsService.update(id, user.id, input);
+    return this.transactionsService.update(id, user.id, input, {
+      expectedVersion,
+    });
   }
 
   @Mutation(() => Transaction, {
@@ -235,8 +240,10 @@ export class TransactionsResolver {
   async deleteTransaction(
     @CurrentUser() user: User,
     @Args('id') id: string,
+    @Args('expectedVersion', { type: () => Int, nullable: true })
+    expectedVersion?: number,
   ): Promise<boolean> {
-    return this.transactionsService.delete(id, user.id);
+    return this.transactionsService.delete(id, user.id, { expectedVersion });
   }
 
   @Mutation(() => Transaction, {

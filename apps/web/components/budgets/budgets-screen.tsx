@@ -141,7 +141,11 @@ export function BudgetsScreen({ view }: { view: BudgetsView }) {
                 disabled={busy}
                 onClick={() =>
                   setDialog({
-                    target: { mode: 'edit', id: budget.id },
+                    target: {
+                      mode: 'edit',
+                      id: budget.id,
+                      version: budget.budget.version,
+                    },
                     initial: formOfBudget(budget.budget),
                   })
                 }

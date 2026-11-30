@@ -25,6 +25,7 @@ import {
 import { StatementParseError } from './parsing/parsed-statement';
 import { MerchantRulesService } from '../categorization/merchant-rules.service';
 import { MerchantAliasesService } from '../categorization/merchant-aliases.service';
+import { syncFields } from '../../../test/utils/sync-fields';
 
 const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
@@ -50,6 +51,7 @@ describe('StatementsService', () => {
   };
 
   const statementRow = (overrides: Record<string, unknown> = {}) => ({
+  ...syncFields,
     id: 'st-1',
     userId,
     accountId: 'card-1',

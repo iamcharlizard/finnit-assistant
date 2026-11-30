@@ -27,25 +27,73 @@ const KEYS = {
   compactTransfers: 'compactTransfers',
   /** '0': accounts hide "Manual" / when they synced ("Mostrar modo de sincronización"). */
   showSyncMode: 'showSyncMode',
+  /** The key of the offline copy's encrypted database (SQLCipher), per device. */
+  offlineDbKey: 'offlineDbKey',
+  /** This device's id for the offline sync (the server records it with each push). */
+  deviceId: 'deviceId',
+  /** The last signed-in user (the offline copy opens with it, even without a connection). */
+  lastUser: 'lastUser',
+  /** That user's profile, so the app opens without a connection. */
+  cachedMe: 'cachedMe',
 } as const;
 
 type Key = keyof typeof KEYS;
 
+/**
+ * What the background sync reads while the phone is locked (iOS wakes the
+ * app mostly then): readable after the first unlock since it was turned
+ * on. The database key and the device id never leave this phone (a
+ * restored backup can't open an old copy). Everything else keeps the
+ * default: only while unlocked.
+ */
+const BACKGROUND: Partial<Record<Key, SecureStore.SecureStoreOptions>> = {
+  accessToken: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK },
+  refreshToken: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK },
+  provider: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK },
+  remember: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK },
+  lastUser: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK },
+  offlineDbKey: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY },
+  deviceId: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY },
+};
+
+/** Items saved before they had their accessibility: saved again once, with it. */
+const migrated = new Set<Key>();
+
 export function readItem(key: Key): string | null {
   try {
-    return SecureStore.getItem(KEYS[key]);
+    return readItemOrThrow(key);
   } catch {
     return null;
   }
 }
 
+/**
+ * Like `readItem`, but a storage that can't be read throws instead of
+ * looking empty: for what must never be replaced just because reading
+ * failed once (the offline copy's key).
+ */
+export function readItemOrThrow(key: Key): string | null {
+  const value = SecureStore.getItem(KEYS[key], BACKGROUND[key]);
+  const options = BACKGROUND[key];
+  if (value !== null && options && !migrated.has(key)) {
+    migrated.add(key);
+    void SecureStore.setItemAsync(KEYS[key], value, options).catch(() => migrated.delete(key));
+  }
+  return value;
+}
+
 export async function writeItem(key: Key, value: string | null): Promise<void> {
   try {
-    if (value === null) await SecureStore.deleteItemAsync(KEYS[key]);
-    else await SecureStore.setItemAsync(KEYS[key], value);
+    if (value === null) await SecureStore.deleteItemAsync(KEYS[key], BACKGROUND[key]);
+    else await SecureStore.setItemAsync(KEYS[key], value, BACKGROUND[key]);
   } catch {
     // Storage unavailable (e.g. locked device): the app works without it.
   }
+}
+
+/** Like `writeItem`, but a failed write throws (the offline copy's key must be saved before use). */
+export async function writeItemOrThrow(key: Key, value: string): Promise<void> {
+  await SecureStore.setItemAsync(KEYS[key], value, BACKGROUND[key]);
 }
 
 export type AuthProviderKind = 'password' | 'google';

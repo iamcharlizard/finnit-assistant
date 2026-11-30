@@ -1,6 +1,7 @@
 import './load-env';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import './common/json/bigint-json';
 import { AppModule } from './modules/app.module';
 
 async function bootstrap() {

@@ -188,6 +188,7 @@ export function mapCategory(
 ): Category {
   return {
     id: category.id,
+    version: category.version,
     userId: category.userId || undefined,
     parentId: category.parentId || undefined,
     name: category.name,
@@ -253,6 +254,7 @@ export function mapTransaction(
     externalId: transaction.externalId || undefined,
     createdAt: transaction.createdAt,
     updatedAt: transaction.updatedAt,
+    version: transaction.version ?? 1,
     displayName: shown.displayName,
     isPrivate: shown.isPrivate,
     ownPrivate: shown.ownPrivate,

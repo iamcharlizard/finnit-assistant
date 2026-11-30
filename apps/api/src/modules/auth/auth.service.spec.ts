@@ -17,6 +17,7 @@ import {
 } from '../../common/exceptions/graphql-error.exception';
 import { hashPassword } from '../../common/utils/password.util';
 import * as bcrypt from 'bcrypt';
+import { syncFields } from '../../../test/utils/sync-fields';
 
 // Legacy (pre-PBKDF2) hashes are still checked with bcrypt.
 jest.mock('bcrypt');
@@ -27,6 +28,7 @@ const PASSWORD_HASH = hashPassword(PASSWORD);
 
 function userRow(overrides: Partial<UserRow> = {}): UserRow {
   return {
+    ...syncFields,
     id: 'user-1',
     name: 'Test User',
     email: 'test@example.com',

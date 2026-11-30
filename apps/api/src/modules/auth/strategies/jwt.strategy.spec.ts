@@ -3,8 +3,10 @@ import { mockDeep, DeepMockProxy } from 'jest-mock-extended';
 import { UserRole, type User as UserRow } from '@finnit/database';
 import { PrismaService } from '../../../services/prisma.service';
 import { JwtStrategy } from './jwt.strategy';
+import { syncFields } from '../../../../test/utils/sync-fields';
 
 const userRow = (overrides: Partial<UserRow> = {}): UserRow => ({
+  ...syncFields,
   id: 'user-1',
   name: 'Test User',
   email: 'test@example.com',

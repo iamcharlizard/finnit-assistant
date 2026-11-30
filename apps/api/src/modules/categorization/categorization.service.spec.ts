@@ -112,7 +112,13 @@ describe('CategorizationService', () => {
       expect(count).toBe(2);
       expect(tx.transaction.findMany).toHaveBeenCalledWith({
         where: { id: { in: ['t1', 't2', 'someone-elses'] }, userId },
-        select: { id: true, merchantName: true, description: true },
+        select: {
+          id: true,
+          merchantName: true,
+          description: true,
+          isPrivate: true,
+          alias: { select: { isPrivate: true, isProtected: true } },
+        },
       });
       expect(tx.transaction.updateMany).toHaveBeenCalledWith({
         where: { id: { in: ['t1', 't2'] }, userId },
@@ -130,6 +136,36 @@ describe('CategorizationService', () => {
       expect(rules.learn).toHaveBeenCalledWith(tx, userId, [
         { text: 'STARBUCKS 123', categoryId: 'coffee' },
         { text: 'Starbucks Reforma', categoryId: 'coffee' },
+      ]);
+    });
+
+    it("never learns a rule from a private movement's bank text", async () => {
+      tx.transaction.findMany.mockResolvedValue([
+        {
+          id: 't1',
+          merchantName: 'STARBUCKS 123',
+          description: null,
+          isPrivate: true,
+          alias: null,
+        },
+        {
+          id: 't2',
+          merchantName: 'CLINICA X',
+          description: null,
+          isPrivate: false,
+          alias: { isPrivate: false, isProtected: true },
+        },
+        {
+          id: 't3',
+          merchantName: 'OXXO',
+          description: null,
+          isPrivate: false,
+          alias: null,
+        },
+      ] as never);
+      await service.categorize(userId, ['t1', 't2', 't3'], 'coffee');
+      expect(rules.learn).toHaveBeenCalledWith(tx, userId, [
+        { text: 'OXXO', categoryId: 'coffee' },
       ]);
     });
 

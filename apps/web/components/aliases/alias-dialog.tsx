@@ -21,6 +21,7 @@ import type { AliasForm } from '@finnit/core/aliases/form';
 import type { ApiMerchantAlias } from '@finnit/core/aliases/types';
 import type { CategorizeCategory } from '@finnit/core/categorize/types';
 import { useLocalizer } from '@/lib/i18n/client';
+import { isConflictReloaded } from '@/hooks/use-conflict-guard';
 import { AliasFields, AliasFormInvalid, useAliasEditor } from './alias-fields';
 
 /**
@@ -61,6 +62,7 @@ export function AliasDialog({
       const saved = await editor.save();
       exit.after(onSaved)(saved, !alias);
     } catch (error) {
+      if (isConflictReloaded(error)) return exit.close(onClose);
       if (!(error instanceof AliasFormInvalid)) {
         setSubmitError(aliasErrorMessage(error, t));
       }

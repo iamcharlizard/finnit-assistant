@@ -22,6 +22,8 @@ module.exports = {
   setupFilesAfterEnv: ['<rootDir>/../test/setup.ts'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
+    // The shared rules run from source in tests (no build needed).
+    '^@finnit/rules/(.*)$': '<rootDir>/../../../packages/rules/src/$1',
     '^@test/(.*)$': '<rootDir>/../test/$1',
   },
   coverageThreshold: {

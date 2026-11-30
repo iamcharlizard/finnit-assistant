@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Scale,
   Scissors,
+  FileCheck,
   Tags,
   TriangleAlert,
   type LucideIcon,
@@ -33,6 +34,7 @@ const ICONS: Record<string, LucideIcon> = {
   card_unpaid: TriangleAlert,
   movement_cancelled: Ban,
   bank_sync: RefreshCw,
+  import_ready: FileCheck,
 };
 
 /** A notification; unread ones are highlighted. A tap marks it read and opens what it's about. */

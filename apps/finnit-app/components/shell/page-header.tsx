@@ -13,6 +13,7 @@ import { TourTarget } from '@finnit/ui-native/components/tour/tour-target';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUnreadCount } from '@/lib/notifications/use-unread-count';
 import { avatarSource } from '@/lib/profile/avatar';
+import { SyncStatusButton } from '@/components/offline/sync-status-button';
 
 /**
  * A screen's heading in the floating top bar, like the web's PageHeader:
@@ -58,7 +59,13 @@ export function PageHeader({
           <InfoHint label={title} text={help} icon={CircleHelp} iconSize={20} closeLabel={t('common.close')} />
         ) : null
       }
-      tools={tools}
+      tools={
+        <>
+          {/* Offline or with changes waiting: the sync cloud. */}
+          <SyncStatusButton />
+          {tools}
+        </>
+      }
       notificationCount={unread}
       onNotificationsPress={() => router.push('/notifications')}
       notificationsLabel={(count) =>

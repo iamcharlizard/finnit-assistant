@@ -6,8 +6,10 @@ import {
 } from '@finnit/database';
 import { MasterUserError, setMasterUser } from './master-user';
 import { verifyPassword } from '../../common/utils/password.util';
+import { syncFields } from '../../../test/utils/sync-fields';
 
 const userRow = (overrides: Partial<UserRow> = {}): UserRow => ({
+  ...syncFields,
   id: 'user-1',
   name: 'Ada',
   email: 'ada@example.com',

@@ -24,6 +24,11 @@ import {
   regexCheckSql,
 } from './merchant-alias.sql';
 import { visibleCategoryWhere } from '../categories/category-scope';
+import {
+  claimClientId,
+  clientStamp,
+  withClientId,
+} from '../../common/sync/versioning';
 
 /** Aliases per user (each recompute evaluates all of them per movement). */
 export const MAX_ALIASES_PER_USER = 200;
@@ -77,7 +82,15 @@ export class MerchantAliasesService {
   async create(
     userId: string,
     input: MerchantAliasInput,
+    sync: { id?: string; clientWrittenAt?: Date } = {},
   ): Promise<MerchantAlias> {
+    // A device sends the same create again after a dropped answer.
+    if (
+      (await claimClientId(this.prisma, 'MerchantAlias', sync.id, userId)) ===
+      'exists'
+    ) {
+      return this.findOne(userId, sync.id!, false);
+    }
     const data = await this.validate(userId, input);
     const count = await this.prisma.merchantAlias.count({ where: { userId } });
     if (count >= MAX_ALIASES_PER_USER) {
@@ -86,7 +99,14 @@ export class MerchantAliasesService {
       );
     }
     const id = await this.inRecompute(userId, async (tx) => {
-      const row = await tx.merchantAlias.create({ data: { userId, ...data } });
+      const row = await tx.merchantAlias.create({
+        data: {
+          ...withClientId(sync.id),
+          ...clientStamp(sync.clientWrittenAt),
+          userId,
+          ...data,
+        },
+      });
       return row.id;
     });
     return this.findOne(userId, id, true);
@@ -144,9 +164,31 @@ export class MerchantAliasesService {
   ): Promise<MerchantAlias> {
     await this.ensureChangeable(userId, id, unlocked);
     const data = await this.validate(userId, input);
-    await this.inRecompute(userId, (tx) =>
-      tx.merchantAlias.update({ where: { id }, data }),
-    );
+    await this.inRecompute(userId, async (tx) => {
+      const before = await tx.merchantAlias.findUniqueOrThrow({
+        where: { id },
+        select: { isPrivate: true, isProtected: true },
+      });
+      const updated = await tx.merchantAlias.update({ where: { id }, data });
+      // Its movements show (or hide) their bank text by its privacy: the
+      // devices get them again, as they are now.
+      if (
+        before.isPrivate !== updated.isPrivate ||
+        before.isProtected !== updated.isProtected
+      ) {
+        await tx.$executeRaw`
+          UPDATE "Transaction"
+          SET "syncTxid" = pg_current_xact_id()::text::bigint
+          WHERE "aliasId" = ${id}`;
+        // Their attachments' file names too (hidden for private movements).
+        await tx.$executeRaw`
+          UPDATE "Attachment" a
+          SET "syncTxid" = pg_current_xact_id()::text::bigint
+          FROM "Transaction" t
+          WHERE a."transactionId" = t."id" AND t."aliasId" = ${id}`;
+      }
+      return updated;
+    });
     return this.findOne(userId, id, unlocked);
   }
 
@@ -418,6 +460,7 @@ export class MerchantAliasesService {
     const locked = row.isProtected && !unlocked;
     return {
       id: row.id,
+      version: row.version,
       matchType: row.matchType,
       pattern: locked ? null : row.pattern,
       isProtected: row.isProtected,

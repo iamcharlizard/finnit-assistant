@@ -27,7 +27,6 @@ import {
   TransactionType,
 } from '@finnit/database';
 import { RecurringExpensesService } from '../recurring-expenses/recurring-expenses.service';
-import { monthlyEquivalent } from '../recurring-expenses/schedule.util';
 import {
   balanceOf,
   deleteDeposit,
@@ -36,6 +35,11 @@ import {
   totalOwedOf,
 } from './debt-ledger';
 import { visibleCategoryWhere } from '../categories/category-scope';
+import {
+  claimClientId,
+  clientStamp,
+  withClientId,
+} from '../../common/sync/versioning';
 
 /** What every read of a debt loads. */
 export const DEBT_INCLUDE = {
@@ -49,22 +53,9 @@ export const DEBT_INCLUDE = {
 
 export type DebtRow = Prisma.DebtGetPayload<{ include: typeof DEBT_INCLUDE }>;
 
-/** Monthly amount a debt asks for: its minimum, else its payments per month. */
-export function monthlyPaymentOf(debt: {
-  minPaymentAmount: Prisma.Decimal | null;
-  installmentAmount: Prisma.Decimal | null;
-  paymentFrequency: DebtRow['paymentFrequency'];
-}): number {
-  if (debt.minPaymentAmount) return Number(debt.minPaymentAmount);
-  if (debt.installmentAmount && debt.paymentFrequency) {
-    return monthlyEquivalent(
-      Number(debt.installmentAmount),
-      debt.paymentFrequency,
-      1,
-    );
-  }
-  return 0;
-}
+import { monthlyPaymentOf } from '@finnit/rules/debt-ledger';
+
+export { monthlyPaymentOf };
 
 /** Days after a payment's date an open scheduled payment may still be its match. */
 const PAYMENT_MATCH_DAYS = 20;
@@ -155,7 +146,17 @@ export class DebtsService {
     private readonly recurring: RecurringExpensesService,
   ) {}
 
-  async create(userId: string, input: CreateDebtInput): Promise<Debt> {
+  async create(
+    userId: string,
+    input: CreateDebtInput,
+    sync: { id?: string; clientWrittenAt?: Date } = {},
+  ): Promise<Debt> {
+    // A device sends the same create again after a dropped answer.
+    if (
+      (await claimClientId(this.prisma, 'Debt', sync.id, userId)) === 'exists'
+    ) {
+      return this.findById(sync.id!, userId);
+    }
     // Enforced here: no ValidationPipe runs the DTO's decorators.
     if (!(input.principal > 0)) {
       throw new ValidationError('The principal must be greater than 0');
@@ -185,6 +186,8 @@ export class DebtsService {
 
     const debt = await this.prisma.debt.create({
       data: {
+        ...withClientId(sync.id),
+        ...clientStamp(sync.clientWrittenAt),
         userId,
         name: input.name,
         kind: input.kind,
@@ -380,7 +383,24 @@ export class DebtsService {
   async createPayment(
     userId: string,
     input: CreateDebtPaymentInput,
+    ids: { paymentId?: string } = {},
   ): Promise<DebtPayment> {
+    // A retried push: the payment was already made.
+    if (
+      (await claimClientId(
+        this.prisma,
+        'DebtPayment',
+        ids.paymentId,
+        userId,
+        `SELECT d."userId" AS owner FROM "DebtPayment" p JOIN "Debt" d ON d."id" = p."debtId" WHERE p."id" = $1`,
+      )) === 'exists'
+    ) {
+      return this.mapDebtPayment(
+        await this.prisma.debtPayment.findUniqueOrThrow({
+          where: { id: ids.paymentId },
+        }),
+      );
+    }
     if (!(input.amount > 0)) {
       throw new ValidationError('The payment must be greater than 0');
     }
@@ -424,6 +444,7 @@ export class DebtsService {
     const payment = await this.prisma.$transaction(async (tx) => {
       const created = await tx.debtPayment.create({
         data: {
+          ...withClientId(ids.paymentId),
           debtId: input.debtId,
           transactionId: input.transactionId ?? null,
           isHistorical,
@@ -709,6 +730,7 @@ export class DebtsService {
 
     return {
       id: debt.id,
+      version: debt.version,
       userId: debt.userId,
       name: debt.name,
       description: debt.description ?? undefined,
@@ -761,6 +783,7 @@ export class DebtsService {
   mapDebtCharge(charge: DebtRow['charges'][number]): DebtCharge {
     return {
       id: charge.id,
+      version: charge.version,
       debtId: charge.debtId,
       date: charge.date,
       description: charge.description ?? undefined,

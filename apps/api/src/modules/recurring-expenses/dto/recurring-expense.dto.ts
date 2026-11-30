@@ -45,12 +45,19 @@ registerEnumType(OccurrenceStatus, { name: 'OccurrenceStatus' });
 registerEnumType(EssentialLevel, {
   name: 'EssentialLevel',
   description:
-    'How much a recurring expense is needed, as the AI judged it from the user\'s answers',
+    "How much a recurring expense is needed, as the AI judged it from the user's answers",
 });
 registerEnumType(OccurrenceMatchSource, { name: 'OccurrenceMatchSource' });
 
 @ObjectType()
 export class RecurringExpense {
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Grows on every change: send it back as expectedVersion so a stale edit is refused',
+  })
+  version?: number;
+
   @Field(() => ID)
   id: string;
 
@@ -102,7 +109,7 @@ export class RecurringExpense {
 
   @Field({
     nullable: true,
-    description: 'Why, in one short sentence in the user\'s language',
+    description: "Why, in one short sentence in the user's language",
   })
   essentialReason?: string;
 
@@ -474,7 +481,7 @@ export class RecurringExpensesArgs {
     nullable: true,
     defaultValue: false,
     description:
-      "Leave out card purchases in installments (they live in the card's \"Pagos a meses\")",
+      'Leave out card purchases in installments (they live in the card\'s "Pagos a meses")',
   })
   @IsOptional()
   @IsBoolean()
@@ -499,7 +506,7 @@ export class UpcomingPaymentsArgs {
     nullable: true,
     defaultValue: false,
     description:
-      "Leave out card purchases in installments (they live in the card's \"Pagos a meses\")",
+      'Leave out card purchases in installments (they live in the card\'s "Pagos a meses")',
   })
   @IsOptional()
   @IsBoolean()
@@ -512,7 +519,7 @@ export class RecurringSummaryArgs {
     nullable: true,
     defaultValue: false,
     description:
-      "Leave out card purchases in installments (they live in the card's \"Pagos a meses\")",
+      'Leave out card purchases in installments (they live in the card\'s "Pagos a meses")',
   })
   @IsOptional()
   @IsBoolean()

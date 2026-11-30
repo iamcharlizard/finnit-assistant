@@ -1,3 +1,4 @@
+import { isQueued } from '../../common/http/queued-upload';
 import {
   BadRequestException,
   Body,
@@ -53,7 +54,9 @@ export class StatementsController {
     if (!accountId) throw new BadRequestException('Missing `accountId` field');
 
     try {
-      return await this.statements.upload(req.user.id, accountId, file);
+      return await this.statements.upload(req.user.id, accountId, file, {
+        queued: isQueued(req),
+      });
     } catch (error) {
       throw toHttpError(error);
     }

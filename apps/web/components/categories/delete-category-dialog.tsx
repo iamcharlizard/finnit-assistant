@@ -30,6 +30,10 @@ import {
 } from '@finnit/core/categories/view';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 import { categoryOptions } from '@finnit/core/new-entry/options';
 
 /**
@@ -74,16 +78,26 @@ export function DeleteCategoryDialog({
   const inUse = refs ? isInUse(refs) : false;
   const ready = refs !== null && (!inUse || Boolean(moveTo));
 
+  const guard = useConflictGuard(
+    'Category',
+    category.id,
+    category.version,
+    category as unknown as Record<string, unknown>,
+  );
+
   async function confirm() {
     setDeleting(true);
     setError(null);
     try {
-      await gql(DELETE_CATEGORY_MUTATION, {
-        id: category.id,
-        moveToId: inUse ? moveTo : null,
-      });
+      await guard((run) =>
+        run(DELETE_CATEGORY_MUTATION, {
+          id: category.id,
+          moveToId: inUse ? moveTo : null,
+        }),
+      );
       exit.after(onDeleted)();
     } catch (e) {
+      if (isConflictReloaded(e)) return exit.close(onClose);
       setError(categoryErrorMessage(e, t));
       setDeleting(false);
     }

@@ -42,6 +42,8 @@ export interface ScreenshotImport {
 const FIELDS =
   'id status accountHint last4 movementsRead errorMessage account { id name currency } lines { id date merchant amount direction inProcess review status categoryId matchedTransaction { id date amount name } }';
 
+/** Only its state, while the server reads it. */
+export const SCREENSHOT_STATUS_QUERY = `query ScreenshotStatus($id: ID!) { screenshotImport(id: $id) { id status } }`;
 export const SCREENSHOT_IMPORT_QUERY = `query ScreenshotImport($id: ID!) { screenshotImport(id: $id) { ${FIELDS} } }`;
 export const SET_SCREENSHOT_ACCOUNT_MUTATION = `mutation SetScreenshotAccount($id: ID!, $accountId: String!) { setScreenshotAccount(id: $id, accountId: $accountId) { ${FIELDS} } }`;
 export const UPDATE_SCREENSHOT_LINE_MUTATION = `mutation UpdateScreenshotLine($lineId: ID!, $input: UpdateScreenshotLineInput!) { updateScreenshotLine(lineId: $lineId, input: $input) { ${FIELDS} } }`;

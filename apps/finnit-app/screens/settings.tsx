@@ -44,6 +44,7 @@ import {
   type AppearancePreference,
 } from '@/lib/theme/appearance';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { confirmSignOut } from '@/lib/offline/confirm-sign-out';
 
 /** Configuración: banks, categories and names, security, language and appearance, sign out. */
 export function SettingsScreen() {
@@ -52,6 +53,7 @@ export function SettingsScreen() {
   const tm = useTranslations('ui.mode');
   const tpm = useTranslations('profileMenu');
   const to = useTranslations('onboarding.replay');
+  const tOffline = useTranslations('offline');
   const router = useRouter();
   const { user, logout, saveLocale, refreshUser } = useAuth();
   const { locale } = useLocale();
@@ -234,6 +236,8 @@ export function SettingsScreen() {
           disabled={signingOut}
           className="mt-4 rounded-[20px]"
           onPress={async () => {
+            // Changes or files the server doesn't have yet: sync, keep or delete them first.
+            if (!(await confirmSignOut(tOffline))) return;
             setSigningOut(true);
             await logout();
           }}

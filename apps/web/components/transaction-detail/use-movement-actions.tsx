@@ -21,6 +21,10 @@ import {
 } from '@finnit/core/transaction-detail/cancellation';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 
 /** What deleting or cancelling a movement needs to know about it. */
 export interface MovementForActions {
@@ -31,6 +35,8 @@ export interface MovementForActions {
   deleteNotes?: ReadonlyArray<string>;
   /** "Marcar como cancelado" applies (an expense or income on a card). */
   canCancel: boolean;
+  /** Its version when the screen loaded (a change made elsewhere since is a conflict). */
+  version?: number | null;
 }
 
 /**
@@ -51,6 +57,17 @@ export function useMovementActions({
   const tt = useTranslations('transaction');
   const [confirm, setConfirm] = React.useState<ConfirmRequest | null>(null);
   const [busy, setBusy] = React.useState(false);
+  // The movement being confirmed for deletion: its version is read now, so
+  // an edit made elsewhere before "Eliminar" is caught.
+  const [deleting, setDeleting] = React.useState<{
+    id: string;
+    version: number | null;
+  } | null>(null);
+  const guard = useConflictGuard(
+    'Transaction',
+    deleting?.id ?? null,
+    deleting?.version,
+  );
 
   const run = React.useCallback(
     async (action: () => Promise<void>, done: string, after: () => void) => {
@@ -61,9 +78,12 @@ export function useMovementActions({
         toast.success(done);
         after();
       } catch (error) {
-        toast.error(transactionErrorMessage(error, l.t));
+        // "Conservar": nothing was deleted and the page shows the new version.
+        if (!isConflictReloaded(error))
+          toast.error(transactionErrorMessage(error, l.t));
       } finally {
         setBusy(false);
+        setDeleting(null);
       }
     },
     [l],
@@ -81,6 +101,7 @@ export function useMovementActions({
   }
 
   async function askDelete(movement: MovementForActions) {
+    setDeleting({ id: movement.id, version: movement.version ?? null });
     const note = movement.canCancel ? await statementNote(movement.id) : null;
     setConfirm({
       title: tt('deleteTitle'),
@@ -93,7 +114,7 @@ export function useMovementActions({
       destructive: true,
       onConfirm: () =>
         void run(
-          () => deleteTransaction(movement.id, gql),
+          () => guard((runner) => deleteTransaction(movement.id, runner)),
           tt('toasts.deleted'),
           onDeleted,
         ),

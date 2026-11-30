@@ -14,7 +14,7 @@ import {
 
 export const CREATE_ACCOUNT_MUTATION = `mutation CreateAccount($input: CreateAccountInput!) { createAccount(input: $input) { id name } }`;
 
-export const UPDATE_ACCOUNT_MUTATION = `mutation UpdateAccount($id: String!, $input: UpdateAccountInput!) { updateAccount(id: $id, input: $input) { id } }`;
+export const UPDATE_ACCOUNT_MUTATION = `mutation UpdateAccount($id: String!, $input: UpdateAccountInput!, $expectedVersion: Int) { updateAccount(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
 
 export const SET_CREDIT_CARD_TERMS_MUTATION = `mutation SetCreditCardTerms($accountId: ID!, $input: CreditCardTermsInput!) { setCreditCardTerms(accountId: $accountId, input: $input) { id } }`;
 

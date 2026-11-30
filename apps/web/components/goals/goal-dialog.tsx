@@ -37,8 +37,11 @@ import {
   type GoalFormErrors,
 } from '@finnit/core/goals/form';
 import type { ApiGoal } from '@finnit/core/goals/types';
-import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 import { CURRENCIES } from '@finnit/core/recurring/types';
 
 export type GoalDialogSubject =
@@ -105,6 +108,15 @@ export function GoalDialog({
     });
   }
 
+  const guard = useConflictGuard(
+    'Goal',
+    target.mode === 'edit' ? target.id : null,
+    subject.mode === 'edit' ? subject.goal.version : null,
+    subject.mode === 'edit'
+      ? (subject.goal as unknown as Record<string, unknown>)
+      : null,
+  );
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const found = validateGoalForm(form, {
@@ -116,7 +128,7 @@ export function GoalDialog({
     setSaving(true);
     setSubmitError(null);
     try {
-      const result = await saveGoal(form, target, gql, today);
+      const result = await guard((run) => saveGoal(form, target, run, today));
       exit.after(onSaved)({
         changed: result.changed,
         name: form.name.trim(),
@@ -126,6 +138,7 @@ export function GoalDialog({
           : null,
       });
     } catch (error) {
+      if (isConflictReloaded(error)) return exit.close(onClose);
       setSubmitError(goalErrorMessage(error, t));
       setSaving(false);
     }

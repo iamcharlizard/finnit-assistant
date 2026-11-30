@@ -104,6 +104,13 @@ import {
   transferOfMovement,
 } from '../transfers/transfer-dissolve';
 import { removeMovement } from '../../common/utils/remove-movement.util';
+import {
+  claimClientId,
+  clientStamp,
+  expectVersion,
+  withClientId,
+  type SyncWrite,
+} from '../../common/sync/versioning';
 
 @Injectable()
 export class TransactionsService {
@@ -124,12 +131,28 @@ export class TransactionsService {
     input: CreateTransactionInput,
     options: {
       source?: TransactionSource;
+      /** Chosen by the device (offline): a retried create returns the same row. */
+      id?: string;
+      /** When the device wrote it (offline sync audit). */
+      clientWrittenAt?: Date;
       within?: (
         tx: Prisma.TransactionClient,
         created: Prisma.TransactionGetPayload<Record<string, never>>,
       ) => Promise<void>;
     } = {},
   ): Promise<Transaction> {
+    // A device sends the same create again after a dropped answer: the row
+    // it made is the answer (no second movement, no second balance move).
+    if (
+      (await claimClientId(this.prisma, 'Transaction', options.id, userId)) ===
+      'exists'
+    ) {
+      const existing = await this.prisma.transaction.findUniqueOrThrow({
+        where: { id: options.id },
+      });
+      return this.reload(existing);
+    }
+
     // Validate account belongs to user
     const account = await this.prisma.account.findFirst({
       where: { id: input.accountId, userId },
@@ -162,6 +185,8 @@ export class TransactionsService {
       // Create transaction
       const transaction = await tx.transaction.create({
         data: {
+          ...withClientId(options.id),
+          ...clientStamp(options.clientWrittenAt),
           userId,
           accountId: input.accountId,
           categoryId,
@@ -369,6 +394,7 @@ export class TransactionsService {
     id: string,
     userId: string,
     input: UpdateTransactionInput,
+    sync: SyncWrite = {},
   ): Promise<Transaction> {
     const existingTransaction = await this.prisma.transaction.findFirst({
       where: { id, userId },
@@ -425,6 +451,7 @@ export class TransactionsService {
     }
 
     const updated = await this.prisma.$transaction(async (tx) => {
+      await expectVersion(tx, 'Transaction', id, sync.expectedVersion, userId);
       // The balance only reflects confirmed transactions: undo the old effect
       // and apply the new one (amount and/or pending state may change).
       // Its direction stays (an adjustment or the incoming side of a
@@ -452,6 +479,7 @@ export class TransactionsService {
             notes: input.notes.trim() || null,
           }),
           balanceEffect: newEffect,
+          ...clientStamp(sync.clientWrittenAt),
           ...(input.txnDate && { txnDate: toLocalDateOnly(input.txnDate) }),
           // A category chosen by the user replaces any pending suggestion.
           ...(input.categoryId && {
@@ -603,7 +631,11 @@ export class TransactionsService {
    *   goal contributions stay without one;
    * - the money of a loan is deleted from the loan.
    */
-  async delete(id: string, userId: string): Promise<boolean> {
+  async delete(
+    id: string,
+    userId: string,
+    sync: SyncWrite = {},
+  ): Promise<boolean> {
     const transaction = await this.prisma.transaction.findFirst({
       where: { id, userId },
       select: {
@@ -638,6 +670,7 @@ export class TransactionsService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      await expectVersion(tx, 'Transaction', id, sync.expectedVersion, userId);
       const transfer = await transferOfMovement(tx, {
         OR: [{ fromTxnId: id }, { toTxnId: id }],
       });
@@ -834,7 +867,24 @@ export class TransactionsService {
     userId: string,
     transactionId: string,
     file: { buffer: Buffer; size: number; originalname?: string },
+    /** Chosen by the device (offline queue): a retried upload returns the same attachment. */
+    sync: { id?: string } = {},
   ): Promise<Attachment> {
+    if (
+      (await claimClientId(
+        this.prisma,
+        'Attachment',
+        sync.id,
+        userId,
+        `SELECT t."userId" AS owner FROM "Attachment" a JOIN "Transaction" t ON t."id" = a."transactionId" WHERE a."id" = $1`,
+      )) === 'exists'
+    ) {
+      return mapAttachment(
+        await this.prisma.attachment.findUniqueOrThrow({
+          where: { id: sync.id },
+        }),
+      );
+    }
     if (file.size > MAX_ATTACHMENT_BYTES) {
       throw new ValidationError('The file exceeds 10 MB');
     }
@@ -857,7 +907,7 @@ export class TransactionsService {
       );
     }
 
-    const id = randomUUID();
+    const id = sync.id ?? randomUUID();
     const fileKey = S3StorageService.key(
       userId,
       'attachments',
@@ -1269,7 +1319,7 @@ export class TransactionsService {
         anyOf.length === 0
           ? { id: { in: [] } }
           : anyOf.length === 1
-            ? anyOf[0]!
+            ? anyOf[0]
             : { OR: anyOf };
       and.push(
         filters.categoriesForExpensesOnly

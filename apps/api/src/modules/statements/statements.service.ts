@@ -14,6 +14,7 @@ import {
   type StatementImport as StatementImportRow,
 } from '@finnit/database';
 import { PrismaService } from '../../services/prisma.service';
+import { notifyImportRead } from '../notifications/import-notice';
 import {
   ConflictError,
   NotFoundError,
@@ -89,6 +90,8 @@ export class StatementsService {
     userId: string,
     accountId: string,
     file: UploadedStatementFile,
+    /** Uploaded from the app's offline queue: notify when it's read. */
+    { queued = false }: { queued?: boolean } = {},
   ): Promise<StatementImport> {
     if (file.size > MAX_STATEMENT_BYTES) {
       throw new ValidationError('The file exceeds 10 MB');
@@ -130,7 +133,7 @@ export class StatementsService {
       data: { fileKey },
     });
 
-    this.processInBackground(stored.id);
+    this.processInBackground(stored.id, undefined, queued);
     return this.mapImport(stored);
   }
 
@@ -160,11 +163,29 @@ export class StatementsService {
     return this.mapImport({ ...statement, status: StatementStatus.processing });
   }
 
-  private processInBackground(id: string, parserId?: string) {
+  private processInBackground(id: string, parserId?: string, queued = false) {
     // Runs in-process (single API replica). The client polls `statementImport`.
-    void this.process(id, parserId).catch((error: Error) =>
-      this.logger.error(`Statement ${id} processing crashed`, error),
-    );
+    void this.process(id, parserId)
+      .then(() => (queued ? this.notifyRead(id) : undefined))
+      .catch((error: Error) =>
+        this.logger.error(`Statement ${id} processing crashed`, error),
+      );
+  }
+
+  /** A queued upload was read: tell the user (they weren't watching). */
+  private async notifyRead(id: string): Promise<void> {
+    const row = await this.prisma.statementImport.findUnique({
+      where: { id },
+      select: { userId: true, status: true },
+    });
+    if (row)
+      await notifyImportRead(
+        this.prisma,
+        row.userId,
+        'statement',
+        id,
+        row.status,
+      );
   }
 
   /** Extracts, validates and reconciles a stored PDF. Never throws. */

@@ -1,4 +1,4 @@
-import { ObjectType, Field, registerEnumType } from '@nestjs/graphql';
+import { ObjectType, Field, registerEnumType, Int } from '@nestjs/graphql';
 import { CategoryKind } from '@finnit/database';
 
 registerEnumType(CategoryKind, {
@@ -8,6 +8,13 @@ registerEnumType(CategoryKind, {
 
 @ObjectType()
 export class Category {
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Grows on every change: send it back as expectedVersion so a stale edit is refused',
+  })
+  version?: number;
+
   @Field()
   id: string;
 

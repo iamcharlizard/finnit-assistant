@@ -12,16 +12,16 @@ import {
 
 export const CREATE_BUDGET_MUTATION = `mutation CreateBudget($input: CreateBudgetInput!) { createBudget(input: $input) { id } }`;
 
-export const UPDATE_BUDGET_MUTATION = `mutation UpdateBudget($id: String!, $input: UpdateBudgetInput!) { updateBudget(id: $id, input: $input) { id } }`;
+export const UPDATE_BUDGET_MUTATION = `mutation UpdateBudget($id: String!, $input: UpdateBudgetInput!, $expectedVersion: Int) { updateBudget(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
 
-export const DELETE_BUDGET_MUTATION = `mutation DeleteBudget($id: String!) { deleteBudget(id: $id) }`;
+export const DELETE_BUDGET_MUTATION = `mutation DeleteBudget($id: String!, $expectedVersion: Int) { deleteBudget(id: $id, expectedVersion: $expectedVersion) }`;
 
 export const COPY_BUDGET_MUTATION = `mutation CreateBudgetFromTemplate($input: BudgetFromTemplateInput!) { createBudgetFromTemplate(input: $input) { id } }`;
 
 /** What the dialog saves: a new budget for a month, or an existing one. */
 export type BudgetTarget =
   | { mode: 'create'; month: MonthRef; currency: string }
-  | { mode: 'edit'; id: string };
+  | { mode: 'edit'; id: string; version?: number | null };
 
 export async function saveBudget(
   form: BudgetForm,

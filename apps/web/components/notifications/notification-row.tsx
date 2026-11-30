@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Scale,
   Scissors,
+  FileCheck,
   Tags,
   TriangleAlert,
   type LucideIcon,
@@ -36,6 +37,7 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   card_unpaid: TriangleAlert,
   movement_cancelled: Ban,
   bank_sync: RefreshCw,
+  import_ready: FileCheck,
 };
 
 /** A notification; unread ones are highlighted. Clicking marks it read and opens what it's about. */
@@ -92,7 +94,7 @@ export function NotificationRow({
           {t(`types.${item.type}`)} · {item.when}
         </span>
       </span>
-      {item.href ? (
+      {item.href && !item.href.startsWith('/new-entry') ? (
         <ChevronRight
           aria-hidden
           className="mt-2 size-4 shrink-0 text-on-surface-variant"

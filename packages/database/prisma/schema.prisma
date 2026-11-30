@@ -49,6 +49,7 @@ enum NotificationType {
   card_unpaid // a credit card's payment wasn't covered by the due date
   movement_cancelled // a bank sync reported a recorded movement deleted: it was marked cancelled
   bank_sync // the result of a scheduled bank sync: updated (new movements) or why it couldn't be
+  import_ready // a file uploaded from the app's offline queue was read: ready to review, or it couldn't be read
 }
 
 // Why a movement looks like a transfer between the user's own accounts.
@@ -351,6 +352,14 @@ model User {
   privacyPinResets          PrivacyPinReset[]
   essentialProfile          RecurringEssentialProfile?
   duplicateSuggestions      DuplicateSuggestion[]
+
+  // Offline sync: bumped by database triggers on every change.
+  version         Int             @default(1)
+  syncTxid        BigInt          @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  syncOperations  SyncOperation[]
+
+  @@index([syncTxid])
 }
 
 model Account {
@@ -389,9 +398,15 @@ model Account {
   transferAliases             MerchantAlias[]       @relation("alias_transfer_account")
   transferSuggestions         TransferSuggestion[]  @relation("transfer_suggestion_account")
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([userId, name])
   @@index([userId])
   @@index([userId, type])
+  @@index([userId, syncTxid])
 }
 
 model CreditCardTerms {
@@ -404,6 +419,13 @@ model CreditCardTerms {
   updatedAt          DateTime @updatedAt
 
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
+  @@index([syncTxid])
 }
 
 /// userId null + isDefault: the global catalog (default-categories.ts, synced on
@@ -443,10 +465,17 @@ model Category {
   debtChargePurposes        DebtCharge[]               @relation("debt_charge_purpose_category")
   hiddenBy                  CategoryHidden[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@unique([userId, name], name: "category_user_name_unique")
   @@unique([userId, key], name: "category_user_key_unique")
   @@index([userId])
   @@index([parentId])
+  @@index([userId, syncTxid])
 }
 
 /// A "forgot my privacy PIN" link (the token is stored hashed; single use).
@@ -488,8 +517,15 @@ model CategoryHidden {
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@id([userId, categoryId])
   @@index([categoryId])
+  @@index([userId, syncTxid])
 }
 
 /// Category name per locale ('es' | 'en'). Child rows of Category (cascade).
@@ -504,7 +540,13 @@ model CategoryTranslation {
 
   category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([categoryId, locale])
+  @@index([syncTxid])
 }
 
 model Transaction {
@@ -579,12 +621,18 @@ model Transaction {
   duplicateKeeps            DuplicateSuggestion[] @relation("duplicate_keep")
   duplicateDrops            DuplicateSuggestion[] @relation("duplicate_drop")
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@index([userId, txnDate(sort: Desc)])
   @@index([userId, accountId, txnDate(sort: Desc)])
   @@index([source])
   @@index([aliasId])
   @@index([userId, cancelledAt])
   @@index([suggestedCategoryId])
+  @@index([userId, syncTxid])
 }
 
 enum DuplicateSuggestionStatus {
@@ -609,9 +657,16 @@ model DuplicateSuggestion {
   keepTxn Transaction @relation("duplicate_keep", fields: [keepTxnId], references: [id], onDelete: Cascade)
   dropTxn Transaction @relation("duplicate_drop", fields: [dropTxnId], references: [id], onDelete: Cascade)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@unique([keepTxnId, dropTxnId])
   @@index([userId, status])
   @@index([dropTxnId])
+  @@index([userId, syncTxid])
 }
 
 /// Display name (and optional category / privacy) for the movements whose
@@ -644,9 +699,15 @@ model MerchantAlias {
   transferAccount Account?      @relation("alias_transfer_account", fields: [transferAccountId], references: [id], onDelete: SetNull)
   transactions    Transaction[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@index([userId, active])
   @@index([categoryId])
   @@index([transferAccountId])
+  @@index([userId, syncTxid])
 }
 
 /// Learned merchant -> category (feature 16): created when the user
@@ -664,8 +725,14 @@ model MerchantRule {
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([userId, pattern])
   @@index([categoryId])
+  @@index([userId, syncTxid])
 }
 
 model Transfer {
@@ -681,7 +748,14 @@ model Transfer {
   fromTxn Transaction @relation("transfer_from", fields: [fromTxnId], references: [id], onDelete: Restrict)
   toTxn   Transaction @relation("transfer_to", fields: [toTxnId], references: [id], onDelete: Restrict)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@unique([fromTxnId, toTxnId])
+  @@index([syncTxid])
 }
 
 /// A movement that looks like a transfer between the user's own accounts,
@@ -704,9 +778,15 @@ model TransferSuggestion {
   counterpartTransaction Transaction? @relation("transfer_suggestion_counterpart", fields: [counterpartTransactionId], references: [id], onDelete: SetNull)
   counterpartAccount     Account?     @relation("transfer_suggestion_account", fields: [counterpartAccountId], references: [id], onDelete: SetNull)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@index([userId, status])
   @@index([counterpartTransactionId])
   @@index([counterpartAccountId])
+  @@index([userId, syncTxid])
 }
 
 // Files live in the private S3 bucket (fileKey); they are only served by the
@@ -724,7 +804,14 @@ model Attachment {
 
   transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@index([transactionId])
+  @@index([syncTxid])
 }
 
 model RecurringExpense {
@@ -762,9 +849,15 @@ model RecurringExpense {
   debt        Debt?                 @relation(fields: [debtId], references: [id], onDelete: SetNull)
   occurrences RecurringOccurrence[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([userId, name])
   @@index([userId, active])
   @@index([accountId])
+  @@index([userId, syncTxid])
 }
 
 /// The user's answers to the "¿qué podrías recortar?" questionnaire: the AI
@@ -776,6 +869,13 @@ model RecurringEssentialProfile {
   updatedAt DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
+  @@index([userId, syncTxid])
 }
 
 model RecurringOccurrence {
@@ -802,8 +902,14 @@ model RecurringOccurrence {
   importedLines    ImportedTransaction[]
   allocations      DebtPaymentAllocation[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([recurringExpenseId, dueDate])
   @@index([status, dueDate])
+  @@index([syncTxid])
 }
 
 /// What happened to a detected recurring-payment suggestion (feature 15):
@@ -831,8 +937,14 @@ model RecurringSuggestionState {
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   aiCategory Category? @relation(fields: [aiCategoryId], references: [id], onDelete: SetNull)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([userId, fingerprint])
   @@index([aiCategoryId])
+  @@index([userId, syncTxid])
 }
 
 model StatementImport {
@@ -867,9 +979,15 @@ model StatementImport {
   account Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
   lines   ImportedTransaction[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([accountId, periodEnd])
   @@unique([userId, fileHash])
   @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, syncTxid])
 }
 
 model Budget {
@@ -884,8 +1002,15 @@ model Budget {
   user       User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   categories BUDGET_CATEGORY[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@unique([userId, year, month])
   @@index([userId])
+  @@index([userId, syncTxid])
 }
 
 model BUDGET_CATEGORY {
@@ -897,8 +1022,15 @@ model BUDGET_CATEGORY {
   budget   Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
   category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@unique([budgetId, categoryId])
   @@index([categoryId])
+  @@index([syncTxid])
 }
 
 model Goal {
@@ -914,7 +1046,14 @@ model Goal {
   user          User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   contributions GoalContribution[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@unique([userId, name])
+  @@index([userId, syncTxid])
 }
 
 model GoalContribution {
@@ -927,8 +1066,15 @@ model GoalContribution {
   goal        Goal         @relation(fields: [goalId], references: [id], onDelete: Cascade)
   transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@index([goalId, date])
   @@index([transactionId])
+  @@index([syncTxid])
 }
 
 model Debt {
@@ -988,7 +1134,14 @@ model Debt {
   recurringExpense        RecurringExpense?
 
   // Names may repeat (two "Kueski" purchases kept apart on purpose).
+
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@index([userId])
+  @@index([userId, syncTxid])
 }
 
 /// A person the user deals with (e.g. who lent them money). Only the name
@@ -1003,8 +1156,14 @@ model Contact {
   user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   debts Debt[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([userId, name])
   @@index([userId])
+  @@index([userId, syncTxid])
 }
 
 /// Money added to a debt after it was created: another personal loan, or a
@@ -1041,7 +1200,14 @@ model DebtCharge {
   purposeCategory Category?     @relation("debt_charge_purpose_category", fields: [purposeCategoryId], references: [id], onDelete: SetNull)
   payments        DebtPayment[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@index([debtId, date])
+  @@index([syncTxid])
 }
 
 model DebtPayment {
@@ -1061,9 +1227,16 @@ model DebtPayment {
   charge      DebtCharge?             @relation(fields: [chargeId], references: [id], onDelete: SetNull)
   allocations DebtPaymentAllocation[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@unique([transactionId])
   @@index([debtId, date])
   @@index([chargeId])
+  @@index([syncTxid])
 }
 
 /// How much of a loan payment went to each scheduled payment: one payment
@@ -1079,8 +1252,15 @@ model DebtPaymentAllocation {
   payment    DebtPayment         @relation(fields: [paymentId], references: [id], onDelete: Cascade)
   occurrence RecurringOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@unique([paymentId, occurrenceId])
   @@index([occurrenceId])
+  @@index([syncTxid])
 }
 
 model Notification {
@@ -1098,7 +1278,14 @@ model Notification {
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@index([userId, status])
+  @@index([userId, syncTxid])
 }
 
 // A bank login held by the aggregator (Syncfy credential). Finnit stores only
@@ -1123,7 +1310,13 @@ model BankConnection {
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   linkedAccounts LinkedAccount[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@index([userId])
+  @@index([userId, syncTxid])
 }
 
 // Finnit user <-> aggregator user (e.g. Syncfy id_user).
@@ -1164,8 +1357,15 @@ model LinkedAccount {
   account        Account?              @relation(fields: [accountId], references: [id], onDelete: SetNull)
   importedTxs    ImportedTransaction[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@index([bankConnectionId])
   @@index([accountId])
+  @@index([syncTxid])
 }
 
 // Staging line for an external movement: a row of a statement PDF or a bank
@@ -1246,8 +1446,15 @@ model Tag {
   user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   transactionTags TransactionTag[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@unique([userId, name])
   @@index([userId])
+  @@index([userId, syncTxid])
 }
 
 model TransactionTag {
@@ -1257,7 +1464,14 @@ model TransactionTag {
   transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
   tag         Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
   @@id([transactionId, tagId])
+  @@index([syncTxid])
 }
 
 // Catalog of AI models the API may call. API keys live in env vars per
@@ -1341,11 +1555,17 @@ model ReceiptImport {
   transaction        Transaction? @relation("receipt_transaction", fields: [transactionId], references: [id], onDelete: SetNull)
   matchedTransaction Transaction? @relation("receipt_matched_transaction", fields: [matchedTransactionId], references: [id], onDelete: SetNull)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([userId, fileHash])
   @@index([userId, createdAt(sort: Desc)])
   @@index([suggestedAccountId])
   @@index([suggestedCategoryId])
   @@index([matchedTransactionId])
+  @@index([userId, syncTxid])
 }
 
 /// A screenshot of a bank app's movement list: the account it shows and
@@ -1377,9 +1597,15 @@ model ScreenshotImport {
   account Account?              @relation("screenshot_account", fields: [accountId], references: [id], onDelete: SetNull)
   lines   ImportedTransaction[]
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([userId, fileHash])
   @@index([userId, createdAt(sort: Desc)])
   @@index([accountId])
+  @@index([userId, syncTxid])
 }
 
 /// Merchant tax ID (RFC) → name → category. userId null = global entry
@@ -1398,7 +1624,57 @@ model MerchantTaxId {
   user     User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
   category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
   @@unique([userId, taxId])
   @@index([taxId])
   @@index([categoryId])
+  @@index([userId, syncTxid])
+}
+
+/// A deleted row, for the devices' offline copies (written by database triggers).
+model SyncTombstone {
+  id        BigInt   @id @default(autoincrement())
+  userId    String?
+  entity    String
+  rowId     String
+  version   Int
+  syncTxid  BigInt   @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  deletedAt DateTime @default(now())
+
+  @@index([userId, syncTxid])
+  @@index([entity, rowId])
+  @@index([deletedAt])
+}
+
+/// A change a device sent with syncPush: replaying the same opId returns this result.
+model SyncOperation {
+  id              String   @id @default(uuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opId            String
+  deviceId        String
+  kind            String
+  entity          String
+  entityId        String?
+  clientWrittenAt DateTime
+  receivedAt      DateTime @default(now())
+  status          String
+  result          Json
+
+  @@unique([userId, opId])
+  @@index([userId, entity, entityId])
+  @@index([receivedAt])
+}
+
+/// Offline sync upkeep, one row (id 1): deletions recorded by transactions
+/// at or below `tombstoneFloor` were cleaned up, so a device whose cursor
+/// is behind it downloads everything again.
+model SyncRetention {
+  id             Int      @id
+  tombstoneFloor BigInt   @default(0)
+  updatedAt      DateTime @default(now())
 }

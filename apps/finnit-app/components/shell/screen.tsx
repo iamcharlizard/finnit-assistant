@@ -18,6 +18,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { PageHeader } from './page-header';
 import { StickyContext, type StickyScroll } from './sticky';
+import { offlineSync } from '@/lib/offline/sync-service';
 
 /** How far to pull for the mark to finish its first 120° turn. */
 const PULL_FULL = 80;
@@ -223,7 +224,10 @@ export function Screen({
                 refreshing={pulling}
                 onRefresh={() => {
                   setPulled(true);
-                  onRefresh();
+                  // With the offline copy, screens read the phone: pulling
+                  // brings what changed on the server first.
+                  // (A long sync doesn't hold the spinner: 8 s at most.)
+                  void Promise.race([offlineSync.sync(), new Promise((resolve) => setTimeout(resolve, 8000))]).finally(onRefresh);
                 }}
                 tintColor="transparent"
                 colors={['transparent']}

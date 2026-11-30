@@ -22,6 +22,11 @@ import {
   localToday,
   toLocalDateOnly,
 } from '../../common/utils/local-date.util';
+import {
+  claimClientId,
+  clientStamp,
+  withClientId,
+} from '../../common/sync/versioning';
 
 /** A repeated name hits the (userId, name) unique index. */
 function rethrowDuplicateName(error: unknown): never {
@@ -41,7 +46,17 @@ const PROJECTION_HISTORY_MONTHS = 3;
 export class GoalsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(userId: string, input: CreateGoalInput): Promise<Goal> {
+  async create(
+    userId: string,
+    input: CreateGoalInput,
+    sync: { id?: string; clientWrittenAt?: Date } = {},
+  ): Promise<Goal> {
+    // A device sends the same create again after a dropped answer.
+    if (
+      (await claimClientId(this.prisma, 'Goal', sync.id, userId)) === 'exists'
+    ) {
+      return this.findById(sync.id!, userId);
+    }
     // Enforced here: no ValidationPipe runs the DTO's decorators.
     if (!input.name?.trim()) {
       throw new ValidationError('The goal needs a name');
@@ -53,6 +68,8 @@ export class GoalsService {
     const goal = await this.prisma.goal
       .create({
         data: {
+          ...withClientId(sync.id),
+          ...clientStamp(sync.clientWrittenAt),
           userId,
           name: input.name,
           targetAmount: input.targetAmount,
@@ -178,7 +195,25 @@ export class GoalsService {
   async addContribution(
     userId: string,
     input: CreateGoalContributionInput,
+    /** Chosen by the device (offline). */
+    ids: { contributionId?: string } = {},
   ): Promise<GoalContribution> {
+    // A retried push: the contribution was already added.
+    if (
+      (await claimClientId(
+        this.prisma,
+        'GoalContribution',
+        ids.contributionId,
+        userId,
+        `SELECT g."userId" AS owner FROM "GoalContribution" c JOIN "Goal" g ON g."id" = c."goalId" WHERE c."id" = $1`,
+      )) === 'exists'
+    ) {
+      return this.mapGoalContribution(
+        await this.prisma.goalContribution.findUniqueOrThrow({
+          where: { id: ids.contributionId },
+        }),
+      );
+    }
     if (!(input.amount > 0)) {
       throw new ValidationError('The contribution must be greater than 0');
     }
@@ -211,6 +246,7 @@ export class GoalsService {
       // Create contribution
       const contribution = await tx.goalContribution.create({
         data: {
+          ...withClientId(ids.contributionId),
           goalId: input.goalId,
           transactionId: input.transactionId,
           amount: input.amount,
@@ -427,6 +463,7 @@ export class GoalsService {
   private mapGoal(goal: Prisma.GoalGetPayload<Record<string, never>>): Goal {
     return {
       id: goal.id,
+      version: goal.version,
       userId: goal.userId,
       name: goal.name,
       targetAmount: Number(goal.targetAmount),

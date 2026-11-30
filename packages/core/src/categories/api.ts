@@ -10,8 +10,8 @@ import {
 /** Category settings GraphQL, run from client components through /api/graphql. */
 
 export const CREATE_CATEGORY_MUTATION = `mutation CreateCategory($input: CreateCategoryInput!) { createCategory(input: $input) { id } }`;
-export const UPDATE_CATEGORY_MUTATION = `mutation UpdateCategory($id: String!, $input: UpdateCategoryInput!) { updateCategory(id: $id, input: $input) { id } }`;
-export const DELETE_CATEGORY_MUTATION = `mutation DeleteCategory($id: String!, $moveToId: String) { deleteCategory(id: $id, moveToId: $moveToId) }`;
+export const UPDATE_CATEGORY_MUTATION = `mutation UpdateCategory($id: String!, $input: UpdateCategoryInput!, $expectedVersion: Int) { updateCategory(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
+export const DELETE_CATEGORY_MUTATION = `mutation DeleteCategory($id: String!, $moveToId: String, $expectedVersion: Int) { deleteCategory(id: $id, moveToId: $moveToId, expectedVersion: $expectedVersion) }`;
 export const HIDE_CATEGORY_MUTATION = `mutation HideCategory($id: String!) { hideCategory(id: $id) }`;
 export const SHOW_CATEGORY_MUTATION = `mutation ShowCategory($id: String!) { showCategory(id: $id) }`;
 export const CATEGORY_REFERENCES_QUERY = `query CategoryReferences($id: String!) { categoryReferences(id: $id) { transactions children budgetCaps rules aliases recurring } }`;

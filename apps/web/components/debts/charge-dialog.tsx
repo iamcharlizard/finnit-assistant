@@ -59,6 +59,10 @@ import { DEFAULT_CURRENCY, formatMoney } from '@finnit/core/finance/money';
 import type { ApiAccount } from '@finnit/core/finance/types';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import {
+  isConflictReloaded,
+  useConflictGuard,
+} from '@/hooks/use-conflict-guard';
 import { accountOptions } from '@finnit/core/new-entry/options';
 
 /**
@@ -132,6 +136,13 @@ export function ChargeDialog({
     });
   }
 
+  const guard = useConflictGuard(
+    'DebtCharge',
+    charge?.id ?? null,
+    charge?.version,
+    charge as Record<string, unknown> | undefined,
+  );
+
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const found = validateChargeForm(form, {
@@ -143,10 +154,11 @@ export function ChargeDialog({
     setSaving(true);
     setSubmitError(null);
     try {
-      if (charge) await updateDebtCharge(form, charge.id, gql);
+      if (charge) await guard((run) => updateDebtCharge(form, charge.id, run));
       else await addDebtCharge(form, debt.id, gql);
       exit.after(onSaved)();
     } catch (error) {
+      if (isConflictReloaded(error)) return exit.close(onClose);
       setSubmitError(debtErrorMessage(error, t));
       setSaving(false);
     }

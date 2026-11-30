@@ -10,8 +10,10 @@ import {
 import { verifyPassword } from '../../common/utils/password.util';
 import { Actor, AdminUsersService } from './admin-users.service';
 import { UserStatus } from './dto/admin-user.dto';
+import { syncFields } from '../../../test/utils/sync-fields';
 
 const userRow = (overrides: Partial<UserRow> = {}): UserRow => ({
+  ...syncFields,
   id: 'user-1',
   name: 'Ada',
   email: 'ada@example.com',

@@ -1,3 +1,5 @@
+import '../src/common/json/bigint-json';
+
 // Mock external services
 jest.mock('nodemailer');
 jest.mock('@nestjs/jwt', () => ({

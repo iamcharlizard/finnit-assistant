@@ -4,5 +4,6 @@ import { GoalsService } from './goals.service';
 
 @Module({
   providers: [GoalsResolver, GoalsService],
+  exports: [GoalsService],
 })
 export class GoalsModule {}

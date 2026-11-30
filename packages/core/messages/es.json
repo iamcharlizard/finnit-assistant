@@ -1990,7 +1990,9 @@
         "addPersonal": "Agregar préstamo",
         "addPurchase": "Agregar compra",
         "installments": "{count, plural, one {en # pago} other {en # pagos}}",
-        "initialPurchase": "Compra inicial"
+        "initialPurchase": "Compra inicial",
+        "amountPersonal": "Te prestó",
+        "amountPurchase": "Costó"
       },
       "chargeUpdated": "Guardamos los cambios.",
       "editCharge": "Editar",

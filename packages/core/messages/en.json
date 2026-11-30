@@ -1990,7 +1990,9 @@
         "addPersonal": "Add loan",
         "addPurchase": "Add purchase",
         "installments": "{count, plural, one {in # payment} other {in # payments}}",
-        "initialPurchase": "First purchase"
+        "initialPurchase": "First purchase",
+        "amountPersonal": "Lent",
+        "amountPurchase": "Cost"
       },
       "chargeUpdated": "Changes saved.",
       "editCharge": "Edit",

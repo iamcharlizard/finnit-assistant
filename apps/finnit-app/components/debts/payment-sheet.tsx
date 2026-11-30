@@ -33,7 +33,7 @@ import { DatePicker } from '@finnit/ui-native/components/ui/date-picker';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
 import { Select } from '@finnit/ui-native/components/ui/select';
-import { Sheet } from '@finnit/ui-native/components/ui/sheet';
+import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { ToggleGroup } from '@finnit/ui-native/components/ui/toggle-group';
 
@@ -183,7 +183,7 @@ export function PaymentSheet({
         )
       }
     >
-      <TwView className="gap-4 pb-2">
+      <SheetBody>
         {installment ? (
           <ToggleGroup
             options={[
@@ -326,7 +326,7 @@ export function PaymentSheet({
             {submitError}
           </Text>
         ) : null}
-      </TwView>
+      </SheetBody>
     </Sheet>
   );
 }

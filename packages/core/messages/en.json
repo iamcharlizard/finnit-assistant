@@ -1898,8 +1898,8 @@
       "periodicFee": "Fee per payment {fee}",
       "tabs": {
         "details": "Details",
-        "amortization": "Amortization table",
-        "payments": "Recorded payments",
+        "amortization": "Payments",
+        "payments": "Made",
         "lentPersonal": "Loans received",
         "lentPurchase": "Purchases"
       },
@@ -2029,11 +2029,13 @@
       "conceptsMore": "+{count}",
       "tabsShort": {
         "details": "Details",
-        "amortization": "Schedule",
+        "amortization": "Payments",
         "lentPurchase": "Purchases",
         "lentPersonal": "Loans",
-        "payments": "Payments"
-      }
+        "payments": "Made"
+      },
+      "summaryActions": "Debt actions",
+      "rowActions": "Actions for payment {number}"
     },
     "categories": {
       "institutional": "Banks and lenders",
@@ -2272,6 +2274,74 @@
       "separate": "Keep it apart",
       "joined": "Added to “{name}”",
       "separateChosen": "It will be registered apart."
+    },
+    "chargeSchedule": {
+      "progress": "{paid} of {count} paid",
+      "title": "Payments of {name}",
+      "description": "Each payment falls on one of {loan}'s due dates. Tap an open one to change its date or amount.",
+      "total": "Total to repay",
+      "sum": "Payments add up to",
+      "mismatchMore": "The payments add up to {amount} more than the purchase's total.",
+      "mismatchLess": "The payments add up to {amount} less than the purchase's total.",
+      "updateTotal": "Update the total",
+      "spread": "Spread over the open ones",
+      "settledTotal": "Purchase total updated",
+      "settledSpread": "Difference spread over the open payments",
+      "edited": "Edited",
+      "notStored": "This purchase's payments are still worked out from its terms; you can edit them once they sync.",
+      "empty": "This purchase isn't paid in installments.",
+      "status": {
+        "paid": "Paid",
+        "historical": "Paid before",
+        "upcoming": "To pay",
+        "overdue": "Overdue"
+      },
+      "edit": {
+        "action": "Edit payment",
+        "title": "Payment {number} of {total}",
+        "description": "Pick another of the loan's due dates or change the amount.",
+        "date": "Due date",
+        "amount": "Amount",
+        "shift": "Move the next payments too",
+        "save": "Save",
+        "saving": "Saving…",
+        "saved": "Payment saved",
+        "amountRequired": "Type an amount above 0."
+      },
+      "termsWarning": "You edited payments of this purchase. Changing the amount, number of payments, interest or first payment works the open ones out again and drops those changes.",
+      "actions": {
+        "more": "Actions for {name}",
+        "viewPayments": "View payments",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "concepts": {
+        "action": "See what it covers",
+        "title": "Payment of {date}",
+        "description": "What this payment covers. Tap an open one to edit it."
+      }
+    },
+    "scheduleFilters": {
+      "button": "Filters",
+      "title": "Filter payments",
+      "hidePaid": "Hide paid",
+      "status": "Status",
+      "statuses": {
+        "pending": "Pending",
+        "overdue": "Overdue",
+        "paid": "Paid",
+        "historical": "Paid before",
+        "skipped": "Skipped",
+        "moved": "Moved"
+      },
+      "purchase": "Purchase",
+      "allPurchases": "All purchases",
+      "from": "From",
+      "to": "To",
+      "clear": "Clear filters",
+      "apply": "Show payments",
+      "empty": "No payment matches the filters.",
+      "showing": "{shown} of {count} payments"
     }
   },
   "analytics": {
@@ -4684,6 +4754,8 @@
       "chargeEdited": "Amount edited · {name}",
       "chargeDeleted": "Amount deleted · {name}",
       "installmentEdited": "Installment · {name}",
+      "chargeInstallmentEdited": "Payment {number} · {name}",
+      "chargeSettled": "Payments adjusted · {name}",
       "debtDeleted": "Debt deleted · {name}",
       "occurrencePaid": "Paid · {name} ({day})",
       "occurrenceSkipped": "Skipped · {name} ({day})",

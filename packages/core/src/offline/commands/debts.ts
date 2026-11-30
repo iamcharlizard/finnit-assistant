@@ -9,14 +9,26 @@
 import { opLabel, type OpLabel } from '../labels';
 import { appliedEffect, effectOf, notCounted } from '@finnit/rules/balance-effect';
 import { allocatePayment } from '@finnit/rules/loan-math';
-import { dueDatesBetween, toDateOnly } from '@finnit/rules/schedule';
+import {
+  installmentDateFits,
+  installmentsTotal,
+  isInstallmentPaid,
+  moveInstallment,
+  planInstallments,
+  rebuildInstallments,
+  spreadDifference,
+  type InstallmentRow,
+  type PlannedInstallment,
+} from '@finnit/rules/charge-installments';
+import { isScheduledByCharges } from '@finnit/rules/debt-ledger';
+import { addDays, dueDatesAfter, dueDatesBetween, toDateOnly } from '@finnit/rules/schedule';
 
 import { Draft, readerOf, type Row } from '../draft';
 import { recordChange } from '../engine';
 import type { LocalContext, RootResolver } from '../local-graphql';
-import { apiToday, balanceOfLedger, LocalNotFoundError, requireDebt, showDebt } from '../resolvers/debts';
+import { apiToday, balanceOfLedger, dateOf, LocalNotFoundError, requireDebt, showDebt, storedSchedule, type DebtLedger } from '../resolvers/debts';
 import { num } from '../resolvers/finance';
-import { LocalRuleError, occurrenceById, occurrenceKey, ruleOf } from '../resolvers/recurring';
+import { loanAmounts, LocalRuleError, occurrenceById, occurrenceKey, ruleOf } from '../resolvers/recurring';
 import type { RowData } from '../types';
 import {
   applyPayment,
@@ -198,6 +210,114 @@ async function record(
     label: change.label,
     dependsOn: needs(...change.dependsOn),
   });
+}
+
+
+// ── Stored installments of financed purchases ───────────────────────────
+
+/** Due dates (as times) of the loan's payments really paid: with a movement, or in part. */
+async function paidDueDates(draft: Draft, expenseId: string): Promise<Set<number>> {
+  const occurrences = await draft.list('RecurringOccurrence', { recurringExpenseId: expenseId });
+  return new Set(
+    occurrences
+      .filter((o) => (o.status === 'paid' && o.transactionId) || num(o.paidAmount) > 0)
+      .map((o) => dateOf(o.originalDueDate ?? o.dueDate)!.getTime()),
+  );
+}
+
+/** Writes installments of a charge the way the API does (`writeInstallments`). */
+async function writeInstallments(
+  draft: Draft,
+  ctx: LocalContext,
+  chargeId: string,
+  rows: PlannedInstallment[],
+  remove: string[] = [],
+  editedAt?: string | null,
+) {
+  for (const id of remove) draft.delete('DebtChargeInstallment', id);
+  const now = ctx.now.toISOString();
+  for (const row of rows) {
+    const current = await draft.get('DebtChargeInstallment', row.id);
+    const values = { number: row.number, dueDate: row.dueDate.toISOString(), amount: row.amount };
+    if (!current) {
+      draft.put('DebtChargeInstallment', row.id, {
+        id: row.id,
+        chargeId,
+        ...values,
+        editedAt: editedAt ?? null,
+        createdAt: now,
+        updatedAt: now,
+        version: 1,
+      });
+    } else if (
+      dateOf(current.dueDate)!.getTime() !== row.dueDate.getTime() ||
+      num(current.amount) !== row.amount ||
+      num(current.number) !== row.number ||
+      (editedAt === null && current.editedAt)
+    ) {
+      draft.patch('DebtChargeInstallment', row.id, {
+        ...values,
+        ...(editedAt !== undefined && { editedAt }),
+        updatedAt: now,
+      });
+    }
+  }
+}
+
+/**
+ * A charge's installments after it was added or its terms changed (the
+ * API's syncChargeInstallments): built from the terms, the paid ones kept.
+ */
+async function syncChargeInstallments(draft: Draft, ctx: LocalContext, ledger: DebtLedger, chargeId: string, rebuild: boolean) {
+  const charge = await draft.get('DebtCharge', chargeId);
+  if (!charge) return;
+  const existing = (await draft.list('DebtChargeInstallment', { chargeId })).sort((a, b) => num(a.number) - num(b.number));
+  const installmentAmount =
+    ledger.row.installmentAmount === null || ledger.row.installmentAmount === undefined ? null : num(ledger.row.installmentAmount);
+  const scheduled = isScheduledByCharges({ loanType: ledger.row.loanType === undefined ? null : (ledger.row.loanType as string | null), installmentAmount });
+  if (!ledger.expense || !charge.installments || !scheduled) {
+    for (const row of existing) draft.delete('DebtChargeInstallment', row.id);
+    return;
+  }
+  const rule = ruleOf(ledger.expense);
+  const terms = {
+    date: dateOf(charge.date)!,
+    firstPaymentDate: dateOf(charge.firstPaymentDate),
+    totalToRepay: num(charge.totalToRepay),
+    installments: num(charge.installments),
+    installmentsPaid: num(charge.installmentsPaid),
+  };
+  if (existing.length === 0) {
+    await writeInstallments(draft, ctx, chargeId, planInstallments(rule, chargeId, terms));
+    return;
+  }
+  if (!rebuild) return;
+  const { rows, remove } = rebuildInstallments(rule, chargeId, terms, storedSchedule(existing), await paidDueDates(draft, ledger.expense.id));
+  await writeInstallments(draft, ctx, chargeId, rows, remove, null);
+}
+
+/** Open scheduled payments of a loan priced again from its charges' installments. */
+async function repriceLoanPayments(draft: Draft, expense: Row) {
+  const amounts = await loanAmounts(draft, expense);
+  if (!amounts) return;
+  for (const o of await draft.list('RecurringOccurrence', { recurringExpenseId: expense.id })) {
+    if (o.status !== 'upcoming') continue;
+    const amount = amounts.get(dateOf(o.originalDueDate ?? o.dueDate)!.getTime());
+    if (amount !== undefined && amount !== num(o.expectedAmount)) draft.patch('RecurringOccurrence', o.id, { expectedAmount: amount });
+  }
+}
+
+/** Whether a charge's edit changes when or how much its installments are (the API's termsChanged). */
+function termsChanged(before: Row, after: RowData): boolean {
+  const time = (v: unknown) => (v ? dateOf(v)!.getTime() : null);
+  const same = (field: string, read: (v: unknown) => unknown) => after[field] === undefined || read(after[field]) === read(before[field]);
+  return !(
+    same('date', time) &&
+    same('totalToRepay', (v) => (v === null || v === undefined ? null : num(v))) &&
+    same('installments', (v) => (v === null || v === undefined ? null : num(v))) &&
+    same('installmentsPaid', (v) => num(v ?? 0)) &&
+    same('firstPaymentDate', time)
+  );
 }
 
 export const debtCommands: Record<string, RootResolver> = {
@@ -515,6 +635,9 @@ export const debtCommands: Record<string, RootResolver> = {
       updatedAt: now,
       version: 1,
     });
+    // Its installments, as the server builds them (same ids).
+    await syncChargeInstallments(draft, ctx, ledger, id, false);
+    if (ledger.expense) await repriceLoanPayments(draft, ledger.expense);
     await syncDebtStatus(draft, ledger.row.id);
     await record(ctx, draft, {
       entity: 'Debt',
@@ -535,7 +658,13 @@ export const debtCommands: Record<string, RootResolver> = {
     const charge = await draft.get('DebtCharge', id);
     if (!charge) throw new LocalNotFoundError('Charge not found');
     const ledger = await requireDebt(draft, ctx, String(charge.debtId));
-    draft.patch('DebtCharge', id, { ...chargeFields(input), updatedAt: ctx.now.toISOString() });
+    const fields = chargeFields(input);
+    draft.patch('DebtCharge', id, { ...fields, updatedAt: ctx.now.toISOString() });
+    // New terms: its open installments are worked out again (paid ones stay).
+    if (termsChanged(charge, fields)) {
+      await syncChargeInstallments(draft, ctx, ledger, id, true);
+      if (ledger.expense) await repriceLoanPayments(draft, ledger.expense);
+    }
     await syncDebtStatus(draft, ledger.row.id);
     await record(ctx, draft, {
       entity: 'DebtCharge',
@@ -557,6 +686,7 @@ export const debtCommands: Record<string, RootResolver> = {
     const ledger = await requireDebt(draft, ctx, String(charge.debtId));
     // Its installments paid before registering it go with it, and its deposit.
     for (const p of await draft.list('DebtPayment', { chargeId: id })) draft.delete('DebtPayment', p.id);
+    for (const row of await draft.list('DebtChargeInstallment', { chargeId: id })) draft.delete('DebtChargeInstallment', row.id);
     draft.delete('DebtCharge', id);
     if (charge.transactionId) await deleteDeposit(draft, String(charge.transactionId));
     await syncDebtStatus(draft, ledger.row.id);
@@ -597,6 +727,89 @@ export const debtCommands: Record<string, RootResolver> = {
     return showDebt(readerOf(ctx), ctx, String(expense.debtId));
   },
 
+  async updateChargeInstallment(args, ctx) {
+    const input = args.input as Input;
+    const draft = new Draft(ctx);
+    const row = await draft.get('DebtChargeInstallment', String(input.id));
+    const charge = row ? await draft.get('DebtCharge', String(row.chargeId)) : null;
+    if (!row || !charge) throw new LocalNotFoundError('Installment not found');
+    const ledger = await requireDebt(draft, ctx, String(charge.debtId));
+    if (!ledger.expense) throw new LocalRuleError('The loan has no schedule');
+    const rule = ruleOf(ledger.expense);
+    const rows: InstallmentRow[] = storedSchedule(ledger.schedules.get(charge.id));
+    const current = rows.find((r) => r.id === row.id)!;
+    const paid = await paidDueDates(draft, ledger.expense.id);
+    if (isInstallmentPaid(current, num(charge.installmentsPaid), paid)) throw new LocalRuleError('A paid installment cannot change');
+    const dueDate = input.dueDate ? toDateOnly(new Date(String(input.dueDate))) : current.dueDate;
+    const shift = Boolean(input.shiftFollowing);
+    if (dueDate.getTime() !== current.dueDate.getTime()) {
+      if (dueDatesBetween(rule, dueDate, dueDate).length !== 1) throw new LocalRuleError("The date is not one of the loan's due dates");
+      if (!installmentDateFits(rows, current.number, dueDate, shift)) {
+        throw new LocalRuleError('The date must fall between the previous and the next installment');
+      }
+      if (paid.has(dueDate.getTime())) throw new LocalRuleError('That due date is already paid');
+    }
+    const amount = input.amount === undefined || input.amount === null ? num(current.amount) : num(input.amount);
+    const earliest = new Date(Math.min(current.dueDate.getTime(), dueDate.getTime()));
+    const dates = shift ? dueDatesAfter(rule, addDays(earliest, -1), 600) : [];
+    const changed = moveInstallment(rows, current.number, dueDate, amount, shift, dates).filter(
+      (next) => next.number === current.number || !paid.has(next.dueDate.getTime()),
+    );
+    await writeInstallments(draft, ctx, charge.id, changed, [], ctx.now.toISOString());
+    await repriceLoanPayments(draft, ledger.expense);
+    await record(ctx, draft, {
+      entity: 'DebtChargeInstallment',
+      kind: 'update',
+      entityId: row.id,
+      args: { input },
+      label: opLabel('chargeInstallmentEdited', { name: String(charge.description ?? ledger.row.name), number: current.number }, shift),
+      dependsOn: [row.id, charge.id],
+      versioned: true,
+    });
+    return showDebt(readerOf(ctx), ctx, ledger.row.id);
+  },
+
+  async settleChargeInstallments(args, ctx) {
+    const input = args.input as Input;
+    const draft = new Draft(ctx);
+    const chargeId = String(input.chargeId);
+    const charge = await draft.get('DebtCharge', chargeId);
+    if (!charge) throw new LocalNotFoundError('Charge not found');
+    const ledger = await requireDebt(draft, ctx, String(charge.debtId));
+    const rows: InstallmentRow[] = storedSchedule(ledger.schedules.get(chargeId));
+    if (rows.length === 0) throw new LocalRuleError('The purchase has no installments');
+    if (input.mode === 'total') {
+      const sum = installmentsTotal(rows);
+      if (sum + CENT / 2 < num(charge.principal)) throw new LocalRuleError('The installments add up to less than the purchase');
+      const owedBefore = balanceOfLedger(ledger);
+      if (owedBefore - num(charge.totalToRepay) + sum < -CENT / 2) throw overpayment(0, owedBefore);
+      draft.patch('DebtCharge', chargeId, {
+        totalToRepay: sum,
+        interestMode: 'total_amount',
+        interestRateAnnual: null,
+        includesVat: false,
+        updatedAt: ctx.now.toISOString(),
+      });
+    } else {
+      const paid = ledger.expense ? await paidDueDates(draft, ledger.expense.id) : new Set<number>();
+      const changed = spreadDifference(rows, num(charge.totalToRepay), (r) => isInstallmentPaid(r, num(charge.installmentsPaid), paid));
+      if (!changed) throw new LocalRuleError('No open installment can take the difference');
+      await writeInstallments(draft, ctx, chargeId, changed, [], ctx.now.toISOString());
+    }
+    if (ledger.expense) await repriceLoanPayments(draft, ledger.expense);
+    await syncDebtStatus(draft, ledger.row.id);
+    await record(ctx, draft, {
+      entity: 'DebtCharge',
+      kind: 'settle',
+      entityId: chargeId,
+      args: { input: { mode: input.mode } },
+      label: opLabel('chargeSettled', { name: String(charge.description ?? ledger.row.name) }),
+      dependsOn: [chargeId],
+      versioned: true,
+    });
+    return showDebt(readerOf(ctx), ctx, ledger.row.id);
+  },
+
   async deleteDebt(args, ctx) {
     const id = String(args.id);
     const draft = new Draft(ctx);
@@ -606,7 +819,10 @@ export const debtCommands: Record<string, RootResolver> = {
     const deposits = [ledger.row.disbursementTransactionId, ...ledger.charges.map((c) => c.transactionId)].filter(
       (t): t is string => typeof t === 'string' && t.length > 0,
     );
-    for (const charge of ledger.charges) draft.delete('DebtCharge', charge.id);
+    for (const charge of ledger.charges) {
+      for (const row of ledger.schedules.get(charge.id) ?? []) draft.delete('DebtChargeInstallment', row.id);
+      draft.delete('DebtCharge', charge.id);
+    }
     for (const transactionId of deposits) await deleteDeposit(draft, transactionId);
     if (ledger.expense) {
       for (const o of await draft.list('RecurringOccurrence', { recurringExpenseId: ledger.expense.id })) {

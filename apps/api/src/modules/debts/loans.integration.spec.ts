@@ -20,6 +20,8 @@ import { LoansService } from './loans.service';
 import { LoanTrackingService } from './loan-tracking.service';
 import { LoanLinksService } from './loan-links.service';
 import { CardInstallmentsService } from './card-installments.service';
+import { ChargeScheduleService } from './charge-schedule.service';
+import { ChargeSettleMode } from './dto/debt.dto';
 import { billedInstallments } from './card-installments';
 import { DebtInsightsService } from './debt-insights.service';
 import { RecurringExpensesService } from '../recurring-expenses/recurring-expenses.service';
@@ -56,6 +58,7 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
   let tracking: LoanTrackingService;
   let links: LoanLinksService;
   let cardInstallments: CardInstallmentsService;
+  let chargeSchedule: ChargeScheduleService;
   let insights: DebtInsightsService;
   let debts: DebtsService;
   let recurring: RecurringExpensesService;
@@ -74,6 +77,7 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
         LoanTrackingService,
         LoanLinksService,
         CardInstallmentsService,
+        ChargeScheduleService,
         DebtInsightsService,
         RecurringExpensesService,
         RecurringSuggestionsService,
@@ -100,6 +104,7 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
     tracking = module.get(LoanTrackingService);
     links = module.get(LoanLinksService);
     cardInstallments = module.get(CardInstallmentsService);
+    chargeSchedule = module.get(ChargeScheduleService);
     insights = module.get(DebtInsightsService);
     debts = module.get(DebtsService);
     recurring = module.get(RecurringExpensesService);
@@ -358,6 +363,169 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
     ).toEqual(['2026-12-15', '2026-12-31']);
     // Later tests count this loan at 1,900.
     await loans.deleteCharge(userId, tenis.id);
+  });
+
+  it("stores each purchase's installments: edit one, make them add up, rebuild on new terms", async () => {
+    // Its own user: the other tests add up this user's loans.
+    const userId = (
+      await prisma.user.create({
+        data: { name: 'Installments', email: `inst-${Date.now()}@test.local` },
+      })
+    ).id;
+    const debitId = (
+      await prisma.account.create({
+        data: {
+          userId,
+          type: AccountType.debit,
+          name: 'Débito',
+          currency: 'MXN',
+          balanceCurrent: 5_000,
+        },
+      })
+    ).id;
+    const debt = await loans.create(userId, {
+      name: 'Didi',
+      kind: DebtKind.loan,
+      loanType: LoanType.purchase_financing,
+      principal: 1_000,
+      interestMode: LoanInterestMode.total_amount,
+      totalToRepay: 1_000,
+      installmentsTotal: 4,
+      paymentFrequency: RecurringFrequency.semimonthly,
+      firstPaymentDate: d('2027-01-15'),
+      startDate: d('2027-01-01'),
+      paymentAccountId: debitId,
+    });
+    const rows = async (chargeId: string) =>
+      (
+        await prisma.debtChargeInstallment.findMany({
+          where: { chargeId },
+          orderBy: { number: 'asc' },
+        })
+      ).map((r) => ({
+        id: r.id,
+        date: iso(r.dueDate),
+        amount: Number(r.amount),
+        edited: r.editedAt !== null,
+      }));
+    const first = `initial-${debt.id}`;
+    expect((await rows(first)).map((r) => [r.id, r.amount])).toEqual([
+      [`${first}#1`, 250],
+      [`${first}#2`, 250],
+      [`${first}#3`, 250],
+      [`${first}#4`, 250],
+    ]);
+
+    const withCharge = await loans.addCharge(userId, {
+      debtId: debt.id,
+      date: d('2027-01-05'),
+      description: 'Camas',
+      principal: 400,
+      installments: 2,
+      destination: DebtChargeDestination.purchase,
+    });
+    const camas = withCharge.charges.find((c) => c.description === 'Camas')!;
+    expect(camas.schedule.map((r) => r.amount)).toEqual([200, 200]);
+    const [one, two] = await rows(camas.id);
+
+    // One installment costs more: the loan's payment that day follows.
+    await chargeSchedule.updateInstallment(userId, {
+      id: two.id,
+      amount: 300,
+    });
+    expect((await rows(camas.id)).map((r) => [r.amount, r.edited])).toEqual([
+      [200, false],
+      [300, true],
+    ]);
+    const occurrence = await prisma.recurringOccurrence.findFirst({
+      where: { recurringExpense: { debtId: debt.id }, dueDate: d(two.date) },
+    });
+    if (occurrence) expect(Number(occurrence.expectedAmount)).toBe(550);
+
+    // They add up to 500 against a total of 400: spread the difference.
+    await chargeSchedule.settle(userId, {
+      chargeId: camas.id,
+      mode: ChargeSettleMode.spread,
+    });
+    expect((await rows(camas.id)).map((r) => r.amount)).toEqual([150, 250]);
+
+    // Or the total becomes what they add up to.
+    await chargeSchedule.updateInstallment(userId, {
+      id: one.id,
+      amount: 250,
+    });
+    await chargeSchedule.settle(userId, {
+      chargeId: camas.id,
+      mode: ChargeSettleMode.total,
+    });
+    const settled = await prisma.debtCharge.findUniqueOrThrow({
+      where: { id: camas.id },
+    });
+    expect(Number(settled.totalToRepay)).toBe(500);
+    expect(settled.interestMode).toBe(LoanInterestMode.total_amount);
+
+    // Moved to a later due date, the next one moving along.
+    const moved = await rows(camas.id);
+    const dates = (await tracking.schedule(userId, debt.id)).map((r) =>
+      iso(r.dueDate),
+    );
+    const later = dates[dates.indexOf(moved[0].date) + 1];
+    await chargeSchedule.updateInstallment(userId, {
+      id: one.id,
+      dueDate: d(later),
+      shiftFollowing: true,
+    });
+    const shifted = await rows(camas.id);
+    expect(shifted[0].date).toBe(later);
+    expect(shifted[1].date > moved[1].date).toBe(true);
+    // Not onto a day that isn't one of the loan's.
+    await expect(
+      chargeSchedule.updateInstallment(userId, {
+        id: one.id,
+        dueDate: d('2027-01-20'),
+      }),
+    ).rejects.toThrow(/due dates/);
+
+    // New terms: worked out again, no longer edited.
+    await loans.updateCharge(userId, camas.id, {
+      date: d('2027-01-05'),
+      description: 'Camas',
+      principal: 400,
+      installments: 3,
+      interestMode: LoanInterestMode.total_amount,
+      totalToRepay: 450,
+      destination: DebtChargeDestination.purchase,
+    });
+    const rebuilt = await rows(camas.id);
+    expect(rebuilt.map((r) => [r.amount, r.edited])).toEqual([
+      [150, false],
+      [150, false],
+      [150, false],
+    ]);
+    // A description alone keeps them.
+    await chargeSchedule.updateInstallment(userId, {
+      id: rebuilt[2].id,
+      amount: 160,
+    });
+    await loans.updateCharge(userId, camas.id, {
+      date: d('2027-01-05'),
+      description: 'Camas para perritas',
+      principal: 400,
+      installments: 3,
+      interestMode: LoanInterestMode.total_amount,
+      totalToRepay: 450,
+      destination: DebtChargeDestination.purchase,
+    });
+    expect((await rows(camas.id))[2].amount).toBe(160);
+
+    // Purchases stored before the table: the backfill builds them once.
+    await prisma.debtChargeInstallment.deleteMany({
+      where: { chargeId: first },
+    });
+    expect(await chargeSchedule.backfill()).toBeGreaterThanOrEqual(1);
+    expect((await rows(first)).map((r) => r.amount)).toEqual([
+      250, 250, 250, 250,
+    ]);
   });
 
   it('a recurring suggestion becomes a loan, with AI describing it', async () => {

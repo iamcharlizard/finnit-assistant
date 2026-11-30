@@ -27,6 +27,7 @@ export const CASCADES: Record<Entity, { entity: Entity; field: string }[]> = {
     { entity: 'DebtPayment', field: 'debtId' },
   ],
   DebtPayment: [{ entity: 'DebtPaymentAllocation', field: 'paymentId' }],
+  DebtCharge: [{ entity: 'DebtChargeInstallment', field: 'chargeId' }],
   Budget: [{ entity: 'BUDGET_CATEGORY', field: 'budgetId' }],
   Goal: [{ entity: 'GoalContribution', field: 'goalId' }],
   BankConnection: [{ entity: 'LinkedAccount', field: 'bankConnectionId' }],

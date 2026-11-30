@@ -33,7 +33,8 @@ export interface LoanScheduleRow {
   isHistorical: boolean;
   projected: boolean;
   originalDueDate?: Date;
-  installments?: { number: number; of: number; amount: number; description?: string }[];
+  /** What it pays: each purchase's installment (its stored id and charge, when known). */
+  installments?: { number: number; of: number; amount: number; description?: string; id?: string; chargeId?: string }[];
   principal?: number;
   interest?: number;
   vat?: number;
@@ -181,6 +182,8 @@ export function loanSchedule(debt: ScheduleDebt): LoanScheduleRow[] {
           of: d.of,
           amount: d.amount,
           description: d.description ?? undefined,
+          id: d.id ?? undefined,
+          chargeId: d.chargeId ?? undefined,
         }));
       }
     }

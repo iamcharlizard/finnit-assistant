@@ -41,6 +41,7 @@ import {
   toDateOnly,
 } from './schedule.util';
 import {
+  ensureDebtInstallments,
   financedCharges,
   isScheduledByCharges,
   syncDebtStatus,
@@ -947,7 +948,7 @@ export class RecurringExpensesService {
     if (!expense.debtId) return null;
     const debt = await client.debt.findUnique({
       where: { id: expense.debtId },
-      include: { charges: true },
+      include: { charges: { include: { schedule: true } } },
     });
     if (!debt || !isScheduledByCharges(debt)) return null;
     const schedule = purchaseFinancingSchedule(expense, financedCharges(debt));
@@ -964,6 +965,8 @@ export class RecurringExpensesService {
       where: { debtId },
     });
     if (!expense) return;
+    // Every charge's installments stored (and on the loan's current dates).
+    await ensureDebtInstallments(tx, debtId);
     const amounts = await this.loanAmounts(tx, expense);
     if (!amounts) return;
 

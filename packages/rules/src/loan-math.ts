@@ -208,6 +208,19 @@ export interface FinancedCharge {
   description?: string | null;
   /** The charge it is; null for the loan's first amount. */
   chargeId?: string | null;
+  /**
+   * Its stored installments (`DebtChargeInstallment`), when it has them:
+   * they win over the ones worked out from the terms.
+   */
+  schedule?: StoredInstallment[] | null;
+}
+
+/** A stored installment of a charge (amounts as Prisma or JSON give them). */
+export interface StoredInstallment {
+  id: string;
+  number: number;
+  dueDate: Date;
+  amount: number | string | { toString(): string };
 }
 
 export interface ScheduledInstallment {
@@ -225,6 +238,10 @@ export interface ChargeInstallment {
   paid: boolean;
   /** The charge it belongs to; null for the loan's first amount. */
   chargeId: string | null;
+  /** The stored installment it is (null while worked out from the terms). */
+  id: string | null;
+  /** The day it is due. */
+  dueDate: Date;
 }
 
 /**
@@ -252,21 +269,44 @@ export function chargeInstallments(
   charges: FinancedCharge[],
 ): Map<number, ChargeInstallment[]> {
   const byDate = new Map<number, ChargeInstallment[]>();
+  const add = (date: Date, item: ChargeInstallment) => {
+    const key = date.getTime();
+    const due = byDate.get(key) ?? [];
+    due.push(item);
+    byDate.set(key, due);
+  };
   for (const charge of charges) {
+    const paidBefore = charge.installmentsPaid ?? 0;
+    if (charge.schedule && charge.schedule.length > 0) {
+      const rows = [...charge.schedule].sort((a, b) => a.number - b.number);
+      const of = Math.max(charge.installments, rows.length);
+      for (const row of rows) {
+        add(row.dueDate, {
+          number: row.number,
+          of,
+          amount: cents(Number(row.amount)),
+          description: charge.description ?? null,
+          paid: row.number <= paidBefore,
+          chargeId: charge.chargeId ?? null,
+          id: row.id,
+          dueDate: row.dueDate,
+        });
+      }
+      continue;
+    }
     const dates = chargeDueDates(rule, charge);
     const amounts = splitInstallments(charge.totalToRepay, dates.length);
     dates.forEach((date, i) => {
-      const key = date.getTime();
-      const due = byDate.get(key) ?? [];
-      due.push({
+      add(date, {
         number: i + 1,
         of: charge.installments,
         amount: amounts[i]!,
         description: charge.description ?? null,
-        paid: i < (charge.installmentsPaid ?? 0),
+        paid: i < paidBefore,
         chargeId: charge.chargeId ?? null,
+        id: null,
+        dueDate: date,
       });
-      byDate.set(key, due);
     });
   }
   return byDate;

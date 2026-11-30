@@ -151,7 +151,24 @@ export interface ApiDebtCharge {
   /** What this money was for (informative). */
   purposeCategoryId: string | null;
   lendingMethod: LendingMethod | null;
+  /** Its installments in order (stored; empty until built: then worked out from the terms). */
+  schedule?: ApiChargeInstallment[] | null;
 }
+
+/** One installment of a financed purchase: its due date (one of the loan's) and amount. */
+export interface ApiChargeInstallment {
+  /** `<chargeId>#<number>`. */
+  id: string;
+  version?: number | null;
+  chargeId: string;
+  number: number;
+  dueDate: string;
+  amount: number;
+  /** When the user changed its date or amount. */
+  editedAt: string | null;
+}
+
+export const CHARGE_INSTALLMENT_FIELDS = 'id version chargeId number dueDate amount editedAt';
 
 export interface ApiDebt {
   /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
@@ -221,7 +238,7 @@ export interface ApiDebtDetail extends ApiDebt {
   charges: ApiDebtCharge[];
 }
 
-export const DEBT_DETAIL_FIELDS = `${DEBT_FIELDS} payments { id transactionId isHistorical amount date } charges { id version date description principal totalToRepay installments installmentsPaid firstPaymentDate interestMode interestRateAnnual includesVat destination transactionId depositAccountId depositCountsAsIncome depositAddsToBalance purposeCategoryId lendingMethod }`;
+export const DEBT_DETAIL_FIELDS = `${DEBT_FIELDS} payments { id transactionId isHistorical amount date } charges { id version date description principal totalToRepay installments installmentsPaid firstPaymentDate interestMode interestRateAnnual includesVat destination transactionId depositAccountId depositCountsAsIncome depositAddsToBalance purposeCategoryId lendingMethod schedule { ${CHARGE_INSTALLMENT_FIELDS} } }`;
 
 export type ScheduleStatus = 'upcoming' | 'paid' | 'skipped' | 'missed';
 
@@ -258,10 +275,14 @@ export interface ApiLoanScheduleInstallment {
   of: number;
   amount: number;
   description: string | null;
+  /** The stored installment (null while worked out from the terms). */
+  id?: string | null;
+  /** The charge it belongs to. */
+  chargeId?: string | null;
 }
 
 export const LOAN_SCHEDULE_FIELDS =
-  'dueDate amount paidAmount status occurrenceId transactionId isHistorical projected principal interest vat fee balance originalDueDate installments { number of amount description }';
+  'dueDate amount paidAmount status occurrenceId transactionId isHistorical projected principal interest vat fee balance originalDueDate installments { number of amount description id chargeId }';
 
 export type CandidateReason = 'history' | 'text' | 'amount' | 'ai';
 

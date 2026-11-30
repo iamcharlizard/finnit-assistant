@@ -343,8 +343,48 @@ export class DebtCharge {
   })
   lendingMethod?: LendingMethod;
 
+  @Field(() => [DebtChargeInstallment], {
+    description:
+      'Its installments in order (stored; empty until they are built, then the schedule works them out from the terms)',
+  })
+  schedule: DebtChargeInstallment[];
+
   @Field()
   createdAt: Date;
+}
+
+@ObjectType({
+  description:
+    "One installment of a financed purchase: its due date (one of the loan's) and amount",
+})
+export class DebtChargeInstallment {
+  @Field(() => ID, { description: '<chargeId>#<number>' })
+  id: string;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Grows on every change: send it back as expectedVersion so a stale edit is refused',
+  })
+  version?: number;
+
+  @Field()
+  chargeId: string;
+
+  @Field(() => Int)
+  number: number;
+
+  @Field()
+  dueDate: Date;
+
+  @Field(() => Float)
+  amount: number;
+
+  @Field({
+    nullable: true,
+    description: 'When the user changed its date or amount',
+  })
+  editedAt?: Date;
 }
 
 @ObjectType()
@@ -477,6 +517,63 @@ export class UpdateCardInstallmentInput {
   @IsOptional()
   @IsBoolean()
   shiftFollowing?: boolean;
+}
+
+@InputType({
+  description:
+    "One installment of a financed purchase: another of the loan's due dates and/or another amount",
+})
+export class UpdateChargeInstallmentInput {
+  @Field(() => ID)
+  @IsString()
+  id: string;
+
+  @Field({
+    nullable: true,
+    description:
+      "One of the loan's due dates, after the previous installment's (and before the next one's unless shiftFollowing)",
+  })
+  @IsOptional()
+  @IsDateString()
+  dueDate?: Date;
+
+  @Field(() => Float, { nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @IsPositive()
+  amount?: number;
+
+  @Field({
+    nullable: true,
+    description: 'The next installments move by as many due dates',
+  })
+  @IsOptional()
+  @IsBoolean()
+  shiftFollowing?: boolean;
+}
+
+export enum ChargeSettleMode {
+  /** The purchase's total becomes what its installments add up to. */
+  total = 'total',
+  /** The difference is spread over the installments still open. */
+  spread = 'spread',
+}
+
+registerEnumType(ChargeSettleMode, {
+  name: 'ChargeSettleMode',
+  description:
+    "When a purchase's installments don't add up to its total: total = the total becomes their sum; spread = the difference goes to the open ones",
+});
+
+@InputType()
+export class SettleChargeInstallmentsInput {
+  @Field(() => ID)
+  @IsString()
+  chargeId: string;
+
+  @Field(() => ChargeSettleMode)
+  @IsEnum(ChargeSettleMode)
+  mode: ChargeSettleMode;
 }
 
 @InputType()
@@ -1237,6 +1334,16 @@ export class LoanScheduleInstallment {
 
   @Field({ nullable: true, description: 'What was bought or lent' })
   description?: string;
+
+  @Field({
+    nullable: true,
+    description:
+      'The stored installment (null while worked out from the terms)',
+  })
+  id?: string;
+
+  @Field({ nullable: true, description: 'The charge it belongs to' })
+  chargeId?: string;
 }
 
 @ObjectType({ description: 'One payment of a loan over time' })

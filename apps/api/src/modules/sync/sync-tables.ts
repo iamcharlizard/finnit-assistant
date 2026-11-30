@@ -140,6 +140,11 @@ export const SYNC_TABLES: SyncTableConfig[] = [
   self('TransferSuggestion'),
   self('DuplicateSuggestion'),
   child('DebtCharge', 'JOIN "Debt" p ON p."id" = r."debtId"', 'p."userId"'),
+  child(
+    'DebtChargeInstallment',
+    'JOIN "DebtCharge" p ON p."id" = r."chargeId" JOIN "Debt" q ON q."id" = p."debtId"',
+    'q."userId"',
+  ),
   child('DebtPayment', 'JOIN "Debt" p ON p."id" = r."debtId"', 'p."userId"'),
   child(
     'DebtPaymentAllocation',

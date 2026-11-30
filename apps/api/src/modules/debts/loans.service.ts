@@ -76,6 +76,7 @@ import {
   moveInitialAmountToCharge,
   paidInstallments,
   syncChargeHistory,
+  syncChargeInstallments,
   syncDebtStatus,
   totalOwedOf,
 } from './debt-ledger';
@@ -759,6 +760,11 @@ export class LoansService {
           name: scheduleName,
           startDate: this.firstPaymentDate(charge.date, input),
         });
+      }
+      // New terms: its open installments are worked out again (paid ones
+      // stay; the user's changes to open ones go, the app warned).
+      if (termsChanged(existing, charge)) {
+        await syncChargeInstallments(tx, id, 'rebuild');
       }
       await syncChargeHistory(tx, id);
       await syncDebtStatus(tx, debt.id);
@@ -1919,5 +1925,32 @@ function addsToBalance(input: {
   return (
     input.destination === DebtChargeDestination.deposit &&
     input.depositAddsToBalance !== false
+  );
+}
+
+/** Whether a charge's edit changes when or how much its installments are. */
+function termsChanged(
+  before: {
+    date: Date;
+    totalToRepay: { toString(): string };
+    installments: number | null;
+    installmentsPaid: number;
+    firstPaymentDate: Date | null;
+  },
+  after: {
+    date: Date;
+    totalToRepay: number;
+    installments: number | null;
+    installmentsPaid: number;
+    firstPaymentDate: Date | null;
+  },
+): boolean {
+  return (
+    before.date.getTime() !== after.date.getTime() ||
+    Number(before.totalToRepay) !== after.totalToRepay ||
+    before.installments !== after.installments ||
+    before.installmentsPaid !== after.installmentsPaid ||
+    (before.firstPaymentDate?.getTime() ?? null) !==
+      (after.firstPaymentDate?.getTime() ?? null)
   );
 }

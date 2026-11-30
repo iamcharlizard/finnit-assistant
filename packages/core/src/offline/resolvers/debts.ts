@@ -35,6 +35,13 @@ export interface DebtLedger {
   payments: Row[];
   charges: Row[];
   expense: Row | null;
+  /** Each charge's stored installments, in order (none: worked out from its terms). */
+  schedules: Map<string, Row[]>;
+}
+
+/** A charge's stored installments as the rules take them (dates as Dates). */
+export function storedSchedule(rows: Row[] | undefined) {
+  return (rows ?? []).map((r) => ({ id: r.id, number: num(r.number), dueDate: dateOf(r.dueDate)!, amount: num(r.amount) }));
 }
 
 export async function debtLedger(reader: Reader, row: Row): Promise<DebtLedger> {
@@ -43,11 +50,20 @@ export async function debtLedger(reader: Reader, row: Row): Promise<DebtLedger> 
     reader.list('DebtCharge', { debtId: row.id }),
     reader.list('RecurringExpense', { debtId: row.id }),
   ]);
+  const schedules = new Map(
+    await Promise.all(
+      charges.map(
+        async (c) =>
+          [c.id, (await reader.list('DebtChargeInstallment', { chargeId: c.id })).sort((a, b) => num(a.number) - num(b.number))] as const,
+      ),
+    ),
+  );
   return {
     row,
     payments: payments.sort(newestFirst('date')),
     charges: charges.sort(newestFirst('date')),
     expense: expenses[0] ?? null,
+    schedules,
   };
 }
 
@@ -105,6 +121,7 @@ export async function scheduleDebt(reader: Reader, ledger: DebtLedger): Promise<
       interestMode: str(c.interestMode),
       interestRateAnnual: nullableNum(c.interestRateAnnual),
       includesVat: Boolean(c.includesVat),
+      schedule: storedSchedule(ledger.schedules.get(c.id)),
     })),
     recurringExpense: expense
       ? {
@@ -212,6 +229,15 @@ export function mapDebt(ledger: DebtLedger, transactions: Map<string, Row>) {
         depositAddsToBalance: c.depositAddsToBalance === undefined ? true : Boolean(c.depositAddsToBalance),
         purposeCategoryId: str(c.purposeCategoryId),
         lendingMethod: str(c.lendingMethod),
+        schedule: (ledger.schedules.get(c.id) ?? []).map((r) => ({
+          id: r.id,
+          version: r.version ?? null,
+          chargeId: c.id,
+          number: num(r.number),
+          dueDate: r.dueDate,
+          amount: num(r.amount),
+          editedAt: r.editedAt ?? null,
+        })),
         createdAt: c.createdAt,
       };
     }),

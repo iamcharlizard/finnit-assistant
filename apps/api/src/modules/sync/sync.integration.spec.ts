@@ -24,6 +24,7 @@ import { ContactsService } from '../contacts/contacts.service';
 import { GoalsResolver } from '../goals/goals.resolver';
 import { GoalsService } from '../goals/goals.service';
 import { CardInstallmentsService } from '../debts/card-installments.service';
+import { ChargeScheduleService } from '../debts/charge-schedule.service';
 import { DebtsService } from '../debts/debts.service';
 import { LoansService } from '../debts/loans.service';
 import { RecurringExpensesService } from '../recurring-expenses/recurring-expenses.service';
@@ -88,6 +89,7 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         DebtsService,
         LoansService,
         CardInstallmentsService,
+        ChargeScheduleService,
         BudgetsService,
         GoalsService,
         GoalsResolver,
@@ -481,6 +483,82 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
     expect(Number(after.balanceCurrent)).toBe(
       Number(before.balanceCurrent) - 200,
     );
+  });
+
+  it("edits a purchase's installment offline and pulls the stored rows", async () => {
+    const debtId = randomUUID();
+    const chargeId = randomUUID();
+    const results = await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'Debt',
+        kind: 'create',
+        entityId: debtId,
+        args: {
+          input: {
+            name: 'Kueski',
+            kind: 'loan',
+            loanType: 'purchase_financing',
+            principal: 600,
+            interestMode: 'total_amount',
+            totalToRepay: 600,
+            installmentsTotal: 3,
+            paymentFrequency: 'monthly',
+            firstPaymentDate: '2027-03-10',
+            startDate: '2027-03-01',
+          },
+        },
+      }),
+      op({
+        entity: 'Debt',
+        kind: 'addCharge',
+        entityId: debtId,
+        args: {
+          chargeId,
+          input: {
+            debtId,
+            date: '2027-03-02',
+            description: 'Molino',
+            principal: 300,
+            installments: 2,
+            destination: 'purchase',
+          },
+        },
+      }),
+      op({
+        entity: 'DebtChargeInstallment',
+        kind: 'update',
+        entityId: `${chargeId}#2`,
+        baseVersion: 1,
+        args: { input: { amount: 180 } },
+      }),
+      op({
+        entity: 'DebtCharge',
+        kind: 'settle',
+        entityId: chargeId,
+        args: { input: { mode: 'total' } },
+      }),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([
+      'APPLIED',
+      'APPLIED',
+      'APPLIED',
+      'APPLIED',
+    ]);
+    const charge = await prisma.debtCharge.findUniqueOrThrow({
+      where: { id: chargeId },
+    });
+    expect(Number(charge.totalToRepay)).toBe(330);
+    const pulled = (await pullAll(null)).rows.filter(
+      (r) => r.entity === 'DebtChargeInstallment' && r.id.startsWith(chargeId),
+    );
+    expect(
+      pulled
+        .map((r) => [r.id, Number((r.data as { amount: number }).amount)])
+        .sort(),
+    ).toEqual([
+      [`${chargeId}#1`, 150],
+      [`${chargeId}#2`, 180],
+    ]);
   });
 
   it("creates budgets and goals with the device's ids; contributions add to the goal", async () => {

@@ -35,6 +35,7 @@ export const SYNCED_TABLES = [
   'Debt',
   'Contact',
   'DebtCharge',
+  'DebtChargeInstallment',
   'DebtPayment',
   'DebtPaymentAllocation',
   'Notification',
@@ -93,6 +94,12 @@ const OWNER: Partial<
     key: 'id',
     owner: 'p."userId"',
     joins: 'JOIN "Debt" p ON p."id" = r."debtId"',
+  },
+  DebtChargeInstallment: {
+    key: 'id',
+    owner: 'q."userId"',
+    joins:
+      'JOIN "DebtCharge" p ON p."id" = r."chargeId" JOIN "Debt" q ON q."id" = p."debtId"',
   },
   DebtPayment: {
     key: 'id',

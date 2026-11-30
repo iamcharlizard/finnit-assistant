@@ -17,6 +17,8 @@ import {
   DebtPayment,
   AddDebtChargeInput,
   UpdateDebtChargeInput,
+  UpdateChargeInstallmentInput,
+  SettleChargeInstallmentsInput,
   UpdateLoanInput,
   RecordDebtPaymentInput,
   AcceptSuggestionAsLoanInput,
@@ -26,6 +28,7 @@ import {
   DebtInsightsArgs,
 } from './dto/debt.dto';
 import { LoansService } from './loans.service';
+import { ChargeScheduleService } from './charge-schedule.service';
 import { LoanTrackingService } from './loan-tracking.service';
 import { DebtInsightsService } from './debt-insights.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
@@ -41,6 +44,7 @@ export class DebtsResolver {
     private readonly tracking: LoanTrackingService,
     private readonly insightsService: DebtInsightsService,
     private readonly prisma: PrismaService,
+    private readonly chargeSchedule: ChargeScheduleService,
   ) {}
 
   @Query(() => DebtInsights, {
@@ -217,6 +221,56 @@ export class DebtsResolver {
       user.id,
       expectedVersion,
       () => this.loans.updateCharge(user.id, id, input),
+    );
+  }
+
+  @Mutation(() => Debt, {
+    description:
+      "Changes one open installment of a financed purchase: another of the loan's due dates and/or another amount (optionally moving the next ones too)",
+  })
+  async updateChargeInstallment(
+    @CurrentUser() user: User,
+    @Args('input') input: UpdateChargeInstallmentInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        'The version the client saw; refused with STALE_VERSION when it changed',
+    })
+    expectedVersion?: number | null,
+  ): Promise<Debt> {
+    return versionedCall(
+      this.prisma,
+      'DebtChargeInstallment',
+      input.id,
+      user.id,
+      expectedVersion,
+      () => this.chargeSchedule.updateInstallment(user.id, input),
+    );
+  }
+
+  @Mutation(() => Debt, {
+    description:
+      "When a purchase's installments don't add up to its total: makes the total their sum, or spreads the difference over the open ones",
+  })
+  async settleChargeInstallments(
+    @CurrentUser() user: User,
+    @Args('input') input: SettleChargeInstallmentsInput,
+    @Args('expectedVersion', {
+      type: () => Int,
+      nullable: true,
+      description:
+        "The charge's version the client saw; refused with STALE_VERSION when it changed",
+    })
+    expectedVersion?: number | null,
+  ): Promise<Debt> {
+    return versionedCall(
+      this.prisma,
+      'DebtCharge',
+      input.chargeId,
+      user.id,
+      expectedVersion,
+      () => this.chargeSchedule.settle(user.id, input),
     );
   }
 

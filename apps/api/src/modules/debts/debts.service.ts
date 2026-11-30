@@ -46,7 +46,10 @@ export const DEBT_INCLUDE = {
   payments: { orderBy: [{ date: 'desc' }, { id: 'desc' }] },
   charges: {
     orderBy: [{ date: 'desc' }, { id: 'desc' }],
-    include: { transaction: { select: { accountId: true, type: true } } },
+    include: {
+      transaction: { select: { accountId: true, type: true } },
+      schedule: { orderBy: { number: 'asc' } },
+    },
   },
   recurringExpense: { select: { id: true, nextDueDate: true } },
 } satisfies Prisma.DebtInclude;
@@ -807,6 +810,18 @@ export class DebtsService {
       depositAddsToBalance: charge.depositAddsToBalance,
       purposeCategoryId: charge.purposeCategoryId ?? undefined,
       lendingMethod: charge.lendingMethod ?? undefined,
+      // Rows read without their installments (older includes) map to none.
+      schedule: (
+        (charge.schedule as typeof charge.schedule | undefined) ?? []
+      ).map((row) => ({
+        id: row.id,
+        version: row.version,
+        chargeId: row.chargeId,
+        number: row.number,
+        dueDate: row.dueDate,
+        amount: Number(row.amount),
+        editedAt: row.editedAt ?? undefined,
+      })),
       createdAt: charge.createdAt,
     };
   }

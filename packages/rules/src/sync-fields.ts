@@ -65,6 +65,7 @@ export const USER_FIELDS: Record<string, readonly string[]> = {
     'purposeCategoryId',
     'lendingMethod',
   ],
+  DebtChargeInstallment: ['dueDate', 'amount'],
   DebtPayment: ['amount', 'date', 'transactionId'],
   RecurringExpense: [
     'name',

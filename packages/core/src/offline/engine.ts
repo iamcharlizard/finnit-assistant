@@ -192,6 +192,8 @@ async function relatedRows(store: LocalStore, entity: Entity, mine: RowData | nu
   }
   if (entity === 'Budget') return { caps: await store.list('BUDGET_CATEGORY', { where: { budgetId: mine.id } }) };
   if (entity === 'Debt') return { charges: await store.list('DebtCharge', { where: { debtId: mine.id } }) };
+  // A purchase's installments: the ones the user changed come back as they were.
+  if (entity === 'DebtCharge') return { installments: await store.list('DebtChargeInstallment', { where: { chargeId: mine.id } }) };
   return undefined;
 }
 

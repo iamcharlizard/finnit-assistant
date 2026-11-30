@@ -15,8 +15,14 @@ import {
 import {
   addDays,
   dueDatesAfter,
+  dueDatesBetween,
   toDateOnly,
 } from '../recurring-expenses/schedule.util';
+import {
+  planInstallments,
+  rebuildInstallments,
+  type PlannedInstallment,
+} from '@finnit/rules/charge-installments';
 import { chargeDueDates, splitInstallments } from './loan-math';
 import {
   debtStatusOf,
@@ -147,21 +153,178 @@ export function paidInstallments(
 }
 
 /**
+ * Due dates (as times) of a loan's scheduled payments really paid: with a
+ * movement, or in part. Their installments don't change any more. (A
+ * payment marked paid without a movement is one made before registering
+ * the loan: those follow the purchases' terms.)
+ */
+export async function paidDueDates(
+  tx: Client,
+  expenseId: string,
+): Promise<Set<number>> {
+  const settled = await tx.recurringOccurrence.findMany({
+    where: {
+      recurringExpenseId: expenseId,
+      OR: [
+        { status: OccurrenceStatus.paid, transactionId: { not: null } },
+        { paidAmount: { gt: 0 } },
+      ],
+    },
+    select: { dueDate: true, originalDueDate: true },
+  });
+  return new Set(
+    settled.map((o) => (o.originalDueDate ?? o.dueDate).getTime()),
+  );
+}
+
+/** Writes installments of a charge (only what changed) and deletes `remove`. */
+export async function writeInstallments(
+  tx: Client,
+  chargeId: string,
+  rows: PlannedInstallment[],
+  remove: string[] = [],
+  /** A date: the user changed them; null: worked out again (no longer edited). */
+  editedAt?: Date | null,
+) {
+  if (remove.length > 0) {
+    await tx.debtChargeInstallment.deleteMany({
+      where: { id: { in: remove }, chargeId },
+    });
+  }
+  const existing = new Map(
+    (
+      await tx.debtChargeInstallment.findMany({
+        where: { id: { in: rows.map((row) => row.id) } },
+      })
+    ).map((row) => [row.id, row]),
+  );
+  for (const row of rows) {
+    const current = existing.get(row.id);
+    if (!current) {
+      await tx.debtChargeInstallment.create({
+        data: { ...row, chargeId, editedAt: editedAt ?? null },
+      });
+    } else if (
+      current.dueDate.getTime() !== row.dueDate.getTime() ||
+      Number(current.amount) !== row.amount ||
+      current.number !== row.number ||
+      (editedAt === null && current.editedAt !== null)
+    ) {
+      await tx.debtChargeInstallment.update({
+        where: { id: row.id },
+        data: {
+          number: row.number,
+          dueDate: row.dueDate,
+          amount: row.amount,
+          ...(editedAt !== undefined && { editedAt }),
+        },
+      });
+    }
+  }
+}
+
+/**
+ * Makes a charge's stored installments match its terms. `ensure` builds
+ * them when there are none (or when the loan's schedule changed under
+ * them: a date that is no longer a due date); `rebuild` works the open ones
+ * out again after the terms changed (paid ones stay). A charge without
+ * installments, or of a loan not scheduled by its charges, has none.
+ */
+export async function syncChargeInstallments(
+  tx: Client,
+  chargeId: string,
+  mode: 'ensure' | 'rebuild' = 'ensure',
+) {
+  const charge = await tx.debtCharge.findUnique({
+    where: { id: chargeId },
+    include: {
+      schedule: true,
+      debt: { select: { loanType: true, installmentAmount: true } },
+    },
+  });
+  if (!charge) return;
+  const rule = await tx.recurringExpense.findUnique({
+    where: { debtId: charge.debtId },
+  });
+  if (!rule || !charge.installments || !isScheduledByCharges(charge.debt)) {
+    if (charge.schedule.length > 0) {
+      await tx.debtChargeInstallment.deleteMany({ where: { chargeId } });
+    }
+    return;
+  }
+  const terms = {
+    date: charge.date,
+    firstPaymentDate: charge.firstPaymentDate,
+    totalToRepay: Number(charge.totalToRepay),
+    installments: charge.installments,
+    installmentsPaid: charge.installmentsPaid,
+  };
+  if (charge.schedule.length === 0) {
+    await writeInstallments(
+      tx,
+      chargeId,
+      planInstallments(rule, chargeId, terms),
+    );
+    return;
+  }
+  let rebuild = mode === 'rebuild';
+  if (!rebuild) {
+    const times = charge.schedule.map((row) => row.dueDate.getTime());
+    const onSchedule = new Set(
+      dueDatesBetween(
+        rule,
+        new Date(Math.min(...times)),
+        new Date(Math.max(...times)),
+      ).map((d) => d.getTime()),
+    );
+    rebuild = times.some((time) => !onSchedule.has(time));
+  }
+  if (!rebuild) return;
+  const { rows, remove } = rebuildInstallments(
+    rule,
+    chargeId,
+    terms,
+    charge.schedule,
+    await paidDueDates(tx, rule.id),
+  );
+  // Worked out again: the open ones are no longer the user's (paid ones
+  // keep their values; the mark doesn't matter for them).
+  await writeInstallments(tx, chargeId, rows, remove, null);
+}
+
+/** `syncChargeInstallments('ensure')` for every charge of a debt. */
+export async function ensureDebtInstallments(tx: Client, debtId: string) {
+  const charges = await tx.debtCharge.findMany({
+    where: { debtId },
+    select: { id: true },
+  });
+  for (const charge of charges) await syncChargeInstallments(tx, charge.id);
+}
+
+/**
  * Rewrites the historical payments of a charge from its `installmentsPaid`
- * (they stay out of income and expense totals).
+ * (they stay out of income and expense totals): the first stored
+ * installments, or worked out from the terms when it has none.
  */
 export async function syncChargeHistory(tx: Client, chargeId: string) {
+  await syncChargeInstallments(tx, chargeId);
   await tx.debtPayment.deleteMany({ where: { chargeId } });
   const charge = await tx.debtCharge.findUniqueOrThrow({
     where: { id: chargeId },
+    include: { schedule: { orderBy: { number: 'asc' } } },
   });
   const rule = await tx.recurringExpense.findUnique({
     where: { debtId: charge.debtId },
   });
-  const paid = paidInstallments(rule, {
-    ...charge,
-    totalToRepay: Number(charge.totalToRepay),
-  });
+  const paid =
+    charge.schedule.length > 0
+      ? charge.schedule
+          .filter((row) => row.number <= charge.installmentsPaid)
+          .map((row) => ({ date: row.dueDate, amount: Number(row.amount) }))
+      : paidInstallments(rule, {
+          ...charge,
+          totalToRepay: Number(charge.totalToRepay),
+        });
   if (paid.length === 0) return;
   await tx.debtPayment.createMany({
     data: paid.map((p) => ({

@@ -15,7 +15,7 @@ import { Input } from '@finnit/ui-native/components/ui/input';
 import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
 import { NumberInput } from '@finnit/ui-native/components/ui/number-input';
 import { Select } from '@finnit/ui-native/components/ui/select';
-import { Sheet } from '@finnit/ui-native/components/ui/sheet';
+import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Switch } from '@finnit/ui-native/components/ui/switch';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
@@ -95,7 +95,7 @@ export function LoanEditSheet({
       closeLabel={t('common.close')}
       footer={<Button label={saving ? td('saving') : td('save')} onPress={() => void save()} disabled={saving} className="w-full" />}
     >
-      <TwView className="gap-4 pb-2">
+      <SheetBody>
         <Input label={td('facts.name')} value={form.name} onChangeText={(name) => update({ name })} error={errorText(errors.name)} />
         {debt.loanType === 'personal' ? (
           <ContactSelect
@@ -172,7 +172,7 @@ export function LoanEditSheet({
             {submitError}
           </Text>
         ) : null}
-      </TwView>
+      </SheetBody>
     </Sheet>
   );
 }

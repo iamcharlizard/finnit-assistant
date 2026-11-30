@@ -170,6 +170,17 @@ Después de instalar la versión con los arreglos, la primera sincronización vu
 - [ ] 17.13 Corta la primera descarga (modo avión a la mitad) y vuelve a abrir: sigue desde donde iba (la barra no empieza de cero).
 - [ ] 17.14 Inicia sesión con otra persona en el mismo teléfono: la copia de la primera, si no tenía pendientes, se borra; si tenía, se conserva.
 
+## 18. Pagos de cada compra
+
+- [ ] 18.1 Abre una compra a plazos (Kueski) con conexión: en Compras cada compra es una tarjeta; "⋮" → "Ver pagos" lista sus pagos. Las compras que ya existían tienen sus pagos guardados (la API los llena al arrancar) y se pueden editar.
+- [ ] 18.2 Sin conexión, cambia el monto de un pago pendiente: el pago del préstamo de ese día cambia al momento y aparece el aviso "Los pagos suman … más que el total". "Actualizar el total" lo quita; repite con "Repartir entre los pendientes". Al sincronizar quedan igual en la web.
+- [ ] 18.3 Mueve un pago a la siguiente fecha con "Mover también los pagos siguientes": los demás se recorren. Sin esa opción no deja elegir una fecha después del siguiente pago.
+- [ ] 18.4 Agrega una compra sin conexión: se abre su lista de pagos con las fechas del préstamo. Al sincronizar no se duplican (mismos ids).
+- [ ] 18.5 Con pagos editados, cambia el número de pagos de la compra: el diálogo avisa; al guardar, los pendientes se recalculan y los pagados se quedan.
+- [ ] 18.6 En Pagos, "⋮" → "Ver lo que incluye" en un pago con varias compras: lista cada parcialidad y una pendiente se edita igual.
+- [ ] 18.7 Haz scroll en el detalle: el resumen se va y las pestañas se quedan bajo el encabezado; al soltar cerca del inicio, el resumen se ve completo o se esconde.
+- [ ] 18.8 Edita el mismo pago en la web y en el teléfono sin conexión: al sincronizar aparece el conflicto (fecha y monto).
+
 ---
 
 ## Lo que se sabe que necesita conexión

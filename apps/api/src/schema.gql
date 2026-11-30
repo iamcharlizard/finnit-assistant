@@ -941,6 +941,14 @@ type ChangeDirectionResult {
   transaction: Transaction!
 }
 
+"""
+When a purchase's installments don't add up to its total: total = the total becomes their sum; spread = the difference goes to the open ones
+"""
+enum ChargeSettleMode {
+  spread
+  total
+}
+
 input ConfirmReceiptImportInput {
   accountId: ID!
 
@@ -1528,6 +1536,11 @@ type DebtCharge {
 
   """What this money was for (informative)"""
   purposeCategoryId: String
+
+  """
+  Its installments in order (stored; empty until they are built, then the schedule works them out from the terms)
+  """
+  schedule: [DebtChargeInstallment!]!
   totalToRepay: Float!
   transactionId: String
 
@@ -1543,6 +1556,27 @@ deposit: the money went into an account; purchase: it paid for something directl
 enum DebtChargeDestination {
   deposit
   purchase
+}
+
+"""
+One installment of a financed purchase: its due date (one of the loan's) and amount
+"""
+type DebtChargeInstallment {
+  amount: Float!
+  chargeId: String!
+  dueDate: DateTime!
+
+  """When the user changed its date or amount"""
+  editedAt: DateTime
+
+  """<chargeId>#<number>"""
+  id: ID!
+  number: Int!
+
+  """
+  Grows on every change: send it back as expectedVersion so a stale edit is refused
+  """
+  version: Int
 }
 
 type DebtConnection {
@@ -1953,8 +1987,14 @@ type LoanPaymentCandidate {
 type LoanScheduleInstallment {
   amount: Float!
 
+  """The charge it belongs to"""
+  chargeId: String
+
   """What was bought or lent"""
   description: String
+
+  """The stored installment (null while worked out from the terms)"""
+  id: String
 
   """Which installment of the charge (1-based)"""
   number: Int!
@@ -2517,6 +2557,17 @@ type Mutation {
 
   """Admin only. Ends their open sessions."""
   setUserPassword(id: ID!, input: SetUserPasswordInput!): AdminUser!
+
+  """
+  When a purchase's installments don't add up to its total: makes the total their sum, or spreads the difference over the open ones
+  """
+  settleChargeInstallments(
+    """
+    The charge's version the client saw; refused with STALE_VERSION when it changed
+    """
+    expectedVersion: Int
+    input: SettleChargeInstallmentsInput!
+  ): Debt!
   showCategory(id: String!): Boolean!
   signIn(input: SignInInput!): AuthPayload!
 
@@ -2605,6 +2656,15 @@ type Mutation {
     id: String!
     input: UpdateCategoryInput!
   ): Category!
+
+  """
+  Changes one open installment of a financed purchase: another of the loan's due dates and/or another amount (optionally moving the next ones too)
+  """
+  updateChargeInstallment(
+    """The version the client saw; refused with STALE_VERSION when it changed"""
+    expectedVersion: Int
+    input: UpdateChargeInstallmentInput!
+  ): Debt!
   updateDebt(
     """The version the client saw; refused with STALE_VERSION when it changed"""
     expectedVersion: Int
@@ -3587,6 +3647,11 @@ input SetUserPasswordInput {
   password: String!
 }
 
+input SettleChargeInstallmentsInput {
+  chargeId: ID!
+  mode: ChargeSettleMode!
+}
+
 input SignInInput {
   email: String!
   password: String!
@@ -4259,6 +4324,22 @@ input UpdateCategoryInput {
   """New main category; null makes it a main category"""
   parentId: String
   sortOrder: Float
+}
+
+"""
+One installment of a financed purchase: another of the loan's due dates and/or another amount
+"""
+input UpdateChargeInstallmentInput {
+  amount: Float
+
+  """
+  One of the loan's due dates, after the previous installment's (and before the next one's unless shiftFollowing)
+  """
+  dueDate: DateTime
+  id: ID!
+
+  """The next installments move by as many due dates"""
+  shiftFollowing: Boolean
 }
 
 """Edits money added to a loan: the same fields as when it was added"""

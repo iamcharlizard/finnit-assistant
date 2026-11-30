@@ -44,13 +44,16 @@ import {
   UpdateBudgetInput,
 } from '../budgets/dto/budget.dto';
 import { CardInstallmentsService } from '../debts/card-installments.service';
+import { ChargeScheduleService } from '../debts/charge-schedule.service';
 import { DebtsService } from '../debts/debts.service';
 import {
   AddDebtChargeInput,
   CreateDebtInput,
   CreateDebtPaymentInput,
   RecordDebtPaymentInput,
+  SettleChargeInstallmentsInput,
   UpdateCardInstallmentInput,
+  UpdateChargeInstallmentInput,
   UpdateDebtChargeInput,
   UpdateDebtInput,
   UpdateLoanInput,
@@ -128,6 +131,8 @@ interface Related {
   to?: Row;
   caps?: Row[];
   charges?: Row[];
+  /** A purchase's installments (the ones the user changed come back as they were). */
+  installments?: Row[];
 }
 
 type Handler = (
@@ -183,6 +188,7 @@ export class SyncPushService {
     debts: DebtsService,
     loans: LoansService,
     cardInstallments: CardInstallmentsService,
+    chargeSchedule: ChargeScheduleService,
     budgets: BudgetsService,
     goals: GoalsService,
     aliases: MerchantAliasesService,
@@ -431,8 +437,8 @@ export class SyncPushService {
           ids,
         );
       }),
-      'DebtCharge.restore': restore(async (row, _related, userId, newId) =>
-        loans.addCharge(
+      'DebtCharge.restore': restore(async (row, related, userId, newId) => {
+        const restoredCharge = await loans.addCharge(
           userId,
           await input(AddDebtChargeInput, {
             debtId: row.debtId,
@@ -457,8 +463,25 @@ export class SyncPushService {
             destination: 'purchase',
           }),
           { chargeId: newId },
-        ),
-      ),
+        );
+        // The installments the user had changed come back as they were.
+        for (const installment of related.installments ?? []) {
+          if (!installment.editedAt) continue;
+          try {
+            await chargeSchedule.updateInstallment(
+              userId,
+              await input(UpdateChargeInstallmentInput, {
+                id: `${newId}#${String(installment.number)}`,
+                dueDate: text(installment.dueDate),
+                amount: Number(installment.amount),
+              }),
+            );
+          } catch {
+            // A date that no longer fits (or is paid): it keeps the new one.
+          }
+        }
+        return restoredCharge;
+      }),
       'DebtPayment.restore': restore(async (row, _related, userId, newId) => {
         if (!row.isHistorical)
           throw new ValidationError(
@@ -794,6 +817,26 @@ export class SyncPushService {
           required(op.entityId),
           await input(UpdateDebtChargeInput, op.args?.input),
         ),
+      ),
+      'DebtCharge.settle': checked('DebtCharge', async (userId, op) =>
+        chargeSchedule.settle(
+          userId,
+          await input(SettleChargeInstallmentsInput, {
+            ...((op.args?.input as object | undefined) ?? {}),
+            chargeId: required(op.entityId),
+          }),
+        ),
+      ),
+      'DebtChargeInstallment.update': checked(
+        'DebtChargeInstallment',
+        async (userId, op) =>
+          chargeSchedule.updateInstallment(
+            userId,
+            await input(UpdateChargeInstallmentInput, {
+              ...((op.args?.input as object | undefined) ?? {}),
+              id: required(op.entityId),
+            }),
+          ),
       ),
       'DebtCharge.delete': checked('DebtCharge', (userId, op) =>
         loans.deleteCharge(userId, required(op.entityId)),

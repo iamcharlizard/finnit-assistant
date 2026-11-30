@@ -1898,8 +1898,8 @@
       "periodicFee": "Comisión por pago {fee}",
       "tabs": {
         "details": "Detalles",
-        "amortization": "Tabla de amortización",
-        "payments": "Pagos registrados",
+        "amortization": "Pagos",
+        "payments": "Realizados",
         "lentPersonal": "Préstamos recibidos",
         "lentPurchase": "Compras"
       },
@@ -1990,7 +1990,9 @@
         "addPersonal": "Agregar préstamo",
         "addPurchase": "Agregar compra",
         "installments": "{count, plural, one {en # pago} other {en # pagos}}",
-        "initialPurchase": "Compra inicial"
+        "initialPurchase": "Compra inicial",
+        "amountPersonal": "Te prestó",
+        "amountPurchase": "Costó"
       },
       "chargeUpdated": "Guardamos los cambios.",
       "editCharge": "Editar",
@@ -2029,11 +2031,13 @@
       "conceptsMore": "+{count}",
       "tabsShort": {
         "details": "Detalles",
-        "amortization": "Tabla",
+        "amortization": "Pagos",
         "lentPurchase": "Compras",
         "lentPersonal": "Préstamos",
-        "payments": "Pagos"
-      }
+        "payments": "Realizados"
+      },
+      "summaryActions": "Acciones de la deuda",
+      "rowActions": "Acciones del pago {number}"
     },
     "categories": {
       "institutional": "Bancos y financieras",
@@ -2272,6 +2276,74 @@
       "separate": "Llevar separado",
       "joined": "Se agregó a «{name}»",
       "separateChosen": "Se registrará por separado."
+    },
+    "chargeSchedule": {
+      "progress": "{paid} de {count} pagados",
+      "title": "Pagos de {name}",
+      "description": "Cada pago cae en una fecha de pago de {loan}. Toca uno pendiente para cambiar su fecha o su monto.",
+      "total": "Total a pagar",
+      "sum": "Suma de los pagos",
+      "mismatchMore": "Los pagos suman {amount} más que el total de la compra.",
+      "mismatchLess": "Los pagos suman {amount} menos que el total de la compra.",
+      "updateTotal": "Actualizar el total",
+      "spread": "Repartir entre los pendientes",
+      "settledTotal": "Total de la compra actualizado",
+      "settledSpread": "Diferencia repartida entre los pendientes",
+      "edited": "Editado",
+      "notStored": "Los pagos de esta compra todavía se calculan con sus condiciones; podrás editarlos cuando se sincronicen.",
+      "empty": "Esta compra no se paga a plazos.",
+      "status": {
+        "paid": "Pagado",
+        "historical": "Pagado antes",
+        "upcoming": "Por pagar",
+        "overdue": "Vencido"
+      },
+      "edit": {
+        "action": "Editar pago",
+        "title": "Pago {number} de {total}",
+        "description": "Elige otra fecha de pago del préstamo o cambia el monto.",
+        "date": "Fecha de pago",
+        "amount": "Monto",
+        "shift": "Mover también los pagos siguientes",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "saved": "Pago guardado",
+        "amountRequired": "Escribe un monto mayor que 0."
+      },
+      "termsWarning": "Editaste pagos de esta compra. Si cambias el monto, el número de pagos, los intereses o el primer pago, los pendientes se calculan de nuevo y esos cambios se pierden.",
+      "actions": {
+        "more": "Acciones de {name}",
+        "viewPayments": "Ver pagos",
+        "edit": "Editar",
+        "delete": "Eliminar"
+      },
+      "concepts": {
+        "action": "Ver lo que incluye",
+        "title": "Pago del {date}",
+        "description": "Lo que incluye este pago. Toca uno pendiente para editarlo."
+      }
+    },
+    "scheduleFilters": {
+      "button": "Filtros",
+      "title": "Filtrar pagos",
+      "hidePaid": "Ocultar pagados",
+      "status": "Estado",
+      "statuses": {
+        "pending": "Pendientes",
+        "overdue": "Vencidos",
+        "paid": "Pagados",
+        "historical": "Pagados antes",
+        "skipped": "Omitidos",
+        "moved": "Movidos"
+      },
+      "purchase": "Compra",
+      "allPurchases": "Todas las compras",
+      "from": "Desde",
+      "to": "Hasta",
+      "clear": "Quitar filtros",
+      "apply": "Ver pagos",
+      "empty": "Ningún pago coincide con los filtros.",
+      "showing": "{shown} de {count} pagos"
     }
   },
   "analytics": {
@@ -4684,6 +4756,8 @@
       "chargeEdited": "Monto editado · {name}",
       "chargeDeleted": "Monto eliminado · {name}",
       "installmentEdited": "Mensualidad · {name}",
+      "chargeInstallmentEdited": "Pago {number} · {name}",
+      "chargeSettled": "Pagos ajustados · {name}",
       "debtDeleted": "Deuda eliminada · {name}",
       "occurrencePaid": "Pagado · {name} ({day})",
       "occurrenceSkipped": "Omitido · {name} ({day})",

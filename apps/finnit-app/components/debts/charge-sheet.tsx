@@ -30,7 +30,7 @@ import { Input } from '@finnit/ui-native/components/ui/input';
 import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
 import { NumberInput } from '@finnit/ui-native/components/ui/number-input';
 import { Select } from '@finnit/ui-native/components/ui/select';
-import { Sheet } from '@finnit/ui-native/components/ui/sheet';
+import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Switch } from '@finnit/ui-native/components/ui/switch';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { ToggleGroup } from '@finnit/ui-native/components/ui/toggle-group';
@@ -51,12 +51,15 @@ export function ChargeSheet({
   accounts,
   categories,
   today,
+  editedPayments = false,
   onClose,
   onSaved,
 }: {
   debt: ApiDebt;
   /** Editing this one; none = adding. */
   charge?: ApiDebtCharge;
+  /** Some open payment of it was changed by hand: new terms would drop that. */
+  editedPayments?: boolean;
   accounts: ApiAccount[];
   categories: BudgetCategory[];
   today: DayKey;
@@ -135,7 +138,12 @@ export function ChargeSheet({
       closeLabel={t('common.close')}
       footer={<Button label={saving ? tf('saving') : charge ? tf('save') : tf('submit')} onPress={() => void save()} disabled={saving} className="w-full" />}
     >
-      <TwView className="gap-4 pb-2">
+      <SheetBody>
+        {editedPayments ? (
+          <Text accessibilityRole="alert" className="rounded-input bg-highlight-10 p-3 text-sm">
+            {t('debts.chargeSchedule.termsWarning')}
+          </Text>
+        ) : null}
         <Input
           label={tf('descriptionLabel')}
           value={form.description}
@@ -307,7 +315,7 @@ export function ChargeSheet({
             {submitError}
           </Text>
         ) : null}
-      </TwView>
+      </SheetBody>
     </Sheet>
   );
 }

@@ -141,10 +141,18 @@ export function useConflictGuard(
           query: string,
           variables: Record<string, unknown> = {},
         ) => {
+          // The row's id as an argument, or inside the input (an
+          // installment's `input.id`, a purchase's `input.chargeId`).
+          const input = variables.input as
+            | { id?: unknown; chargeId?: unknown }
+            | undefined;
           const mine =
             Boolean(rowId) &&
             query.includes('$expectedVersion') &&
-            (variables.id === rowId || variables.transferId === rowId);
+            (variables.id === rowId ||
+              variables.transferId === rowId ||
+              input?.id === rowId ||
+              input?.chargeId === rowId);
           if (!mine) {
             if (!rowId || !isMutation(query)) return gql<R>(query, variables);
             // Another change in this action: if it moves the row, that is

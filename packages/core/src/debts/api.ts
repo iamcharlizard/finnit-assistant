@@ -106,6 +106,42 @@ export async function updateCardInstallment(
   await run(UPDATE_CARD_INSTALLMENT_MUTATION, { input });
 }
 
+export const UPDATE_CHARGE_INSTALLMENT_MUTATION = `mutation UpdateChargeInstallment($input: UpdateChargeInstallmentInput!, $expectedVersion: Int) { updateChargeInstallment(input: $input, expectedVersion: $expectedVersion) { id } }`;
+
+export const SETTLE_CHARGE_INSTALLMENTS_MUTATION = `mutation SettleChargeInstallments($input: SettleChargeInstallmentsInput!, $expectedVersion: Int) { settleChargeInstallments(input: $input, expectedVersion: $expectedVersion) { id } }`;
+
+/**
+ * Changes one open installment of a financed purchase: another of the
+ * loan's due dates (with `shiftFollowing` the next ones move by as many
+ * due dates) and/or another amount.
+ */
+export async function updateChargeInstallment(
+  input: {
+    id: string;
+    dueDate?: DayKey;
+    amount?: number;
+    shiftFollowing?: boolean;
+  },
+  run: GqlRunner,
+): Promise<void> {
+  await run(UPDATE_CHARGE_INSTALLMENT_MUTATION, { input });
+}
+
+/** How a purchase's installments go back to adding up to its total. */
+export type ChargeSettleMode = 'total' | 'spread';
+
+/**
+ * When a purchase's installments don't add up to its total: `total` makes
+ * the total their sum, `spread` spreads the difference over the open ones.
+ */
+export async function settleChargeInstallments(
+  chargeId: string,
+  mode: ChargeSettleMode,
+  run: GqlRunner,
+): Promise<void> {
+  await run(SETTLE_CHARGE_INSTALLMENTS_MUTATION, { input: { chargeId, mode } });
+}
+
 /** A new debt that is not a loan ("Otra deuda"); returns its id. */
 export async function createOtherDebt(
   form: DebtForm,

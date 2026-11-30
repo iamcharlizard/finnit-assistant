@@ -99,6 +99,8 @@ export async function loadDebts(): Promise<DebtsScreenData> {
 export interface LoanDetailData {
   today: string;
   view: LoanDetailView;
+  /** The loan's payments as the API gave them (each purchase's payments are built from them). */
+  loanSchedule: ApiLoanScheduleItem[];
   accounts: ApiAccount[];
   categories: BudgetCategory[];
 }
@@ -123,6 +125,7 @@ export async function loadDebtDetail(id: string): Promise<LoanDetailData> {
   ]);
   return {
     today,
+    loanSchedule: data.loanSchedule,
     view: buildLoanDetailView(
       data.debt,
       data.loanSchedule,

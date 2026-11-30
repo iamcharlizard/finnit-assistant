@@ -13,7 +13,7 @@ import { dueDatesBetween, monthlyEquivalent, toDateOnly, type ScheduleRule } fro
 import { readerOf, type Reader, type Row } from '../draft';
 import type { LocalContext, RootResolver } from '../local-graphql';
 import { connection, num } from './finance';
-import { dateOf, debtLedger, LocalNotFoundError } from './debts';
+import { dateOf, debtLedger, LocalNotFoundError, storedSchedule } from './debts';
 
 /** The API's ValidationError, as a local error. */
 export class LocalRuleError extends Error {
@@ -150,6 +150,7 @@ export async function loanAmounts(reader: Reader, expense: Row): Promise<Map<num
       installments: c.installments === null || c.installments === undefined ? null : num(c.installments),
       installmentsPaid: num(c.installmentsPaid),
       firstPaymentDate: dateOf(c.firstPaymentDate),
+      schedule: storedSchedule(ledger.schedules.get(c.id)),
     })),
   });
   return new Map(purchaseFinancingSchedule(ruleOf(expense), charges).map((s) => [s.dueDate.getTime(), s.amount]));

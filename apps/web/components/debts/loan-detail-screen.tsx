@@ -32,7 +32,17 @@ import {
   buildCandidateRows,
   type CandidateRow,
   type ScheduleRow,
+  type ScheduleRowPart,
 } from '@finnit/core/debts/detail-view';
+import {
+  buildChargeScheduleView,
+  DEFAULT_SCHEDULE_FILTERS,
+  filterSchedule,
+  schedulePurchaseOptions,
+  type ChargeInstallmentRow,
+  type ChargeScheduleView,
+  type ScheduleFilters,
+} from '@finnit/core/debts/charge-schedule-view';
 import type { LoanDetailData } from '@/lib/debts/load';
 import { cardTermsOf } from '@finnit/core/debts/card-installments';
 import { isCardInstallments, isLoanContainer } from '@finnit/core/debts/types';
@@ -43,7 +53,11 @@ import { ChargeDialog } from './charge-dialog';
 import { LoanAmortizationTable } from './loan-amortization-table';
 import { LoanCandidates, type CandidatesState } from './loan-candidates';
 import { LoanDetailsTab } from './loan-details-tab';
-import { LoanLentTable } from './loan-lent-table';
+import { PurchaseCards } from './purchase-cards';
+import { ChargePaymentsDialog } from './charge-payments-dialog';
+import { ChargeInstallmentEditDialog } from './charge-installment-edit-dialog';
+import { PaymentPartsDialog } from './payment-parts-dialog';
+import { ScheduleFilterBar } from './schedule-filter-bar';
 import { LoanPaymentsTable } from './loan-payments-table';
 import { LoanProgress } from './loan-progress';
 import { LinkExpenseDialog } from '@/components/loan-links/link-expense-dialog';
@@ -62,8 +76,23 @@ import { InstallmentEditDialog } from './installment-edit-dialog';
  * installments, the bank movements that look like its payments and those
  * already made.
  */
+/**
+ * The purchase dialogs open one at a time: a purchase's payments, what one
+ * payment of the loan covers, or one installment being edited (closing it
+ * goes back to where it was opened from).
+ */
+type Panel =
+  | { kind: 'charge'; chargeId: string }
+  | { kind: 'parts'; rowKey: string }
+  | {
+      kind: 'installment';
+      chargeId: string;
+      installmentId: string;
+      back: Panel | null;
+    };
+
 export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
-  const { view, accounts, categories, today } = data;
+  const { view, accounts, categories, today, loanSchedule } = data;
   const debt = view.debt;
   const router = useRouter();
   const l = useLocalizer();
@@ -76,6 +105,16 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
   // A new amount (true) or the id of the one being edited.
   const [adding, setAdding] = React.useState<boolean | string>(false);
   const [tab, setTab] = React.useState('details');
+  const tc = useTranslations('debts.chargeSchedule');
+  const tf = useTranslations('debts.scheduleFilters');
+  const [filters, setFilters] = React.useState<ScheduleFilters>(
+    DEFAULT_SCHEDULE_FILTERS,
+  );
+  const [panel, setPanel] = React.useState<Panel | null>(null);
+  // A purchase just added: its payments open once it shows up.
+  const [openNewFrom, setOpenNewFrom] = React.useState<Set<string> | null>(
+    null,
+  );
   const personal = debt.loanType === 'personal';
   // A card purchase in installments: the card bills it, no charges.
   const cardPurchase = isCardInstallments(debt);
@@ -96,6 +135,58 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
   });
 
   const refresh = () => startTransition(() => router.refresh());
+
+  // Each purchase's payments (those paid in installments), by its id.
+  const chargeViews = React.useMemo(
+    () =>
+      new Map<string, ChargeScheduleView>(
+        debt.charges
+          .filter((c) => c.installments)
+          .map((c) => [
+            c.id,
+            buildChargeScheduleView(debt, c, loanSchedule, { today }, l),
+          ]),
+      ),
+    [debt, loanSchedule, today, l],
+  );
+  const filtered = filterSchedule(view.schedule, filters);
+
+  // Set while rendering (React's "adjust state when data changes"): the
+  // new purchase showed up in the refreshed loan.
+  const added = openNewFrom
+    ? debt.charges.find((c) => !openNewFrom.has(c.id))
+    : undefined;
+  if (added) {
+    setOpenNewFrom(null);
+    // Only a purchase paid in installments has payments to adjust.
+    if (added.installments) setPanel({ kind: 'charge', chargeId: added.id });
+  }
+
+  /** The editable installment behind a payment's part, if it can change. */
+  const installmentOf = (
+    part: ScheduleRowPart,
+  ): ChargeInstallmentRow | null => {
+    if (!part.chargeId || !part.installmentId) return null;
+    const found = chargeViews
+      .get(part.chargeId)
+      ?.rows.find((r) => r.id === part.installmentId);
+    return found?.editable ? found : null;
+  };
+  const panelCharge =
+    panel && panel.kind !== 'parts'
+      ? (debt.charges.find((c) => c.id === panel.chargeId) ?? null)
+      : null;
+  const panelChargeView = panelCharge
+    ? (chargeViews.get(panelCharge.id) ?? null)
+    : null;
+  const partsRow =
+    panel?.kind === 'parts'
+      ? (view.schedule.find((r) => r.key === panel.rowKey) ?? null)
+      : null;
+  const editingInstallment =
+    panel?.kind === 'installment' && panelChargeView
+      ? (panelChargeView.rows.find((r) => r.id === panel.installmentId) ?? null)
+      : null;
 
   const hasSchedule = Boolean(debt.recurringExpenseId);
   const editingCharge =
@@ -393,9 +484,14 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
                   {td(personal ? 'lent.addPersonal' : 'lent.addPurchase')}
                 </Button>
               </div>
-              <LoanLentTable
+              <PurchaseCards
                 rows={view.lent}
+                schedules={chargeViews}
+                personal={personal}
                 busy={busy}
+                onPayments={(chargeId) =>
+                  setPanel({ kind: 'charge', chargeId })
+                }
                 onEdit={setAdding}
                 onDelete={askDeleteCharge}
               />
@@ -403,18 +499,34 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
           ) : null}
 
           {personal ? null : (
-            <TabsContent value="amortization">
-              <LoanAmortizationTable
-                rows={view.schedule}
-                hasBreakdown={view.hasBreakdown}
-                hasFees={view.hasFees}
-                onPay={(row) => setPaying({ row })}
-                onReschedule={setMoving}
-                onLinkExpense={setLinkingRow}
-                onUnlink={setUnlinkingRow}
-                onOpenMovement={openMovement}
-                onEditInstallment={cardPurchase ? setEditingRow : undefined}
+            <TabsContent value="amortization" className="flex flex-col gap-3">
+              <ScheduleFilterBar
+                filters={filters}
+                purchases={schedulePurchaseOptions(debt, t)}
+                shown={filtered.length}
+                total={view.schedule.length}
+                onChange={setFilters}
               />
+              {filtered.length === 0 && view.schedule.length > 0 ? (
+                <p className="px-1 text-sm text-on-surface-variant">
+                  {tf('empty')}
+                </p>
+              ) : (
+                <LoanAmortizationTable
+                  rows={filtered}
+                  hasBreakdown={view.hasBreakdown}
+                  hasFees={view.hasFees}
+                  onPay={(row) => setPaying({ row })}
+                  onReschedule={setMoving}
+                  onLinkExpense={setLinkingRow}
+                  onUnlink={setUnlinkingRow}
+                  onOpenMovement={openMovement}
+                  onEditInstallment={cardPurchase ? setEditingRow : undefined}
+                  onParts={(row) =>
+                    setPanel({ kind: 'parts', rowKey: row.key })
+                  }
+                />
+              )}
             </TabsContent>
           )}
 
@@ -442,6 +554,9 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
                   onLinkExpense={setLinkingRow}
                   onUnlink={setUnlinkingRow}
                   onOpenMovement={openMovement}
+                  onParts={(row) =>
+                    setPanel({ kind: 'parts', rowKey: row.key })
+                  }
                 />
               </section>
             ) : null}
@@ -519,8 +634,17 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
           accounts={accounts}
           categories={categories}
           today={today}
+          editedPayments={
+            editingCharge
+              ? Boolean(chargeViews.get(editingCharge.id)?.hasEdits)
+              : false
+          }
           onClose={() => setAdding(false)}
           onSaved={() => {
+            // A new purchase: its payments open once it shows up, to adjust them.
+            if (!editingCharge) {
+              setOpenNewFrom(new Set(debt.charges.map((c) => c.id)));
+            }
             setAdding(false);
             toast.success(td(editingCharge ? 'chargeUpdated' : 'chargeAdded'));
             refresh();
@@ -574,6 +698,60 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
           onSaved={() => {
             setEditingRow(null);
             toast.success(td('editInstallment.saved'));
+            refresh();
+          }}
+        />
+      ) : null}
+      {panel?.kind === 'charge' && panelCharge && panelChargeView ? (
+        <ChargePaymentsDialog
+          key={panelCharge.id}
+          view={panelChargeView}
+          charge={panelCharge}
+          loanName={view.name}
+          onEdit={(row) =>
+            setPanel({
+              kind: 'installment',
+              chargeId: panelCharge.id,
+              installmentId: row.id,
+              back: panel,
+            })
+          }
+          onSettled={(message) => {
+            toast.success(message);
+            refresh();
+          }}
+          onClose={() => setPanel(null)}
+        />
+      ) : null}
+      {panel?.kind === 'parts' && partsRow ? (
+        <PaymentPartsDialog
+          row={partsRow}
+          canEdit={(part) => installmentOf(part) !== null}
+          onEdit={(part) => {
+            if (part.chargeId && part.installmentId) {
+              setPanel({
+                kind: 'installment',
+                chargeId: part.chargeId,
+                installmentId: part.installmentId,
+                back: panel,
+              });
+            }
+          }}
+          onClose={() => setPanel(null)}
+        />
+      ) : null}
+      {panel?.kind === 'installment' &&
+      panelChargeView &&
+      editingInstallment?.id ? (
+        <ChargeInstallmentEditDialog
+          debt={debt}
+          schedule={loanSchedule}
+          rows={panelChargeView.rows}
+          row={{ ...editingInstallment, id: editingInstallment.id }}
+          onClose={() => setPanel(panel.back)}
+          onSaved={() => {
+            setPanel(panel.back);
+            toast.success(tc('edit.saved'));
             refresh();
           }}
         />

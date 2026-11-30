@@ -27,6 +27,18 @@ export type ScheduleRowStatus =
   | 'skipped'
   | 'projected';
 
+/** One purchase's installment inside a payment of the loan. */
+export interface ScheduleRowPart {
+  installmentId: string | null;
+  chargeId: string | null;
+  number: number;
+  of: number;
+  amount: number;
+  amountLabel: string;
+  /** "Pantalla 01/03". */
+  label: string;
+}
+
 export interface ScheduleRow {
   key: string;
   /** Position in the schedule (1 = first payment). */
@@ -60,6 +72,12 @@ export interface ScheduleRow {
    * ("Pantalla 01/03", "Audífonos 02/06"); empty otherwise.
    */
   concepts: string[];
+  /**
+   * The purchases' installments it pays, in the same order as `concepts`:
+   * the stored installment (null while worked out from the terms), its
+   * purchase, which one of how many and its amount.
+   */
+  parts: ScheduleRowPart[];
   /** Already paid on it by split payments (0 when none). */
   paidAmount: number;
   /** Still due: the amount less what is already paid. */
@@ -341,6 +359,15 @@ export function buildLoanDetailView(
         ? fullDate(dayKeyOf(item.originalDueDate), locale)
         : null,
       concepts: installmentsConcepts(item.installments),
+      parts: (item.installments ?? []).map((part, index) => ({
+        installmentId: part.id ?? null,
+        chargeId: part.chargeId ?? null,
+        number: part.number,
+        of: part.of,
+        amount: part.amount,
+        amountLabel: money(part.amount),
+        label: installmentsConcepts([part])[0] ?? String(index + 1),
+      })),
       paidAmount: item.paidAmount ?? 0,
       dueAmount: roundCents(item.amount - (item.paidAmount ?? 0)),
       partialLabel:

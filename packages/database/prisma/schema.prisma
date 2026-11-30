@@ -1195,10 +1195,12 @@ model DebtCharge {
   lendingMethod        LendingMethod?
   createdAt            DateTime              @default(now())
 
-  debt            Debt          @relation(fields: [debtId], references: [id], onDelete: Cascade)
-  transaction     Transaction?  @relation(fields: [transactionId], references: [id], onDelete: SetNull)
-  purposeCategory Category?     @relation("debt_charge_purpose_category", fields: [purposeCategoryId], references: [id], onDelete: SetNull)
+  debt            Debt                    @relation(fields: [debtId], references: [id], onDelete: Cascade)
+  transaction     Transaction?            @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  purposeCategory Category?               @relation("debt_charge_purpose_category", fields: [purposeCategoryId], references: [id], onDelete: SetNull)
   payments        DebtPayment[]
+  // Its installments, one row each (the schedule's source of truth).
+  schedule        DebtChargeInstallment[]
 
   // Offline sync: bumped by database triggers on every change.
   version         Int       @default(1)
@@ -1242,6 +1244,34 @@ model DebtPayment {
 /// How much of a loan payment went to each scheduled payment: one payment
 /// may cover several (or part of one). A payment without allocations of a
 /// personal loan is a free payment (abono) that only lowers the balance.
+/// One installment of a financed purchase (or a personal loan's amount):
+/// its due date (always one of the loan's due dates) and amount. Created
+/// from the purchase's terms; the user may change a date or an amount. Ids
+/// are deterministic (`<chargeId>#<number>`), so the API and a device
+/// offline build the same rows.
+model DebtChargeInstallment {
+  id        String    @id
+  chargeId  String
+  number    Int       @db.SmallInt
+  dueDate   DateTime  @db.Date
+  amount    Decimal   @db.Decimal(18, 2)
+  // Set when the user changed its date or amount (rebuilding the terms
+  // warns before dropping such edits).
+  editedAt  DateTime?
+  createdAt DateTime  @default(now())
+
+  charge DebtCharge @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+  updatedAt       DateTime  @default(now()) @updatedAt
+
+  @@unique([chargeId, number])
+  @@index([syncTxid])
+}
+
 model DebtPaymentAllocation {
   id           String   @id @default(uuid())
   paymentId    String

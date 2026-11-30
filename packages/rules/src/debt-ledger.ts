@@ -5,7 +5,7 @@
  * strings), so amounts go through `Number()`.
  */
 import { DebtStatus, LoanType, type RecurringFrequency } from './enums';
-import { debtBalance, type FinancedCharge } from './loan-math';
+import { debtBalance, type FinancedCharge, type StoredInstallment } from './loan-math';
 import { monthlyEquivalent } from './schedule';
 
 /** A decimal as Prisma (Decimal) or JSON (number or string) gives it. */
@@ -56,6 +56,8 @@ export interface FinancingDebt {
     installments: number | null;
     installmentsPaid: number;
     firstPaymentDate: Date | null;
+    /** Its stored installments, when loaded. */
+    schedule?: StoredInstallment[] | null;
   }[];
 }
 
@@ -85,6 +87,7 @@ export function financedCharges(debt: FinancingDebt): FinancedCharge[] {
         firstPaymentDate: charge.firstPaymentDate,
         description: charge.description,
         chargeId: charge.id,
+        schedule: charge.schedule ?? null,
       });
     }
   }

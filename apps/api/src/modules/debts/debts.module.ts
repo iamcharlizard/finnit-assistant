@@ -9,6 +9,7 @@ import { LoanLinksResolver } from './loan-links.resolver';
 import { LoanLinksService } from './loan-links.service';
 import { CardInstallmentsService } from './card-installments.service';
 import { CardInstallmentsResolver } from './card-installments.resolver';
+import { ChargeScheduleService } from './charge-schedule.service';
 import { AiModule } from '../ai/ai.module';
 import { RecurringExpensesModule } from '../recurring-expenses/recurring-expenses.module';
 import { TransactionsModule } from '../transactions/transactions.module';
@@ -30,7 +31,13 @@ import { TransactionsModule } from '../transactions/transactions.module';
     LoanLinksResolver,
     CardInstallmentsService,
     CardInstallmentsResolver,
+    ChargeScheduleService,
   ],
-  exports: [DebtsService, LoansService, CardInstallmentsService],
+  exports: [
+    DebtsService,
+    LoansService,
+    CardInstallmentsService,
+    ChargeScheduleService,
+  ],
 })
 export class DebtsModule {}

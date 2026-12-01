@@ -199,6 +199,15 @@ Después de instalar la versión con los arreglos, la primera sincronización vu
 - [ ] 20.4 Registra a mano un gasto "Netflix" cerca de su fecha y monto: antes de cerrar pregunta "¿Es el pago de Netflix?". "Sí, ligarlo" lo marca pagado con ese gasto (también sin conexión); "No" solo guarda el gasto.
 - [ ] 20.5 En la web, edita un recurrente: "Se cobra en otra moneda" pide monto y moneda juntos; al guardar se ve igual en el teléfono.
 
+## 21. Pantalla Pagos
+
+- [ ] 21.1 En Más aparece "Pagos" (ya no Recurrentes ni Calendario). Un enlace viejo (notificación de un pago, el widget) abre Pagos en su día.
+- [ ] 21.2 Pagos: el calendario se pliega y despliega; la lista muestra solo lo pendiente o por conciliar; "Mostrar pagados" agrega el resto; buscar, tipo y cuenta filtran; tocar un día lo filtra.
+- [ ] 21.3 Recurrentes: "+" crea uno sin conexión; ⋮ → Editar (también el precio en otra moneda), Pausar, Eliminar (pide confirmación) y Ver detalle.
+- [ ] 21.4 Detalle: barras de los últimos 12 meses (gris lo marcado sin gasto), total, promedio y próximos pagos; editar desde ahí.
+- [ ] 21.5 Resumen: los filtros de cuenta y tipo cambian tarjetas y gráficas.
+- [ ] 21.6 Análisis termina con "Pagos recurrentes" y su cuestionario.
+
 ---
 
 ## Lo que se sabe que necesita conexión

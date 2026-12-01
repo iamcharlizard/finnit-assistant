@@ -3,7 +3,10 @@ import { describe, it } from 'node:test';
 
 import { GraphqlRequestError } from '@finnit/core/graphql/request';
 import { testLocalizer } from '@finnit/core/i18n/testing';
-import { candidateArgs, statementErrorMessage } from '@finnit/core/statements/api';
+import {
+  candidateArgs,
+  statementErrorMessage,
+} from '@finnit/core/statements/api';
 import { POLL_MAX_MS, pollDecision } from '@finnit/core/statements/poll';
 import type {
   ApiStatementDetail,
@@ -175,7 +178,7 @@ describe('statements: review', () => {
     );
     assert.equal(view.matchedTransactionId, 't-9');
     assert.deepEqual(view.recurring, {
-      href: '/recurring?date=2026-10-05',
+      href: '/payments?date=2026-10-05',
       label: 'Netflix',
     });
     assert.equal(view.statusLabel, 'Ya registrado');

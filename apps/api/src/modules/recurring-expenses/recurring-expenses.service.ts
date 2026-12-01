@@ -394,8 +394,12 @@ export class RecurringExpensesService {
         },
       },
       orderBy: { dueDate: 'desc' },
+      include: { transaction: { select: { amount: true } } },
     });
-    return rows.map((row) => this.mapOccurrence(row));
+    return rows.map((row) => ({
+      ...this.mapOccurrence(row),
+      chargedAmount: row.transaction ? Number(row.transaction.amount) : undefined,
+    }));
   }
 
   /** Due payments in a date range, including reminder-only expenses. */

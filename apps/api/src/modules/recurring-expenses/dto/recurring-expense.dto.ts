@@ -197,6 +197,13 @@ export class RecurringOccurrence {
 
   @Field(() => OccurrenceMatchSource, { nullable: true })
   matchedBy?: OccurrenceMatchSource;
+
+  @Field(() => Float, {
+    nullable: true,
+    description:
+      'What its movement charged (recurringExpenseOccurrences only); null without a movement',
+  })
+  chargedAmount?: number;
 }
 
 @ObjectType({

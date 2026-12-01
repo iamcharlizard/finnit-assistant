@@ -1,5 +1,7 @@
 'use client';
 
+import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { ChartLine } from 'lucide-react';
 
@@ -12,10 +14,21 @@ import { CategoryBreakdown } from '@/components/analytics/category-breakdown';
 import { IncomeExpenseTrend } from '@/components/analytics/income-expense-trend';
 import { EmptyState } from '@/components/finance/empty-state';
 import { MonthSwitcher } from '@/components/finance/month-switcher';
+import { RecurringAnalytics } from '@/components/recurring/analytics/recurring-analytics';
+import type { RecurringAnalyticsData } from '@/lib/recurring/load';
 import type { AnalyticsView } from '@finnit/core/analytics/view';
 
-export function AnalyticsScreen({ view }: { view: AnalyticsView }) {
+export function AnalyticsScreen({
+  view,
+  recurring,
+}: {
+  view: AnalyticsView;
+  /** "Pagos recurrentes" (moved here from the payments screen). */
+  recurring: RecurringAnalyticsData;
+}) {
   const t = useTranslations();
+  const router = useRouter();
+  const [, startTransition] = React.useTransition();
   if (view.isEmpty) {
     return (
       <EmptyState
@@ -76,6 +89,15 @@ export function AnalyticsScreen({ view }: { view: AnalyticsView }) {
           <CashFlowProjection points={view.projection} />
         </section>
       </div>
+
+      <section className="min-w-0">
+        <SectionHeading title={t('payments.analyticsTitle')} />
+        <RecurringAnalytics
+          analytics={recurring.analytics}
+          answers={recurring.essentialAnswers}
+          onChanged={() => startTransition(() => router.refresh())}
+        />
+      </section>
     </div>
   );
 }

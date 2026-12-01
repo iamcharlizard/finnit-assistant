@@ -101,8 +101,8 @@ export function daysOf(range: DayRange): DayKey[] {
   return days;
 }
 
-/** The payments calendar ("Calendario"), its own screen. */
-export const CALENDAR_PATH = '/calendar';
+/** "Pagos": the payments (with their calendar), the recurring expenses, suggestions and summary. */
+export const PAYMENTS_PATH = '/payments';
 
 export function calendarHref({
   view,
@@ -114,7 +114,7 @@ export function calendarHref({
   const params = new URLSearchParams();
   if (view !== DEFAULT_VIEW) params.set('view', view);
   params.set('date', date);
-  return `${CALENDAR_PATH}?${params.toString()}`;
+  return `${PAYMENTS_PATH}?${params.toString()}`;
 }
 
 /** "Octubre 2026", "12–18 oct" or "13 de octubre", for sentences and cards. */

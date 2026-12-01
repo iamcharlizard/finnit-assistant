@@ -126,7 +126,7 @@ export function DashboardScreen({
             <SectionHeading
               title={t('upcoming')}
               action={
-                <Link href="/recurring" className={LINK_CLASS}>
+                <Link href="/payments" className={LINK_CLASS}>
                   {t('calendarLink')}
                 </Link>
               }

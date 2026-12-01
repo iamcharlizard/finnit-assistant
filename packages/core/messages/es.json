@@ -54,7 +54,8 @@
       "adminUsers": "Activos",
       "waitlist": "Lista de espera",
       "adminAi": "Inteligencia artificial",
-      "adminBanks": "Bancos"
+      "adminBanks": "Bancos",
+      "payments": "Pagos"
     },
     "short": {
       "dashboard": "Inicio",
@@ -99,7 +100,8 @@
     "privacyReset": "Nuevo PIN de privacidad",
     "adminWaitlist": "Lista de espera",
     "calendar": "Calendario de pagos",
-    "adminBanks": "Sincronización bancaria"
+    "adminBanks": "Sincronización bancaria",
+    "payments": "Pagos"
   },
   "newEntry": {
     "title": "Nuevo movimiento",
@@ -4866,5 +4868,77 @@
     "acceptDeleted": "Aceptar",
     "restoreNote": "Se crea de nuevo con lo que tienes aquí; lo que dependía de lo eliminado no regresa.",
     "objectFields": "{count, plural, one {# dato} other {# datos}}"
+  },
+  "payments": {
+    "help": "Tus pagos recurrentes y de préstamos: lo que falta pagar con su calendario, tus gastos recurrentes, los que detectamos en tus movimientos y un resumen del mes.",
+    "tabs": {
+      "label": "Secciones de pagos",
+      "payments": "Pagos",
+      "recurring": "Recurrentes",
+      "suggestions": "Sugeridos",
+      "summary": "Resumen"
+    },
+    "calendar": {
+      "show": "Ver calendario",
+      "hide": "Ocultar calendario"
+    },
+    "filters": {
+      "search": "Buscar pago",
+      "searchLabel": "Buscar un pago por nombre o cuenta",
+      "showPaid": "Mostrar pagados",
+      "button": "Filtros",
+      "kinds": "Tipo",
+      "accounts": "Cuenta",
+      "clear": "Quitar filtros",
+      "apply": "Listo",
+      "noAccount": "Sin cuenta",
+      "count": "{count, plural, one {# pago} other {# pagos}}"
+    },
+    "empty": {
+      "pending": "No tienes pagos pendientes en {period}",
+      "all": "No hay pagos en {period}",
+      "filtered": "Ningún pago coincide con los filtros"
+    },
+    "actions": {
+      "more": "Más acciones para {name}",
+      "viewExpense": "Ver el recurrente",
+      "new": "Nuevo pago recurrente",
+      "detail": "Ver detalle",
+      "edit": "Editar",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "delete": "Eliminar"
+    },
+    "delete": {
+      "title": "¿Eliminar {name}?",
+      "description": "Se borran sus pagos programados; los gastos que ya registraste se quedan en tu historial.",
+      "confirm": "Eliminar",
+      "cancel": "Cancelar"
+    },
+    "detail": {
+      "title": "Detalle",
+      "original": "Se cobra en otra moneda: {amount}",
+      "monthsTitle": "Lo cobrado cada mes",
+      "monthsHint": "Lo que cobró su gasto ligado; en gris, lo esperado de los pagos marcados sin gasto.",
+      "yearTotal": "En el año",
+      "average": "Promedio al mes",
+      "upcoming": "Próximos pagos",
+      "noUpcoming": "Sin pagos pendientes",
+      "facts": {
+        "frequency": "Periodicidad",
+        "amount": "Monto",
+        "account": "Cuenta",
+        "category": "Categoría",
+        "next": "Próximo pago",
+        "tracking": "Seguimiento"
+      },
+      "none": "—"
+    },
+    "summaryFilters": {
+      "account": "Cuenta",
+      "kind": "Tipo",
+      "all": "Todos"
+    },
+    "analyticsTitle": "Pagos recurrentes"
   }
 }

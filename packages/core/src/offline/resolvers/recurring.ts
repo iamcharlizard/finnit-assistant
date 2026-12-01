@@ -268,10 +268,15 @@ export const recurringQueries: Record<string, RootResolver> = {
     if (!expense || expense.userId !== ctx.userId) throw new LocalNotFoundError('Recurring expense not found');
     const from = args.from ? toDateOnly(new Date(String(args.from))).toISOString() : null;
     const to = args.to ? toDateOnly(new Date(String(args.to))).toISOString() : null;
-    return (await reader.list('RecurringOccurrence', { recurringExpenseId: expense.id }))
+    const rows = (await reader.list('RecurringOccurrence', { recurringExpenseId: expense.id }))
       .filter((o) => (!from || String(o.dueDate) >= from) && (!to || String(o.dueDate) <= to))
-      .sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)))
-      .map(mapOccurrence);
+      .sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)));
+    const out = [];
+    for (const o of rows) {
+      const charged = o.transactionId ? await reader.get('Transaction', String(o.transactionId)) : null;
+      out.push({ ...mapOccurrence(o), chargedAmount: charged ? num(charged.amount) : null });
+    }
+    return out;
   },
 
   async upcomingPayments(args, ctx) {

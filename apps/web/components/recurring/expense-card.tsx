@@ -1,7 +1,14 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucide-react';
+import {
+  ChartColumn,
+  MoreHorizontal,
+  Pause,
+  Pencil,
+  Play,
+  Trash2,
+} from 'lucide-react';
 
 import { Badge } from '@finnit/ui/components/ui/badge';
 import { Button } from '@finnit/ui/components/ui/button';
@@ -25,9 +32,12 @@ export function ExpenseCard({
   onEdit,
   onToggleActive,
   onDelete,
+  onDetail,
 }: {
   item: ExpenseItem;
   busy: boolean;
+  /** "Ver detalle": what it charged each month and its next payments. */
+  onDetail?: () => void;
   onEdit: () => void;
   onToggleActive: () => void;
   onDelete: () => void;
@@ -68,6 +78,11 @@ export function ExpenseCard({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {onDetail ? (
+              <DropdownMenuItem onSelect={onDetail}>
+                <ChartColumn aria-hidden /> {t('payments.actions.detail')}
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem onSelect={onEdit}>
               <Pencil aria-hidden /> {t('recurring.actions.edit')}
             </DropdownMenuItem>

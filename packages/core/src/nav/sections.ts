@@ -13,7 +13,6 @@ export type NavSectionKey =
   | 'home'
   | 'transactions'
   | 'accounts'
-  | 'calendar'
   | 'planning'
   | 'analytics'
   | 'users'
@@ -22,10 +21,9 @@ export type NavSectionKey =
 export type NavItemKey =
   | 'dashboard'
   | 'history'
-  | 'recurring'
+  | 'payments'
   | 'statements'
   | 'cards'
-  | 'calendar'
   | 'budgets'
   | 'debts'
   | 'goals'
@@ -59,17 +57,13 @@ export const NAV_SECTIONS: ReadonlyArray<NavSection> = [
     key: 'transactions',
     items: [
       { key: 'history', href: '/history' },
-      { key: 'recurring', href: '/recurring' },
+      { key: 'payments', href: '/payments' },
       { key: 'statements', href: '/statements' },
     ],
   },
   {
     key: 'accounts',
     items: [{ key: 'cards', href: '/accounts' }],
-  },
-  {
-    key: 'calendar',
-    items: [{ key: 'calendar', href: '/calendar' }],
   },
   {
     key: 'planning',

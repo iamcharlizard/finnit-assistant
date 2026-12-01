@@ -27,10 +27,10 @@ const today = '2026-10-13';
 
 describe('notifications', () => {
   it('links to what they are about', () => {
-    assert.equal(notificationHref(n()), '/recurring?date=2026-10-15');
+    assert.equal(notificationHref(n()), '/payments?date=2026-10-15');
     assert.equal(
       notificationHref(n({ relatedEntityId: 'rec-1' })),
-      '/recurring',
+      '/payments',
     );
     assert.equal(notificationHref(n({ type: 'budget' })), '/planning/budgets');
     assert.equal(notificationHref(n({ type: 'debt_due' })), '/planning/debts');

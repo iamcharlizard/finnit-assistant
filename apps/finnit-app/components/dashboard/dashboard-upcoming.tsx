@@ -25,7 +25,7 @@ export function DashboardUpcoming({
         title={t('upcoming')}
         collapsed={collapsed}
         onToggle={toggle}
-        action={<TextLink href="/recurring" label={t('calendarLink')} />}
+        action={<TextLink href="/payments" label={t('calendarLink')} />}
       />
       <Collapsible open={!collapsed}>
         {rows.length > 0 ? (

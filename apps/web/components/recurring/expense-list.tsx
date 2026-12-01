@@ -27,7 +27,9 @@ export function ExpenseList({
   onEdit,
   onToggleActive,
   onDelete,
+  onDetail,
 }: {
+  onDetail?: (item: ExpenseItem) => void;
   expenses: ExpenseItem[];
   filters: ExpenseFilters;
   onFiltersChange: (next: ExpenseFilters) => void;
@@ -87,6 +89,7 @@ export function ExpenseList({
                   onEdit={() => onEdit(item)}
                   onToggleActive={() => onToggleActive(item)}
                   onDelete={() => onDelete(item)}
+                  onDetail={onDetail ? () => onDetail(item) : undefined}
                 />
               ))}
             </ul>

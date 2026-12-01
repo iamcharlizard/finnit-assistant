@@ -16,11 +16,10 @@ import {
   kindFilterOptions,
 } from '@finnit/core/recurring/filters';
 import {
-  CALENDAR_TABS,
+  PAYMENTS_TABS,
   parseTab,
-  parseTabParam,
+  paymentsTabOf,
   withTab,
-  withTabParam,
 } from '@finnit/core/recurring/tabs';
 import {
   buildAcceptInput,
@@ -182,11 +181,11 @@ describe('range per view', () => {
     assert.equal(shiftDate('month', '2026-01-15', -1), '2025-12-15');
     assert.equal(
       calendarHref({ view: 'month', date: TODAY }),
-      '/calendar?date=2026-10-13',
+      '/payments?date=2026-10-13',
     );
     assert.equal(
       calendarHref({ view: 'week', date: TODAY }),
-      '/calendar?view=week&date=2026-10-13',
+      '/payments?view=week&date=2026-10-13',
     );
   });
 
@@ -312,7 +311,7 @@ describe('payments and calendar events', () => {
       view.expenses.map((e) => e.name),
       ['Agua', 'Zeta'],
     );
-    assert.equal(view.prevHref, '/calendar?view=week&date=2026-10-06');
+    assert.equal(view.prevHref, '/payments?view=week&date=2026-10-06');
     assert.equal(view.periodLabel, '12–18 oct');
     // The week has no card date; October has the cut-off on the 20th.
     assert.deepEqual(view.cardDates, []);
@@ -632,35 +631,30 @@ describe('suggestion cards', () => {
   });
 });
 
-describe('recurring tabs', () => {
-  it('parses known tabs and falls back to the list', () => {
-    assert.equal(parseTabParam('suggestions'), 'suggestions');
-    assert.equal(parseTabParam('list'), 'list');
-    // The calendar moved to its own screen.
-    assert.equal(parseTabParam('calendar'), 'list');
-    assert.equal(parseTabParam(['suggestions']), 'list');
-    assert.equal(parseTabParam(undefined), 'list');
+describe('payments tabs', () => {
+  it('parses known tabs and falls back to the payments', () => {
+    assert.equal(parseTab(PAYMENTS_TABS, 'suggestions'), 'suggestions');
+    assert.equal(parseTab(PAYMENTS_TABS, 'list'), 'payments');
+    assert.equal(parseTab(PAYMENTS_TABS, ['summary']), 'payments');
+    assert.equal(parseTab(PAYMENTS_TABS, undefined), 'payments');
   });
 
   it('keeps the other params and drops the default tab', () => {
     assert.equal(
-      withTabParam('?q=net', 'suggestions'),
-      '?q=net&tab=suggestions',
-    );
-    assert.equal(withTabParam('?tab=suggestions&q=net', 'list'), '?q=net');
-    assert.equal(withTabParam('', 'list'), '');
-  });
-
-  it('the calendar screen opens on the calendar', () => {
-    assert.equal(parseTab(CALENDAR_TABS, 'summary'), 'summary');
-    assert.equal(parseTab(CALENDAR_TABS, 'list'), 'calendar');
-    assert.equal(
-      withTab(CALENDAR_TABS, '?view=week&date=2026-10-30', 'summary'),
-      '?view=week&date=2026-10-30&tab=summary',
+      withTab(PAYMENTS_TABS, '?date=2026-10-30', 'summary'),
+      '?date=2026-10-30&tab=summary',
     );
     assert.equal(
-      withTab(CALENDAR_TABS, '?tab=summary&date=2026-10-30', 'calendar'),
+      withTab(PAYMENTS_TABS, '?tab=summary&date=2026-10-30', 'payments'),
       '?date=2026-10-30',
     );
+  });
+
+  it("maps the old screens' tabs", () => {
+    assert.equal(paymentsTabOf('list'), 'recurring');
+    assert.equal(paymentsTabOf('suggestions'), 'suggestions');
+    assert.equal(paymentsTabOf('summary'), 'summary');
+    assert.equal(paymentsTabOf('analytics'), null);
+    assert.equal(paymentsTabOf(undefined), 'payments');
   });
 });

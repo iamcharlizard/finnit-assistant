@@ -54,7 +54,8 @@
       "adminUsers": "Active",
       "waitlist": "Waitlist",
       "adminAi": "Artificial intelligence",
-      "adminBanks": "Banks"
+      "adminBanks": "Banks",
+      "payments": "Payments"
     },
     "short": {
       "dashboard": "Home",
@@ -99,7 +100,8 @@
     "privacyReset": "New privacy PIN",
     "adminWaitlist": "Waitlist",
     "calendar": "Payments calendar",
-    "adminBanks": "Bank sync"
+    "adminBanks": "Bank sync",
+    "payments": "Payments"
   },
   "newEntry": {
     "title": "New transaction",
@@ -4866,5 +4868,77 @@
     "acceptDeleted": "OK",
     "restoreNote": "It is created again with what you have here; what depended on the deleted one doesn't come back.",
     "objectFields": "{count, plural, one {# value} other {# values}}"
+  },
+  "payments": {
+    "help": "Your recurring and loan payments: what's left to pay with its calendar, your recurring expenses, the ones we found in your movements and a summary of the month.",
+    "tabs": {
+      "label": "Payments sections",
+      "payments": "Payments",
+      "recurring": "Recurring",
+      "suggestions": "Suggested",
+      "summary": "Summary"
+    },
+    "calendar": {
+      "show": "Show calendar",
+      "hide": "Hide calendar"
+    },
+    "filters": {
+      "search": "Search payment",
+      "searchLabel": "Search a payment by name or account",
+      "showPaid": "Show paid",
+      "button": "Filters",
+      "kinds": "Type",
+      "accounts": "Account",
+      "clear": "Clear filters",
+      "apply": "Done",
+      "noAccount": "No account",
+      "count": "{count, plural, one {# payment} other {# payments}}"
+    },
+    "empty": {
+      "pending": "No payments left to pay in {period}",
+      "all": "No payments in {period}",
+      "filtered": "No payment matches the filters"
+    },
+    "actions": {
+      "more": "More actions for {name}",
+      "viewExpense": "View the recurring expense",
+      "new": "New recurring payment",
+      "detail": "View details",
+      "edit": "Edit",
+      "pause": "Pause",
+      "resume": "Resume",
+      "delete": "Delete"
+    },
+    "delete": {
+      "title": "Delete {name}?",
+      "description": "Its scheduled payments go; the expenses you already recorded stay in your history.",
+      "confirm": "Delete",
+      "cancel": "Cancel"
+    },
+    "detail": {
+      "title": "Details",
+      "original": "Charged in another currency: {amount}",
+      "monthsTitle": "Charged each month",
+      "monthsHint": "What its linked expense charged; in grey, what was expected for payments marked without an expense.",
+      "yearTotal": "This year",
+      "average": "Monthly average",
+      "upcoming": "Next payments",
+      "noUpcoming": "No pending payments",
+      "facts": {
+        "frequency": "Frequency",
+        "amount": "Amount",
+        "account": "Account",
+        "category": "Category",
+        "next": "Next payment",
+        "tracking": "Tracking"
+      },
+      "none": "—"
+    },
+    "summaryFilters": {
+      "account": "Account",
+      "kind": "Type",
+      "all": "All"
+    },
+    "analyticsTitle": "Recurring payments"
   }
 }

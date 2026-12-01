@@ -4,7 +4,7 @@ import { Check, CircleHelp, Link2, RotateCcw, SkipForward, X } from 'lucide-reac
 import type { PaymentAction } from '@finnit/core/recurring/types';
 import type { PaymentItem, PaymentStatus, ReconcileState } from '@finnit/core/recurring/view';
 import { cn } from '@finnit/ui-native/lib/utils';
-import { TwView } from '@finnit/ui-native/lib/tw';
+import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -41,16 +41,25 @@ export function PaymentListItem({
   item,
   busy,
   onAction,
+  onOpen,
 }: {
   item: PaymentItem;
   busy: boolean;
   onAction: (action: PaymentAction) => void;
+  /** Tapping the payment opens its recurring expense (or loan). */
+  onOpen?: () => void;
 }) {
   const t = useTranslations('recurring');
   const details = [item.accountLabel, item.dateLabel].filter(Boolean).join(' · ');
   return (
     <TwView className={cn('gap-3 rounded-2xl border border-outline bg-surface p-3', item.status === 'skipped' && 'opacity-75')}>
-      <TwView className="flex-row items-start gap-3">
+      <TwPressable
+        accessibilityRole={onOpen ? 'button' : undefined}
+        accessibilityLabel={onOpen ? item.name : undefined}
+        disabled={!onOpen}
+        onPress={onOpen}
+        className="flex-row items-start gap-3 active:opacity-70"
+      >
         <KindIcon kind={item.kind} />
         <TwView className="min-w-0 flex-1 gap-1">
           <TwView className="flex-row items-start justify-between gap-2">
@@ -68,7 +77,7 @@ export function PaymentListItem({
             <StatusBadge status={item.status} overdue={item.overdue} withoutExpense={item.paidWithoutExpense} />
           )}
         </TwView>
-      </TwView>
+      </TwPressable>
       {item.match ? (
         <TwView className="gap-1 rounded-xl bg-track p-3">
           <TwView className="flex-row items-start gap-2">

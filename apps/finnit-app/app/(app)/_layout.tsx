@@ -13,6 +13,7 @@ const PUSHED_ROUTES = [
   'accounts/[accountId]',
   'planning/debts/[id]',
   'planning/goals/[goalId]',
+  'payments/[expenseId]',
   'statements/[id]',
   'settings/categories',
   'settings/aliases',

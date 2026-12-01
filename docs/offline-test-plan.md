@@ -208,6 +208,12 @@ Después de instalar la versión con los arreglos, la primera sincronización vu
 - [ ] 21.5 Resumen: los filtros de cuenta y tipo cambian tarjetas y gráficas.
 - [ ] 21.6 Análisis termina con "Pagos recurrentes" y su cuestionario.
 
+## 22. Calendario en Inicio
+
+- [ ] 22.1 En Inicio → Próximos pagos cambia a "Calendario": muestra el mes con recurrentes y pagos de préstamos; abre en hoy con sus pagos; "Ver el mes" lista lo pendiente del mes; las flechas cambian de mes (también sin conexión).
+- [ ] 22.2 Desde un pago del calendario, "Marcar pagado" ofrece registrar, ligar o solo marcar; tocar el pago abre su recurrente o su préstamo.
+- [ ] 22.3 Cierra y abre la app: Próximos pagos sigue en Calendario.
+
 ---
 
 ## Lo que se sabe que necesita conexión

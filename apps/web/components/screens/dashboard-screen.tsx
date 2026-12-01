@@ -1,10 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { CalendarCheck, Landmark } from 'lucide-react';
+import { Landmark } from 'lucide-react';
 
-import { SectionHeading } from '@finnit/ui/components/ui/section-heading';
 import { cn } from '@finnit/ui/lib/utils';
 
 import { BudgetDashboardCard } from '@/components/budgets/budget-dashboard-card';
@@ -12,15 +10,14 @@ import { BalanceSummary } from '@/components/dashboard/balance-summary';
 import { DashboardAccounts } from '@/components/dashboard/dashboard-accounts';
 import { DashboardDebts } from '@/components/dashboard/dashboard-debts';
 import { DashboardStats } from '@/components/dashboard/dashboard-stats';
+import { DashboardUpcoming } from '@/components/dashboard/dashboard-upcoming';
 import { DashboardWelcome } from '@/components/dashboard/dashboard-welcome';
 import { EmptyState } from '@/components/finance/empty-state';
-import { PaymentRow } from '@/components/finance/payment-row';
 import { PageHeader } from '@/components/page-header';
 import { useAmountsVisibility } from '@/components/privacy/amounts-visibility';
 import { useSessionUser } from '@/components/session-provider';
 import type { BudgetCardView } from '@finnit/core/budgets/view';
 import {
-  UPCOMING_DAYS,
   maskDashboardView,
   type DashboardView,
 } from '@finnit/core/dashboard/view';
@@ -123,29 +120,7 @@ export function DashboardScreen({
           ) : null}
 
           <section className="order-5 min-w-0 [view-transition-name:dash-upcoming] @6xl:order-none">
-            <SectionHeading
-              title={t('upcoming')}
-              action={
-                <Link href="/payments" className={LINK_CLASS}>
-                  {t('calendarLink')}
-                </Link>
-              }
-            />
-            {view.upcoming.length > 0 ? (
-              <div className="grid gap-2 @3xl:grid-cols-2 @6xl:grid-cols-1">
-                {view.upcoming.map((row) => (
-                  <PaymentRow key={row.id} row={row} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                icon={CalendarCheck}
-                title={t('noUpcomingTitle')}
-                description={t('noUpcomingDescription', {
-                  days: String(UPCOMING_DAYS),
-                })}
-              />
-            )}
+            <DashboardUpcoming rows={view.upcoming} linkClass={LINK_CLASS} />
           </section>
         </div>
       </div>

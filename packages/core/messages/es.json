@@ -423,7 +423,17 @@
       "suggestCreate": "Crear PIN",
       "suggestLater": "Ahora no",
       "suggestNever": "No volver a preguntar"
-    }
+    },
+    "upcomingView": {
+      "label": "Cómo ver los próximos pagos",
+      "list": "Lista",
+      "calendar": "Calendario"
+    },
+    "upcomingDay": "Pagos del {date}",
+    "upcomingMonth": "Pendientes de {period}",
+    "upcomingDayEmpty": "Sin pagos este día",
+    "upcomingMonthEmpty": "No te queda nada por pagar este mes",
+    "upcomingShowMonth": "Ver el mes"
   },
   "history": {
     "title": "Historial",

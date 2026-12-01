@@ -5,6 +5,7 @@ import { CREATE_DEBT_MUTATION, RECORD_DEBT_PAYMENT_MUTATION } from '../debts/api
 import { DEBT_DETAIL_QUERY, DEBTS_QUERY } from '../debts/request';
 import { ACCEPT_MATCH_MUTATION, DISMISS_MATCH_MUTATION, MARK_PAID_MUTATION, REOPEN_MUTATION } from '../recurring/api';
 import { RECURRING_QUERY } from '../recurring/request';
+import { RECURRING_DETAIL_QUERY, recurringDetailVariables } from '../recurring/detail';
 import { pullChanges, type SyncTransport } from './engine';
 import { executeLocal, type LocalContext } from './local-graphql';
 import { LOCAL_ROOTS, operationCoverage } from './roots';
@@ -237,6 +238,31 @@ describe('offline recurring payments', () => {
     await run(other, DISMISS_MATCH_MUTATION, { id: 'm2' });
     assert.equal((await other.get('RecurringOccurrence', 'occ-nov'))?.status, 'missed');
     assert.equal((await other.get('RecurringMatchSuggestion', 'm2'))?.status, 'dismissed');
+  });
+
+  it("answers a recurring payment's detail with what each payment charged", async () => {
+    const charge = row('Transaction', {
+      id: 't-nov',
+      userId: USER,
+      accountId: 'acc',
+      type: 'expense',
+      currency: 'MXN',
+      amount: '229.00',
+      txnDate: day('2026-11-05'),
+      merchantName: 'NETFLIX.COM',
+      isPending: false,
+      cancelledAt: null,
+      createdAt: day('2026-11-05'),
+    });
+    const linked = row('RecurringOccurrence', { ...paidNovember.data, transactionId: 't-nov' });
+    const store = await seeded([account, netflix, linked, charge]);
+    assert.equal(operationCoverage(RECURRING_DETAIL_QUERY).local, true);
+    const data = await run(store, RECURRING_DETAIL_QUERY, recurringDetailVariables('rec', '2026-11-29'));
+    assert.equal(data.recurringExpense.name, 'Netflix');
+    assert.deepEqual(
+      data.recurringExpenseOccurrences.map((o: { id: string; chargedAmount: number | null }) => [o.id, o.chargedAmount]),
+      [['occ-nov', 229]],
+    );
   });
 });
 

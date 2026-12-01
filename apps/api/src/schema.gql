@@ -3496,6 +3496,10 @@ type RecurringMatch {
 }
 
 type RecurringOccurrence {
+  """
+  What its movement charged (recurringExpenseOccurrences only); null without a movement
+  """
+  chargedAmount: Float
   dueDate: DateTime!
   expectedAmount: Float!
   id: ID!

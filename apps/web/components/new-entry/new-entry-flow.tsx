@@ -16,6 +16,18 @@ import { usePendingReceipts } from '@/hooks/use-pending-receipts';
 import { useReceiptReader } from '@/hooks/use-receipt-reader';
 import { accountLabel } from '@finnit/core/finance/accounts';
 import { todayKey, type DayKey } from '@finnit/core/finance/dates';
+import { linkLoanPayment } from '@finnit/core/debts/links';
+import { payWithExpense } from '@finnit/core/recurring/api';
+import {
+  createPaymentExpense,
+  PAYABLE_PAYMENTS_QUERY,
+  payableOptions,
+  payableVariables,
+  prefillForPayment,
+  type PayableOption,
+  type PayablePaymentsResult,
+} from '@finnit/core/recurring/pay';
+import { useLocalizer } from '@/lib/i18n/client';
 import { gql } from '@/lib/graphql/client';
 import {
   duplicateCheck,
@@ -118,6 +130,33 @@ export interface NewEntryPrefill {
   entry?: Partial<EntryDraft>;
   /** Paying a card's cycle: its due date (paying later counts for the next). */
   cardDueDate?: DayKey;
+  /** "Registrar el gasto" from a scheduled payment: the expense pays it. */
+  pays?: { occurrenceId: string; due: DayKey };
+}
+
+/** The payments an expense can pay ("Es el pago de…"); null while loading. */
+function usePayable(around: DayKey | undefined): PayableOption[] | null {
+  const l = useLocalizer();
+  const [payments, setPayments] = React.useState<
+    PayablePaymentsResult['upcomingPayments'] | null
+  >(null);
+  React.useEffect(() => {
+    let live = true;
+    gql<PayablePaymentsResult>(
+      PAYABLE_PAYMENTS_QUERY,
+      payableVariables(todayKey(), around),
+    )
+      .then((data) => live && setPayments(data.upcomingPayments))
+      // A convenience: without it the form just has no "Es el pago de…".
+      .catch(() => live && setPayments([]));
+    return () => {
+      live = false;
+    };
+  }, [around]);
+  return React.useMemo(
+    () => (payments ? payableOptions(payments, todayKey(), l) : null),
+    [payments, l],
+  );
 }
 
 /**
@@ -163,6 +202,8 @@ export function NewEntryFlow({
   const t = useTranslations();
   const router = useRouter();
   const { state: data, reload } = useNewEntryData(true);
+  const payableState = usePayable(prefill?.pays?.due);
+  const payable = React.useMemo(() => payableState ?? [], [payableState]);
   const attachment = useAttachmentUpload();
 
   const [step, setStep] = React.useState<Step>({ name: 'kind' });
@@ -256,7 +297,11 @@ export function NewEntryFlow({
   // that step (adjusting state during render, so there's no extra paint of
   // the kind step). "Atrás" still leads to the kind step.
   const [initialApplied, setInitialApplied] = React.useState(!initialAction);
-  if (!initialApplied && data.status === 'ready') {
+  if (
+    !initialApplied &&
+    data.status === 'ready' &&
+    (!prefill?.pays || payableState !== null)
+  ) {
     setInitialApplied(true);
     if (initialAction === 'receipt') startCapture('kind');
     else if (initialAction === 'screenshot') startScreenshot();
@@ -292,11 +337,16 @@ export function NewEntryFlow({
       setTransferTried(false);
       setStep({ name: 'transfer', cards });
     } else {
-      setEntry({
+      const draft: EntryDraft = {
         ...emptyEntryDraft(kind, todayKey()),
         accountId: only,
         ...filled?.entry,
-      });
+      };
+      const paid =
+        kind === 'expense' && filled?.pays
+          ? payable.find((o) => o.occurrenceId === filled.pays!.occurrenceId)
+          : undefined;
+      setEntry(paid ? prefillForPayment(paid, draft) : draft);
       setEntryTried(false);
       setStep({ name: 'entry' });
     }
@@ -318,9 +368,28 @@ export function NewEntryFlow({
     }
   }
 
+  /** The payment the expense pays ("Es el pago de…"), if any. */
+  const paying =
+    entry.type === 'expense' && entry.pays
+      ? payable.find((o) => o.occurrenceId === entry.pays)
+      : undefined;
+
   async function createEntry(payload: CreateTransactionPayload) {
     setBusy('saving');
     setSubmitError(null);
+    if (paying && payload.type === 'expense') {
+      try {
+        const transactionId = await createPaymentExpense(paying, payload, gql);
+        router.refresh();
+        setBusy(null);
+        if (file && transactionId) await startUpload(transactionId, true);
+        else finish(t('newEntry.toasts.paymentLinked', { name: paying.name }));
+      } catch (error) {
+        setBusy(null);
+        setSubmitError(t(`newEntry.errors.${createErrorKey(error)}`));
+      }
+      return;
+    }
     try {
       const { createTransaction } = await gql<{
         createTransaction: { id: string };
@@ -477,10 +546,35 @@ export function NewEntryFlow({
     const plan = planForDuplicateAnswer(answer, file !== null);
     if (plan.kind === 'create') {
       if (pending) void createEntry(pending);
+    } else if (paying && answer.kind === 'isThis') {
+      // It was already recorded: that movement pays the payment.
+      void linkExisting(answer.transactionId);
     } else if (plan.kind === 'attachToExisting') {
       void startUpload(plan.transactionId, false);
     } else {
       finish(t('newEntry.toasts.alreadyRegistered'));
+    }
+  }
+
+  async function linkExisting(transactionId: string) {
+    if (!paying) return;
+    setBusy('saving');
+    setSubmitError(null);
+    try {
+      if (paying.debtId) {
+        await linkLoanPayment(paying.occurrenceId, transactionId, gql);
+      } else {
+        await payWithExpense(paying.occurrenceId, transactionId, gql);
+      }
+      router.refresh();
+      setBusy(null);
+      finish(
+        t('newEntry.toasts.alreadyRegisteredLinked', { name: paying.name }),
+      );
+    } catch (error) {
+      setBusy(null);
+      setSubmitError(t(`newEntry.errors.${createErrorKey(error)}`));
+      setStep({ name: 'entry' });
     }
   }
 
@@ -645,6 +739,10 @@ export function NewEntryFlow({
         busyLabel={busyLabel}
         submitError={submitError}
         onSubmit={() => void submitEntry()}
+        payable={receipt ? [] : payable}
+        paysLocked={
+          Boolean(prefill?.pays) && entry.pays === prefill?.pays?.occurrenceId
+        }
         receiptSlot={
           entry.type !== 'expense' ? undefined : receipt ? (
             <ReceiptSummary

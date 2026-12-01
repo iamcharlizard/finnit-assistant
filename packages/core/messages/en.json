@@ -239,7 +239,9 @@
       "withAttachment": "With its receipt.",
       "withoutAttachment": "Without receipt: it couldn't be uploaded.",
       "attached": "Receipt added to the transaction you already had.",
-      "alreadyRegistered": "Done, that transaction was already recorded."
+      "alreadyRegistered": "Done, that transaction was already recorded.",
+      "paymentLinked": "Expense recorded and linked to the {name} payment",
+      "alreadyRegisteredLinked": "Done, we linked that movement to the {name} payment."
     },
     "transferLegs": {
       "existing": "Already in {account}",
@@ -250,7 +252,20 @@
         "mismatch": "That movement no longer matches the transfer. Pick another or create a new one."
       }
     },
-    "cardPaymentLate": "This date is after the due date ({date}): the payment counts for the next cycle."
+    "cardPaymentLate": "This date is after the due date ({date}): the payment counts for the next cycle.",
+    "pays": {
+      "band": "Payment of {name}",
+      "bandLoan": "Payment of the loan {name}",
+      "advanced": "Advanced",
+      "field": "It pays…",
+      "none": "None",
+      "placeholder": "Pick a pending payment",
+      "hint": "Link it to a recurring or loan payment: it is marked paid with this expense.",
+      "locked": "From the payment you are recording.",
+      "paidWithoutExpense": "Marked without expense",
+      "loan": "Loan",
+      "loanNote": "Recorded as a loan payment: the merchant will be the loan's."
+    }
   },
   "errors": {
     "network": "We couldn't reach Finnit. Check your connection.",
@@ -952,7 +967,8 @@
       "skipped": "Skipped",
       "missed": "Not paid",
       "overdue": "Overdue",
-      "reminder": "Reminder"
+      "reminder": "Reminder",
+      "paidWithoutExpense": "Paid, no expense"
     },
     "actions": {
       "pay": "Mark paid",
@@ -966,7 +982,9 @@
       "more": "More actions for {name}",
       "pause": "Pause",
       "resume": "Resume",
-      "delete": "Delete"
+      "delete": "Delete",
+      "link": "Link expense",
+      "linkLabel": "Link an expense to the {name} payment"
     },
     "toasts": {
       "pay": "{name} marked as paid",
@@ -980,7 +998,9 @@
       "deleted": "{name} deleted",
       "accepted": "{name} added to your recurring payments",
       "dismissed": "Suggestion {name} dismissed",
-      "acceptedAsLoan": "We saved {name} as a loan"
+      "acceptedAsLoan": "We saved {name} as a loan",
+      "linked": "We linked the expense to the {name} payment",
+      "payRegistered": "We recorded the expense and marked {name} as paid"
     },
     "cardDates": {
       "statement": "{name} statement",
@@ -1287,6 +1307,22 @@
       },
       "other": "Other",
       "ofTotal": "of the total"
+    },
+    "pay": {
+      "title": "How did you pay {name}?",
+      "description": "Payment due {date} for {amount}.",
+      "register": "Record the expense",
+      "registerHint": "It goes into your history and the account's balance, linked to this payment.",
+      "link": "Link an expense I already recorded",
+      "linkHint": "Find the expense or bank charge you paid it with.",
+      "markOnly": "Just mark it as paid",
+      "markOnlyHint": "Without recording any expense.",
+      "confirmTitle": "Mark it without an expense?",
+      "confirmBody": "If you only mark it as paid, no expense is recorded: this payment won't show in your history, won't move your accounts' balance and won't count in your analytics.",
+      "confirmTip": "You can link an expense later from the payment, or let us find it when your bank syncs.",
+      "confirmRegister": "Record the expense instead",
+      "confirmMark": "Mark without expense",
+      "back": "Back"
     }
   },
   "budgets": {

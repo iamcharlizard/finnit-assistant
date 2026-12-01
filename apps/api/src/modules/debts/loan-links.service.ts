@@ -12,31 +12,24 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../common/exceptions/graphql-error.exception';
-import { addDays, toLocalDateOnly } from '../../common/utils/local-date.util';
+import { toLocalDateOnly } from '../../common/utils/local-date.util';
 import { RecurringExpensesService } from '../recurring-expenses/recurring-expenses.service';
 import { toDateOnly } from '../recurring-expenses/schedule.util';
+import { findExpenseCandidates } from '../recurring-expenses/expense-candidates';
 import { Debt } from './dto/debt.dto';
 import { LoanExpenseCandidate, LoanLinkOptions } from './dto/loan-link.dto';
 import { syncDebtStatus } from './debt-ledger';
 import { DebtsService } from './debts.service';
 import { LoanTrackingService } from './loan-tracking.service';
 import {
-  CANDIDATE_WINDOW_DAYS,
-  FIXED_AMOUNT_TOLERANCE,
-  rankExpenseCandidates,
   rankLoansForMovement,
   suggestedLoan,
-  VARIABLE_AMOUNT_TOLERANCE,
   type LinkTargetState,
 } from './loan-links';
 import { movementKey } from './payment-matching';
 
 /** Payments of a loan listed for a movement, the closest ones. */
 const MAX_TARGETS = 24;
-const MAX_CANDIDATES = 20;
-/** How far back a text search looks. */
-const SEARCH_DAYS = 365;
-const MAX_SEARCH = 40;
 
 const textOf = (t: {
   merchantName: string | null;
@@ -157,76 +150,19 @@ export class LoanLinksService {
       where: { id: expense.debtId! },
       select: { id: true, name: true, lenderName: true },
     });
-    const expected = Number(occurrence.expectedAmount);
-    const tolerance = expense.isVariableAmount
-      ? VARIABLE_AMOUNT_TOLERANCE
-      : FIXED_AMOUNT_TOLERANCE;
-    const text = search?.trim();
-    const where: Prisma.TransactionWhereInput = {
+    const keys = await this.knownKeys([debt.id]);
+    return findExpenseCandidates(
+      this.prisma,
       userId,
-      type: TransactionType.expense,
-      isPending: false,
-      cancelledAt: null,
-      debtPayment: { is: null },
-      recurringPayment: { is: null },
-      ...(text
-        ? {
-            txnDate: { gte: addDays(toDateOnly(new Date()), -SEARCH_DAYS) },
-            OR: [
-              { merchantName: { contains: text, mode: 'insensitive' } },
-              { description: { contains: text, mode: 'insensitive' } },
-            ],
-          }
-        : {
-            txnDate: {
-              gte: addDays(occurrence.dueDate, -CANDIDATE_WINDOW_DAYS),
-              lte: addDays(occurrence.dueDate, CANDIDATE_WINDOW_DAYS + 1),
-            },
-            amount: {
-              gte: cents(expected * (1 - tolerance)),
-              lte: cents(expected * (1 + tolerance)),
-            },
-          }),
-    };
-    const [movements, keys] = await Promise.all([
-      this.prisma.transaction.findMany({
-        where,
-        include: { account: { select: { name: true } } },
-        orderBy: { txnDate: 'desc' },
-        take: text ? MAX_SEARCH * 2 : 200,
-      }),
-      this.knownKeys([debt.id]),
-    ]);
-    const byId = new Map(movements.map((m) => [m.id, m]));
-    const ranked = rankExpenseCandidates(
-      movements.map((m) => ({
-        id: m.id,
-        date: toLocalDateOnly(m.txnDate),
-        amount: Number(m.amount),
-        text: textOf(m),
-      })),
       {
         dueDate: occurrence.dueDate,
-        expected,
+        expected: Number(occurrence.expectedAmount),
         variable: expense.isVariableAmount,
         names: [expense.merchantPattern, debt.lenderName, debt.name],
         knownKeys: keys.get(debt.id) ?? new Set<string>(),
-        searching: Boolean(text),
       },
+      search,
     );
-    return ranked.slice(0, text ? MAX_SEARCH : MAX_CANDIDATES).map((r) => {
-      const m = byId.get(r.id)!;
-      return {
-        transactionId: m.id,
-        date: m.txnDate,
-        amount: Number(m.amount),
-        description: textOf(m),
-        accountName: m.account.name,
-        nameMatch: r.nameMatch,
-        exactAmount: r.exactAmount,
-        score: r.score,
-      };
-    });
   }
 
   /**
@@ -444,8 +380,6 @@ export class LoanLinksService {
     return keys;
   }
 }
-
-const cents = (amount: number) => Math.round(amount * 100) / 100;
 
 function targetState(
   occurrence: { status: OccurrenceStatus; dueDate: Date },

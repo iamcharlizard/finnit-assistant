@@ -208,6 +208,19 @@ export class UpcomingPayment {
 
   @Field(() => OccurrenceStatus, { nullable: true })
   status?: OccurrenceStatus;
+
+  @Field({
+    nullable: true,
+    description:
+      'The movement it was paid with; null when paid by hand without one',
+  })
+  transactionId?: string;
+
+  @Field({ nullable: true })
+  paidAt?: Date;
+
+  @Field(() => OccurrenceMatchSource, { nullable: true })
+  matchedBy?: OccurrenceMatchSource;
 }
 
 @ObjectType()

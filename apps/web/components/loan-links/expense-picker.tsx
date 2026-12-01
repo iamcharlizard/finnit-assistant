@@ -11,7 +11,8 @@ import { InputWithIcon } from '@finnit/ui/components/ui/input-with-icon';
 import type { DayKey } from '@finnit/core/finance/dates';
 import {
   buildExpenseCandidateRows,
-  loadLoanExpenseCandidates,
+  loadExpenseCandidates,
+  type PaymentSource,
   type ExpenseCandidateRow,
 } from '@finnit/core/debts/links';
 import { gql } from '@/lib/graphql/client';
@@ -31,11 +32,14 @@ const SEARCH_DELAY_MS = 300;
  * match comes selected when it names the loan with the same amount.
  */
 export function ExpensePicker({
+  source = 'loan',
   occurrenceId,
   today,
   value,
   onChange,
 }: {
+  /** Whose payment: a loan's or a recurring expense's. */
+  source?: PaymentSource;
   occurrenceId: string;
   today: DayKey;
   value: string | null;
@@ -64,7 +68,7 @@ export function ExpensePicker({
   React.useEffect(() => {
     let live = true;
     setState({ status: 'loading' });
-    loadLoanExpenseCandidates(occurrenceId, query || null, gql)
+    loadExpenseCandidates(source, occurrenceId, query || null, gql)
       .then((found) => {
         if (!live) return;
         const rows = buildExpenseCandidateRows(found, today, l);
@@ -84,7 +88,7 @@ export function ExpensePicker({
     return () => {
       live = false;
     };
-  }, [occurrenceId, query, today, l, attempt]);
+  }, [source, occurrenceId, query, today, l, attempt]);
 
   return (
     <div className="flex flex-col gap-3">

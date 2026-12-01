@@ -231,6 +231,8 @@ describe('payments and calendar events', () => {
     assert.deepEqual(paymentActions('o1', 'paid'), ['reopen']);
     assert.deepEqual(paymentActions('o1', 'skipped'), ['reopen']);
     assert.deepEqual(paymentActions(null, 'reminder'), []);
+    // Paid by hand without its expense: it can still get one.
+    assert.deepEqual(paymentActions('o1', 'paid', true), ['link', 'reopen']);
   });
 
   it('maps a payment to a side-panel item and a calendar event', () => {

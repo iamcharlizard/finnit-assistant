@@ -441,6 +441,9 @@ export class RecurringExpensesService {
       dueDate: occurrence.dueDate,
       expectedAmount: Number(occurrence.expectedAmount),
       status: occurrence.status,
+      transactionId: occurrence.transactionId ?? undefined,
+      paidAt: occurrence.paidAt ?? undefined,
+      matchedBy: occurrence.matchedBy ?? undefined,
     }));
 
     for (const expense of expenses) {
@@ -555,7 +558,13 @@ export class RecurringExpensesService {
     matchedBy: OccurrenceMatchSource = OccurrenceMatchSource.manual,
   ): Promise<RecurringOccurrence> {
     const occurrence = await this.getOwnedOccurrence(occurrenceId, userId);
-    if (occurrence.status === OccurrenceStatus.paid) {
+    // Paid by hand earlier: it only takes the movement it was paid with.
+    const attach =
+      occurrence.status === OccurrenceStatus.paid &&
+      !occurrence.transactionId &&
+      !occurrence.recurringExpense.debtId &&
+      Boolean(transactionId);
+    if (occurrence.status === OccurrenceStatus.paid && !attach) {
       throw new ConflictError('This payment is already marked as paid');
     }
 
@@ -580,6 +589,13 @@ export class RecurringExpensesService {
       }
     }
 
+    if (attach) {
+      const row = await this.prisma.recurringOccurrence.update({
+        where: { id: occurrence.id },
+        data: { transactionId, matchedBy },
+      });
+      return this.mapOccurrence(row);
+    }
     const updated = await this.prisma.$transaction((tx) =>
       this.applyPayment(tx, occurrence, transactionId ?? null, matchedBy),
     );

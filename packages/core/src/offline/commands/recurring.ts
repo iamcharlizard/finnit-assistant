@@ -395,13 +395,19 @@ export const recurringCommands: Record<string, RootResolver> = {
       'pay',
       String(args.occurrenceId),
       async (draft, { occurrence, expense, virtual }) => {
-        if (occurrence.status === 'paid') throw new LocalRuleError('This payment is already marked as paid', 'CONFLICT');
+        // Paid by hand earlier: it only takes the movement it was paid with.
+        const attach = occurrence.status === 'paid' && !occurrence.transactionId && !expense.debtId && Boolean(transactionId);
+        if (occurrence.status === 'paid' && !attach) throw new LocalRuleError('This payment is already marked as paid', 'CONFLICT');
         if (expense.debtId && !transactionId) throw new LocalRuleError('A loan payment needs the movement it was paid with');
         if (transactionId) {
           const transaction = await draft.get('Transaction', transactionId);
           if (!transaction || transaction.userId !== ctx.userId) throw new LocalNotFoundError('Transaction not found');
           const [taken] = await draft.list('RecurringOccurrence', { transactionId });
           if (taken) throw new LocalRuleError('This transaction already pays another recurring expense', 'CONFLICT');
+        }
+        if (attach) {
+          writeOccurrence(draft, occurrence, virtual, { transactionId, matchedBy: 'manual', updatedAt: ctx.now.toISOString() });
+          return;
         }
         await applyPayment(ctx, draft, occurrence, expense, virtual, transactionId);
       },

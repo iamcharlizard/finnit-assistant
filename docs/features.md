@@ -53,7 +53,8 @@ Expo SDK 58 (React Native 0.88, React 19.3) con NativeWind v5 (`5.0.0-rc.1`). La
 | Importar captura del banco | ⏳ | Todo. |
 | Cuentas y tarjetas (pila de tarjetas, detalle con cifras y movimientos; "Nueva cuenta": conectar el banco con Syncfy o alta manual) | 🟡 | Diseño de la tarjeta al darla de alta, edición, archivado, "Actualizar saldo", gráfica de saldo diario. |
 | Análisis | ✅ | — |
-| Calendario de pagos (calendario mensual con fechas de tarjetas, pagar/omitir/reabrir; Resumen con tarjetas y 4 gráficas) | 🟡 | Vistas día/semana, editar el pago desde el calendario. |
+| Calendario de pagos (calendario mensual con fechas de tarjetas, pagar/omitir/reabrir; Resumen con tarjetas y 4 gráficas) | 🟡 | Vistas día/semana, editar el pago desde el calendario. "Marcar pagado" pregunta cómo se pagó: registrar el gasto (Nuevo movimiento con el pago fijo), ligar uno ya registrado (`recurringExpenseCandidates`, también sin conexión) o solo marcarlo tras un aviso; un pago "Pagado sin gasto" muestra "Ligar gasto". Igual en web. |
+| Inicio se actualiza solo y aviso al jalar para actualizar | ✅ | Inicio recarga tras cualquier movimiento, pago o sincronización; jalar mantiene el logo mientras sincroniza y avisa Actualizado / Sin conexión / No se pudo. |
 | Pagos recurrentes (Mis pagos con filtros; Sugeridos: agregar o descartar) | 🟡 | Crear y editar recurrentes, ajustar una sugerencia antes de agregarla, guardarla como préstamo. |
 | Notificaciones | ✅ | — |
 | Presupuestos (crear, editar, copiar, eliminar, sugerencias) | ✅ | — |

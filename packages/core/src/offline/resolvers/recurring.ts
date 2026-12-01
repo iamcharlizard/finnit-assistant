@@ -285,7 +285,8 @@ export const recurringQueries: Record<string, RootResolver> = {
       accountId: args.accountId,
       excludeCardInstallments: args.excludeCardInstallments,
     });
-    const payments: { dueDate: Date; expectedAmount: number; occurrenceId: string | null; status: string | null; recurringExpense: ReturnType<typeof mapExpense> }[] = [];
+    type Payment = { dueDate: Date; expectedAmount: number; occurrenceId: string | null; status: string | null; recurringExpense: ReturnType<typeof mapExpense>; transactionId?: string | null; paidAt?: unknown; matchedBy?: string | null };
+    const payments: Payment[] = [];
     for (const expense of expenses) {
       const mapped = mapExpense(expense);
       if (expense.trackingMode === RecurringTrackingMode.reminder) {
@@ -298,7 +299,16 @@ export const recurringQueries: Record<string, RootResolver> = {
       for (const o of all) {
         const due = dateOf(o.dueDate)!;
         if (due < from || due > to) continue;
-        payments.push({ dueDate: due, expectedAmount: num(o.expectedAmount), occurrenceId: o.id, status: String(o.status), recurringExpense: mapped });
+        payments.push({
+          dueDate: due,
+          expectedAmount: num(o.expectedAmount),
+          occurrenceId: o.id,
+          status: String(o.status),
+          recurringExpense: mapped,
+          transactionId: str(o.transactionId),
+          paidAt: o.paidAt ?? null,
+          matchedBy: str(o.matchedBy),
+        });
       }
       for (const v of await missingOccurrences(reader, expense, from, to, all)) {
         payments.push({ dueDate: v.dueDate, expectedAmount: v.expectedAmount, occurrenceId: v.id, status: 'upcoming', recurringExpense: mapped });

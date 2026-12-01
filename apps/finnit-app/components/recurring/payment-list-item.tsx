@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import { Check, RotateCcw, SkipForward } from 'lucide-react-native';
+import { Check, Link2, RotateCcw, SkipForward } from 'lucide-react-native';
 
 import type { PaymentAction } from '@finnit/core/recurring/types';
 import type { PaymentItem, PaymentStatus } from '@finnit/core/recurring/view';
@@ -11,13 +11,13 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { KindIcon } from './kind-icon';
 
-const ACTION_ICONS = { pay: Check, skip: SkipForward, reopen: RotateCcw };
+const ACTION_ICONS = { pay: Check, skip: SkipForward, reopen: RotateCcw, link: Link2 };
 
-function StatusBadge({ status, overdue }: { status: PaymentStatus; overdue: boolean }) {
+function StatusBadge({ status, overdue, withoutExpense }: { status: PaymentStatus; overdue: boolean; withoutExpense: boolean }) {
   const t = useTranslations('recurring.status');
   switch (status) {
     case 'paid':
-      return <Badge variant="income" label={t('paid')} />;
+      return withoutExpense ? <Badge variant="highlight" label={t('paidWithoutExpense')} /> : <Badge variant="income" label={t('paid')} />;
     case 'skipped':
       return <Badge variant="muted" label={t('skipped')} />;
     case 'missed':
@@ -55,7 +55,7 @@ export function PaymentListItem({
             </Text>
           </TwView>
           <Text className="text-xs text-on-surface-variant">{details}</Text>
-          <StatusBadge status={item.status} overdue={item.overdue} />
+          <StatusBadge status={item.status} overdue={item.overdue} withoutExpense={item.paidWithoutExpense} />
         </TwView>
       </TwView>
       {item.actions.length > 0 ? (
@@ -64,7 +64,7 @@ export function PaymentListItem({
             <Button
               key={action}
               size="sm"
-              variant={action === 'pay' ? 'secondary' : 'outline'}
+              variant={action === 'pay' || action === 'link' ? 'secondary' : 'outline'}
               icon={ACTION_ICONS[action]}
               disabled={busy}
               onPress={() => onAction(action)}

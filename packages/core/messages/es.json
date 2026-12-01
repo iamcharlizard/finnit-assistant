@@ -239,7 +239,9 @@
       "withAttachment": "Con su comprobante.",
       "withoutAttachment": "Sin comprobante: no se pudo subir.",
       "attached": "Comprobante agregado al movimiento que ya tenías.",
-      "alreadyRegistered": "Listo, ese movimiento ya estaba registrado."
+      "alreadyRegistered": "Listo, ese movimiento ya estaba registrado.",
+      "paymentLinked": "Gasto registrado y ligado al pago de {name}",
+      "alreadyRegisteredLinked": "Listo, ligamos ese movimiento al pago de {name}."
     },
     "transferLegs": {
       "existing": "Ya existe en {account}",
@@ -250,7 +252,20 @@
         "mismatch": "Ese movimiento ya no coincide con la transferencia. Elige otro o crea uno nuevo."
       }
     },
-    "cardPaymentLate": "Esta fecha es después de la fecha límite ({date}): el pago contará para el siguiente periodo."
+    "cardPaymentLate": "Esta fecha es después de la fecha límite ({date}): el pago contará para el siguiente periodo.",
+    "pays": {
+      "band": "Pago de {name}",
+      "bandLoan": "Pago del préstamo {name}",
+      "advanced": "Avanzado",
+      "field": "Es el pago de…",
+      "none": "Ninguno",
+      "placeholder": "Elige un pago pendiente",
+      "hint": "Lígalo a un pago recurrente o de un préstamo: se marcará como pagado con este gasto.",
+      "locked": "Viene del pago que estás registrando.",
+      "paidWithoutExpense": "Marcado sin gasto",
+      "loan": "Préstamo",
+      "loanNote": "Se registra como pago del préstamo: el comercio será el del préstamo."
+    }
   },
   "errors": {
     "network": "No pudimos conectar con Finnit. Revisa tu conexión.",
@@ -952,7 +967,8 @@
       "skipped": "Omitido",
       "missed": "No pagado",
       "overdue": "Vencido",
-      "reminder": "Recordatorio"
+      "reminder": "Recordatorio",
+      "paidWithoutExpense": "Pagado sin gasto"
     },
     "actions": {
       "pay": "Marcar pagado",
@@ -966,7 +982,9 @@
       "more": "Más acciones para {name}",
       "pause": "Pausar",
       "resume": "Reanudar",
-      "delete": "Eliminar"
+      "delete": "Eliminar",
+      "link": "Ligar gasto",
+      "linkLabel": "Ligar un gasto al pago de {name}"
     },
     "toasts": {
       "pay": "Marcamos {name} como pagado",
@@ -980,7 +998,9 @@
       "deleted": "Eliminaste {name}",
       "accepted": "Agregamos {name} a tus pagos recurrentes",
       "dismissed": "Descartamos la sugerencia {name}",
-      "acceptedAsLoan": "Registramos {name} como préstamo"
+      "acceptedAsLoan": "Registramos {name} como préstamo",
+      "linked": "Ligamos el gasto al pago de {name}",
+      "payRegistered": "Registramos el gasto y marcamos {name} como pagado"
     },
     "cardDates": {
       "statement": "Corte de {name}",
@@ -1287,6 +1307,22 @@
       },
       "other": "Otros",
       "ofTotal": "del total"
+    },
+    "pay": {
+      "title": "¿Cómo pagaste {name}?",
+      "description": "Pago del {date} por {amount}.",
+      "register": "Registrar el gasto",
+      "registerHint": "Lo anotamos en tu historial y en el saldo de la cuenta, ligado a este pago.",
+      "link": "Ligar a un gasto que ya registré",
+      "linkHint": "Busca el gasto o el cargo del banco con el que lo pagaste.",
+      "markOnly": "Solo marcarlo como pagado",
+      "markOnlyHint": "Sin registrar ningún gasto.",
+      "confirmTitle": "¿Marcarlo sin un gasto?",
+      "confirmBody": "Si solo lo marcas como pagado, no se registrará ningún gasto: este pago no aparecerá en tu historial, no moverá el saldo de tus cuentas y no contará en tus análisis.",
+      "confirmTip": "Puedes ligarle un gasto después desde el pago, o dejar que lo encontremos cuando sincronices tu banco.",
+      "confirmRegister": "Mejor registrar el gasto",
+      "confirmMark": "Marcar sin gasto",
+      "back": "Volver"
     }
   },
   "budgets": {

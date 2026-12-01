@@ -3066,6 +3066,18 @@ type Query {
   """
   recurringEssentialProfile: RecurringEssentialProfile
   recurringExpense(id: ID!): RecurringExpense!
+
+  """
+  Expense movements that could be this recurring payment (not a loan's): close in amount and date, those naming it first. Link one with markRecurringPaymentPaid(occurrenceId, transactionId)
+  """
+  recurringExpenseCandidates(
+    occurrenceId: ID!
+
+    """
+    Text to look for instead (any amount, the last year): when the movement is not among the matches
+    """
+    search: String
+  ): [LoanExpenseCandidate!]!
   recurringExpenseOccurrences(from: DateTime, recurringExpenseId: ID!, to: DateTime): [RecurringOccurrence!]!
   recurringExpenses(
     accountId: String
@@ -4264,9 +4276,14 @@ A due payment. Reminder-only expenses have no occurrence: occurrenceId and statu
 type UpcomingPayment {
   dueDate: DateTime!
   expectedAmount: Float!
+  matchedBy: OccurrenceMatchSource
   occurrenceId: String
+  paidAt: DateTime
   recurringExpense: RecurringExpense!
   status: OccurrenceStatus
+
+  """The movement it was paid with; null when paid by hand without one"""
+  transactionId: String
 }
 
 input UpdateAccountInput {

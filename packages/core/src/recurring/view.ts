@@ -69,6 +69,12 @@ export interface PaymentItem {
   overdue: boolean;
   /** Still to pay: upcoming, overdue, missed or a reminder. */
   open: boolean;
+  /** Marked paid by hand, without the expense that paid it (not loans'). */
+  paidWithoutExpense: boolean;
+  /** Set for a loan's payment. */
+  debtId: string | null;
+  accountId: string | null;
+  categoryId: string | null;
   actions: PaymentAction[];
 }
 
@@ -152,8 +158,10 @@ export function paymentStatus(
 export function paymentActions(
   occurrenceId: string | null,
   status: PaymentStatus,
+  paidWithoutExpense = false,
 ): PaymentAction[] {
   if (!occurrenceId || status === 'reminder') return [];
+  if (paidWithoutExpense) return ['link', 'reopen'];
   if (status === 'paid' || status === 'skipped') return ['reopen'];
   return ['pay', 'skip'];
 }
@@ -171,6 +179,8 @@ export function toPaymentItem(
   const expense = payment.recurringExpense;
   const day = dayKeyOf(payment.dueDate);
   const { status, overdue } = paymentStatus(payment, today);
+  const paidWithoutExpense =
+    status === 'paid' && !payment.transactionId && !expense.debtId;
   const amount = formatMoney(payment.expectedAmount, expense.currency, locale);
   const account = expense.accountId
     ? accountsById.get(expense.accountId)
@@ -196,7 +206,11 @@ export function toPaymentItem(
     status,
     overdue,
     open: status !== 'paid' && status !== 'skipped',
-    actions: paymentActions(payment.occurrenceId, status),
+    paidWithoutExpense,
+    debtId: expense.debtId ?? null,
+    accountId: expense.accountId ?? null,
+    categoryId: expense.categoryId ?? null,
+    actions: paymentActions(payment.occurrenceId, status, paidWithoutExpense),
   };
 }
 

@@ -5,8 +5,9 @@ import { useQuery } from 'urql';
 import { useTranslations } from 'use-intl';
 import { Landmark } from 'lucide-react-native';
 
+import { linkLoanPayment } from '@finnit/core/debts/links';
 import { accountLabel } from '@finnit/core/finance/accounts';
-import { todayKey } from '@finnit/core/finance/dates';
+import { isDayKey, todayKey } from '@finnit/core/finance/dates';
 import {
   duplicateCheck,
   planForDuplicateAnswer,
@@ -35,6 +36,15 @@ import {
   type SimilarTransaction,
 } from '@finnit/core/new-entry/graphql';
 import { hasCreditCard, isCardPayment } from '@finnit/core/new-entry/options';
+import { payWithExpense } from '@finnit/core/recurring/api';
+import {
+  createPaymentExpense,
+  PAYABLE_PAYMENTS_QUERY,
+  payableOptions,
+  payableVariables,
+  prefillForPayment,
+  type PayablePaymentsResult,
+} from '@finnit/core/recurring/pay';
 import {
   CONFIRM_RECEIPT_MUTATION,
   type ReceiptImport,
@@ -59,7 +69,9 @@ import {
   type LegPicks,
 } from '@/components/new-entry/transfer-form';
 import { useGql } from '@/lib/graphql/runner';
+import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { requestWidgetSync } from '@/lib/widget/sync';
 import { FormSheetScreen } from '@/components/shell/form-sheet';
 import {
   legChoice,
@@ -86,8 +98,11 @@ export function NewEntryScreen() {
   const gql = useGql();
   // Shortcuts may fill the form in: "Pagar tarjeta" (a transfer to the card
   // with what is left of its cycle) and "Registrar intereses" (an expense).
-  const { action, to, account, amount, category, merchant, due, receipt: receiptId, screenshot: screenshotId } =
+  const { action, to, account, amount, category, merchant, due, receipt: receiptId, screenshot: screenshotId, pays, paysDue } =
     useLocalSearchParams<{
+      /** "Registrar el gasto" from a scheduled payment: the expense pays it (occurrence id, and its day). */
+      pays?: string;
+      paysDue?: string;
       /** A receipt already read (offline queue, its notification): its review. */
       receipt?: string;
       /** A bank app screenshot already read: its review screen. */
@@ -109,6 +124,17 @@ export function NewEntryScreen() {
     [data],
   );
   const categories = data?.categories ?? [];
+  const l = useLocalizer();
+  // The payments an expense can pay ("Es el pago de…"); the one it comes from is always in range.
+  const [payableResult] = useQuery<PayablePaymentsResult>({
+    query: PAYABLE_PAYMENTS_QUERY,
+    variables: React.useMemo(() => payableVariables(todayKey(), isDayKey(paysDue) ? paysDue : undefined), [paysDue]),
+  });
+  const payable = React.useMemo(
+    () => (payableResult.data ? payableOptions(payableResult.data.upcomingPayments, todayKey(), l) : []),
+    [payableResult.data, l],
+  );
+  const payableReady = !pays || Boolean(payableResult.data) || Boolean(payableResult.error);
   const onlyAccount = accounts.length === 1 ? accounts[0]!.id : undefined;
 
   const [step, setStep] = React.useState<Step>({ name: 'kind' });
@@ -193,13 +219,15 @@ export function NewEntryScreen() {
           : {}),
         ...(filled && merchant ? { merchant } : {}),
       });
+      const paid = filled && kind === 'expense' && pays ? payable.find((o) => o.occurrenceId === pays) : undefined;
+      if (paid) setEntry((draft) => prefillForPayment(paid, draft));
       setEntryTried(false);
       setStep({ name: 'entry' });
     }
   }
 
   // Opened from a "+" shortcut: straight to that step once accounts load.
-  if (!initialApplied && data) {
+  if (!initialApplied && data && payableReady) {
     setInitialApplied(true);
     if (
       action === 'expense' ||
@@ -221,10 +249,20 @@ export function NewEntryScreen() {
     router.back();
   };
 
+  /** The payment the expense pays ("Es el pago de…"), if any. */
+  const paying = entry.type === 'expense' && entry.pays ? payable.find((o) => o.occurrenceId === entry.pays) : undefined;
+
   async function createEntry(payload: CreateTransactionPayload) {
     setBusy('saving');
     setSubmitError(null);
     try {
+      if (paying && payload.type === 'expense') {
+        await createPaymentExpense(paying, payload, gql);
+        setBusy(null);
+        requestWidgetSync();
+        finish(t('newEntry.toasts.paymentLinked', { name: paying.name }));
+        return;
+      }
       await gql(CREATE_TRANSACTION_MUTATION, { input: payload });
       setBusy(null);
       finish(t(`newEntry.toasts.${payload.type}`));
@@ -291,8 +329,28 @@ export function NewEntryScreen() {
     const plan = planForDuplicateAnswer(answer, false);
     if (plan.kind === 'create') {
       if (pending) void createEntry(pending);
+    } else if (paying && answer.kind === 'isThis') {
+      // It was already recorded: that movement pays the payment.
+      void linkExisting(answer.transactionId);
     } else {
       finish(t('newEntry.toasts.alreadyRegistered'));
+    }
+  }
+
+  async function linkExisting(transactionId: string) {
+    if (!paying) return;
+    setBusy('saving');
+    setSubmitError(null);
+    try {
+      if (paying.debtId) await linkLoanPayment(paying.occurrenceId, transactionId, gql);
+      else await payWithExpense(paying.occurrenceId, transactionId, gql);
+      setBusy(null);
+      requestWidgetSync();
+      finish(t('newEntry.toasts.alreadyRegisteredLinked', { name: paying.name }));
+    } catch (error) {
+      setBusy(null);
+      setSubmitError(t(`newEntry.errors.${createErrorKey(error)}`));
+      setStep({ name: 'entry' });
     }
   }
 
@@ -426,6 +484,8 @@ export function NewEntryScreen() {
         errors={entryTried ? validateEntry(entry, today) : {}}
         busy={busy !== null}
         submitError={submitError}
+        payable={receipt ? [] : payable}
+        paysLocked={Boolean(pays) && entry.pays === pays}
       />
     );
   else if (step.name === 'transfer')

@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Check, Pencil, RotateCcw, SkipForward } from 'lucide-react';
+import { Check, Link2, Pencil, RotateCcw, SkipForward } from 'lucide-react';
 
 import { Button } from '@finnit/ui/components/ui/button';
 import { cn } from '@finnit/ui/lib/utils';
@@ -11,7 +11,12 @@ import type { PaymentItem } from '@finnit/core/recurring/view';
 import { KindIcon } from './kind-icon';
 import { PaymentStatusBadge } from './payment-status-badge';
 
-const ACTION_ICONS = { pay: Check, skip: SkipForward, reopen: RotateCcw };
+const ACTION_ICONS = {
+  pay: Check,
+  skip: SkipForward,
+  reopen: RotateCcw,
+  link: Link2,
+};
 
 /** A due payment with its status and what can be done with it. */
 export function PaymentListItem({
@@ -54,7 +59,11 @@ export function PaymentListItem({
             </span>
           </div>
           <span className="text-xs text-on-surface-variant">{details}</span>
-          <PaymentStatusBadge status={item.status} overdue={item.overdue} />
+          <PaymentStatusBadge
+            status={item.status}
+            overdue={item.overdue}
+            withoutExpense={item.paidWithoutExpense}
+          />
         </div>
       </div>
       {item.actions.length > 0 || onEdit ? (
@@ -66,7 +75,11 @@ export function PaymentListItem({
                 key={action}
                 type="button"
                 size="sm"
-                variant={action === 'pay' ? 'secondary' : 'outline'}
+                variant={
+                  action === 'pay' || action === 'link'
+                    ? 'secondary'
+                    : 'outline'
+                }
                 disabled={busy}
                 onClick={() => onAction(action)}
                 aria-label={t(`actions.${action}Label`, { name: item.name })}

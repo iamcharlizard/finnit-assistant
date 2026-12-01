@@ -320,6 +320,8 @@ Detailed, verified status per feature and platform: [features.md](./features.md)
 - `apps/storybook`: Storybook 10 documenting all components (79 stories, light/dark), audited with axe-core: 0 WCAG 2.1 AA violations.
 - Pending: GraphQL data, real authentication, create forms, file upload, Vercel deployment.
 - Loans: each purchase's payments are stored and editable (date among the loan's due dates, amount; make them add up to the total or spread the difference), payment table filters, purchases as cards.
+- Recurring payments: "Marcar pagado" asks how it was paid (record the expense linked to it, link an expense already recorded, or only mark it after a warning); a payment marked without an expense can get one later. The expense form has "Avanzado" → "Es el pago de…" (recurring and loan payments). Web and mobile; works offline on mobile.
+- Mobile: Inicio reloads after any movement or payment; pull to refresh says whether it updated, is offline or failed.
 - Edits made on another device: edit dialogs and deletions send the version the page loaded with; when someone else changed what the user edits, a dialog shows both and the user keeps theirs or the current one (a change only to derived values, like a balance, saves without asking).
 
 ---

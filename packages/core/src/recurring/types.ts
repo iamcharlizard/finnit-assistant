@@ -87,10 +87,12 @@ export interface ApiRecurringPayment {
   expectedAmount: number;
   occurrenceId: string | null;
   status: OccurrenceStatus | null;
+  /** The movement it was paid with; null when paid without one (or not paid). */
+  transactionId?: string | null;
   recurringExpense: ApiRecurringExpense;
 }
 
-export const RECURRING_PAYMENT_FIELDS = `dueDate expectedAmount occurrenceId status recurringExpense { ${RECURRING_EXPENSE_FIELDS} }`;
+export const RECURRING_PAYMENT_FIELDS = `dueDate expectedAmount occurrenceId status transactionId recurringExpense { ${RECURRING_EXPENSE_FIELDS} }`;
 
 export interface ApiRecurringCategory {
   id: string;
@@ -125,4 +127,10 @@ export const RECURRING_SUGGESTION_FIELDS =
   'fingerprint merchant suggestedName kind category { id name } frequency interval amount isVariableAmount currency account { id name metadata { nickname } } nextDueDate occurrences { transactionId date amount } confidence classifiedBy';
 
 /** What the user can do with a scheduled payment. */
-export type PaymentAction = 'pay' | 'skip' | 'reopen';
+/**
+ * What can be done with a payment: `pay` asks how (register an expense,
+ * link one or only mark it), `link` gives one paid by hand its expense.
+ */
+export type PaymentAction = 'pay' | 'skip' | 'reopen' | 'link';
+/** The actions that are one mutation. */
+export type PaymentMutation = Exclude<PaymentAction, 'link'>;

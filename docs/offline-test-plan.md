@@ -181,6 +181,16 @@ Después de instalar la versión con los arreglos, la primera sincronización vu
 - [ ] 18.7 Haz scroll en el detalle: el resumen se va y las pestañas se quedan bajo el encabezado; al soltar cerca del inicio, el resumen se ve completo o se esconde.
 - [ ] 18.8 Edita el mismo pago en la web y en el teléfono sin conexión: al sincronizar aparece el conflicto (fecha y monto).
 
+## 19. Marcar pagado: registrar, ligar o solo marcar
+
+- [ ] 19.1 Registra un gasto desde Nuevo movimiento y vuelve a Inicio sin jalar: el saldo ya cambió. Igual al pagar una deuda y al marcar un pago.
+- [ ] 19.2 Jala para actualizar con conexión: el logo gira mientras sincroniza y sale "Actualizado". En modo avión sale "Sin conexión: mostrando lo guardado en el teléfono".
+- [ ] 19.3 Sin conexión, en Calendario toca "Marcar pagado" → "Registrar el gasto": el formulario llega con monto, cuenta, categoría y comercio del pago, la banda "Pago de …" y, en Avanzado, el pago fijo. Al guardar, el pago queda Pagado y el gasto aparece en el historial. Al sincronizar quedan ligados en la web.
+- [ ] 19.4 "Ligar a un gasto que ya registré": la lista sale sin conexión (cerca en monto y fecha, primero los que dicen el nombre); la búsqueda por texto también. Al ligar, el pago queda Pagado.
+- [ ] 19.5 "Solo marcarlo como pagado": pide confirmación; al confirmar queda "Pagado sin gasto" con el botón "Ligar gasto", que liga un gasto sin cambiar su fecha de pago.
+- [ ] 19.6 En un pago de préstamo, "Marcar pagado" solo ofrece registrar o ligar; registrar crea el pago del préstamo (baja el saldo de la deuda).
+- [ ] 19.7 En Nuevo movimiento (gasto) abre Avanzado → "Es el pago de…" y elige un pago: llena lo vacío sin borrar lo que escribiste. Si avisa de un posible duplicado y eliges "Es este", ese movimiento queda ligado al pago.
+
 ---
 
 ## Lo que se sabe que necesita conexión

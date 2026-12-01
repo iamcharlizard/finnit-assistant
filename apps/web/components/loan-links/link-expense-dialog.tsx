@@ -17,18 +17,22 @@ import {
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
 
 import { debtErrorMessage } from '@finnit/core/debts/api';
-import { linkLoanPayment } from '@finnit/core/debts/links';
+import { linkLoanPayment, type PaymentSource } from '@finnit/core/debts/links';
+import {
+  payWithExpense,
+  recurringErrorMessage,
+} from '@finnit/core/recurring/api';
 import type { DayKey } from '@finnit/core/finance/dates';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
 import { ExpensePicker } from './expense-picker';
 
 /**
- * "Ligar gasto" on a loan payment already paid without a movement (paid
- * before registering the loan): pick the expense that paid it. Mounted
- * while open.
+ * "Ligar gasto" on a payment (open, or paid without a movement) of a loan
+ * or a recurring expense: pick the expense that paid it. Mounted while open.
  */
 export function LinkExpenseDialog({
+  source = 'loan',
   occurrenceId,
   dateLabel,
   amountLabel,
@@ -36,6 +40,7 @@ export function LinkExpenseDialog({
   onClose,
   onLinked,
 }: {
+  source?: PaymentSource;
   occurrenceId: string;
   dateLabel: string;
   amountLabel: string;
@@ -56,10 +61,18 @@ export function LinkExpenseDialog({
     setSaving(true);
     setError(null);
     try {
-      await linkLoanPayment(occurrenceId, transactionId, gql);
+      if (source === 'loan') {
+        await linkLoanPayment(occurrenceId, transactionId, gql);
+      } else {
+        await payWithExpense(occurrenceId, transactionId, gql);
+      }
       exit.after(onLinked)();
     } catch (e) {
-      setError(debtErrorMessage(e, t));
+      setError(
+        source === 'loan'
+          ? debtErrorMessage(e, t)
+          : recurringErrorMessage(e, t),
+      );
       setSaving(false);
     }
   }
@@ -86,6 +99,7 @@ export function LinkExpenseDialog({
           </DialogHeader>
           <DialogBody>
             <ExpensePicker
+              source={source}
               occurrenceId={occurrenceId}
               today={today}
               value={transactionId}

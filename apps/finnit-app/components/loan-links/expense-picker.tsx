@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 import { Search } from 'lucide-react-native';
 
-import { buildExpenseCandidateRows, loadLoanExpenseCandidates, type ExpenseCandidateRow } from '@finnit/core/debts/links';
+import { buildExpenseCandidateRows, loadExpenseCandidates, type ExpenseCandidateRow, type PaymentSource } from '@finnit/core/debts/links';
 import type { DayKey } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
@@ -19,15 +19,18 @@ type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; ro
 const SEARCH_DELAY_MS = 300;
 
 /**
- * The expenses a loan payment can take (the web's ExpensePicker): close in
- * amount and date, those naming the loan first, or a search by description.
+ * The expenses a payment (a loan's or a recurring expense's) can take (the
+ * web's ExpensePicker): close in amount and date, those naming it first, or
+ * a search by description.
  */
 export function ExpensePicker({
+  source = 'loan',
   occurrenceId,
   today,
   value,
   onChange,
 }: {
+  source?: PaymentSource;
   occurrenceId: string;
   today: DayKey;
   value: string | null;
@@ -60,7 +63,7 @@ export function ExpensePicker({
 
   React.useEffect(() => {
     let live = true;
-    loadLoanExpenseCandidates(occurrenceId, query || null, gql)
+    loadExpenseCandidates(source, occurrenceId, query || null, gql)
       .then((found) => {
         if (!live) return;
         const rows = buildExpenseCandidateRows(found, today, l);
@@ -75,7 +78,7 @@ export function ExpensePicker({
     return () => {
       live = false;
     };
-  }, [occurrenceId, query, today, l, gql, attempt]);
+  }, [source, occurrenceId, query, today, l, gql, attempt]);
 
   return (
     <TwView className="gap-3">

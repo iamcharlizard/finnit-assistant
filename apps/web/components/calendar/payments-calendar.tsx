@@ -15,6 +15,9 @@ import {
   type ExpenseDialogSubject,
 } from '@/components/recurring/expense-dialog';
 import { PaymentList } from '@/components/recurring/payment-list';
+import { PayChoiceDialog } from '@/components/recurring/pay-choice-dialog';
+import { LinkExpenseDialog } from '@/components/loan-links/link-expense-dialog';
+import { useNewEntry } from '@/components/new-entry/new-entry-context';
 import {
   longDate,
   monthNames,
@@ -47,6 +50,9 @@ export function PaymentsCalendar({ data }: { data: RecurringScreenView }) {
   const [selectedDay, setSelectedDay] = React.useState<string | null>(null);
   const [dialog, setDialog] = React.useState<ExpenseDialogSubject | null>(null);
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
+  const [choosing, setChoosing] = React.useState<PaymentItem | null>(null);
+  const [linking, setLinking] = React.useState<PaymentItem | null>(null);
+  const openNewEntry = useNewEntry();
 
   // A selection outside the visible period (after navigating) is dropped.
   const selected =
@@ -93,12 +99,31 @@ export function PaymentsCalendar({ data }: { data: RecurringScreenView }) {
     ? data.cardDates.filter((c) => c.day === panelDay)
     : data.cardDates;
 
-  async function onPaymentAction(item: PaymentItem, action: PaymentAction) {
+  /**
+   * "Marcar pagado" asks how it was paid; "Ligar gasto" picks the expense;
+   * skip and reopen run right away.
+   */
+  function onPaymentAction(item: PaymentItem, action: PaymentAction) {
+    if (action === 'pay') setChoosing(item);
+    else if (action === 'link') setLinking(item);
+    else void mutate(item, action);
+  }
+
+  function registerExpense(item: PaymentItem) {
+    setChoosing(null);
+    if (!item.occurrenceId) return;
+    openNewEntry('expense', {
+      pays: { occurrenceId: item.occurrenceId, due: item.day },
+    });
+  }
+
+  async function mutate(item: PaymentItem, action: 'pay' | 'skip' | 'reopen') {
     if (!item.occurrenceId) return;
     setBusyKey(item.key);
     try {
       await runPaymentAction(action, item.occurrenceId, gql);
       toast.success(t(`recurring.toasts.${action}`, { name: item.name }));
+      setChoosing(null);
       refresh();
     } catch (error) {
       toast.error(recurringErrorMessage(error, t));
@@ -188,6 +213,34 @@ export function PaymentsCalendar({ data }: { data: RecurringScreenView }) {
         />
       </div>
 
+      {choosing ? (
+        <PayChoiceDialog
+          item={choosing}
+          busy={busyKey === choosing.key}
+          onRegister={() => registerExpense(choosing)}
+          onLink={() => {
+            setLinking(choosing);
+            setChoosing(null);
+          }}
+          onMarkOnly={() => void mutate(choosing, 'pay')}
+          onClose={() => setChoosing(null)}
+        />
+      ) : null}
+      {linking?.occurrenceId ? (
+        <LinkExpenseDialog
+          source={linking.debtId ? 'loan' : 'recurring'}
+          occurrenceId={linking.occurrenceId}
+          dateLabel={linking.dateLabel}
+          amountLabel={linking.amountLabel}
+          today={data.today}
+          onClose={() => setLinking(null)}
+          onLinked={() => {
+            toast.success(t('recurring.toasts.linked', { name: linking.name }));
+            setLinking(null);
+            refresh();
+          }}
+        />
+      ) : null}
       {dialog ? (
         <ExpenseDialog
           subject={dialog}

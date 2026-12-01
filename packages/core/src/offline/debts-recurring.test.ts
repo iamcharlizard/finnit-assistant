@@ -123,6 +123,53 @@ describe('offline recurring payments', () => {
     const reopened = await run(store, RECURRING_QUERY, variables);
     assert.equal(reopened.upcomingPayments.at(-1).status, 'upcoming');
   });
+
+  it('finds the expenses that could be a payment and links one to a payment paid by hand', async () => {
+    const tx = (id: string, data: Record<string, unknown>) =>
+      row('Transaction', {
+        id,
+        userId: USER,
+        accountId: 'acc',
+        type: 'expense',
+        currency: 'MXN',
+        isPending: false,
+        cancelledAt: null,
+        description: null,
+        createdAt: day('2026-11-01'),
+        ...data,
+      });
+    const store = await seeded([
+      account,
+      netflix,
+      paidNovember,
+      tx('t-netflix', { amount: '219.00', txnDate: day('2026-11-06'), merchantName: 'NETFLIX.COM' }),
+      tx('t-other', { amount: '220.00', txnDate: day('2026-11-04'), merchantName: 'OXXO' }),
+      tx('t-far', { amount: '219.00', txnDate: day('2026-02-01'), merchantName: 'Netflix' }),
+      tx('t-big', { amount: '900.00', txnDate: day('2026-11-05'), merchantName: 'Liverpool' }),
+    ]);
+    const query = `query C($occurrenceId: ID!, $search: String) { recurringExpenseCandidates(occurrenceId: $occurrenceId, search: $search) { transactionId nameMatch exactAmount accountName } }`;
+    assert.equal(operationCoverage(query).local, true);
+    const found = await run(store, query, { occurrenceId: 'occ-nov' });
+    assert.deepEqual(
+      found.recurringExpenseCandidates.map((c: { transactionId: string }) => c.transactionId),
+      ['t-netflix', 't-other'],
+    );
+    assert.equal(found.recurringExpenseCandidates[0].nameMatch, true);
+    assert.equal(found.recurringExpenseCandidates[0].accountName, 'Nómina');
+    const searched = await run(store, query, { occurrenceId: 'occ-nov', search: 'liver' });
+    assert.deepEqual(searched.recurringExpenseCandidates.map((c: { transactionId: string }) => c.transactionId), ['t-big']);
+
+    // Paid by hand: it only takes the expense.
+    await run(store, MARK_PAID_MUTATION, { occurrenceId: 'occ-nov', transactionId: 't-netflix' });
+    const occurrence = await store.get('RecurringOccurrence', 'occ-nov');
+    assert.equal(occurrence?.status, 'paid');
+    assert.equal(occurrence?.transactionId, 't-netflix');
+    const [op] = await store.ops();
+    assert.equal(op?.kind, 'pay');
+    // Now linked, the expense is no longer a candidate anywhere.
+    const linked = await executeLocal(query, { occurrenceId: 'occ-nov' }, context(store), LOCAL_ROOTS);
+    assert.match(linked.errors?.[0]?.message ?? '', /already linked/);
+  });
 });
 
 describe('offline debts', () => {

@@ -14,6 +14,11 @@ import {
 } from '../../common/exceptions/graphql-error.exception';
 import { RecurringExpensesService } from './recurring-expenses.service';
 import {
+  findExpenseCandidates,
+  knownKeysOf,
+  type ExpenseCandidate,
+} from './expense-candidates';
+import {
   RecurringLinkOptions,
   RecurringLinkSlotStatus,
 } from './dto/recurring-link.dto';
@@ -153,6 +158,52 @@ export class RecurringLinksService {
         })),
       })),
     };
+  }
+
+  /**
+   * Expense movements that could be this recurring payment (from the
+   * payment: "Ligar a un gasto"): close in amount and date, those whose text
+   * names it (or looks like those that paid it before) first.
+   */
+  async expenseCandidates(
+    userId: string,
+    occurrenceId: string,
+    search?: string,
+  ): Promise<ExpenseCandidate[]> {
+    const occurrence = await this.prisma.recurringOccurrence.findFirst({
+      where: { id: occurrenceId, recurringExpense: { userId, debtId: null } },
+      include: { recurringExpense: true },
+    });
+    if (!occurrence) throw new NotFoundError('Recurring payment not found');
+    if (occurrence.transactionId) {
+      throw new ConflictError('This payment is already linked to a movement');
+    }
+    if (occurrence.status === OccurrenceStatus.skipped) {
+      throw new ValidationError('Reopen the payment before linking it');
+    }
+    const expense = occurrence.recurringExpense;
+    const paidBefore = await this.prisma.recurringOccurrence.findMany({
+      where: { recurringExpenseId: expense.id, transactionId: { not: null } },
+      select: {
+        transaction: { select: { merchantName: true, description: true } },
+      },
+      orderBy: { dueDate: 'desc' },
+      take: 12,
+    });
+    return findExpenseCandidates(
+      this.prisma,
+      userId,
+      {
+        dueDate: occurrence.dueDate,
+        expected: Number(occurrence.expectedAmount),
+        variable: expense.isVariableAmount,
+        names: [expense.merchantPattern, expense.name],
+        knownKeys: knownKeysOf(
+          paidBefore.flatMap((p) => (p.transaction ? [p.transaction] : [])),
+        ),
+      },
+      search,
+    );
   }
 
   /**

@@ -20,6 +20,7 @@ import {
   categoryOptions,
 } from '@finnit/core/new-entry/options';
 import type { CheckField } from '@finnit/core/receipts/prefill';
+import type { PayableOption } from '@finnit/core/recurring/pay';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { DatePicker } from '@finnit/ui-native/components/ui/date-picker';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
@@ -31,6 +32,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocale } from '@/lib/i18n/i18n-provider';
 import { AmountField } from './amount-field';
+import { PaysBand, PaysField } from './pays-field';
 
 /** The category the merchant's history suggests, once the merchant settles (500 ms). */
 function useCategorySuggestion(merchant: string): string | null {
@@ -78,7 +80,13 @@ export function EntryForm({
   busy,
   submitError,
   check = [],
+  payable = [],
+  paysLocked = false,
 }: {
+  /** The payments an expense can pay ("Avanzado" → "Es el pago de…"). */
+  payable?: PayableOption[];
+  /** Opened from a payment: what it pays is fixed. */
+  paysLocked?: boolean;
   /** Fields to double-check after a receipt was read (amber outline). */
   check?: readonly CheckField[];
   draft: EntryDraft;
@@ -126,8 +134,11 @@ export function EntryForm({
   );
   const noteRef = React.useRef<React.ComponentRef<typeof Input> | null>(null);
 
+  const paying = isExpense && draft.pays ? payable.find((o) => o.occurrenceId === draft.pays) : undefined;
+
   return (
     <TwView className="gap-4">
+      {paying ? <PaysBand option={paying} /> : null}
       {check.length > 0 ? (
         <Text className="rounded-xl bg-[rgba(245,158,11,0.1)] p-3 text-xs">
           {tr('checkFields')}
@@ -221,6 +232,9 @@ export function EntryForm({
         submitBehavior="blurAndSubmit"
         maxLength={255}
       />
+      {isExpense && (payable.length > 0 || paysLocked) ? (
+        <PaysField draft={draft} onChange={onChange} options={payable} locked={paysLocked} />
+      ) : null}
       {submitError ? (
         <Text accessibilityRole="alert" className="text-sm text-expense">
           {submitError}

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
-import { recurringErrorMessage, runPaymentAction } from '@finnit/core/recurring/api';
+import { answerRecurringMatch, recurringErrorMessage, runPaymentAction } from '@finnit/core/recurring/api';
 import type { PaymentAction } from '@finnit/core/recurring/types';
 import type { PaymentItem } from '@finnit/core/recurring/view';
 import type { DayKey } from '@finnit/core/finance/dates';
@@ -60,9 +60,25 @@ export function usePaymentActions({ today }: { today: DayKey }) {
     });
   }
 
+  /** "Coincidencia por confirmar": yes, that bank charge is it (or no). */
+  async function answer(item: PaymentItem, accept: boolean) {
+    if (!item.match) return;
+    setBusyKey(item.key);
+    try {
+      await answerRecurringMatch(item.match, accept, gql);
+      toast.success(t(accept ? 'toasts.confirm' : 'toasts.dismiss', { name: item.name }));
+      changed();
+    } catch (e) {
+      toast.error(recurringErrorMessage(e, l.t));
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
   function run(item: PaymentItem, action: PaymentAction) {
     if (action === 'pay') setChoosing(item);
     else if (action === 'link') setLinking(item);
+    else if (action === 'confirm' || action === 'dismiss') void answer(item, action === 'confirm');
     else void mutate(item, action);
   }
 

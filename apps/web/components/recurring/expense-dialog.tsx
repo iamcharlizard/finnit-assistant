@@ -354,6 +354,52 @@ export function ExpenseDialog({
                 hint={subject.mode === 'edit' ? tf('currencyFixed') : undefined}
               />
             </div>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-1 px-1 text-sm font-medium text-on-background">
+                {tf('originalTitle')}
+              </legend>
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                <MoneyInput
+                  label={tf('originalAmount')}
+                  currency={
+                    /^[a-z]{3}$/i.test(form.originalCurrency)
+                      ? form.originalCurrency.toUpperCase()
+                      : undefined
+                  }
+                  value={form.originalAmount}
+                  onValueChange={(value) => update({ originalAmount: value })}
+                  error={errorText(errors.originalAmount)}
+                />
+                <SelectField
+                  label={tf('originalCurrency')}
+                  // Radix's Select can't hold an empty value.
+                  value={form.originalCurrency.toUpperCase() || 'none'}
+                  options={[
+                    { value: 'none', label: '—' },
+                    ...[
+                      ...new Set<string>(
+                        [
+                          ...CURRENCIES,
+                          form.originalCurrency.toUpperCase(),
+                        ].filter((c) => c && c !== form.currency),
+                      ),
+                    ].map((currency) => ({ value: currency, label: currency })),
+                  ]}
+                  onChange={(value) =>
+                    update({ originalCurrency: value === 'none' ? '' : value })
+                  }
+                />
+              </div>
+              {errors.originalCurrency ? (
+                <p role="alert" className="px-1 text-xs text-expense">
+                  {errorText(errors.originalCurrency)}
+                </p>
+              ) : (
+                <p className="px-1 text-xs text-on-surface-variant">
+                  {tf('originalHint')}
+                </p>
+              )}
+            </fieldset>
             <div className="flex items-center justify-between gap-3">
               <div className="flex flex-col gap-0.5">
                 <Label

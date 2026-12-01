@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { CREATE_DEBT_MUTATION, RECORD_DEBT_PAYMENT_MUTATION } from '../debts/api';
 import { DEBT_DETAIL_QUERY, DEBTS_QUERY } from '../debts/request';
-import { MARK_PAID_MUTATION, REOPEN_MUTATION } from '../recurring/api';
+import { ACCEPT_MATCH_MUTATION, DISMISS_MATCH_MUTATION, MARK_PAID_MUTATION, REOPEN_MUTATION } from '../recurring/api';
 import { RECURRING_QUERY } from '../recurring/request';
 import { pullChanges, type SyncTransport } from './engine';
 import { executeLocal, type LocalContext } from './local-graphql';
@@ -169,6 +169,74 @@ describe('offline recurring payments', () => {
     // Now linked, the expense is no longer a candidate anywhere.
     const linked = await executeLocal(query, { occurrenceId: 'occ-nov' }, context(store), LOCAL_ROOTS);
     assert.match(linked.errors?.[0]?.message ?? '', /already linked/);
+  });
+
+  it('shows a doubtful match and confirms it offline (or dismisses it)', async () => {
+    const charge = row('Transaction', {
+      id: 't-raise',
+      userId: USER,
+      accountId: 'acc',
+      type: 'expense',
+      currency: 'MXN',
+      amount: '279.00',
+      txnDate: day('2026-11-06'),
+      merchantName: 'NETFLIX.COM',
+      description: null,
+      isPending: false,
+      cancelledAt: null,
+      createdAt: day('2026-11-06'),
+    });
+    const open = row('RecurringOccurrence', {
+      id: 'occ-nov',
+      recurringExpenseId: 'rec',
+      dueDate: day('2026-11-05'),
+      originalDueDate: null,
+      expectedAmount: '219.00',
+      paidAmount: '0',
+      status: 'missed',
+      transactionId: null,
+    });
+    const match = (id: string, status = 'pending') =>
+      row('RecurringMatchSuggestion', {
+        id,
+        userId: USER,
+        occurrenceId: 'occ-nov',
+        transactionId: 't-raise',
+        reason: 'amount',
+        status,
+        createdAt: day('2026-11-06'),
+        updatedAt: day('2026-11-06'),
+      });
+    const variables = { from: day('2026-11-01'), to: '2026-11-30T23:59:59.999Z', first: 200, exclude: true };
+
+    const store = await seeded([account, netflix, open, charge, match('m1')]);
+    const before = await run(store, RECURRING_QUERY, variables);
+    assert.deepEqual(before.upcomingPayments[0].matchSuggestion, {
+      id: 'm1',
+      version: 1,
+      transactionId: 't-raise',
+      date: day('2026-11-06'),
+      amount: 279,
+      currency: 'MXN',
+      description: 'NETFLIX.COM',
+      reason: 'amount',
+    });
+
+    assert.equal(operationCoverage(ACCEPT_MATCH_MUTATION).local, true);
+    await run(store, ACCEPT_MATCH_MUTATION, { id: 'm1', expectedVersion: 1 });
+    const paid = await store.get('RecurringOccurrence', 'occ-nov');
+    assert.equal(paid?.status, 'paid');
+    assert.equal(paid?.transactionId, 't-raise');
+    assert.equal((await store.get('RecurringMatchSuggestion', 'm1'))?.status, 'accepted');
+    const [op] = await store.ops();
+    assert.deepEqual([op?.entity, op?.kind], ['RecurringMatchSuggestion', 'accept']);
+    const after = await run(store, RECURRING_QUERY, variables);
+    assert.equal(after.upcomingPayments[0].matchSuggestion, null);
+
+    const other = await seeded([account, netflix, open, charge, match('m2')]);
+    await run(other, DISMISS_MATCH_MUTATION, { id: 'm2' });
+    assert.equal((await other.get('RecurringOccurrence', 'occ-nov'))?.status, 'missed');
+    assert.equal((await other.get('RecurringMatchSuggestion', 'm2'))?.status, 'dismissed');
   });
 });
 

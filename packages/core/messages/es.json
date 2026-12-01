@@ -265,6 +265,12 @@
       "paidWithoutExpense": "Marcado sin gasto",
       "loan": "Préstamo",
       "loanNote": "Se registra como pago del préstamo: el comercio será el del préstamo."
+    },
+    "matchAsk": {
+      "title": "¿Es el pago de {name}?",
+      "description": "Tenías pendiente {name} del {date} por {amount}. Si lo ligas, ese pago queda pagado con este gasto.",
+      "yes": "Sí, ligarlo",
+      "no": "No, solo guardar el gasto"
     }
   },
   "errors": {
@@ -984,7 +990,11 @@
       "resume": "Reanudar",
       "delete": "Eliminar",
       "link": "Ligar gasto",
-      "linkLabel": "Ligar un gasto al pago de {name}"
+      "linkLabel": "Ligar un gasto al pago de {name}",
+      "confirm": "Sí, es este",
+      "confirmLabel": "Confirmar que el cargo es el pago de {name}",
+      "dismiss": "No es",
+      "dismissLabel": "Descartar el cargo para el pago de {name}"
     },
     "toasts": {
       "pay": "Marcamos {name} como pagado",
@@ -1000,7 +1010,9 @@
       "dismissed": "Descartamos la sugerencia {name}",
       "acceptedAsLoan": "Registramos {name} como préstamo",
       "linked": "Ligamos el gasto al pago de {name}",
-      "payRegistered": "Registramos el gasto y marcamos {name} como pagado"
+      "payRegistered": "Registramos el gasto y marcamos {name} como pagado",
+      "confirm": "Ligamos el cargo al pago de {name}",
+      "dismiss": "Descartamos ese cargo para {name}"
     },
     "cardDates": {
       "statement": "Corte de {name}",
@@ -1113,7 +1125,12 @@
       "accept": "Agregar",
       "saving": "Guardando…",
       "loanSwitchHint": "Un préstamo tiene monto, plazo y pagos ya hechos. Regístralo como préstamo para darle seguimiento.",
-      "loanSwitch": "Registrar como préstamo"
+      "loanSwitch": "Registrar como préstamo",
+      "originalTitle": "Se cobra en otra moneda",
+      "originalAmount": "Precio en la moneda original",
+      "originalCurrency": "Moneda original",
+      "originalCurrencyPlaceholder": "USD",
+      "originalHint": "Por ejemplo 15 USD en una tarjeta en pesos: el monto de arriba es lo que estimas en pesos. Al sincronizar tu banco, los cargos con otro monto se te preguntan."
     },
     "validation": {
       "nameRequired": "Escribe un nombre.",
@@ -1129,7 +1146,10 @@
       "installmentsPaidInvalid": "Escribe un número entero.",
       "installmentsPaidTooMany": "No puede ser mayor al número de pagos.",
       "patternTooLong": "Máximo 100 caracteres.",
-      "notesTooLong": "Máximo 500 caracteres."
+      "notesTooLong": "Máximo 500 caracteres.",
+      "originalAmountInvalid": "Escribe un precio mayor a cero.",
+      "originalCurrencyRequired": "Escribe la moneda en 3 letras (USD, EUR…).",
+      "originalAmountRequired": "Escribe el precio en esa moneda."
     },
     "delete": {
       "title": "¿Eliminar {name}?",
@@ -1149,7 +1169,9 @@
       "paymentNotFound": "Este pago ya no existe.",
       "alreadyPaid": "Este pago ya estaba marcado como pagado.",
       "reopenFirst": "Reabre el pago antes de omitirlo.",
-      "suggestionGone": "Esta sugerencia ya no está disponible."
+      "suggestionGone": "Esta sugerencia ya no está disponible.",
+      "matchGone": "Ese cargo ya se respondió o ya no existe. Actualiza la lista.",
+      "originalPrice": "Para el precio en otra moneda escribe el monto y la moneda."
     },
     "suggestions": {
       "subtitle": "Pagos que se repiten en tus movimientos y aún no registras.",
@@ -1323,6 +1345,16 @@
       "confirmRegister": "Mejor registrar el gasto",
       "confirmMark": "Marcar sin gasto",
       "back": "Volver"
+    },
+    "reconcile": {
+      "group": "Conciliación pendiente",
+      "unlinked": "Sin gasto ligado",
+      "toConfirm": "Coincidencia por confirmar",
+      "toRecord": "Por registrar",
+      "matchQuestion": "¿Es este cargo? {label}",
+      "matchCurrency": "Se cobró en otra moneda: el monto cambia con el tipo de cambio.",
+      "matchAmount": "El monto no es el que esperábamos.",
+      "toRecordHint": "Esta cuenta no se sincroniza sola: registra el gasto cuando lo pagues."
     }
   },
   "budgets": {
@@ -4814,7 +4846,9 @@
       "suggestionToSomeone": "Pago a {name}",
       "suggestionToSomeoneElse": "Pago a alguien",
       "completesOnSync": "se completa al sincronizar",
-      "unknown": "Cambio sin descripción"
+      "unknown": "Cambio sin descripción",
+      "recurringMatchAccepted": "Pago confirmado · {name}",
+      "recurringMatchDismissed": "Coincidencia descartada · {name}"
     },
     "errors": {
       "RETRY_LIMIT": "No se pudo subir después de varios intentos. Edítalo o descártalo.",

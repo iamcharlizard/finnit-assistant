@@ -6,7 +6,10 @@
  * through `recordDebtPayment`, which also records the loan payment). Shared
  * by the web and the mobile app; both writes run on the device too.
  */
+import { doubtfulOccurrenceMatches } from '@finnit/rules/statement-matching';
+
 import { RECORD_DEBT_PAYMENT_MUTATION } from '../debts/api';
+import { LINK_LOAN_PAYMENT_MUTATION } from '../debts/links';
 import {
   addDays,
   dayKeyOf,
@@ -63,6 +66,10 @@ export interface PayableOption {
   categoryId: string | null;
   /** Already marked paid without an expense: this one only gets linked. */
   paidWithoutExpense: boolean;
+  /** What identifies it in a movement's text (see `paymentMatchFor`). */
+  merchantPattern: string | null;
+  isVariableAmount: boolean;
+  originalCurrency: string | null;
 }
 
 /**
@@ -103,6 +110,9 @@ export function payableOptions(
         accountId: expense.accountId ?? null,
         categoryId: expense.categoryId ?? null,
         paidWithoutExpense: p.status === 'paid',
+        merchantPattern: expense.merchantPattern ?? null,
+        isVariableAmount: expense.isVariableAmount,
+        originalCurrency: expense.originalCurrency ?? null,
       };
     })
     .sort(
@@ -132,7 +142,64 @@ export function payableOfItem(
     accountId: item.accountId,
     categoryId: item.categoryId,
     paidWithoutExpense: item.paidWithoutExpense,
+    merchantPattern: null,
+    isVariableAmount: false,
+    originalCurrency: null,
   };
+}
+
+/**
+ * An expense just recorded by hand that looks like a pending payment
+ * ("¿Es el pago de Netflix del 12 dic?"): its text names the payment, its
+ * date is near and its amount close (the same rule the bank sync uses for
+ * doubtful matches, asking also when it fits). Null when none does.
+ */
+export function paymentMatchFor(
+  expense: { amount: number; currency: string; date: DayKey; text: string },
+  options: PayableOption[],
+): PayableOption | null {
+  const candidates = options.filter(
+    (o) => o.currency === expense.currency || o.originalCurrency,
+  );
+  const [match] = doubtfulOccurrenceMatches(
+    [
+      {
+        id: 'new',
+        date: new Date(`${expense.date}T00:00:00.000Z`),
+        amount: expense.amount,
+        text: expense.text,
+      },
+    ],
+    candidates.map((o) => ({
+      id: o.occurrenceId,
+      dueDate: new Date(`${o.day}T00:00:00.000Z`),
+      expectedAmount: o.amount,
+      expenseName: o.name,
+      merchantPattern: o.merchantPattern,
+      isVariableAmount: o.isVariableAmount,
+      originalCurrency: o.originalCurrency,
+    })),
+    { includeClear: true },
+  );
+  return match
+    ? (candidates.find((o) => o.occurrenceId === match.occurrenceId) ?? null)
+    : null;
+}
+
+/** Links an expense already saved to the payment it paid (a loan's or a recurring one's). */
+export async function linkExpenseToPayment(
+  option: PayableOption,
+  transactionId: string,
+  run: GqlRunner,
+): Promise<void> {
+  if (option.debtId) {
+    await run(LINK_LOAN_PAYMENT_MUTATION, {
+      occurrenceId: option.occurrenceId,
+      transactionId,
+    });
+  } else {
+    await payWithExpense(option.occurrenceId, transactionId, run);
+  }
 }
 
 const distance = (day: DayKey, today: DayKey) =>

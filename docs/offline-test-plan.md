@@ -191,6 +191,14 @@ Después de instalar la versión con los arreglos, la primera sincronización vu
 - [ ] 19.6 En un pago de préstamo, "Marcar pagado" solo ofrece registrar o ligar; registrar crea el pago del préstamo (baja el saldo de la deuda).
 - [ ] 19.7 En Nuevo movimiento (gasto) abre Avanzado → "Es el pago de…" y elige un pago: llena lo vacío sin borrar lo que escribiste. Si avisa de un posible duplicado y eliges "Es este", ese movimiento queda ligado al pago.
 
+## 20. Conciliación pendiente
+
+- [ ] 20.1 Marca un pago "Solo como pagado" y sincroniza el banco con su cargo: el pago queda ligado solo (sin preguntar) y deja de decir "Sin gasto ligado".
+- [ ] 20.2 Un recurrente con precio en otra moneda (p. ej. 7.99 USD) cobrado en una cuenta sincronizada: tras sincronizar aparece "Coincidencia por confirmar" con el cargo y el aviso de otra moneda. Sin conexión, "Sí, es este" lo liga y "No es" lo descarta; al sincronizar queda igual en la web.
+- [ ] 20.3 Un pago vencido de una cuenta manual sin gasto dice "Por registrar"; en una cuenta conectada dice "Vencido".
+- [ ] 20.4 Registra a mano un gasto "Netflix" cerca de su fecha y monto: antes de cerrar pregunta "¿Es el pago de Netflix?". "Sí, ligarlo" lo marca pagado con ese gasto (también sin conexión); "No" solo guarda el gasto.
+- [ ] 20.5 En la web, edita un recurrente: "Se cobra en otra moneda" pide monto y moneda juntos; al guardar se ve igual en el teléfono.
+
 ---
 
 ## Lo que se sabe que necesita conexión

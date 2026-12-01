@@ -6,6 +6,7 @@ import { emptyEntryDraft } from '@finnit/core/new-entry/form';
 import type { CreateTransactionPayload } from '@finnit/core/new-entry/form';
 import {
   createPaymentExpense,
+  paymentMatchFor,
   payableOptions,
   prefillForPayment,
   type PayableOption,
@@ -168,6 +169,67 @@ describe('createPaymentExpense', () => {
         occurrenceIds: ['o1'],
         surplus: 'balance',
       },
+    );
+  });
+});
+
+describe('paymentMatchFor', () => {
+  const options = payableOptions(
+    [
+      payment(),
+      payment({
+        occurrenceId: 'o-gym',
+        dueDate: '2026-12-01T00:00:00.000Z',
+        expectedAmount: 600,
+        recurringExpense: expense({
+          id: 'e2',
+          name: 'Smart Fit',
+          merchantPattern: 'SMARTFIT',
+        }),
+      }),
+    ],
+    TODAY,
+    es,
+  );
+
+  it('asks about the payment the expense names, near its date and amount', () => {
+    assert.equal(
+      paymentMatchFor(
+        { amount: 299, currency: 'MXN', date: TODAY, text: 'Netflix' },
+        options,
+      )?.occurrenceId,
+      'o1',
+    );
+    assert.equal(
+      paymentMatchFor(
+        { amount: 650, currency: 'MXN', date: TODAY, text: 'SMARTFIT POLANCO' },
+        options,
+      )?.occurrenceId,
+      'o-gym',
+    );
+  });
+
+  it('stays quiet for other names, currencies or amounts far off', () => {
+    assert.equal(
+      paymentMatchFor(
+        { amount: 299, currency: 'MXN', date: TODAY, text: 'Oxxo' },
+        options,
+      ),
+      null,
+    );
+    assert.equal(
+      paymentMatchFor(
+        { amount: 299, currency: 'USD', date: TODAY, text: 'Netflix' },
+        options,
+      ),
+      null,
+    );
+    assert.equal(
+      paymentMatchFor(
+        { amount: 2000, currency: 'MXN', date: TODAY, text: 'Netflix' },
+        options,
+      ),
+      null,
     );
   });
 });

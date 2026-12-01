@@ -19,6 +19,7 @@ export const SYNCED_TABLES = [
   'Transaction',
   'Transfer',
   'TransferSuggestion',
+  'RecurringMatchSuggestion',
   'DuplicateSuggestion',
   'MerchantAlias',
   'MerchantRule',

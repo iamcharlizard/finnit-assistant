@@ -63,6 +63,25 @@ export async function payWithExpense(
   await run(MARK_PAID_MUTATION, { occurrenceId, transactionId });
 }
 
+export const ACCEPT_MATCH_MUTATION = `mutation AcceptRecurringMatch($id: ID!, $expectedVersion: Int) { acceptRecurringMatch(id: $id, expectedVersion: $expectedVersion) }`;
+
+export const DISMISS_MATCH_MUTATION = `mutation DismissRecurringMatch($id: ID!, $expectedVersion: Int) { dismissRecurringMatch(id: $id, expectedVersion: $expectedVersion) }`;
+
+/**
+ * "Coincidencia por confirmar": yes, that bank charge is the payment (it is
+ * paid with it), or no. Run on the device too.
+ */
+export async function answerRecurringMatch(
+  match: { id: string; version?: number | null },
+  accept: boolean,
+  run: GqlRunner,
+): Promise<void> {
+  await run(accept ? ACCEPT_MATCH_MUTATION : DISMISS_MATCH_MUTATION, {
+    id: match.id,
+    expectedVersion: match.version ?? null,
+  });
+}
+
 /** What the dialog is saving: a new expense, an edit, or a suggestion. */
 export type SaveTarget =
   | { mode: 'create' }
@@ -141,6 +160,11 @@ const MESSAGES: [RegExp, Parameters<Translate>[0]][] = [
   [/recurring expense not found/i, 'recurring.errors.notFound'],
   [/recurring payment not found/i, 'recurring.errors.paymentNotFound'],
   [/already marked as paid/i, 'recurring.errors.alreadyPaid'],
+  [
+    /match was already answered|match suggestion not found/i,
+    'recurring.errors.matchGone',
+  ],
+  [/original price needs both/i, 'recurring.errors.originalPrice'],
   [/reopen the payment before/i, 'recurring.errors.reopenFirst'],
   [/suggestion not found/i, 'recurring.errors.suggestionGone'],
 ];

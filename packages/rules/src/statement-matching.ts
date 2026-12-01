@@ -69,6 +69,8 @@ export interface CandidateOccurrence {
   isVariableAmount: boolean;
   /** A card purchase in installments: how many installments it has. */
   installmentsTotal?: number | null;
+  /** Charged in another currency: the amount in the account's is only an estimate. */
+  originalCurrency?: string | null;
 }
 
 const daysBetween = (a: Date, b: Date) =>
@@ -247,6 +249,93 @@ export function matchOccurrences(
     if (best) {
       result.set(line.id, best.id);
       available.delete(best.id);
+    }
+  }
+  return result;
+}
+
+/** How far off a doubtful match's amount may be: 40%, 60% in another currency, 100% for variable bills. */
+const DOUBTFUL_TOLERANCE = 0.4;
+const DOUBTFUL_CURRENCY_TOLERANCE = 0.6;
+const DOUBTFUL_VARIABLE_TOLERANCE = 1;
+
+export interface MovementToSuggest {
+  id: string;
+  date: Date;
+  amount: number;
+  /** Its merchant and description. */
+  text: string;
+}
+
+/** `fits`: a clear match, only asked about for a movement made by hand. */
+export type DoubtfulReason = 'amount' | 'currency' | 'fits';
+
+export interface DoubtfulMatch {
+  transactionId: string;
+  occurrenceId: string;
+  reason: DoubtfulReason;
+}
+
+/**
+ * Movements that name a recurring payment and fall near its date but whose
+ * amount is off for a clear match (a price change, or charged in another
+ * currency): the user confirms or dismisses them. One payment per movement
+ * (the closest date), each payment once. Clear matches
+ * (`matchOccurrences`) are linked without asking and never come here, unless
+ * `includeClear` (an expense made by hand: "¿Es el pago de…?").
+ */
+export function doubtfulOccurrenceMatches(
+  movements: MovementToSuggest[],
+  occurrences: CandidateOccurrence[],
+  { includeClear = false }: { includeClear?: boolean } = {},
+): DoubtfulMatch[] {
+  const result: DoubtfulMatch[] = [];
+  const available = new Set(occurrences.map((o) => o.id));
+  for (const movement of movements) {
+    const text = normalizeText(movement.text);
+    let best: { occurrence: CandidateOccurrence; days: number } | undefined;
+    for (const occurrence of occurrences) {
+      if (!available.has(occurrence.id)) continue;
+      const days = daysBetween(occurrence.dueDate, movement.date);
+      if (days > OCCURRENCE_DATE_WINDOW_DAYS) continue;
+      if (!identifiesRecurring(text, occurrence)) continue;
+      const foreign = Boolean(occurrence.originalCurrency);
+      const fits = fitsRecurringAmount(
+        movement.amount,
+        occurrence.expectedAmount,
+        occurrence.isVariableAmount,
+      );
+      // A clear match in the account's own currency needs no question.
+      if (fits && !foreign && !includeClear) continue;
+      const tolerance = occurrence.isVariableAmount
+        ? DOUBTFUL_VARIABLE_TOLERANCE
+        : foreign
+          ? DOUBTFUL_CURRENCY_TOLERANCE
+          : DOUBTFUL_TOLERANCE;
+      if (
+        Math.abs(movement.amount - occurrence.expectedAmount) >
+        Math.max(1, occurrence.expectedAmount * tolerance)
+      ) {
+        continue;
+      }
+      if (!best || days < best.days) best = { occurrence, days };
+    }
+    if (best) {
+      const { occurrence } = best;
+      available.delete(occurrence.id);
+      result.push({
+        transactionId: movement.id,
+        occurrenceId: occurrence.id,
+        reason: occurrence.originalCurrency
+          ? 'currency'
+          : fitsRecurringAmount(
+                movement.amount,
+                occurrence.expectedAmount,
+                occurrence.isVariableAmount,
+              )
+            ? 'fits'
+            : 'amount',
+      });
     }
   }
   return result;

@@ -6,8 +6,10 @@ import {
   OccurrenceStatus,
   Prisma,
   RecurringExpenseKind,
+  RecurringMatchStatus,
   RecurringTrackingMode,
   type RecurringExpense as RecurringExpenseRow,
+  type RecurringMatchSuggestion as RecurringMatchSuggestionRow,
   type RecurringOccurrence as RecurringOccurrenceRow,
 } from '@finnit/database';
 import { PrismaService } from '../../services/prisma.service';
@@ -28,6 +30,7 @@ import {
   RecurringExpenseConnection,
   RecurringExpensesArgs,
   RecurringExpensesSummary,
+  RecurringMatch,
   RecurringOccurrence,
   UpcomingPayment,
   UpcomingPaymentsArgs,
@@ -214,6 +217,7 @@ export class RecurringExpensesService {
       amount: input.amount,
       isVariableAmount: input.isVariableAmount ?? false,
       currency: (input.currency ?? 'MXN').toUpperCase(),
+      ...originalPrice(input),
       accountId: input.accountId,
       categoryId: input.categoryId ?? (await this.debtCategoryId(input)),
       debtId: input.debtId,
@@ -327,6 +331,7 @@ export class RecurringExpensesService {
             endDate,
             amount: input.amount,
             isVariableAmount: input.isVariableAmount,
+            ...originalPrice(input, current),
             accountId: input.accountId,
             categoryId: input.categoryId,
             debtId: input.debtId,
@@ -433,6 +438,14 @@ export class RecurringExpensesService {
         recurringExpenseId: { in: tracked.map((e) => e.id) },
         dueDate: { gte: from, lte: to },
       },
+      include: {
+        // A synced movement that may pay it, waiting for the user.
+        matchSuggestions: {
+          where: { status: RecurringMatchStatus.pending },
+          include: { transaction: true },
+          take: 1,
+        },
+      },
     });
 
     const payments: UpcomingPayment[] = occurrences.map((occurrence) => ({
@@ -444,6 +457,7 @@ export class RecurringExpensesService {
       transactionId: occurrence.transactionId ?? undefined,
       paidAt: occurrence.paidAt ?? undefined,
       matchedBy: occurrence.matchedBy ?? undefined,
+      matchSuggestion: this.matchOf(occurrence),
     }));
 
     for (const expense of expenses) {
@@ -619,11 +633,25 @@ export class RecurringExpensesService {
     });
     if (
       !occurrence ||
-      occurrence.status === OccurrenceStatus.paid ||
       occurrence.recurringExpense.trackingMode ===
         RecurringTrackingMode.reminder
     ) {
       return false;
+    }
+    if (occurrence.status === OccurrenceStatus.paid) {
+      // Paid by hand without its movement: the bank's charge is it.
+      if (
+        occurrence.transactionId ||
+        !transactionId ||
+        occurrence.recurringExpense.debtId
+      ) {
+        return false;
+      }
+      await tx.recurringOccurrence.update({
+        where: { id: occurrence.id },
+        data: { transactionId, matchedBy },
+      });
+      return true;
     }
     await this.applyPayment(tx, occurrence, transactionId, matchedBy);
     return true;
@@ -1254,6 +1282,9 @@ export class RecurringExpensesService {
       amount,
       isVariableAmount: row.isVariableAmount,
       currency: row.currency,
+      originalAmount:
+        row.originalAmount === null ? undefined : Number(row.originalAmount),
+      originalCurrency: row.originalCurrency ?? undefined,
       accountId: row.accountId ?? undefined,
       categoryId: row.categoryId ?? undefined,
       debtId: row.debtId ?? undefined,
@@ -1271,6 +1302,36 @@ export class RecurringExpensesService {
     };
   }
 
+  /** The doubtful match an open (or paid without movement) payment is waiting on. */
+  private matchOf(occurrence: {
+    status: OccurrenceStatus;
+    transactionId: string | null;
+    matchSuggestions: (RecurringMatchSuggestionRow & {
+      transaction: {
+        txnDate: Date;
+        amount: Prisma.Decimal;
+        currency: string;
+        merchantName: string | null;
+        description: string | null;
+      };
+    })[];
+  }): RecurringMatch | undefined {
+    const match = occurrence.matchSuggestions?.[0];
+    if (!match || occurrence.transactionId) return undefined;
+    if (occurrence.status === OccurrenceStatus.skipped) return undefined;
+    const t = match.transaction;
+    return {
+      id: match.id,
+      version: match.version,
+      transactionId: match.transactionId,
+      date: t.txnDate,
+      amount: Number(t.amount),
+      currency: t.currency,
+      description: t.merchantName || t.description || '',
+      reason: match.reason,
+    };
+  }
+
   mapOccurrence(row: RecurringOccurrenceRow): RecurringOccurrence {
     return {
       id: row.id,
@@ -1283,4 +1344,40 @@ export class RecurringExpensesService {
       matchedBy: row.matchedBy ?? undefined,
     };
   }
+}
+
+/**
+ * The original price of an expense charged in another currency: both or
+ * neither (null clears it), the code in capitals.
+ */
+function originalPrice(
+  input: { originalAmount?: number | null; originalCurrency?: string | null },
+  current?: { originalAmount: unknown; originalCurrency: string | null },
+): { originalAmount?: number | null; originalCurrency?: string | null } {
+  if (
+    input.originalAmount === undefined &&
+    input.originalCurrency === undefined
+  ) {
+    return {};
+  }
+  const amount =
+    input.originalAmount !== undefined
+      ? input.originalAmount
+      : current?.originalAmount == null
+        ? null
+        : Number(current.originalAmount);
+  const currency =
+    input.originalCurrency !== undefined
+      ? input.originalCurrency
+      : (current?.originalCurrency ?? null);
+  if ((amount == null) !== (currency == null || currency.trim() === '')) {
+    throw new ValidationError(
+      'The original price needs both its amount and its currency',
+    );
+  }
+  if (amount == null) return { originalAmount: null, originalCurrency: null };
+  return {
+    originalAmount: amount,
+    originalCurrency: currency!.trim().toUpperCase(),
+  };
 }

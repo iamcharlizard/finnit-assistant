@@ -42,7 +42,10 @@ import {
   PAYABLE_PAYMENTS_QUERY,
   payableOptions,
   payableVariables,
+  paymentMatchFor,
+  linkExpenseToPayment,
   prefillForPayment,
+  type PayableOption,
   type PayablePaymentsResult,
 } from '@finnit/core/recurring/pay';
 import {
@@ -59,6 +62,7 @@ import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { DuplicateReview } from '@/components/new-entry/duplicate-review';
+import { MatchAsk } from '@/components/new-entry/match-ask';
 import { ReceiptCapture } from '@/components/receipts/receipt-capture';
 import { useReceiptReader } from '@/lib/receipts/use-receipt-reader';
 import { fileQueue } from '@/lib/offline/file-queue';
@@ -84,7 +88,9 @@ type Step =
   /** `cards`: "Pago a tarjeta de crédito", only cards as the destination. */
   | { name: 'transfer'; cards?: boolean }
   | { name: 'receipt' }
-  | { name: 'duplicates'; matches: SimilarTransaction[] };
+  | { name: 'duplicates'; matches: SimilarTransaction[] }
+  /** Saved; it looks like a pending payment: "¿Es el pago de…?". */
+  | { name: 'matchAsk'; option: PayableOption; transactionId: string; saved: string };
 type Busy = 'checking' | 'saving' | null;
 
 /**
@@ -263,9 +269,28 @@ export function NewEntryScreen() {
         finish(t('newEntry.toasts.paymentLinked', { name: paying.name }));
         return;
       }
-      await gql(CREATE_TRANSACTION_MUTATION, { input: payload });
+      const { createTransaction } = await gql<{ createTransaction: { id: string } }>(CREATE_TRANSACTION_MUTATION, { input: payload });
       setBusy(null);
-      finish(t(`newEntry.toasts.${payload.type}`));
+      const saved = t(`newEntry.toasts.${payload.type}`);
+      // An expense that looks like a pending payment: ask before closing.
+      const match =
+        payload.type === 'expense'
+          ? paymentMatchFor(
+              {
+                amount: payload.amount,
+                currency: payload.currency,
+                date: payload.txnDate,
+                text: [payload.merchantName, payload.description].filter(Boolean).join(' '),
+              },
+              payable,
+            )
+          : null;
+      if (match) {
+        emitTransactionsChanged();
+        setStep({ name: 'matchAsk', option: match, transactionId: createTransaction.id, saved });
+        return;
+      }
+      finish(saved);
     } catch (error) {
       setBusy(null);
       setSubmitError(t(`newEntry.errors.${createErrorKey(error)}`));
@@ -337,6 +362,22 @@ export function NewEntryScreen() {
     }
   }
 
+  async function answerMatch(link: boolean) {
+    if (step.name !== 'matchAsk') return;
+    if (!link) return finish(step.saved);
+    setBusy('saving');
+    setSubmitError(null);
+    try {
+      await linkExpenseToPayment(step.option, step.transactionId, gql);
+      setBusy(null);
+      requestWidgetSync();
+      finish(t('newEntry.toasts.paymentLinked', { name: step.option.name }));
+    } catch (error) {
+      setBusy(null);
+      setSubmitError(t(`newEntry.errors.${createErrorKey(error)}`));
+    }
+  }
+
   async function linkExisting(transactionId: string) {
     if (!paying) return;
     setBusy('saving');
@@ -402,6 +443,8 @@ export function NewEntryScreen() {
           : t('newEntry.titles.transfer')
         : step.name === 'duplicates'
           ? t('newEntry.titles.duplicates')
+          : step.name === 'matchAsk'
+            ? t('newEntry.matchAsk.title', { name: step.option.name })
           : step.name === 'receipt'
             ? t('receipts.titles.capture')
             : t('newEntry.title');
@@ -415,7 +458,9 @@ export function NewEntryScreen() {
    * the kind picker.
    */
   const backTarget: Step | 'close' | null =
-    step.name === 'duplicates'
+    step.name === 'matchAsk'
+      ? 'close'
+      : step.name === 'duplicates'
       ? { name: 'entry' }
       : step.name === 'entry' && (action === 'receipt' || receiptId)
         ? { name: 'receipt' }
@@ -426,7 +471,9 @@ export function NewEntryScreen() {
             : { name: 'kind' };
   function goBack() {
     setSubmitError(null);
-    if (backTarget === 'close') router.back();
+    // The expense is saved already: closing keeps it, unlinked.
+    if (step.name === 'matchAsk') void answerMatch(false);
+    else if (backTarget === 'close') router.back();
     else if (backTarget) setStep(backTarget);
   }
 
@@ -509,6 +556,15 @@ export function NewEntryScreen() {
         onlyCards={step.cards}
       />
     );
+  else if (step.name === 'matchAsk')
+    body = (
+      <MatchAsk
+        option={step.option}
+        busy={busy !== null}
+        error={submitError}
+        onNo={() => void answerMatch(false)}
+      />
+    );
   else
     body = (
       <DuplicateReview
@@ -545,7 +601,12 @@ export function NewEntryScreen() {
                 : t('newEntry.duplicates.createAnyway'),
               onPress: () => answerDuplicate({ kind: 'createAnyway' }),
             }
-          : null;
+          : step.name === 'matchAsk'
+            ? {
+                label: busy ? t('newEntry.saving') : t('newEntry.matchAsk.yes'),
+                onPress: () => void answerMatch(true),
+              }
+            : null;
 
   return (
     <FormSheetScreen

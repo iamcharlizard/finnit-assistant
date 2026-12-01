@@ -138,6 +138,7 @@ export const SYNC_TABLES: SyncTableConfig[] = [
     data: minus(),
   },
   self('TransferSuggestion'),
+  self('RecurringMatchSuggestion'),
   self('DuplicateSuggestion'),
   child('DebtCharge', 'JOIN "Debt" p ON p."id" = r."debtId"', 'p."userId"'),
   child(

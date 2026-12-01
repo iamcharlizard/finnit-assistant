@@ -27,6 +27,7 @@ import {
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
 import {
+  answerRecurringMatch,
   recurringErrorMessage,
   runPaymentAction,
   type PaymentAction,
@@ -106,7 +107,28 @@ export function PaymentsCalendar({ data }: { data: RecurringScreenView }) {
   function onPaymentAction(item: PaymentItem, action: PaymentAction) {
     if (action === 'pay') setChoosing(item);
     else if (action === 'link') setLinking(item);
-    else void mutate(item, action);
+    else if (action === 'confirm' || action === 'dismiss') {
+      void answer(item, action === 'confirm');
+    } else void mutate(item, action);
+  }
+
+  /** "Coincidencia por confirmar": yes, that bank charge is it (or no). */
+  async function answer(item: PaymentItem, accept: boolean) {
+    if (!item.match) return;
+    setBusyKey(item.key);
+    try {
+      await answerRecurringMatch(item.match, accept, gql);
+      toast.success(
+        t(accept ? 'recurring.toasts.confirm' : 'recurring.toasts.dismiss', {
+          name: item.name,
+        }),
+      );
+      refresh();
+    } catch (error) {
+      toast.error(recurringErrorMessage(error, t));
+    } finally {
+      setBusyKey(null);
+    }
   }
 
   function registerExpense(item: PaymentItem) {

@@ -70,6 +70,7 @@ import {
   CreateRecurringExpenseInput,
   UpdateRecurringExpenseInput,
 } from '../recurring-expenses/dto/recurring-expense.dto';
+import { RecurringMatchesService } from '../recurring-expenses/recurring-matches.service';
 import { RecurringExpensesService } from '../recurring-expenses/recurring-expenses.service';
 import { toDateOnly } from '../recurring-expenses/schedule.util';
 import {
@@ -195,6 +196,7 @@ export class SyncPushService {
     rules: MerchantRulesService,
     contacts: ContactsService,
     suggestions: TransferSuggestionsService,
+    recurringMatches: RecurringMatchesService,
   ) {
     const recurring = this.recurringExpenses;
     /**
@@ -713,6 +715,23 @@ export class SyncPushService {
             optionalId(op.args?.transactionId),
           ),
       ),
+      // Answered meanwhile (another device, or the payment got paid): done.
+      'RecurringMatchSuggestion.accept': checked(
+        'RecurringMatchSuggestion',
+        async (userId, op) => {
+          const id = required(op.entityId);
+          if (!(await this.pendingMatch(userId, id))) return true;
+          return recurringMatches.accept(userId, id);
+        },
+      ),
+      'RecurringMatchSuggestion.dismiss': checked(
+        'RecurringMatchSuggestion',
+        async (userId, op) => {
+          const id = required(op.entityId);
+          if (!(await this.pendingMatch(userId, id))) return true;
+          return recurringMatches.dismiss(userId, id);
+        },
+      ),
       'RecurringOccurrence.skip': checked(
         'RecurringOccurrence',
         async (userId, op) =>
@@ -954,6 +973,15 @@ export class SyncPushService {
    * (`v~<expense>~<day>`): it is found (generated first if needed) by its
    * expense and the date the schedule gives it.
    */
+  /** Whether a doubtful recurring match still waits for an answer. */
+  private async pendingMatch(userId: string, id: string): Promise<boolean> {
+    const match = await this.prisma.recurringMatchSuggestion.findFirst({
+      where: { id, userId },
+      select: { status: true },
+    });
+    return match?.status === 'pending';
+  }
+
   private async occurrenceId(userId: string, op: SyncOp): Promise<string> {
     const args = op.args ?? {};
     const id = text(args.occurrenceId ?? op.entityId ?? '');

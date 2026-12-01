@@ -23,6 +23,8 @@ import {
   PAYABLE_PAYMENTS_QUERY,
   payableOptions,
   payableVariables,
+  paymentMatchFor,
+  linkExpenseToPayment,
   prefillForPayment,
   type PayableOption,
   type PayablePaymentsResult,
@@ -88,6 +90,7 @@ import {
 } from '@/components/screenshots/screenshot-import-flow';
 import { AttachmentUploadStatus } from './attachment-upload-status';
 import { DuplicateReview } from './duplicate-review';
+import { MatchAsk } from './match-ask';
 import { EntryForm } from './entry-form';
 import { EntryKindPicker } from './entry-kind-picker';
 import { TransferForm, type LegPicks } from './transfer-form';
@@ -102,6 +105,13 @@ type Step =
   /** `cards`: "Pago a tarjeta de crédito", only cards as the destination. */
   | { name: 'transfer'; cards?: boolean }
   | { name: 'duplicates'; matches: SimilarTransaction[] }
+  /** Saved; it looks like a pending payment: "¿Es el pago de…?". */
+  | {
+      name: 'matchAsk';
+      option: PayableOption;
+      transactionId: string;
+      saved: string;
+    }
   /** Receipt capture: pick the photo, upload, read (or why it couldn't). */
   | { name: 'receipt' }
   /** A read receipt that may already be registered. */
@@ -396,7 +406,29 @@ export function NewEntryFlow({
       }>(CREATE_TRANSACTION_MUTATION, { input: payload });
       router.refresh();
       setBusy(null);
-      if (file) {
+      const match =
+        !file && payload.type === 'expense'
+          ? paymentMatchFor(
+              {
+                amount: payload.amount,
+                currency: payload.currency,
+                date: payload.txnDate,
+                text: [payload.merchantName, payload.description]
+                  .filter(Boolean)
+                  .join(' '),
+              },
+              payable,
+            )
+          : null;
+      if (match) {
+        // An expense that looks like a pending payment: ask before closing.
+        setStep({
+          name: 'matchAsk',
+          option: match,
+          transactionId: createTransaction.id,
+          saved: t(`newEntry.toasts.${payload.type}`),
+        });
+      } else if (file) {
         await startUpload(createTransaction.id, true);
       } else {
         finish(t(`newEntry.toasts.${payload.type}`));
@@ -556,6 +588,22 @@ export function NewEntryFlow({
     }
   }
 
+  async function answerMatch(link: boolean) {
+    if (step.name !== 'matchAsk') return;
+    if (!link) return finish(step.saved);
+    setBusy('saving');
+    setSubmitError(null);
+    try {
+      await linkExpenseToPayment(step.option, step.transactionId, gql);
+      router.refresh();
+      setBusy(null);
+      finish(t('newEntry.toasts.paymentLinked', { name: step.option.name }));
+    } catch (error) {
+      setBusy(null);
+      setSubmitError(t(`newEntry.errors.${createErrorKey(error)}`));
+    }
+  }
+
   async function linkExisting(transactionId: string) {
     if (!paying) return;
     setBusy('saving');
@@ -646,6 +694,8 @@ export function NewEntryFlow({
       case 'duplicates':
       case 'receiptMatch':
         return t('newEntry.titles.duplicates');
+      case 'matchAsk':
+        return t('newEntry.matchAsk.title', { name: step.option.name });
       case 'receipt':
         if (reader.state.phase === 'reading') {
           return t('receipts.titles.reading');
@@ -664,6 +714,7 @@ export function NewEntryFlow({
   const canGoBack =
     step.name !== 'kind' &&
     step.name !== 'upload' &&
+    step.name !== 'matchAsk' &&
     busy === null &&
     !shotBusy &&
     reader.state.phase !== 'uploading';
@@ -841,6 +892,15 @@ export function NewEntryFlow({
           onSubmit={() => void submitTransfer()}
         />
       );
+  } else if (step.name === 'matchAsk') {
+    body = (
+      <MatchAsk
+        option={step.option}
+        busy={busy !== null}
+        error={submitError}
+        onAnswer={(link) => void answerMatch(link)}
+      />
+    );
   } else if (step.name === 'duplicates') {
     body = (
       <DuplicateReview

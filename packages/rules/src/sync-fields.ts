@@ -83,6 +83,8 @@ export const USER_FIELDS: Record<string, readonly string[]> = {
     'installmentsTotal',
     'active',
     'notes',
+    'originalAmount',
+    'originalCurrency',
   ],
   // Its status is left out: the daily job marks payments missed, and paying
   // one twice is refused by the API's own rule ("already marked as paid").
@@ -95,6 +97,7 @@ export const USER_FIELDS: Record<string, readonly string[]> = {
   CreditCardTerms: ['statementDay', 'paymentDueDay', 'interestRateAnnual', 'gracePeriodDays', 'minPaymentRule'],
   MerchantRule: ['pattern', 'categoryId'],
   TransferSuggestion: ['status', 'counterpartAccountId'],
+  RecurringMatchSuggestion: ['status'],
   Notification: ['status'],
   Tag: ['name', 'color'],
 };

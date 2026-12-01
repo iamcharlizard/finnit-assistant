@@ -339,7 +339,7 @@ describe('RecurringSuggestionsService', () => {
 
   describe('accept', () => {
     const expenseRow = {
-  ...syncFields,
+      ...syncFields,
       id: 'rec-1',
       userId,
       name: 'Netflix',
@@ -364,6 +364,8 @@ describe('RecurringSuggestionsService', () => {
       essentialLevel: null,
       essentialReason: null,
       essentialAt: null,
+      originalAmount: null,
+      originalCurrency: null,
       createdAt: d('2026-10-13'),
       updatedAt: d('2026-10-13'),
     };

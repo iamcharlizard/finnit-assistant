@@ -17,6 +17,7 @@ import { DuplicatesService } from '../duplicates/duplicates.service';
 import { S3StorageService } from '../storage/s3-storage.service';
 import { TransactionsService } from '../transactions/transactions.service';
 import { TransferSuggestionsService } from '../transfers/transfer-suggestions.service';
+import { RecurringMatchesService } from '../recurring-expenses/recurring-matches.service';
 import { TransfersService } from '../transfers/transfers.service';
 import { TranslationService } from '../translation/translation.service';
 import { BudgetsService } from '../budgets/budgets.service';
@@ -86,6 +87,7 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         CategoriesService,
         DuplicatesService,
         RecurringExpensesService,
+        RecurringMatchesService,
         DebtsService,
         LoansService,
         CardInstallmentsService,
@@ -443,6 +445,86 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
     expect(paid.map((o) => o.dueDate.toISOString())).toEqual([
       far.toISOString(),
     ]);
+  });
+
+  it('suggests a charge with another amount for a payment and links it when the device accepts', async () => {
+    const today = new Date();
+    const due = new Date(
+      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()),
+    );
+    const expense = await prisma.recurringExpense.create({
+      data: {
+        userId,
+        name: `Spotify ${Date.now()}`,
+        kind: 'subscription',
+        trackingMode: 'manual',
+        frequency: 'monthly',
+        startDate: due,
+        amount: 129,
+        currency: 'MXN',
+        accountId,
+        originalAmount: 7.99,
+        originalCurrency: 'USD',
+      },
+    });
+    // Marked paid by hand, without its expense.
+    const occurrence = await prisma.recurringOccurrence.create({
+      data: {
+        recurringExpenseId: expense.id,
+        dueDate: due,
+        expectedAmount: 129,
+        status: 'paid',
+        paidAt: new Date(),
+        matchedBy: 'manual',
+      },
+    });
+    const charge = await prisma.transaction.create({
+      data: {
+        userId,
+        accountId,
+        type: 'expense',
+        amount: 161.2,
+        currency: 'MXN',
+        txnDate: due,
+        merchantName: `${expense.name} P1234`,
+        source: 'imported',
+      },
+    });
+    const matches = moduleRef.get(RecurringMatchesService);
+    expect(await matches.suggest(userId, [charge.id])).toBe(1);
+    const suggestion = await prisma.recurringMatchSuggestion.findFirstOrThrow({
+      where: { occurrenceId: occurrence.id },
+    });
+    expect(suggestion).toMatchObject({ reason: 'currency', status: 'pending' });
+
+    const page = await pullAll(null);
+    expect(
+      page.rows.some(
+        (r) =>
+          r.entity === 'RecurringMatchSuggestion' && r.id === suggestion.id,
+      ),
+    ).toBe(true);
+
+    const [answer] = await pushes.push(userId, 'device-1', [
+      op({
+        entity: 'RecurringMatchSuggestion',
+        kind: 'accept',
+        entityId: suggestion.id,
+        baseVersion: suggestion.version,
+      }),
+    ]);
+    expect(answer).toMatchObject({ status: 'APPLIED' });
+    const linked = await prisma.recurringOccurrence.findUniqueOrThrow({
+      where: { id: occurrence.id },
+    });
+    expect(linked).toMatchObject({ status: 'paid', transactionId: charge.id });
+    expect(
+      (
+        await prisma.recurringMatchSuggestion.findUniqueOrThrow({
+          where: { id: suggestion.id },
+        })
+      ).status,
+    ).toBe('accepted');
   });
 
   it("records a debt payment with the device's ids for the movement and the payment", async () => {

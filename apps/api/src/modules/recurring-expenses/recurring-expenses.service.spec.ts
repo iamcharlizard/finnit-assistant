@@ -50,6 +50,8 @@ describe('RecurringExpensesService', () => {
       essentialLevel: null,
       essentialReason: null,
       essentialAt: null,
+      originalAmount: null,
+      originalCurrency: null,
       createdAt: d('2026-01-01'),
       updatedAt: d('2026-01-01'),
       ...overrides,
@@ -512,12 +514,14 @@ describe('RecurringExpensesService', () => {
         ['Netflix', '2026-10-10', 'occ-1', OccurrenceStatus.upcoming],
       ]);
       // Reminder-only expenses never get stored occurrences.
-      expect(prisma.recurringOccurrence.findMany).toHaveBeenCalledWith({
-        where: {
-          recurringExpenseId: { in: ['rec-1'] },
-          dueDate: { gte: d('2026-10-01'), lte: d('2026-10-31') },
-        },
-      });
+      expect(prisma.recurringOccurrence.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            recurringExpenseId: { in: ['rec-1'] },
+            dueDate: { gte: d('2026-10-01'), lte: d('2026-10-31') },
+          },
+        }),
+      );
     });
 
     it('rejects ranges longer than 400 days', async () => {

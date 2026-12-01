@@ -61,6 +61,9 @@ export interface ApiRecurringExpense {
   isVariableAmount: boolean;
   currency: string;
   accountId: string | null;
+  /** Charged in another currency: what it costs there. */
+  originalAmount?: number | null;
+  originalCurrency?: string | null;
   categoryId: string | null;
   /** The loan or card purchase in installments it pays. */
   debtId?: string | null;
@@ -79,7 +82,7 @@ export interface ApiRecurringExpense {
 export type EssentialLevel = 'essential' | 'reducible' | 'dispensable';
 
 export const RECURRING_EXPENSE_FIELDS =
-  'id version name kind trackingMode frequency interval startDate endDate amount isVariableAmount currency accountId categoryId merchantPattern installmentsTotal installmentsPaid active notes nextDueDate monthlyCost debtId essentialLevel essentialReason';
+  'id version name kind trackingMode frequency interval startDate endDate amount isVariableAmount currency originalAmount originalCurrency accountId categoryId merchantPattern installmentsTotal installmentsPaid active notes nextDueDate monthlyCost debtId essentialLevel essentialReason';
 
 /** A due payment. Reminder-only expenses have no occurrence and no status. */
 export interface ApiRecurringPayment {
@@ -89,10 +92,28 @@ export interface ApiRecurringPayment {
   status: OccurrenceStatus | null;
   /** The movement it was paid with; null when paid without one (or not paid). */
   transactionId?: string | null;
+  /** A synced movement that may pay it, waiting for the user's answer. */
+  matchSuggestion?: ApiRecurringMatch | null;
   recurringExpense: ApiRecurringExpense;
 }
 
-export const RECURRING_PAYMENT_FIELDS = `dueDate expectedAmount occurrenceId status transactionId recurringExpense { ${RECURRING_EXPENSE_FIELDS} }`;
+/** A doubtful match: a bank charge that may be this payment ("Coincidencia por confirmar"). */
+export interface ApiRecurringMatch {
+  id: string;
+  version?: number | null;
+  transactionId: string;
+  date: string;
+  amount: number;
+  currency: string;
+  description: string;
+  /** `amount`: off from what was expected; `currency`: charged in another currency. */
+  reason: string;
+}
+
+export const RECURRING_MATCH_FIELDS =
+  'id version transactionId date amount currency description reason';
+
+export const RECURRING_PAYMENT_FIELDS = `dueDate expectedAmount occurrenceId status transactionId matchSuggestion { ${RECURRING_MATCH_FIELDS} } recurringExpense { ${RECURRING_EXPENSE_FIELDS} }`;
 
 export interface ApiRecurringCategory {
   id: string;
@@ -131,6 +152,12 @@ export const RECURRING_SUGGESTION_FIELDS =
  * What can be done with a payment: `pay` asks how (register an expense,
  * link one or only mark it), `link` gives one paid by hand its expense.
  */
-export type PaymentAction = 'pay' | 'skip' | 'reopen' | 'link';
-/** The actions that are one mutation. */
-export type PaymentMutation = Exclude<PaymentAction, 'link'>;
+export type PaymentAction =
+  | 'pay'
+  | 'skip'
+  | 'reopen'
+  | 'link'
+  | 'confirm'
+  | 'dismiss';
+/** Marking paid without an expense, skipping and reopening: one mutation each. */
+export type PaymentMutation = 'pay' | 'skip' | 'reopen';

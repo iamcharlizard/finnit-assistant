@@ -19,6 +19,7 @@ import {
 import { BankConnectionsService } from './bank-connections.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CardInstallmentsService } from '../debts/card-installments.service';
+import { RecurringMatchesService } from '../recurring-expenses/recurring-matches.service';
 import { SyncReviewService } from './sync-review.service';
 import { GlobalSettingsService } from '../global-settings/global-settings.service';
 import {
@@ -122,6 +123,7 @@ describe('BankConnectionsService', () => {
       notifications,
       syncReview,
       mockDeep<CardInstallmentsService>(),
+      mockDeep<RecurringMatchesService>(),
       globalSettings,
     );
   });

@@ -33,6 +33,7 @@ export const RECURRING_QUERY = `query Recurring($from: DateTime!, $to: DateTime!
   recurringExpensesSummary(excludeCardInstallments: $exclude) { totals { currency monthlyCost } }
   accounts(first: 100) { edges { node { ${ACCOUNT_FIELDS} } } }
   categories { id name parentId key kind icon }
+  bankConnections { status accounts { accountId } }
 }`;
 
 export interface RecurringResult {
@@ -44,6 +45,11 @@ export interface RecurringResult {
   };
   accounts: Connection<ApiAccount>;
   categories: ApiRecurringCategory[];
+  /** Which accounts update on their own (a payment on another one waits to be recorded). */
+  bankConnections?: {
+    status: string | null;
+    accounts: { accountId: string | null }[];
+  }[];
 }
 
 export function recurringVariables(
@@ -69,5 +75,22 @@ export function recurringData(data: RecurringResult): RecurringData {
     accounts: data.accounts.edges.map((e) => e.node),
     categories: data.categories,
     monthlyTotals: data.recurringExpensesSummary.totals,
+    syncedAccountIds: syncedAccountIds(data.bankConnections ?? []),
   };
+}
+
+/** The accounts a live bank connection updates (their payments arrive with the sync). */
+export function syncedAccountIds(
+  connections: {
+    status: string | null;
+    accounts: { accountId: string | null }[];
+  }[],
+): Set<string> {
+  return new Set(
+    connections
+      .filter((c) => c.status !== 'revoked')
+      .flatMap((c) =>
+        c.accounts.flatMap((a) => (a.accountId ? [a.accountId] : [])),
+      ),
+  );
 }

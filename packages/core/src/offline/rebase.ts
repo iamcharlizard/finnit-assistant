@@ -19,9 +19,13 @@ export const CASCADES: Record<Entity, { entity: Entity; field: string }[]> = {
   Transaction: [
     { entity: 'Attachment', field: 'transactionId' },
     { entity: 'TransactionTag', field: 'transactionId' },
+    { entity: 'RecurringMatchSuggestion', field: 'transactionId' },
   ],
   RecurringExpense: [{ entity: 'RecurringOccurrence', field: 'recurringExpenseId' }],
-  RecurringOccurrence: [{ entity: 'DebtPaymentAllocation', field: 'occurrenceId' }],
+  RecurringOccurrence: [
+    { entity: 'DebtPaymentAllocation', field: 'occurrenceId' },
+    { entity: 'RecurringMatchSuggestion', field: 'occurrenceId' },
+  ],
   Debt: [
     { entity: 'DebtCharge', field: 'debtId' },
     { entity: 'DebtPayment', field: 'debtId' },

@@ -44,6 +44,9 @@ export const SYNC_OPERATIONS = new Set(['SyncChanges', 'SyncPush']);
 /** Runs a raw GraphQL request through the app's client (token, refresh). */
 export type GraphqlRunner = <T>(query: string, variables: Record<string, unknown>) => Promise<T>;
 
+/** How a sync went: `offline` without a connection, `skipped` with no offline copy yet. */
+export type SyncOutcome = 'ok' | 'offline' | 'error' | 'skipped';
+
 export interface SyncStatus {
   /** The phone has a connection (NetInfo). */
   online: boolean;
@@ -160,7 +163,7 @@ class OfflineSync {
   private status: SyncStatus = INITIAL;
   private listeners = new Set<(status: SyncStatus) => void>();
   private stopWatching: (() => void)[] = [];
-  private running: Promise<void> | null = null;
+  private running: Promise<SyncOutcome> | null = null;
   private again = false;
   private writeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -246,15 +249,21 @@ class OfflineSync {
     this.writeTimer = setTimeout(() => void this.sync(), WRITE_DEBOUNCE_MS);
   }
 
-  /** Push, then pull. Calls while one runs make it run once more after. */
-  sync(): Promise<void> {
-    if (!this.store || !this.run || !this.status.online) return Promise.resolve();
+  /**
+   * Push, then pull. Calls while one runs make it run once more after.
+   * Says how it went (a pull to refresh tells the user): `skipped` when
+   * there is no offline copy yet (screens ask the API themselves).
+   */
+  sync(): Promise<SyncOutcome> {
+    if (!this.status.online) return Promise.resolve('offline');
+    if (!this.store || !this.run) return Promise.resolve('skipped');
     if (this.running) {
       this.again = true;
       return this.running;
     }
     this.running = (async () => {
       this.setStatus({ syncing: true });
+      let outcome: SyncOutcome = 'ok';
       try {
         do {
           this.again = false;
@@ -263,7 +272,10 @@ class OfflineSync {
             if (!this.status.bootstrapped) this.setStatus({ progress: p.count ? p.index / p.count : null });
           });
           await this.refreshStatus({ progress: null });
-          if (result.offline) break;
+          if (result.offline) {
+            outcome = 'offline';
+            break;
+          }
           // Screens reload with what came in.
           if (this.status.lastSyncAt !== before) emitTransactionsChanged(null);
         } while (this.again);
@@ -271,10 +283,12 @@ class OfflineSync {
         await fileQueue.process();
       } catch (error) {
         if (__DEV__) console.warn('[offline] sync failed', error);
+        outcome = 'error';
       } finally {
         this.running = null;
         this.setStatus({ syncing: false });
       }
+      return outcome;
     })();
     return this.running;
   }

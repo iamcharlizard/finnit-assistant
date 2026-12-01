@@ -30,7 +30,10 @@ import { useGql } from '@/lib/graphql/runner';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { hrefParam } from '@/lib/nav/href';
-import { useOnTransactionsChanged } from '@/lib/transactions/events';
+import {
+  emitTransactionsChanged,
+  useOnTransactionsChanged,
+} from '@/lib/transactions/events';
 import { requestWidgetSync } from '@/lib/widget/sync';
 
 const TEAL = '#00696e';
@@ -66,11 +69,12 @@ export function CalendarScreen() {
     build: (data: RecurringResult, loc) => buildCalendarSummary(recurringData(data), today, loc),
     pause: tab !== 'summary',
   });
-  const refresh = () => {
-    period.refresh();
-    if (tab === 'summary') summary.refresh();
-  };
-  useOnTransactionsChanged(refresh);
+  const refresh = () =>
+    Promise.all([
+      period.refresh(),
+      tab === 'summary' ? summary.refresh() : true,
+    ]).then((loaded) => loaded.every(Boolean));
+  useOnTransactionsChanged(() => void refresh());
 
   const goTo = (href: string) => {
     setSelectedDay(null);
@@ -84,7 +88,8 @@ export function CalendarScreen() {
       await runPaymentAction(action, item.occurrenceId, gql);
       requestWidgetSync();
       toast.success(t(`recurring.toasts.${action}`, { name: item.name }));
-      refresh();
+      // A payment marked paid can make a movement: Inicio and the history reload too.
+      emitTransactionsChanged();
     } catch (e) {
       toast.error(requestErrorMessage(e, l.t));
     } finally {

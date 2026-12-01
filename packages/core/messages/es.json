@@ -10,7 +10,13 @@
     "loadMore": "Cargar más",
     "connectBank": "Conectar banco",
     "comingSoon": "Próximamente",
-    "back": "Regresar"
+    "back": "Regresar",
+    "refresh": {
+      "done": "Actualizado",
+      "offline": "Sin conexión: mostrando lo guardado en el teléfono",
+      "failed": "No se pudo actualizar. Intenta de nuevo",
+      "slow": "Sigue actualizándose en segundo plano"
+    }
   },
   "metadata": {
     "description": "Tu asistente de finanzas personales."

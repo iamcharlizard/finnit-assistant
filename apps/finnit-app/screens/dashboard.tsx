@@ -37,6 +37,7 @@ import { DashboardWelcome } from '@/components/dashboard/dashboard-welcome';
 import { Screen } from '@/components/shell/screen';
 import { useAuth } from '@/contexts/AuthContext';
 import { useView } from '@/lib/graphql/use-view';
+import { useOnTransactionsChanged } from '@/lib/transactions/events';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
@@ -90,9 +91,12 @@ export function DashboardScreen() {
       : null;
 
   const onRefresh = () => {
-    refresh();
     if (!BUDGETS_HIDDEN) refetchBudget({ requestPolicy: 'network-only' });
+    return refresh();
   };
+  // A movement made anywhere (new-entry, a payment, a sync) moves the
+  // balance: Inicio stays mounted under the tabs, so it reloads quietly.
+  useOnTransactionsChanged(() => void onRefresh());
 
   if (view?.isEmpty) {
     return (

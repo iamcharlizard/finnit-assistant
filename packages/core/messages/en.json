@@ -10,7 +10,13 @@
     "loadMore": "Load more",
     "connectBank": "Connect bank",
     "comingSoon": "Coming soon",
-    "back": "Back"
+    "back": "Back",
+    "refresh": {
+      "done": "Up to date",
+      "offline": "Offline: showing what's saved on the phone",
+      "failed": "Couldn't refresh. Try again",
+      "slow": "Still refreshing in the background"
+    }
   },
   "metadata": {
     "description": "Your personal finance assistant."

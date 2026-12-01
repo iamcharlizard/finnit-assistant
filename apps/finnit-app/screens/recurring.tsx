@@ -37,7 +37,10 @@ import { Screen } from '@/components/shell/screen';
 import { useGql } from '@/lib/graphql/runner';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
-import { useOnTransactionsChanged } from '@/lib/transactions/events';
+import {
+  emitTransactionsChanged,
+  useOnTransactionsChanged,
+} from '@/lib/transactions/events';
 
 /**
  * Pagos recurrentes: the user's recurring expenses behind a filter bar,
@@ -88,7 +91,8 @@ export function RecurringScreen() {
     try {
       await setRecurringActive(item.id, !item.active, gql);
       toast.success(t(item.active ? 'recurring.toasts.paused' : 'recurring.toasts.resumed', { name: item.name }));
-      refresh();
+      // Upcoming payments change (Inicio shows them).
+      emitTransactionsChanged();
     } catch (e) {
       toast.error(requestErrorMessage(e, l.t));
     } finally {
@@ -103,7 +107,8 @@ export function RecurringScreen() {
       await saveRecurring(form, { mode: 'suggestion', fingerprint: suggestion.fingerprint, initial: form }, gql);
       setGone((current) => new Set(current).add(suggestion.fingerprint));
       toast.success(t('recurring.toasts.accepted', { name: suggestion.suggestedName }));
-      refresh();
+      // Upcoming payments change (Inicio shows them).
+      emitTransactionsChanged();
     } catch (e) {
       toast.error(requestErrorMessage(e, l.t));
     } finally {
@@ -127,12 +132,12 @@ export function RecurringScreen() {
   }
 
   const reload = () => {
-    refresh();
     if (tab === 'suggestions') {
       setGone(new Set());
       reloadSuggestions({ requestPolicy: 'network-only' });
     }
     if (tab === 'analytics') reloadProfile({ requestPolicy: 'network-only' });
+    return refresh();
   };
 
   return (

@@ -30,12 +30,13 @@ const field = (name: string) => {
   return `json_extract(data, '$.${name}')`;
 };
 
-/** The database file of a user's offline copy. */
-export const databaseName = (userId: string) => `finnit-${userId}.db`;
+/** The database file of an offline copy (`copyId`: the user and the API, see `copyIdOf`). */
+export const databaseName = (copyId: string) => `finnit-${copyId}.db`;
 
 /**
  * The offline copy in SQLite, encrypted with SQLCipher: one file per user
- * (`finnit-<userId>.db`), so two people on one phone never mix data.
+ * and API (`finnit-<userId>@<api host>.db`), so two people on one phone, or
+ * one person's production and testing data, never mix.
  *
  * Writes go one unit at a time: a `transaction` holds the database until
  * it ends, and a write from elsewhere (a screen's change while a pull is
@@ -56,8 +57,8 @@ export class SqliteStore implements LocalStore {
 
   private constructor(private readonly db: SQLite.SQLiteDatabase) {}
 
-  static async open(userId: string, key: string, deviceId: string): Promise<SqliteStore> {
-    const db = await SQLite.openDatabaseAsync(databaseName(userId));
+  static async open(copyId: string, key: string, deviceId: string, userId = copyId): Promise<SqliteStore> {
+    const db = await SQLite.openDatabaseAsync(databaseName(copyId));
     // SQLCipher: the key goes first, before any other statement.
     await db.execAsync(`PRAGMA key = '${key.replace(/'/g, "''")}';`);
     // Without SQLCipher in the build, PRAGMA key does nothing and the copy
@@ -121,9 +122,9 @@ export class SqliteStore implements LocalStore {
     await this.write(() => this.db.runAsync('DELETE FROM file_jobs WHERE id = ?', [id]));
   }
 
-  /** Deletes a user's offline copy (closed first). */
-  static async delete(userId: string): Promise<void> {
-    await SQLite.deleteDatabaseAsync(databaseName(userId)).catch(() => undefined);
+  /** Deletes an offline copy (closed first). */
+  static async delete(copyId: string): Promise<void> {
+    await SQLite.deleteDatabaseAsync(databaseName(copyId)).catch(() => undefined);
   }
 
   async close(): Promise<void> {

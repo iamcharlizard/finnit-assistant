@@ -18,6 +18,7 @@ import type { Conflict, OutboxOp } from '@finnit/core/offline/types';
 import { Directory } from 'expo-file-system';
 import { defaultDatabaseDirectory } from 'expo-sqlite';
 
+import { API_ORIGIN } from '@/lib/api/config';
 import { readItem, readItemOrThrow, writeItem, writeItemOrThrow } from '@/lib/session/storage';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
 import { deleteQueuedFiles, fileQueue } from './file-queue';
@@ -85,7 +86,23 @@ function hexKey(bytes: Uint8Array): string {
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** The users whose offline copy is on this phone (their database files). */
+/**
+ * The id of a user's copy for the API this build talks to (`<userId>@<host>`):
+ * the same person has the same id in production and testing (testing is a
+ * copy), so a copy per user alone would mix both. Copies written before this
+ * have only the user id; they belong to no API and go when idle.
+ */
+export function copyIdOf(userId: string): string {
+  let host = API_ORIGIN;
+  try {
+    host = new URL(API_ORIGIN).host;
+  } catch {
+    // Not a URL: its characters below.
+  }
+  return `${userId}@${host.toLowerCase().replace(/[^a-z0-9.-]/g, '_')}`;
+}
+
+/** The offline copies on this phone (their database files): users per API. */
 function copiesOnDevice(): string[] {
   try {
     const dir = new Directory(String(defaultDatabaseDirectory));
@@ -109,9 +126,9 @@ function copiesOnDevice(): string[] {
 async function databaseKey(): Promise<string> {
   const key = readItemOrThrow('offlineDbKey');
   if (key) return key;
-  for (const userId of copiesOnDevice()) {
-    await SqliteStore.delete(userId);
-    deleteQueuedFiles(userId);
+  for (const copy of copiesOnDevice()) {
+    await SqliteStore.delete(copy);
+    deleteQueuedFiles(copy);
   }
   const fresh = hexKey(await Crypto.getRandomBytesAsync(32));
   await writeItemOrThrow('offlineDbKey', fresh);
@@ -119,20 +136,21 @@ async function databaseKey(): Promise<string> {
 }
 
 /**
- * Other people's copies on this phone with nothing waiting to upload: kept
- * until another person signs in here, then deleted (theirs come back with
- * their next sign-in). Copies with pending changes stay for their owner.
+ * The other copies on this phone (other people's, or this person's for
+ * another API) with nothing waiting to upload: kept until another copy
+ * opens here, then deleted (they come back with their next sign-in).
+ * Copies with pending changes stay for when their owner and API return.
  */
 async function dropIdleCopies(current: string, key: string): Promise<void> {
-  for (const userId of copiesOnDevice()) {
-    if (userId === current) continue;
+  for (const copy of copiesOnDevice()) {
+    if (copy === current) continue;
     try {
-      const other = await SqliteStore.open(userId, key, 'cleanup');
+      const other = await SqliteStore.open(copy, key, 'cleanup');
       const pending = await other.hasPending();
       await other.close();
       if (!pending) {
-        await SqliteStore.delete(userId);
-        deleteQueuedFiles(userId);
+        await SqliteStore.delete(copy);
+        deleteQueuedFiles(copy);
       }
     } catch {
       // Unreadable: leave it.
@@ -189,18 +207,19 @@ class OfflineSync {
     this.userId = userId;
     this.run = run;
     const key = await databaseKey();
-    this.store = await SqliteStore.open(userId, key, deviceId());
+    const copy = copyIdOf(userId);
+    this.store = await SqliteStore.open(copy, key, deviceId(), userId);
     // A copy written before the review fixes: what it kept from the server
     // (answers that may hold private text) goes; its rows come again.
     if (((await this.store.state()).dataFormat ?? 1) < DATA_FORMAT) await this.store.clearQueryCache();
     await writeItem('lastUser', userId);
-    void dropIdleCopies(userId, key);
+    void dropIdleCopies(copy, key);
     await fileQueue.attach(
       this.store,
       run,
       (transactionId) => this.transactionState(transactionId),
       () => this.status.online,
-      { userId, keyHex: key },
+      { copyId: copy, keyHex: key },
     );
     await this.refreshStatus({ signedOut: false });
 
@@ -309,8 +328,8 @@ class OfflineSync {
     for (const job of fileQueue.list()) await fileQueue.discard(job.id);
     await this.stop();
     if (userId) {
-      await SqliteStore.delete(userId);
-      deleteQueuedFiles(userId);
+      await SqliteStore.delete(copyIdOf(userId));
+      deleteQueuedFiles(copyIdOf(userId));
     }
   }
 

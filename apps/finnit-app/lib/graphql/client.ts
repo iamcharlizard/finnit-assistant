@@ -7,8 +7,9 @@ import {
   mapExchange,
   type Exchange,
   type Operation,
+  type OperationResult,
 } from 'urql';
-import { filter, merge, pipe, share } from 'wonka';
+import { empty, filter, merge, pipe, share, type Source } from 'wonka';
 
 import { DEFAULT_LOCALE, type Locale } from '@finnit/core/i18n/locales';
 
@@ -77,17 +78,26 @@ const fetchWithTimeout: typeof fetch = (input, init) => {
   );
 };
 
-/** urql's cache, except for the offline sync's own operations. */
-const cacheUnlessSync: Exchange = (input) => {
-  const cached = cacheExchange(input);
-  return (operations$) => {
-    const shared$ = pipe(operations$, share);
-    const isSync = (operation: Operation) => SYNC_OPERATIONS.has(operationName(operation.query));
-    return merge([
-      input.forward(pipe(shared$, filter(isSync))),
-      cached(pipe(shared$, filter((operation) => !isSync(operation)))),
-    ]);
-  };
+/**
+ * urql's cache, except for the offline sync's own operations. Both go through
+ * one forward() (urql allows a single call per exchange): the sync operations
+ * join what the cache forwards, and their results are split off on the way back.
+ */
+const cacheUnlessSync: Exchange = (input) => (operations$) => {
+  const shared$ = pipe(operations$, share);
+  const isSync = (operation: Operation) => SYNC_OPERATIONS.has(operationName(operation.query));
+  let syncResults$: Source<OperationResult> = empty;
+  const cached = cacheExchange({
+    ...input,
+    forward: (cacheOps$) => {
+      const results$ = pipe(input.forward(merge([cacheOps$, pipe(shared$, filter(isSync))])), share);
+      syncResults$ = pipe(results$, filter((result) => isSync(result.operation)));
+      return pipe(results$, filter((result) => !isSync(result.operation)));
+    },
+  });
+  // cacheExchange calls forward right away, so syncResults$ is set below.
+  const cacheResults$ = cached(pipe(shared$, filter((operation) => !isSync(operation))));
+  return merge([cacheResults$, syncResults$]);
 };
 
 function createClient(): Client {

@@ -14,7 +14,7 @@ Lista para probar en el teléfono, en orden: cada bloque supone que el anterior 
 - [ ] API de esta rama corriendo, con las migraciones `20261130090000_offline_sync` y `20261201090000_import_ready_notification` aplicadas (`pnpm turbo run db:migrate:deploy --filter=@finnit/database`).
 - [ ] `pnpm --filter @finnit/rules build` antes de arrancar la API.
 - [ ] Web de esta rama corriendo (para comparar y para el paso 13).
-- [ ] App: `npx expo prebuild --clean` y luego `pnpm ios --device` (módulos nativos nuevos: `expo-sqlite` con SQLCipher, NetInfo, `expo-crypto`, `expo-file-system`).
+- [ ] App: `npx expo prebuild --clean` y luego `pnpm app:install --os ios --debug --device` (módulos nativos nuevos: `expo-sqlite` con SQLCipher, NetInfo, `expo-crypto`, `expo-file-system`).
 - [ ] Un usuario de prueba con datos variados: varias cuentas (una tarjeta de crédito con día de corte y de pago), movimientos de varios meses, un pago recurrente, un préstamo con calendario, un presupuesto del mes, una meta, un nombre automático y, si se puede, una conexión bancaria.
 - [ ] Para los conflictos (paso 12): un segundo dispositivo o simulador con el mismo usuario, o la web.
 
@@ -164,7 +164,7 @@ Después de instalar la versión con los arreglos, la primera sincronización vu
 - [ ] 17.7 En la web, abre "Editar movimiento", crea un nombre automático y cambia también la categoría: se guarda sin pedir conflicto. Deja la pestaña abierta, edita el mismo movimiento en el teléfono y guarda en la web: ahora sí pide conflicto.
 - [ ] 17.8 Edita el mismo registro dos veces seguidas sin conexión: al sincronizar suben las dos sin conflicto.
 - [ ] 17.9 Con el teléfono **bloqueado** (después de haberlo desbloqueado una vez), la sincronización en segundo plano sube un cambio (forzándola como en 14.2).
-- [ ] 17.10 Toma un ticket y un estado de cuenta sin conexión. En `Documents/offline-files/<usuario>/` del contenedor del simulador hay archivos `.bin` que no se abren como imagen ni PDF (están cifrados). Al volver la conexión se suben y se borran.
+- [ ] 17.10 Toma un ticket y un estado de cuenta sin conexión. En `Documents/offline-files/<usuario>@<host de la API>/` del contenedor del simulador hay archivos `.bin` que no se abren como imagen ni PDF (están cifrados). Al volver la conexión se suben y se borran.
 - [ ] 17.11 Jala para actualizar en el historial con un cambio hecho en la web: aparece sin esperar otra sincronización.
 - [ ] 17.12 Cambia el idioma a inglés con cambios pendientes: la hoja los muestra en inglés.
 - [ ] 17.13 Corta la primera descarga (modo avión a la mitad) y vuelve a abrir: sigue desde donde iba (la barra no empieza de cero).
@@ -215,6 +215,12 @@ Después de instalar la versión con los arreglos, la primera sincronización vu
 - [ ] 22.3 Cierra y abre la app: Próximos pagos sigue en Calendario.
 
 ---
+
+## 23. Cambiar de entorno
+
+- [ ] 23.1 Instala la Release con `production`, inicia sesión y deja que baje todo. Luego instala la Debug con `testing` (o `local`, que hoy apunta a testing) e inicia sesión con el mismo usuario: baja una copia nueva y los saldos son los de testing, no los de producción.
+- [ ] 23.2 Registra un gasto en esa Debug: el saldo de la cuenta cambia en el teléfono y el gasto está en testing, no en producción.
+- [ ] 23.3 Vuelve a la Release de producción: sus datos son los de producción y no aparece el gasto de testing.
 
 ## Lo que se sabe que necesita conexión
 

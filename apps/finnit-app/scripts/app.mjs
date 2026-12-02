@@ -1,30 +1,40 @@
 #!/usr/bin/env node
-// Runs the app against an environment's API: the dev server, a debug build
-// or a release build, on a simulator or a device.
+// Runs the app against an environment's API.
 //
-//   pnpm start                         # dev server; asks where and the environment
-//   pnpm ios                           # debug build; asks where and the environment
-//   pnpm release                       # release build; asks where and the environment
+//   pnpm app:install                   # installs the app: asks the OS, Debug or Release,
+//                                      # where and (Release only) the environment
+//   pnpm start                         # the dev server for a Debug build already installed
 //
-// Options (whatever is missing is asked; without a terminal, start and ios
-// take local and release fails):
-//   --env local|testing|production     local = .env.local only (as Expo loads it);
-//                                      testing / production = .env.testing /
-//                                      .env.production, over .env.local
+// A Release build carries its JavaScript inside and never opens the dev
+// server; `pnpm start` needs the Debug build on the simulator or phone
+// (`pnpm app:install` → Debug), and asks before starting.
+//
+// Debug builds and `pnpm start` always use .env.local: in development Expo
+// bundles a module (expo/virtual/env) that reads the .env files themselves,
+// so .env.local would override any environment chosen here anyway. To point
+// a Debug build at another API, edit EXPO_PUBLIC_GRAPHQL_URL in .env.local.
+//
+// Options (whatever is missing is asked; without a terminal they default to
+// iOS, Debug and the simulator, and a Release build fails):
+//   --os ios|android                   the platform
+//   --debug | --release                install only: the build
 //   --device | --simulator             where it runs. start: the simulator opens the
-//                                      app itself; a device (an iPhone with the debug
-//                                      build installed, on the same Wi-Fi) connects to
-//                                      the dev server over the local network
-//   --onboarding                       dev only: the welcome slides and tour show
+//                                      app itself; a device (the Debug build installed,
+//                                      on the same Wi-Fi) connects to the dev server
+//                                      over the local network
+//   --env local|testing|production     Release only: local = .env.local only (as Expo
+//                                      loads it); testing / production = .env.testing /
+//                                      .env.production, over .env.local
+//   --onboarding                       Debug only: the welcome slides and tour show
 //                                      on every launch (EXPO_PUBLIC_RESET_ONBOARDING=1)
+//   --clear                            start only: clears Metro's cache (after changing
+//                                      metro.config.js or CSS imported from packages)
+//   --yes                              start only: don't ask whether the Debug build
+//                                      is installed
 //
-//   pnpm release --device --env production
-//   pnpm ios --onboarding --env local
-//   pnpm start --device --env testing
-//
-// EXPO_PUBLIC_* values are written into the JS bundle, so the dev server is
-// started with --clear whenever the environment isn't local: a cached bundle
-// would keep the other API's URL.
+//   pnpm app:install --os ios --release --device --env production
+//   pnpm app:install --os ios --debug --device --onboarding
+//   pnpm start --os ios --device
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -32,10 +42,12 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { emitKeypressEvents } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ENVS = ['local', 'testing', 'production'];
-const COMMANDS = ['start', 'ios', 'release'];
+const OSES = ['ios', 'android'];
+const COMMANDS = ['start', 'install'];
 
 function fail(message) {
   console.error(`\x1b[31m✗ ${message}\x1b[0m`);
@@ -51,23 +63,40 @@ if (args.includes('--help') || args.includes('-h')) {
   process.exit(0);
 }
 if (!COMMANDS.includes(command)) {
-  fail(`Usage: app.mjs <${COMMANDS.join('|')}> [--env local|testing|production] [--device|--simulator] [--onboarding]`);
+  fail(
+    `Usage: app.mjs <${COMMANDS.join('|')}> [--os ios|android] [--debug|--release] [--device|--simulator] ` +
+      '[--env local|testing|production] [--onboarding] [--clear] [--yes]',
+  );
 }
 
+let os = null;
+let build = null;
 let env = null;
 let target = null;
 let onboarding = false;
+let clear = false;
+let yes = false;
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
   if (arg === '--env') env = args[++i];
   else if (arg.startsWith('--env=')) env = arg.slice('--env='.length);
+  else if (arg === '--os') os = args[++i];
+  else if (arg.startsWith('--os=')) os = arg.slice('--os='.length);
+  else if (arg === '--debug') build = 'debug';
+  else if (arg === '--release') build = 'release';
   else if (arg === '--device') target = 'device';
   else if (arg === '--simulator') target = 'simulator';
   else if (arg === '--onboarding') onboarding = true;
+  else if (arg === '--clear') clear = true;
+  else if (arg === '--yes' || arg === '-y') yes = true;
   else fail(`Unknown option: ${arg}`);
 }
 if (env !== null && !ENVS.includes(env)) fail(`--env must be one of: ${ENVS.join(', ')}`);
-if (command === 'release' && onboarding) fail('--onboarding is dev only (start or ios)');
+if (os !== null && !OSES.includes(os)) fail(`--os must be one of: ${OSES.join(', ')}`);
+if (command === 'start' && build) fail('--debug / --release are for install (start always runs the Debug build)');
+if (command !== 'start' && clear) fail('--clear is for start only');
+if (command !== 'start' && yes) fail('--yes is for start only');
+if (build === 'release' && onboarding) fail('--onboarding is for Debug builds only');
 
 /**
  * A list to pick from with the arrow keys (or j/k, or the option's number)
@@ -75,9 +104,9 @@ if (command === 'release' && onboarding) fail('--onboarding is dev only (start o
  */
 async function choose(question, options) {
   if (!process.stdin.isTTY) {
-    // No one to ask (e.g. turbo): the dev commands take the first option,
-    // a release build must be told.
-    if (command !== 'release') return options[0].value;
+    // No one to ask (e.g. turbo): the first option, except for a release
+    // build, which must be told.
+    if (build !== 'release') return options[0].value;
     fail(`${question}: pass it as an option (--help)`);
   }
   const { stdin, stdout } = process;
@@ -122,14 +151,43 @@ async function choose(question, options) {
   }
 }
 
-// Without a terminal (e.g. turbo) the dev server just starts, as before.
-if (!target && (command !== 'start' || process.stdin.isTTY)) {
+const OS_NAMES = { ios: 'iOS', android: 'Android' };
+const PHONES = { ios: 'iPhone', android: 'Android phone' };
+const SIMULATORS = { ios: 'Simulator', android: 'Emulator' };
+
+console.log(
+  command === 'install'
+    ? '\n\x1b[1mInstall Finnit\x1b[0m: builds the app and installs it on a simulator or a device.'
+    : '\n\x1b[1mFinnit dev server\x1b[0m: serves the JavaScript to the Debug build installed on a simulator or a device.',
+);
+
+// Without a terminal (e.g. turbo) every question takes its first option.
+if (!os) {
+  os = await choose('Which OS?', [
+    { value: 'ios', label: 'iOS' },
+    { value: 'android', label: 'Android' },
+  ]);
+}
+if (command === 'install' && !build) {
+  build = await choose('Which build?', [
+    { value: 'debug', label: 'Debug (runs with `pnpm start`: live reload, dev tools)' },
+    { value: 'release', label: 'Release (the JavaScript inside; works without the dev server)' },
+  ]);
+}
+if (build === 'release' && onboarding) fail('--onboarding is for Debug builds only');
+// Debug (and the dev server, which serves it) always takes .env.local.
+const debug = command === 'start' || build === 'debug';
+if (debug && env !== null) {
+  fail('--env is for Release builds only: Debug builds and `pnpm start` always use .env.local');
+}
+if (debug) env = 'local';
+if (!target) {
   const places = [
-    { value: 'simulator', label: 'Simulator' },
-    { value: 'device', label: 'Device (connected iPhone)' },
+    { value: 'simulator', label: SIMULATORS[os] },
+    { value: 'device', label: `Device (connected ${PHONES[os]})` },
   ];
   // A release build usually goes to the phone.
-  if (command === 'release') places.reverse();
+  if (build === 'release') places.reverse();
   target = await choose('Where?', places);
 }
 if (!env) {
@@ -139,8 +197,34 @@ if (!env) {
     { value: 'production', label: 'production (.env.production)' },
   ];
   // A release build usually goes to a real environment.
-  if (command === 'release') options.push(options.shift());
+  if (build === 'release') options.push(options.shift());
   env = await choose('Which environment?', options);
+}
+
+const place = target === 'device' ? `the ${PHONES[os]}` : `the ${OS_NAMES[os]} ${SIMULATORS[os].toLowerCase()}`;
+if (command === 'start' && !yes && process.stdin.isTTY) {
+  const installed = await choose(`Is the Debug build of Finnit installed on ${place}?`, [
+    { value: true, label: 'Yes' },
+    { value: false, label: 'No / not sure (a Release build never opens the dev server)' },
+  ]);
+  if (!installed) {
+    const flags = `--os ${os} --debug --${target}`;
+    console.log(
+      `\nInstall it first, choosing Debug:\n\n  pnpm app:install ${flags}\n\n` +
+        `Then run \`pnpm start\` again (pnpm start --os ${os} --${target}).\n`,
+    );
+    process.exit(0);
+  }
+}
+
+if (debug) {
+  const file = join(APP_DIR, '.env.local');
+  const { readFileSync } = await import('node:fs');
+  const url = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')).EXPO_PUBLIC_GRAPHQL_URL : undefined;
+  console.log(
+    `\n\x1b[33m! Debug uses .env.local\x1b[0m: the app will talk to ${url ?? '(no EXPO_PUBLIC_GRAPHQL_URL in .env.local: lib/api/config.ts default)'}.\n` +
+      '  To use another API in Debug, change EXPO_PUBLIC_GRAPHQL_URL in .env.local and restart with `pnpm start --clear`.',
+  );
 }
 
 const childEnv = { ...process.env };
@@ -168,21 +252,28 @@ const expoArgs =
     ? [
         'start',
         // The simulator opens the app; a phone finds the server on the network.
-        ...(target === 'device' ? ['--lan'] : target === 'simulator' ? ['--ios'] : []),
-        ...(env !== 'local' || onboarding ? ['--clear'] : []),
+        ...(target === 'device' ? ['--lan'] : [`--${os}`]),
+        ...(onboarding || clear ? ['--clear'] : []),
       ]
-    : [
-        'run:ios',
-        ...(target === 'device' ? ['--device'] : []),
-        ...(command === 'release' ? ['--configuration', 'Release'] : []),
-      ];
+    : os === 'ios'
+      ? [
+          'run:ios',
+          ...(target === 'device' ? ['--device'] : []),
+          ...(build === 'release' ? ['--configuration', 'Release'] : []),
+        ]
+      : [
+          'run:android',
+          ...(target === 'device' ? ['--device'] : []),
+          ...(build === 'release' ? ['--variant', 'release'] : []),
+        ];
 
-const api = childEnv.EXPO_PUBLIC_GRAPHQL_URL ?? '(lib/api/config.ts default)';
+const api = debug ? '.env.local' : (childEnv.EXPO_PUBLIC_GRAPHQL_URL ?? '(lib/api/config.ts default)');
 console.log(`\n▸ expo ${expoArgs.join(' ')} · ${env} · API ${api}${onboarding ? ' · onboarding reset' : ''}\n`);
 if (command === 'start' && target === 'device') {
   console.log(
-    '  Open Finnit on the iPhone (the debug build from `pnpm ios --device`, on the same Wi-Fi as this Mac)\n' +
-      '  and pick this server, or scan the QR code below.\n',
+    `  Open Finnit on the ${PHONES[os]} (the Debug build, on the same Wi-Fi as this Mac) and pick\n` +
+      "  this server in its development screen, or scan the QR code from there (the camera\n" +
+      "  would open it in the browser).\n",
   );
 }
 

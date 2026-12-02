@@ -25,6 +25,7 @@ import {
 import { dayKeyOf, todayKey } from '@finnit/core/finance/dates';
 import {
   deleteTransaction,
+  deleteTransfer,
   transactionErrorMessage,
   updateTransaction,
 } from '@finnit/core/transaction-detail/api';
@@ -96,6 +97,7 @@ export function TransactionDetailScreen() {
   }>();
   const t = useTranslations('transaction');
   const tx = useTranslations('transfers');
+  const th = useTranslations('history');
   const tc = useTranslations('common');
   const tl = useTranslations('debts.links');
   const l = useLocalizer();
@@ -212,6 +214,30 @@ export function TransactionDetailScreen() {
             .then(() => {
               toast.success(t('toasts.deleted'));
               emitTransactionsChanged(id);
+              router.back();
+            })
+            .catch((e: unknown) => {
+              toast.error(transactionErrorMessage(e, l.t));
+              setBusy(false);
+            });
+        },
+      },
+    ]);
+  }
+
+  /** The whole transfer: the sides made for it go, bank ones stay as expense or income. */
+  function askDeleteTransfer(transferId: string) {
+    Alert.alert(th('deleteTransferTitle'), th('deleteTransferDescription'), [
+      { text: tc('cancel'), style: 'cancel' },
+      {
+        text: th('deleteTransfer'),
+        style: 'destructive',
+        onPress: () => {
+          setBusy(true);
+          deleteTransfer(transferId, gql)
+            .then(() => {
+              toast.success(th('transferDeleted'));
+              emitTransactionsChanged(null);
               router.back();
             })
             .catch((e: unknown) => {
@@ -415,6 +441,18 @@ export function TransactionDetailScreen() {
                     () => restoreTransaction(view.id, gql),
                     t('cancel.restored'),
                   ),
+              },
+            ]
+          : []),
+        ...(view.counterpart
+          ? [
+              {
+                key: 'deleteTransfer',
+                label: th('deleteTransfer'),
+                icon: Trash2,
+                disabled: busy,
+                destructive: true,
+                run: () => askDeleteTransfer(view.counterpart!.transferId),
               },
             ]
           : []),

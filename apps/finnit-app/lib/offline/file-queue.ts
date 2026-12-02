@@ -58,17 +58,17 @@ const PATHS: Record<Exclude<FileJobKind, 'attachment'>, '/receipts' | '/screensh
   statement: '/statements',
 };
 
-/** Each user's queued files, apart (a user's copies go with their offline copy). */
-function folder(userId: string): Directory {
-  const dir = new Directory(Paths.document, 'offline-files', userId);
+/** Each offline copy's queued files, apart (they go with the copy: a user, per API). */
+function folder(copyId: string): Directory {
+  const dir = new Directory(Paths.document, 'offline-files', copyId);
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   return dir;
 }
 
-/** Every user's queued files (deleting a user's copy takes theirs). */
-export function deleteQueuedFiles(userId: string): void {
+/** A copy's queued files (deleting a copy takes them). */
+export function deleteQueuedFiles(copyId: string): void {
   try {
-    const dir = new Directory(Paths.document, 'offline-files', userId);
+    const dir = new Directory(Paths.document, 'offline-files', copyId);
     if (dir.exists) dir.delete();
   } catch {
     // Already gone.
@@ -114,7 +114,7 @@ class FileQueue {
   private online: () => boolean = () => false;
   /** Jobs discarded while their upload was running: never saved back. */
   private discarded = new Set<string>();
-  private userId: string | null = null;
+  private copyId: string | null = null;
   /** The copies' key (the offline copy's, 256 bits). */
   private key: AESEncryptionKey | null = null;
   private stopWatching: (() => void) | null = null;
@@ -124,13 +124,13 @@ class FileQueue {
     run: Runner,
     waitsFor: (transactionId: string) => Promise<'pending' | 'refused' | 'ready'>,
     online: () => boolean,
-    owner: { userId: string; keyHex: string },
+    owner: { copyId: string; keyHex: string },
   ): Promise<void> {
     this.store = store;
     this.run = run;
     this.waitsFor = waitsFor;
     this.online = online;
-    this.userId = owner.userId;
+    this.copyId = owner.copyId;
     this.key = await AESEncryptionKey.import(owner.keyHex, 'hex');
     const jobs = await store.fileJobs<FileJob>();
     for (const job of jobs) {
@@ -154,9 +154,9 @@ class FileQueue {
 
   /** Copies no job refers to (left by a job removed while its copy wasn't). */
   private removeStrays(kept: Set<string>): void {
-    if (!this.userId) return;
+    if (!this.copyId) return;
     try {
-      for (const entry of folder(this.userId).list()) {
+      for (const entry of folder(this.copyId).list()) {
         if (entry instanceof File && !kept.has(entry.uri)) entry.delete();
       }
     } catch {
@@ -167,7 +167,7 @@ class FileQueue {
   /** The file encrypted into this user's folder. */
   private async seal(source: File, id: string): Promise<File> {
     const sealed = await aesEncryptAsync(await source.bytes(), this.key!);
-    const copy = new File(folder(this.userId!), `${id}.bin`);
+    const copy = new File(folder(this.copyId!), `${id}.bin`);
     await copy.write(await sealed.combined());
     return copy;
   }
@@ -191,7 +191,7 @@ class FileQueue {
     this.stopWatching?.();
     this.stopWatching = null;
     this.key = null;
-    this.userId = null;
+    this.copyId = null;
     this.store = null;
     this.run = null;
     this.jobs = [];
@@ -214,7 +214,7 @@ class FileQueue {
     { fields = {}, transactionId = null }: { fields?: Record<string, string>; transactionId?: string | null } = {},
   ): Promise<FileJob> {
     if (!this.store) throw new Error('OFFLINE_STORE_CLOSED');
-    if (!this.key || !this.userId) throw new Error('OFFLINE_STORE_CLOSED');
+    if (!this.key || !this.copyId) throw new Error('OFFLINE_STORE_CLOSED');
     const id = Crypto.randomUUID();
     // Kept encrypted: receipts and bank statements say a lot.
     const copy = await this.seal(new File(file.uri), id);

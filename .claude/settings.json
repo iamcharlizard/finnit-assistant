@@ -7,5 +7,8 @@
       "ClaudeInChromeDomain(localhost:6006)",
       "ClaudeInChromeDomain(localhost:3101)"
     ]
+  },
+  "enabledPlugins": {
+    "code-review@claude-code-plugins": true
   }
 }

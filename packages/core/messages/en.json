@@ -842,7 +842,8 @@
       "notSetHint": "Add it from Edit.",
       "statement": "Statement",
       "movements": "Transactions",
-      "seeAll": "See all"
+      "seeAll": "See all",
+      "viewMovements": "See transactions"
     },
     "addChoice": {
       "description": "Choose how to add it.",

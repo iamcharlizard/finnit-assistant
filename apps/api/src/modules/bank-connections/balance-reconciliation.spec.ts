@@ -1,4 +1,8 @@
-import { mismatchTexts, reconcileBalance } from './balance-reconciliation';
+import {
+  bankHasNewBalance,
+  mismatchTexts,
+  reconcileBalance,
+} from './balance-reconciliation';
 
 describe('balance reconciliation', () => {
   it('nothing open when the recorded movements explain the bank', () => {
@@ -67,5 +71,56 @@ describe('balance reconciliation', () => {
       mismatchTexts('en', { account: 'A', difference: 20, currency: 'USD' })
         .message,
     ).toContain('20.00 USD more');
+  });
+});
+
+describe('bankHasNewBalance', () => {
+  const at = (iso: string) => new Date(iso);
+
+  it('reconciles when Syncfy reached the bank after the last reconciliation', () => {
+    expect(
+      bankHasNewBalance({
+        authorized: true,
+        bankRefreshedAt: at('2026-12-01T13:05:00Z'),
+        reconciledAt: at('2026-11-30T21:00:00Z'),
+      }),
+    ).toBe(true);
+  });
+
+  it('skips an old balance: no refresh since the last reconciliation', () => {
+    expect(
+      bankHasNewBalance({
+        authorized: true,
+        bankRefreshedAt: at('2026-11-26T13:05:00Z'),
+        reconciledAt: at('2026-11-26T21:00:00Z'),
+      }),
+    ).toBe(false);
+  });
+
+  it('skips when Syncfy can no longer log in to the bank', () => {
+    expect(
+      bankHasNewBalance({
+        authorized: false,
+        bankRefreshedAt: at('2026-12-01T13:05:00Z'),
+        reconciledAt: at('2026-11-30T21:00:00Z'),
+      }),
+    ).toBe(false);
+  });
+
+  it('as before for the first reconciliation or an unknown refresh', () => {
+    expect(
+      bankHasNewBalance({
+        authorized: true,
+        bankRefreshedAt: null,
+        reconciledAt: at('2026-11-30T21:00:00Z'),
+      }),
+    ).toBe(true);
+    expect(
+      bankHasNewBalance({
+        authorized: true,
+        bankRefreshedAt: at('2026-11-30T21:00:00Z'),
+        reconciledAt: null,
+      }),
+    ).toBe(true);
   });
 });

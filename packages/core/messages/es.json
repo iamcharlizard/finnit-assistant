@@ -842,7 +842,8 @@
       "notSetHint": "Agrégala desde Editar.",
       "statement": "Estado de cuenta",
       "movements": "Movimientos",
-      "seeAll": "Ver todos"
+      "seeAll": "Ver todos",
+      "viewMovements": "Ver movimientos"
     },
     "addChoice": {
       "description": "Elige cómo quieres agregarla.",

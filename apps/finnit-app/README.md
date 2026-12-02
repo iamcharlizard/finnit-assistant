@@ -18,7 +18,10 @@ Cada entorno tiene su archivo con su propio `EXPO_PUBLIC_GRAPHQL_URL` (la API a 
 - `testing`: `.env.testing`
 - `production`: `.env.production`
 
-Para crear uno, copia `.env.example`. La URL queda dentro del JavaScript de la app: para cambiar de entorno hay que volver a arrancar `pnpm start` (con otro entorno arranca con la caché limpia) o volver a instalar la build Release.
+Para crear uno, copia `.env.example`.
+
+- **Debug y `pnpm start` usan siempre `.env.local`** (el script lo avisa y no pregunta el entorno). En desarrollo Expo mete en la app un módulo que lee los archivos `.env` directamente, así que `.env.local` ganaría sobre cualquier otro entorno. Para que la Debug hable con otra API, cambia `EXPO_PUBLIC_GRAPHQL_URL` en `.env.local` y arranca con `pnpm start --clear`.
+- **Release pregunta el entorno.** La URL queda dentro de la app al compilar: para cambiarla hay que volver a instalar la Release.
 
 ## Cuándo hace falta prebuild
 
@@ -48,7 +51,7 @@ La build Debug no trae el JavaScript adentro. Lo pide al servidor de desarrollo 
 3. Arranca el servidor:
 
    ```bash
-   pnpm start --os ios --device --env local       # --env testing | production para otra API
+   pnpm start --os ios --device                   # usa la API de .env.local
    ```
 
    Antes de arrancar pregunta si la build Debug está instalada. Si no, te dice qué instalar.

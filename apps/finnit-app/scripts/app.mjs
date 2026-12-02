@@ -2,23 +2,28 @@
 // Runs the app against an environment's API.
 //
 //   pnpm app:install                   # installs the app: asks the OS, Debug or Release,
-//                                      # where and the environment
+//                                      # where and (Release only) the environment
 //   pnpm start                         # the dev server for a Debug build already installed
 //
 // A Release build carries its JavaScript inside and never opens the dev
 // server; `pnpm start` needs the Debug build on the simulator or phone
 // (`pnpm app:install` → Debug), and asks before starting.
 //
+// Debug builds and `pnpm start` always use .env.local: in development Expo
+// bundles a module (expo/virtual/env) that reads the .env files themselves,
+// so .env.local would override any environment chosen here anyway. To point
+// a Debug build at another API, edit EXPO_PUBLIC_GRAPHQL_URL in .env.local.
+//
 // Options (whatever is missing is asked; without a terminal they default to
-// iOS, Debug, the simulator and local, and a Release build fails):
+// iOS, Debug and the simulator, and a Release build fails):
 //   --os ios|android                   the platform
 //   --debug | --release                install only: the build
 //   --device | --simulator             where it runs. start: the simulator opens the
 //                                      app itself; a device (the Debug build installed,
 //                                      on the same Wi-Fi) connects to the dev server
 //                                      over the local network
-//   --env local|testing|production     local = .env.local only (as Expo loads it);
-//                                      testing / production = .env.testing /
+//   --env local|testing|production     Release only: local = .env.local only (as Expo
+//                                      loads it); testing / production = .env.testing /
 //                                      .env.production, over .env.local
 //   --onboarding                       Debug only: the welcome slides and tour show
 //                                      on every launch (EXPO_PUBLIC_RESET_ONBOARDING=1)
@@ -28,12 +33,8 @@
 //                                      is installed
 //
 //   pnpm app:install --os ios --release --device --env production
-//   pnpm app:install --os ios --debug --device --env local --onboarding
-//   pnpm start --os ios --device --env testing
-//
-// EXPO_PUBLIC_* values are written into the JS bundle, so the dev server is
-// started with --clear whenever the environment isn't local: a cached bundle
-// would keep the other API's URL.
+//   pnpm app:install --os ios --debug --device --onboarding
+//   pnpm start --os ios --device
 
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -41,6 +42,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { emitKeypressEvents } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ENVS = ['local', 'testing', 'production'];
@@ -173,6 +175,12 @@ if (command === 'install' && !build) {
   ]);
 }
 if (build === 'release' && onboarding) fail('--onboarding is for Debug builds only');
+// Debug (and the dev server, which serves it) always takes .env.local.
+const debug = command === 'start' || build === 'debug';
+if (debug && env !== null) {
+  fail('--env is for Release builds only: Debug builds and `pnpm start` always use .env.local');
+}
+if (debug) env = 'local';
 if (!target) {
   const places = [
     { value: 'simulator', label: SIMULATORS[os] },
@@ -203,10 +211,20 @@ if (command === 'start' && !yes && process.stdin.isTTY) {
     const flags = `--os ${os} --debug --${target}`;
     console.log(
       `\nInstall it first, choosing Debug:\n\n  pnpm app:install ${flags}\n\n` +
-        `Then run \`pnpm start\` again (pnpm start --os ${os} --${target} --env ${env}).\n`,
+        `Then run \`pnpm start\` again (pnpm start --os ${os} --${target}).\n`,
     );
     process.exit(0);
   }
+}
+
+if (debug) {
+  const file = join(APP_DIR, '.env.local');
+  const { readFileSync } = await import('node:fs');
+  const url = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')).EXPO_PUBLIC_GRAPHQL_URL : undefined;
+  console.log(
+    `\n\x1b[33m! Debug uses .env.local\x1b[0m: the app will talk to ${url ?? '(no EXPO_PUBLIC_GRAPHQL_URL in .env.local: lib/api/config.ts default)'}.\n` +
+      '  To use another API in Debug, change EXPO_PUBLIC_GRAPHQL_URL in .env.local and restart with `pnpm start --clear`.',
+  );
 }
 
 const childEnv = { ...process.env };
@@ -235,7 +253,7 @@ const expoArgs =
         'start',
         // The simulator opens the app; a phone finds the server on the network.
         ...(target === 'device' ? ['--lan'] : [`--${os}`]),
-        ...(env !== 'local' || onboarding || clear ? ['--clear'] : []),
+        ...(onboarding || clear ? ['--clear'] : []),
       ]
     : os === 'ios'
       ? [
@@ -249,7 +267,7 @@ const expoArgs =
           ...(build === 'release' ? ['--variant', 'release'] : []),
         ];
 
-const api = childEnv.EXPO_PUBLIC_GRAPHQL_URL ?? '(lib/api/config.ts default)';
+const api = debug ? '.env.local' : (childEnv.EXPO_PUBLIC_GRAPHQL_URL ?? '(lib/api/config.ts default)');
 console.log(`\n▸ expo ${expoArgs.join(' ')} · ${env} · API ${api}${onboarding ? ' · onboarding reset' : ''}\n`);
 if (command === 'start' && target === 'device') {
   console.log(

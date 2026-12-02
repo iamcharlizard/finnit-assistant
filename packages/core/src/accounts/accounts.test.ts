@@ -215,9 +215,42 @@ describe('buildAccounts', () => {
     });
   });
 
+  it('draws "Efectivo" in the neutral look, without colors and without taking a turn', () => {
+    const design = { primaryColor: '#9500CA', secondaryColor: null };
+    const built = buildAccounts(
+      [
+        account({ id: 'nomina', type: 'debit', name: 'Nómina' }),
+        account({
+          id: 'cash',
+          type: 'cash',
+          name: 'Efectivo',
+          isDefaultCash: true,
+          metadata: { bank: null, last4: null, creditLimit: null, design },
+        }),
+        account({ id: 'otra', type: 'debit', name: 'Otra' }),
+      ],
+      [],
+      es,
+    );
+    const cash = built.find((a) => a.id === 'cash')!;
+    assert.equal(cash.variant, 'neutral');
+    assert.equal(cash.primaryColor, null);
+    // The debit accounts keep their turns as if "Efectivo" weren't there.
+    assert.deepEqual(
+      built.filter((a) => a.id !== 'cash').map((a) => a.variant),
+      ['platinum', 'virtual'],
+    );
+  });
+
   it('takes the digits from the bank name when it sends no mask', () => {
     const [card] = buildAccounts(
-      [account({ id: 'explora', type: 'credit', name: 'Explora Banamex **037- MXN' })],
+      [
+        account({
+          id: 'explora',
+          type: 'credit',
+          name: 'Explora Banamex **037- MXN',
+        }),
+      ],
       [
         {
           institution: 'Banamex',

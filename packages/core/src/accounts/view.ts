@@ -188,9 +188,14 @@ export function buildAccounts(
       digitsFromName(bank?.name) ??
       (bank ? digitsFromName(account.name) : null);
     const isCredit = account.type === 'credit';
+    // "Efectivo" is always the theme's neutral look (no custom colors) and
+    // doesn't take a turn of its section's looks.
+    const cash = Boolean(account.isDefaultCash);
     const variants = VARIANTS[group];
-    const variant = variants[used[group]++ % variants.length]!;
-    const design = accountDesign(account);
+    const variant: CardVariant = cash
+      ? 'neutral'
+      : variants[used[group]++ % variants.length]!;
+    const design = cash ? null : accountDesign(account);
     const terms = account.creditCardTerms;
 
     let credit: AccountSummary['credit'] = null;

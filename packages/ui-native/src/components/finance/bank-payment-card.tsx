@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Cpu, CreditCard, EyeOff, Nfc, type LucideIcon } from 'lucide-react-native';
+import { Cpu, CreditCard, EyeOff, Nfc, Wallet, type LucideIcon } from 'lucide-react-native';
 
 import { LIGHT_TEXT, isHexColor, normalizeHex, readableTextColor } from '@finnit/core/format/color';
 import type { CardVariant } from '@finnit/core/ui/bank-card';
@@ -91,6 +91,23 @@ const LOOKS: Record<CardVariant, Look> = {
     circles: ['rgba(199,197,211,0.35)', 'rgba(199,197,211,0.2)'],
     icon: Cpu,
     iconColor: ['rgba(199,197,211,0.55)', 'rgba(199,197,211,0.55)'],
+  },
+  // The theme's own surface, in every palette and scheme ("Efectivo").
+  neutral: {
+    surface: [
+      ['--surface', '--surface'],
+      ['--muted', '--muted'],
+    ],
+    border: ['--outline', '--outline'],
+    shadow: '0 8px 24px rgba(0,0,0,0.10)',
+    tier: ['--on-surface-variant', '--on-surface-variant'],
+    name: ['--on-background', '--on-background'],
+    number: ['--on-background', '--on-background'],
+    label: ['--on-surface-variant', '--on-surface-variant'],
+    value: ['--on-background', '--on-background'],
+    circles: ['rgba(128,128,128,0.16)', 'rgba(128,128,128,0.12)'],
+    icon: Wallet,
+    iconColor: ['--on-surface-variant', '--on-surface-variant'],
   },
 };
 

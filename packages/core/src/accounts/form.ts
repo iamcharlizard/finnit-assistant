@@ -500,8 +500,11 @@ export function buildMetadataPatch(
   if (nickname !== (initial.nickname?.trim() || null))
     patch.nickname = nickname;
 
+  // "Efectivo" always has the neutral look: no design of its own.
   const design = designInputOf(form.design);
-  if (!sameDesign(design, initial.design)) patch.design = design;
+  if (!initial.defaultCash && !sameDesign(design, initial.design)) {
+    patch.design = design;
+  }
 
   if (!initial.linked && initial.type !== 'cash') {
     const bank =

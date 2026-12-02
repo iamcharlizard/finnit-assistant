@@ -31,6 +31,7 @@ import { GlobalSettingsService } from '../global-settings/global-settings.servic
 import { SyncReviewService } from './sync-review.service';
 import { CardInstallmentsService } from '../debts/card-installments.service';
 import {
+  bankHasNewBalance,
   cancelledTexts,
   mismatchTexts,
   reconcileBalance,
@@ -400,7 +401,17 @@ export class BankConnectionsService {
         imported += result.imported;
         created += result.created;
         createdIds.push(...result.createdIds);
-        await this.reconcileBalance(linked.id, connection.userId);
+        if (
+          bankHasNewBalance({
+            authorized: Boolean(credential.is_authorized),
+            bankRefreshedAt: credential.dt_refresh
+              ? new Date(credential.dt_refresh * 1000)
+              : null,
+            reconciledAt: linked.reconciledAt,
+          })
+        ) {
+          await this.reconcileBalance(linked.id, connection.userId);
+        }
         for (const t of transactions) {
           if (t.dt_refresh) {
             const refreshed = new Date(t.dt_refresh * 1000);

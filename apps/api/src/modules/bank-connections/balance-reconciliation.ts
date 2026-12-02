@@ -21,6 +21,31 @@ export interface Reconciliation {
   openDifference: number;
 }
 
+/**
+ * Whether the bank's balance Syncfy reports is newer than the one the account
+ * was last reconciled with. When Syncfy hasn't reached the bank since (the
+ * connection lost its authorization, or no refresh ran), the balance is the
+ * same old one: reconciling with it again would only absorb what was typed
+ * by hand into "Diferencia con el banco" and hold the balance where it was.
+ */
+export function bankHasNewBalance({
+  authorized,
+  bankRefreshedAt,
+  reconciledAt,
+}: {
+  /** Syncfy can still log in to the bank. */
+  authorized: boolean;
+  /** When Syncfy last brought data from the bank (null: unknown). */
+  bankRefreshedAt: Date | null;
+  /** When the account was last reconciled (null: never). */
+  reconciledAt: Date | null;
+}): boolean {
+  if (!authorized) return false;
+  // The first reconciliation, or Syncfy doesn't say: as before.
+  if (!reconciledAt || !bankRefreshedAt) return true;
+  return bankRefreshedAt.getTime() > reconciledAt.getTime();
+}
+
 export function reconcileBalance({
   bankBalance,
   reconciledBalance,

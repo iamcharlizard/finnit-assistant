@@ -87,7 +87,8 @@ interface ScreenProps {
   back?: boolean;
   /**
    * Pull to refresh. A promise (e.g. `useView`'s `refresh`) holds the loader
-   * until the data is in, and its `false` says it couldn't load.
+   * until the data is in, and its `false` says it couldn't load; otherwise
+   * `refreshing` does. Either way the loader goes after LOAD_WAIT.
    */
   refreshing?: boolean;
   onRefresh?: () => void | Promise<unknown>;
@@ -138,12 +139,18 @@ export function Screen({
   // How far the content is pulled down (0 → 1 at PULL_FULL), for the mark.
   const pull = useSharedValue(0);
   // Only a pull shows the loader: refreshes after an edit stay quiet. It
-  // stays while the pull syncs and the screen reloads.
+  // stays while the pull syncs and the screen reloads, each with its time
+  // limit: a reload that never ends (a request left hanging) doesn't keep it.
   const [pulled, setPulled] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
-  const pulling = pulled && (busy || refreshing);
+  const pulling = pulled && busy;
   // When it all ends, forget the pull (state adjusted during render).
-  if (pulled && !busy && !refreshing) setPulled(false);
+  if (pulled && !busy) setPulled(false);
+  // The screen's own "still loading", read by the pull after it awaited.
+  const refreshingNow = React.useRef(refreshing);
+  React.useEffect(() => {
+    refreshingNow.current = refreshing;
+  }, [refreshing]);
   // And put the mark away: the scroll view may settle back (a snap point, a
   // locked scroll) without a last scroll event, which would leave it shown.
   React.useEffect(() => {
@@ -156,11 +163,16 @@ export function Screen({
     // With the offline copy, screens read the phone: pulling brings what
     // changed on the server first (a long sync doesn't hold the loader).
     const synced = await within(offlineSync.sync(), SYNC_WAIT, 'slow' as const);
+    const started = Date.now();
     const loaded = await within(
       Promise.resolve(onRefresh?.()).catch(() => false),
       LOAD_WAIT,
       undefined,
     );
+    // Screens whose reload returns nothing say it with `refreshing`: wait for
+    // it too, within the same limit (after a render, so it has turned on).
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await waitFor(() => !refreshingNow.current, LOAD_WAIT - (Date.now() - started));
     setBusy(false);
     // Always say how it went: the loader alone doesn't tell.
     if (synced === 'offline') toast.info(t('common.refresh.offline'));
@@ -328,6 +340,18 @@ export function Screen({
       </View>
     </TwView>
   );
+}
+
+/** Resolves once `done()` is true, or after `ms`. */
+function waitFor(done: () => boolean, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const until = Date.now() + ms;
+    const check = () => {
+      if (done() || Date.now() >= until) resolve();
+      else setTimeout(check, 100);
+    };
+    check();
+  });
 }
 
 /** `promise`'s value, or `fallback` when it takes longer than `ms`. */

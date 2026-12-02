@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import { useTranslations } from 'use-intl';
 import { CalendarCheck, CreditCard, FileText, Gauge, Scissors, TrendingUp, Wallet, type LucideIcon } from 'lucide-react-native';
 
@@ -20,30 +21,41 @@ export function AccountStats({ detail, usage = null }: { detail: AccountDetail; 
     projection.pendingCount === 0
       ? t('projectedNone')
       : t(credit ? 'projectedCredit' : 'projectedDebit', { count: projection.pendingCount, amount: projection.pendingTotal });
-  const projected = (
-    <AccountStat icon={TrendingUp} label={t('projected')} value={projection.amount} hint={projectedHint} tone={projection.short ? 'expense' : 'default'} />
+  const projected = (compact = false) => (
+    <AccountStat icon={TrendingUp} label={t('projected')} value={projection.amount} hint={projectedHint} tone={projection.short ? 'expense' : 'default'} compact={compact} />
   );
   const dateStat = (label: string, icon: LucideIcon, fact: DateFact | null) => (
-    <AccountStat icon={icon} label={label} value={fact?.date ?? t('notSet')} hint={fact?.relative ?? t('notSetHint')} muted={!fact} />
+    <AccountStat icon={icon} label={label} value={fact?.date ?? t('notSet')} hint={fact?.relative ?? t('notSetHint')} muted={!fact} compact />
+  );
+  // Two short figures side by side.
+  const pair = (left: React.ReactNode, right: React.ReactNode) => (
+    <TwView className="flex-row items-stretch gap-3">
+      {left}
+      {right}
+    </TwView>
   );
 
   if (!credit) {
     return (
       <TwView className="gap-3">
         <AccountStat icon={Wallet} label={t('balance')} value={account.balance} tone={account.amount < 0 ? 'expense' : 'default'} />
-        {projected}
+        {projected()}
       </TwView>
     );
   }
   return (
     <TwView className="gap-3">
-      <AccountStat
-        icon={Gauge}
-        label={t('limit')}
-        value={detail.limit ?? t('noLimit')}
-        hint={credit.available ? t('available', { amount: credit.available }) : undefined}
-        muted={!detail.limit}
-      />
+      {pair(
+        <AccountStat
+          icon={Gauge}
+          label={t('limit')}
+          value={detail.limit ?? t('noLimit')}
+          hint={credit.available ? t('available', { amount: credit.available }) : undefined}
+          muted={!detail.limit}
+          compact
+        />,
+        projected(true),
+      )}
       {usage ? (
         // One-off spending plus every installment still to bill.
         <AccountStat
@@ -71,9 +83,10 @@ export function AccountStats({ detail, usage = null }: { detail: AccountDetail; 
           hint={detail.usedPercent != null ? t('usedHint', { percent: detail.usedPercent }) : undefined}
         />
       )}
-      {projected}
-      {dateStat(t('statementDate'), Scissors, detail.statementDate)}
-      {dateStat(t('paymentDate'), CalendarCheck, detail.paymentDate)}
+      {pair(
+        dateStat(t('statementDate'), Scissors, detail.statementDate),
+        dateStat(t('paymentDate'), CalendarCheck, detail.paymentDate),
+      )}
       {detail.facts.length > 0 ? (
         <Card className="gap-2.5 rounded-[20px] p-[18px]">
           <TwView className="flex-row items-center gap-2">

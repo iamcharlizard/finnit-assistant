@@ -912,7 +912,17 @@
     "cardTabs": {
       "summary": "Resumen",
       "movements": "Movimientos",
-      "plans": "Pagos a meses"
+      "plans": "Pagos a meses",
+      "periods": "Periodos"
+    },
+    "cardPeriodMovements": {
+      "title": "Periodo {range}",
+      "movements": "Movimientos",
+      "payments": "Pagos a este periodo",
+      "paymentsHint": "Pagos hechos después del corte y hasta el {date}: son lo que suma \"Pagado\".",
+      "paymentsEmpty": "Todavía no hay pagos a este periodo.",
+      "previousNote": "Los pagos hasta el {date} pagan el periodo anterior: están en sus movimientos.",
+      "notFound": "No encontramos este periodo."
     },
     "cardSummary": {
       "spendingTitle": "Cargos por periodo",

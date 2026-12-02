@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
 import {
@@ -56,6 +56,7 @@ export function CardPeriods({
   const t = useTranslations('cards.period');
   const l = useLocalizer();
   const gql = useGql();
+  const router = useRouter();
   const { period: requested } = useLocalSearchParams<{ period?: string }>();
   const [periods, setPeriods] = React.useState<ApiCardPeriod[] | null>(null);
   const [cursor, setCursor] = React.useState<string | null>(null);
@@ -180,7 +181,15 @@ export function CardPeriods({
             ) : null}
           </TwScrollView>
           {shown ? (
-            <CardPeriodSummary period={toCardPeriodView(shown, today, l)} />
+            <CardPeriodSummary
+              period={toCardPeriodView(shown, today, l)}
+              onMovements={() =>
+                router.push({
+                  pathname: '/card-period/[accountId]/[statementDate]',
+                  params: { accountId, statementDate: shown.statementDate.slice(0, 10) },
+                })
+              }
+            />
           ) : null}
         </>
       )}

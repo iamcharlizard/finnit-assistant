@@ -28,6 +28,12 @@ import {
 import type { CategorizeTransaction } from '../categorize/types';
 import type { Localizer } from '../i18n/translator';
 import { toHistoryRow, type HistoryRow } from '../history/view';
+import {
+  addDays,
+  dueDateAfter,
+  type CardTerms,
+} from '@finnit/rules/credit-card-cycle';
+import { appliedEffect, effectOf, notCounted } from '@finnit/rules/balance-effect';
 
 /** More than a card has in a month, in practice. */
 export const CARD_MOVEMENTS_PAGE = 200;
@@ -143,3 +149,169 @@ export function buildCardMovements(
     historyHref: `/history?${params.toString()}`,
   };
 }
+
+// ---------------------------------------------------------------------------
+// One billing cycle's movements, as its numbers count them.
+//
+// A cycle's "Pagado" is what was paid between its cut-off and its due date
+// (`creditsIn` in @finnit/rules/credit-card-cycle), so a payment made after
+// a cut-off belongs to the cycle it pays, not to the one its date falls in.
+// The list follows the same rule: charges by date; payments and refunds by
+// date only when they don't pay the cycle before; and, once the cycle is
+// closed, "Pagos a este periodo" with what paid it.
+
+export const CARD_PERIOD_MOVEMENTS_QUERY = `query CardPeriodMovements($accountId: String!, $from: DateTime!, $to: DateTime!, $first: Int!) {
+  transactions(first: $first, filters: { accountId: $accountId, startDate: $from, endDate: $to }) {
+    totalCount
+    edges { node { ${CATEGORIZE_FIELDS} bankDifference } }
+  }
+  categories(includeHidden: true) { ${CATEGORY_FIELDS} }
+}`;
+
+export interface CardPeriodMovementsResult {
+  transactions: Connection<CategorizeTransaction & { bankDifference?: boolean | null }> & {
+    totalCount: number;
+  };
+  categories: ApiCategory[];
+}
+
+/** The days one cycle's list looks at. */
+export interface PeriodWindow {
+  periodStart: DayKey;
+  statementDate: DayKey;
+  paymentDueDate: DayKey;
+  /** Still running: nothing pays it yet. */
+  open: boolean;
+  /** The cycle before's due date: credits up to it pay that cycle. */
+  previousDue: DayKey | null;
+}
+
+/** A cycle's window; the cycle before's due date comes from the card's terms. */
+export function periodWindow(
+  period: {
+    periodStart: string;
+    statementDate: string;
+    paymentDueDate: string;
+    status: string;
+  },
+  terms: Partial<CardTerms> | null,
+): PeriodWindow {
+  const periodStart = dayKeyOf(period.periodStart);
+  return {
+    periodStart,
+    statementDate: dayKeyOf(period.statementDate),
+    paymentDueDate: dayKeyOf(period.paymentDueDate),
+    open: period.status === 'open',
+    previousDue:
+      terms?.statementDay && terms.paymentDueDay
+        ? dueDateAfter(addDays(periodStart, -1), {
+            statementDay: terms.statementDay,
+            paymentDueDay: terms.paymentDueDay,
+          })
+        : null,
+  };
+}
+
+/** What to load: the cycle and, once closed, up to its due date. */
+export function periodMovementsVariables(accountId: string, window: PeriodWindow) {
+  const to =
+    !window.open && window.paymentDueDate > window.statementDate
+      ? window.paymentDueDate
+      : window.statementDate;
+  return cardMovementsVariables(accountId, { from: window.periodStart, to });
+}
+
+type PeriodMovement = {
+  txnDate: string;
+  type: string;
+  amount: number;
+  balanceEffect?: number | null;
+  isPending?: boolean | null;
+  cancelledAt?: string | null;
+  bankDifference?: boolean | null;
+};
+
+/** A credit that pays a cycle (the rule of `creditsIn`): money in, counted, not "Diferencia con el banco". */
+function paysACycle(tx: PeriodMovement): boolean {
+  const effect = appliedEffect(
+    effectOf({
+      type: tx.type as Parameters<typeof effectOf>[0]['type'],
+      amount: tx.amount,
+      balanceEffect: tx.balanceEffect,
+    }),
+    notCounted(tx),
+  );
+  return effect > 0 && !tx.bankDifference;
+}
+
+/**
+ * Splits a cycle's movements: `listed` (its charges, and the credits that
+ * don't pay the cycle before) and `payments` (closed cycles: the credits
+ * between its cut-off and its due date, what "Pagado" adds up).
+ */
+export function splitPeriodMovements<T extends PeriodMovement>(
+  rows: ReadonlyArray<T>,
+  window: PeriodWindow,
+): { listed: T[]; payments: T[] } {
+  const listed: T[] = [];
+  const payments: T[] = [];
+  for (const tx of rows) {
+    const day = dayKeyOf(tx.txnDate);
+    const credit = paysACycle(tx);
+    if (credit && !window.open && day > window.statementDate && day <= window.paymentDueDate) {
+      payments.push(tx);
+    } else if (day >= window.periodStart && day <= window.statementDate) {
+      // Paid after the cycle before's cut-off, up to its due date: it pays that one.
+      if (credit && window.previousDue && day <= window.previousDue) continue;
+      listed.push(tx);
+    }
+  }
+  return { listed, payments };
+}
+
+export interface CardPeriodMovementsView extends CardMovementsView {
+  /** "Pagos a este periodo" (closed cycles), by day. */
+  payments: TransactionGroup<HistoryRow>[];
+  paymentsTotal: string;
+  paymentsCount: number;
+}
+
+export function buildCardPeriodMovements(
+  data: CardPeriodMovementsResult,
+  { accountId, window, today }: { accountId: string; window: PeriodWindow; today: DayKey },
+  l: Localizer,
+): CardPeriodMovementsView {
+  const categories = indexCategories(data.categories);
+  const { listed, payments } = splitPeriodMovements(
+    data.transactions.edges.map((e) => e.node),
+    window,
+  );
+  const listedRows = listed.map((tx) => toHistoryRow(tx, categories, l));
+  const paymentRows = payments.map((tx) => toHistoryRow(tx, categories, l));
+  const currency = listedRows[0]?.currency ?? paymentRows[0]?.currency ?? 'MXN';
+  let spent = 0;
+  let paidIn = 0;
+  for (const row of listedRows) {
+    if (row.status === 'cancelled' || row.status === 'pending') continue;
+    if (row.variant === 'expense') spent += row.value;
+    else if (row.variant === 'income') paidIn += row.value;
+  }
+  const paymentsTotal = roundCents(paymentRows.reduce((sum, row) => sum + row.value, 0));
+  const params = new URLSearchParams({
+    account: accountId,
+    from: window.periodStart,
+    to: window.statementDate,
+  });
+  return {
+    groups: groupByDay(listedRows, today, l.locale),
+    count: listedRows.length + paymentRows.length,
+    spent: formatMoney(roundCents(spent), currency, l.locale),
+    paidIn: formatMoney(roundCents(paidIn + paymentsTotal), currency, l.locale),
+    truncated: data.transactions.totalCount > data.transactions.edges.length,
+    historyHref: `/history?${params.toString()}`,
+    payments: groupByDay(paymentRows, today, l.locale),
+    paymentsTotal: formatMoney(paymentsTotal, currency, l.locale),
+    paymentsCount: paymentRows.length,
+  };
+}
+

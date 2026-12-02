@@ -912,7 +912,17 @@
     "cardTabs": {
       "summary": "Summary",
       "movements": "Movements",
-      "plans": "Installments"
+      "plans": "Installments",
+      "periods": "Periods"
+    },
+    "cardPeriodMovements": {
+      "title": "Period {range}",
+      "movements": "Transactions",
+      "payments": "Payments to this period",
+      "paymentsHint": "Paid after the cut-off and up to {date}: they add up to \"Paid\".",
+      "paymentsEmpty": "No payments to this period yet.",
+      "previousNote": "Payments up to {date} pay the period before: they are in its transactions.",
+      "notFound": "We couldn't find this period."
     },
     "cardSummary": {
       "spendingTitle": "Charges by period",

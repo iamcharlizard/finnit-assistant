@@ -34,7 +34,7 @@ import { Segmented } from '@finnit/ui-native/components/ui/segmented';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { AccountCardVisual } from '@/components/accounts/account-card-visual';
-import { CardMovementsTab } from '@/components/accounts/card-movements-tab';
+import { CardPeriods } from '@/components/accounts/card-periods';
 import { CardPeriodSpending } from '@/components/accounts/card-period-spending';
 import { CardPlansTab } from '@/components/accounts/card-plans-tab';
 import { CreditUsageCard } from '@/components/accounts/credit-usage-card';
@@ -45,6 +45,7 @@ import {
 } from '@/components/accounts/account-status-badge';
 import { InTotalSwitch } from '@/components/accounts/in-total-switch';
 import { Screen } from '@/components/shell/screen';
+import { StickyGroup } from '@/components/shell/sticky';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { appHref } from '@/lib/nav/app-href';
@@ -52,13 +53,16 @@ import { useOnTransactionsChanged } from '@/lib/transactions/events';
 
 /**
  * One account (the web's /accounts/<id>): its card and badges; a credit
- * card in tabs (Resumen, Movimientos by period or month, Pagos a meses,
- * `?tab=`), any other account with its figures and movements.
+ * card in tabs (Resumen, Periodos, Pagos a meses, `?tab=`) that stick under
+ * the header while the card scrolls away; any other account with its
+ * figures and a link to its movements.
  */
 export function AccountDetailScreen() {
   const { accountId, tab: tabParam } = useLocalSearchParams<{ accountId: string; tab?: string }>();
   const router = useRouter();
   const tab = parseTab(CARD_TABS, tabParam);
+  // Where the tabs start: the screen settles there (card whole or gone).
+  const [snapTo, setSnapTo] = React.useState<number | undefined>(undefined);
   const t = useTranslations('accounts');
   const l = useLocalizer();
   const { user } = useAuth();
@@ -144,16 +148,18 @@ export function AccountDetailScreen() {
   return (
     <Screen
       title={card?.label ?? t('title')}
-      subtitle={subtitle || undefined}
       back
       withBottomNav={false}
       loading={!detail && (accountsResult.fetching || detailResult.fetching)}
       error={!detail ? (accountsResult.error ?? detailResult.error) : undefined}
       refreshing={refreshing}
       onRefresh={reload}
+      snapTo={card?.type === 'credit' ? snapTo : undefined}
     >
       {card && detail ? (
         <TwView className="gap-4">
+          {/* In the content (not Screen's subtitle) so the tabs' offset counts it. */}
+          {subtitle ? <Text className="px-1 text-sm text-on-surface-variant">{subtitle}</Text> : null}
           <TwView
             className="self-center"
             style={{ width: '100%', maxWidth: 360 }}
@@ -174,34 +180,43 @@ export function AccountDetailScreen() {
             </Text>
           ) : null}
           {card.type === 'credit' ? (
-            <>
-              <Segmented
-                accessibilityLabel={t('cardTabs.summary')}
-                options={CARD_TABS.map((value) => ({ value, label: t(`cardTabs.${value}`) }))}
-                value={tab}
-                onValueChange={(next: CardTab) => router.setParams({ tab: next === 'summary' ? undefined : next })}
-              />
-              {tab === 'summary' ? (
-                <>
-                  <AccountStats detail={detail} usage={usage} />
-                  {usage ? <CreditUsageCard usage={usage} /> : null}
-                  <CardPeriodSpending key={`${card.id}:${card.amount}`} accountId={card.id} />
-                  {card.archived ? null : <InTotalSwitch key={String(card.includedInTotal)} accountId={card.id} included={card.includedInTotal} />}
-                </>
-              ) : tab === 'movements' ? (
-                <CardMovementsTab
-                  accountId={card.id}
-                  balanceKey={`${card.id}:${card.amount}:${card.statementDay}:${card.paymentDueDay}`}
-                  terms={{
-                    statementDay: card.statementDay,
-                    paymentDueDay: card.paymentDueDay,
-                    interestRateAnnual: card.interestRateAnnual,
-                  }}
-                />
-              ) : (
-                <CardPlansTab accountId={card.id} />
-              )}
-            </>
+            <TwView onLayout={(event) => setSnapTo(event.nativeEvent.layout.y)}>
+              <StickyGroup
+                className="gap-4"
+                heading={
+                  <TwView className="rounded-full bg-popover">
+                    <Segmented
+                      accessibilityLabel={t('cardTabs.summary')}
+                      // Movimientos is now the cycles ("Periodos"); each opens its movements.
+                      options={CARD_TABS.map((value) => ({ value, label: t(value === 'movements' ? 'cardTabs.periods' : `cardTabs.${value}`) }))}
+                      value={tab}
+                      onValueChange={(next: CardTab) => router.setParams({ tab: next === 'summary' ? undefined : next })}
+                    />
+                  </TwView>
+                }
+              >
+                {tab === 'summary' ? (
+                  <>
+                    <AccountStats detail={detail} usage={usage} />
+                    {usage ? <CreditUsageCard usage={usage} /> : null}
+                    <CardPeriodSpending key={`${card.id}:${card.amount}`} accountId={card.id} />
+                    {card.archived ? null : <InTotalSwitch key={String(card.includedInTotal)} accountId={card.id} included={card.includedInTotal} />}
+                  </>
+                ) : tab === 'movements' ? (
+                  <CardPeriods
+                    key={`${card.id}:${card.amount}:${card.statementDay}:${card.paymentDueDay}`}
+                    accountId={card.id}
+                    terms={{
+                      statementDay: card.statementDay,
+                      paymentDueDay: card.paymentDueDay,
+                      interestRateAnnual: card.interestRateAnnual,
+                    }}
+                  />
+                ) : (
+                  <CardPlansTab accountId={card.id} />
+                )}
+              </StickyGroup>
+            </TwView>
           ) : (
             <>
               <AccountStats detail={detail} />

@@ -117,7 +117,17 @@ Lo que depende del modo sin conexión tiene su propio plan: [offline-test-plan.m
 - [ ] Lo mismo en modo avión: se ve al momento y se sube al volver la conexión.
 - [ ] En la web, el diálogo "Editar" del movimiento hace lo mismo.
 
-## 11. Widget (#43)
+## 11. Tarjeta de crédito y Efectivo (rama `feat/card-periods-cash-neutral`)
+
+- [ ] La tarjeta **Efectivo** se ve en un tono neutro (gris del tema) en claro y oscuro y en cada paleta, nunca morada. En la web, al editarla no aparece "Diseño".
+- [ ] En el detalle de una tarjeta de crédito, al subir, la tarjeta y su subtítulo se van y las pestañas se quedan fijas bajo el encabezado; al soltar cerca del inicio, la pantalla se acomoda con la tarjeta completa o sin ella.
+- [ ] Resumen: Límite de crédito junto a Balance previsto, y Fecha de corte junto a Fecha de pago; los montos caben (se achican si hace falta).
+- [ ] La pestaña se llama **Periodos**: chips de periodos y su resumen, sin el selector "Por periodo / Por mes".
+- [ ] "Movimientos del periodo" abre una pantalla nueva con el resumen del periodo, sus cifras y sus movimientos.
+- [ ] En un periodo cerrado (ej. 17 oct – 16 nov) aparece **"Pagos a este periodo"** con los pagos hechos después del corte y hasta la fecha de pago (ej. el del 1 dic), y su total es igual al "Pagado" del resumen.
+- [ ] En el periodo en curso esos pagos ya no aparecen; una nota dice que los pagos hasta la fecha de pago anterior pagan el periodo anterior.
+
+## 12. Widget (#43)
 
 - [ ] Tocar el widget "Calendario y pagos" abre **Pagos** (no la ruta vieja del calendario).
 

@@ -23,7 +23,8 @@ El control del avance por pantalla: qué está hecho, qué revisaste tú y qué 
 | Escanear ticket | ✅ | ⏳ | Tickets pendientes · "¿Es este?" con coincidencias del ticket |
 | Importar captura del banco | 🟡 | ⏳ | Verificar estado (features.md la marca pendiente, pero la pantalla y la cola sin conexión ya existen) |
 | Cuentas y tarjetas | 🟡 | ⏳ | Diseño de la tarjeta al darla de alta · Editar · Archivar · "Actualizar saldo" · Gráfica de saldo diario |
-| Detalle de cuenta ("Ver movimientos"; tarjeta de crédito con Resumen, Movimientos y Pagos a meses) | 🟡 | ⏳ | Lo de Cuentas y tarjetas |
+| Detalle de cuenta ("Ver movimientos"; tarjeta de crédito con pestañas fijas Resumen, Periodos y Pagos a meses; Resumen con cifras en dos columnas) | 🟡 | ⏳ | Lo de Cuentas y tarjetas |
+| Movimientos de un periodo de tarjeta (desde "Movimientos del periodo": resumen, "Pagos a este periodo" y sus cargos) | ✅ | ⏳ | — |
 | Conectar banco | 🟡 | ⏳ | Pantalla vieja, sin migrar a `@finnit/ui-native` |
 | Pagos (Pagos con calendario y filtros, Recurrentes, Sugeridos, Resumen) | 🟡 | ⏳ | Calendario solo en vista de mes · Sugeridos: ajustar una sugerencia antes de agregarla y guardarla como préstamo · "Coincidencia por confirmar" sin probar |
 | Detalle de un pago recurrente (datos, cobrado por mes, próximos pagos, editar con moneda original) | ✅ | ⏳ | — |

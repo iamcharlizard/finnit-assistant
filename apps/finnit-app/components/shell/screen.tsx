@@ -3,6 +3,7 @@ import { RefreshControl, View, type HostInstance } from 'react-native';
 import {
   useAnimatedScrollHandler,
   useSharedValue,
+  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,7 +29,7 @@ const PULL_AREA = 64;
 /** Room above the content. */
 const CONTENT_TOP = 8;
 /** How long a pull waits for the sync, then for the screen's data (ms). */
-const SYNC_WAIT = 8000;
+const SYNC_WAIT = 4000;
 const LOAD_WAIT = 8000;
 /** How close to the end the lists start loading their next page. */
 const END_DISTANCE = 600;
@@ -143,6 +144,11 @@ export function Screen({
   const pulling = pulled && (busy || refreshing);
   // When it all ends, forget the pull (state adjusted during render).
   if (pulled && !busy && !refreshing) setPulled(false);
+  // And put the mark away: the scroll view may settle back (a snap point, a
+  // locked scroll) without a last scroll event, which would leave it shown.
+  React.useEffect(() => {
+    if (!pulling) pull.set(withTiming(0, { duration: 200 }));
+  }, [pulling, pull]);
 
   async function pullToRefresh() {
     setPulled(true);
@@ -181,7 +187,7 @@ export function Screen({
     onScroll: (event) => {
       const { contentOffset, contentSize, layoutMeasurement } = event;
       scrollY.value = contentOffset.y;
-      pull.value = Math.max(0, -contentOffset.y) / PULL_FULL;
+      pull.set(Math.max(0, -contentOffset.y) / PULL_FULL);
       if (
         contentOffset.y + layoutMeasurement.height >=
         contentSize.height - END_DISTANCE

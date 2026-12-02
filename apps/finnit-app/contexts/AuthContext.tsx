@@ -16,6 +16,7 @@ import {
 import { useLocale } from '@/lib/i18n/i18n-provider';
 import { clearWidget } from '@/lib/widget/sync';
 import { offlineSync, type GraphqlRunner } from '@/lib/offline/sync-service';
+import { localResetPending, resetLocalDataIfAsked } from '@/lib/offline/reset-local-data';
 import { rawRunner } from '@/lib/graphql/raw-runner';
 import { requestGoogleIdToken, signOutFromGoogle } from '@/lib/google-signin';
 import {
@@ -30,6 +31,10 @@ import {
 // session. Only when the user opens the app: the system waking it in the
 // background (offline sync, widget) is not "starting it again".
 if (AppState.currentState !== 'background' && readItem('remember') === 'false') void clearSession();
+
+// Installed with "Reset local data": this start drops the offline copies
+// and the session (once per install), before anything uses them.
+const localReset = resetLocalDataIfAsked();
 
 export type UserRole = 'user' | 'admin';
 
@@ -135,7 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const { setLocale } = useLocale();
   const [client, setClient] = React.useState<Client>(graphqlClient);
   const [status, setStatus] = React.useState<Status>(() =>
-    readItem('accessToken') && readItem('remember') !== 'false'
+    readItem('accessToken') && readItem('remember') !== 'false' && !localResetPending()
       ? 'loading'
       : 'signedOut',
   );
@@ -243,6 +248,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       provider: AuthProviderKind,
       remember: boolean,
     ) => {
+      // A reset still running would delete the tokens about to be saved.
+      await localReset;
       await saveTokens(tokens, provider);
       await writeItem('remember', remember ? null : 'false');
       const fresh = resetGraphqlClient();

@@ -23,6 +23,12 @@ Para crear uno, copia `.env.example`.
 - **Debug y `pnpm start` usan siempre `.env.local`** (el script lo avisa y no pregunta el entorno). En desarrollo Expo mete en la app un módulo que lee los archivos `.env` directamente, así que `.env.local` ganaría sobre cualquier otro entorno. Para que la Debug hable con otra API, cambia `EXPO_PUBLIC_GRAPHQL_URL` en `.env.local` y arranca con `pnpm start --clear`.
 - **Release pregunta el entorno.** La URL queda dentro de la app al compilar: para cambiarla hay que volver a instalar la Release.
 
+## Reiniciar los datos locales
+
+Al final de sus preguntas, `pnpm app:install` pregunta si quieres reiniciar los datos locales del dispositivo (`--reset-data` / `--keep-data`). Si dices que sí, la primera vez que abras esa instalación la app borra sus copias sin conexión y los archivos en cola, y cierra la sesión: empiezas desde el login y baja todo de nuevo. Solo pasa una vez por instalación. Los cambios que no se hayan subido se pierden.
+
+Úsalo cuando cambies de entorno o cuando los datos del teléfono no cuadren con el servidor. En Debug, abre la app con el servidor que levantó `pnpm app:install`: si antes lo detienes y corres `pnpm start`, ese servidor no lleva la marca y no se reinicia nada.
+
 ## Cuándo hace falta prebuild
 
 `ios/` y `android/` no están en git: se generan a partir de `app.json`, los plugins y las librerías nativas. Hay que correr el prebuild antes de instalar cuando:

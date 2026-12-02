@@ -221,6 +221,7 @@ Después de instalar la versión con los arreglos, la primera sincronización vu
 - [ ] 23.1 Instala la Release con `production`, inicia sesión y deja que baje todo. Luego instala la Debug con `testing` (o `local`, que hoy apunta a testing) e inicia sesión con el mismo usuario: baja una copia nueva y los saldos son los de testing, no los de producción.
 - [ ] 23.2 Registra un gasto en esa Debug: el saldo de la cuenta cambia en el teléfono y el gasto está en testing, no en producción.
 - [ ] 23.3 Vuelve a la Release de producción: sus datos son los de producción y no aparece el gasto de testing.
+- [ ] 23.4 Instala con `pnpm app:install` respondiendo "Yes, start clean" al reinicio de datos locales: al abrir, la app pide iniciar sesión y baja todo de nuevo. Ciérrala y ábrela otra vez: ya no se reinicia.
 
 ## Lo que se sabe que necesita conexión
 

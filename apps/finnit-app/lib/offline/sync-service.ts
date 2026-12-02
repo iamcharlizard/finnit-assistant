@@ -116,6 +116,14 @@ function copiesOnDevice(): string[] {
   }
 }
 
+/** Deletes every offline copy on the phone and its queued files (a local-data reset). */
+export async function deleteAllCopies(): Promise<void> {
+  for (const copy of copiesOnDevice()) {
+    await SqliteStore.delete(copy);
+    deleteQueuedFiles(copy);
+  }
+}
+
 /**
  * The database key, made once per device and kept in the Keychain. A key
  * that can't be read right now (the Keychain failed, the phone is locked)

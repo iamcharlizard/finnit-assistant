@@ -63,6 +63,7 @@ const today = '2026-10-13';
 describe('transaction detail: what can change', () => {
   it('manual income/expense: everything', () => {
     assert.deepEqual(editRules(tx()), {
+      account: true,
       amount: true,
       date: true,
       merchant: true,
@@ -76,6 +77,7 @@ describe('transaction detail: what can change', () => {
   it('bank and statement movements: only the category and notes', () => {
     for (const source of ['imported', 'statement']) {
       assert.deepEqual(editRules(tx({ source })), {
+        account: false,
         amount: false,
         date: false,
         merchant: false,
@@ -96,6 +98,7 @@ describe('transaction detail: what can change', () => {
 
   it('transfers keep amount, date and category; adjustments keep the amount', () => {
     const transfer = editRules(tx({ type: 'transfer' }));
+    assert.equal(transfer.account, false);
     assert.equal(transfer.amount, false);
     assert.equal(transfer.date, false);
     assert.equal(transfer.category, false);
@@ -103,6 +106,9 @@ describe('transaction detail: what can change', () => {
     // A transfer is deleted whole.
     assert.equal(deleteBlock(tx({ type: 'transfer' })), null);
     assert.equal(editRules(tx({ type: 'adjustment' })).amount, false);
+    assert.equal(editRules(tx({ type: 'adjustment' })).account, false);
+    // An expense that is a converted transfer's side keeps its account too.
+    assert.equal(editRules(tx({ transferId: 'tr-1' })).account, false);
   });
 
   it('names where it came from', () => {
@@ -118,6 +124,7 @@ describe('transaction detail: the edit form', () => {
 
   it('starts from the saved values', () => {
     assert.deepEqual(detailFormOf(tx()), {
+      accountId: 'acc-1',
       amount: '80.00',
       date: '2026-10-12',
       categoryId: 'cat-food',
@@ -164,6 +171,19 @@ describe('transaction detail: the edit form', () => {
         rules,
       ),
       { notes: '' },
+    );
+    // Another account moves it; a bank movement can't move.
+    assert.deepEqual(
+      buildUpdateInput({ ...initial, accountId: 'acc-2' }, initial, rules),
+      { accountId: 'acc-2' },
+    );
+    assert.equal(
+      buildUpdateInput(
+        { ...initial, accountId: 'acc-2' },
+        initial,
+        importedRules,
+      ),
+      null,
     );
     // An emptied category isn't sent (the API can't clear it).
     assert.equal(

@@ -436,6 +436,14 @@ export class TransactionsService {
       );
     }
 
+    // Moving it to another account (a mistake when it was recorded): only a
+    // manual expense or income, not one a loan or a card plan owns.
+    const target = await this.accountToMoveTo(
+      existingTransaction,
+      userId,
+      input.accountId,
+    );
+
     // Validate category belongs to user (if provided)
     if (input.categoryId) {
       const category = await this.prisma.category.findFirst({
@@ -459,22 +467,34 @@ export class TransactionsService {
       const effect = effectOf(existingTransaction);
       const newEffect =
         input.amount !== undefined ? withAmount(effect, input.amount) : effect;
-      await moveBalance(
-        tx,
-        existingTransaction.accountId,
-        appliedEffect(
-          newEffect,
-          notCounted({
-            isPending: input.isPending ?? existingTransaction.isPending,
-            cancelledAt: existingTransaction.cancelledAt,
-          }),
-        ) - appliedEffect(effect, notCounted(existingTransaction)),
+      const before = appliedEffect(effect, notCounted(existingTransaction));
+      const after = appliedEffect(
+        newEffect,
+        notCounted({
+          isPending: input.isPending ?? existingTransaction.isPending,
+          cancelledAt: existingTransaction.cancelledAt,
+        }),
       );
+      if (target) {
+        // Out of the old account, into the new one.
+        await moveBalance(tx, existingTransaction.accountId, -before);
+        await moveBalance(tx, target.id, after);
+        // Possible duplicates were of the old account's movements.
+        await tx.duplicateSuggestion.deleteMany({
+          where: {
+            status: 'pending',
+            OR: [{ keepTxnId: id }, { dropTxnId: id }],
+          },
+        });
+      } else {
+        await moveBalance(tx, existingTransaction.accountId, after - before);
+      }
 
       return tx.transaction.update({
         where: { id },
         data: {
           ...input,
+          ...(target && { currency: target.currency }),
           ...(input.notes !== undefined && {
             notes: input.notes.trim() || null,
           }),
@@ -496,6 +516,62 @@ export class TransactionsService {
       await this.aliases.applyTo(userId, [id]);
     }
     return this.reload(updated);
+  }
+
+  /**
+   * The account a movement moves to on edit, or null when it stays. Only a
+   * manual expense or income moves (the API already refuses other fields on
+   * imported ones); a card purchase in installments belongs to its card and
+   * a loan's money is changed from the loan.
+   */
+  private async accountToMoveTo(
+    current: {
+      id: string;
+      accountId: string;
+      type: TransactionType;
+      transferFrom: { id: string } | null;
+      transferTo: { id: string } | null;
+    },
+    userId: string,
+    accountId: string | undefined,
+  ): Promise<{ id: string; currency: string } | null> {
+    if (accountId === undefined || accountId === current.accountId) {
+      return null;
+    }
+    if (
+      current.transferFrom ||
+      current.transferTo ||
+      (current.type !== TransactionType.expense &&
+        current.type !== TransactionType.income)
+    ) {
+      throw new ValidationError(
+        'Only an expense or income can move to another account',
+      );
+    }
+    const links = await this.prisma.transaction.findUnique({
+      where: { id: current.id },
+      select: {
+        debtPurchase: { select: { id: true } },
+        debtDisbursement: { select: { id: true } },
+        debtCharge: { select: { id: true } },
+      },
+    });
+    if (links?.debtPurchase) {
+      throw new ValidationError(
+        'A purchase in installments belongs to its card; it cannot move to another account',
+      );
+    }
+    if (links?.debtDisbursement || links?.debtCharge) {
+      throw new ValidationError(
+        "A loan's money is changed from the loan, not from the movement",
+      );
+    }
+    const target = await this.prisma.account.findFirst({
+      where: { id: accountId, userId, archived: false },
+      select: { id: true, currency: true },
+    });
+    if (!target) throw new NotFoundError('Account not found');
+    return target;
   }
 
   /** The other side of a transfer movement, or null when it isn't one. */

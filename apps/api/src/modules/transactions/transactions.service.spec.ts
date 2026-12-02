@@ -749,6 +749,116 @@ describe('TransactionsService', () => {
       ).rejects.toThrow(NotFoundError);
     });
 
+    describe('moving to another account', () => {
+      const manual = { ...mockTransaction, source: TransactionSource.manual };
+
+      function runInTx() {
+        const mockTx = {
+          transaction: {
+            update: jest
+              .fn()
+              .mockResolvedValue({ ...manual, accountId: 'account-2' }),
+          },
+          account: { update: jest.fn() },
+          duplicateSuggestion: { deleteMany: jest.fn() },
+        };
+        prismaService.$transaction.mockImplementation(async (callback) =>
+          callback(mockTx as any),
+        );
+        return mockTx;
+      }
+
+      it('takes the expense out of the old account and into the new one, with its currency', async () => {
+        prismaService.transaction.findFirst.mockResolvedValue(manual as any);
+        prismaService.transaction.findUnique.mockResolvedValueOnce({
+          debtPurchase: null,
+          debtDisbursement: null,
+          debtCharge: null,
+        } as any);
+        prismaService.account.findFirst.mockResolvedValue({
+          id: 'account-2',
+          currency: 'MXN',
+        } as any);
+        const tx = runInTx();
+
+        await service.update(mockTransaction.id, mockUserId, {
+          accountId: 'account-2',
+        });
+
+        // -100 left the old account (+100 back) and -100 hit the new one.
+        expect(tx.account.update).toHaveBeenCalledWith({
+          where: { id: mockAccountId },
+          data: { balanceCurrent: { increment: 100 } },
+        });
+        expect(tx.account.update).toHaveBeenCalledWith({
+          where: { id: 'account-2' },
+          data: { balanceCurrent: { increment: -100 } },
+        });
+        expect(tx.transaction.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({
+              accountId: 'account-2',
+              currency: 'MXN',
+            }),
+          }),
+        );
+        expect(tx.duplicateSuggestion.deleteMany).toHaveBeenCalled();
+      });
+
+      it('refuses a side of a transfer', async () => {
+        prismaService.transaction.findFirst.mockResolvedValue({
+          ...manual,
+          transferFrom: { id: 'transfer-1' },
+        } as any);
+        await expect(
+          service.update(mockTransaction.id, mockUserId, {
+            accountId: 'account-2',
+          }),
+        ).rejects.toThrow(ValidationError);
+      });
+
+      it('refuses a card purchase in installments', async () => {
+        prismaService.transaction.findFirst.mockResolvedValue(manual as any);
+        prismaService.transaction.findUnique.mockResolvedValueOnce({
+          debtPurchase: { id: 'debt-1' },
+          debtDisbursement: null,
+          debtCharge: null,
+        } as any);
+        await expect(
+          service.update(mockTransaction.id, mockUserId, {
+            accountId: 'account-2',
+          }),
+        ).rejects.toThrow(ValidationError);
+      });
+
+      it("refuses another user's or an archived account", async () => {
+        prismaService.transaction.findFirst.mockResolvedValue(manual as any);
+        prismaService.transaction.findUnique.mockResolvedValueOnce({
+          debtPurchase: null,
+          debtDisbursement: null,
+          debtCharge: null,
+        } as any);
+        prismaService.account.findFirst.mockResolvedValue(null);
+        await expect(
+          service.update(mockTransaction.id, mockUserId, {
+            accountId: 'someone-else',
+          }),
+        ).rejects.toThrow(NotFoundError);
+      });
+
+      it('refuses a bank movement', async () => {
+        prismaService.transaction.findFirst.mockResolvedValue({
+          ...mockTransaction,
+          source: TransactionSource.imported,
+        } as any);
+        await expect(
+          service.update(mockTransaction.id, mockUserId, {
+            accountId: 'account-2',
+          }),
+        ).rejects.toThrow(ValidationError);
+      });
+    });
+
     it('should handle amount updates with balance recalculation', async () => {
       // Arrange
       const amountUpdateInput = { ...updateInput, amount: 150.0 };

@@ -686,6 +686,7 @@ export function TransactionDetailScreen() {
                 rules={view.rules}
                 subject={view.name}
                 currency={data.currency}
+                accounts={data.accounts}
                 categories={data.categories}
                 categoryKind={data.categoryKind}
                 isTransfer={view.counterpart !== null}

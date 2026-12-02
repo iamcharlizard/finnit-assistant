@@ -5,6 +5,8 @@ import type { EditRules } from './view';
 
 /** The detail's edit form (text as typed; parsed on save). */
 export interface DetailForm {
+  /** The account it's in; a manual expense or income may move to another. */
+  accountId: string;
   amount: string;
   date: DayKey;
   categoryId: string;
@@ -33,6 +35,7 @@ export type DetailFormErrors = Partial<
 
 export function detailFormOf(tx: TransactionDetail): DetailForm {
   return {
+    accountId: tx.accountId,
     amount: tx.amount.toFixed(2),
     date: dayKeyOf(tx.txnDate),
     categoryId: tx.category?.id ?? '',
@@ -62,6 +65,8 @@ export function validateDetailForm(
 }
 
 export interface UpdateTransactionPayload {
+  /** Moves it to another account (it takes that account's currency). */
+  accountId?: string;
   amount?: number;
   txnDate?: DayKey;
   categoryId?: string;
@@ -85,6 +90,9 @@ export function buildUpdateInput(
   rules: EditRules,
 ): UpdateTransactionPayload | null {
   const input: UpdateTransactionPayload = {};
+  if (rules.account && form.accountId && form.accountId !== initial.accountId) {
+    input.accountId = form.accountId;
+  }
   if (rules.amount) {
     const amount = parseAmount(form.amount);
     if (amount !== null && amount !== parseAmount(initial.amount)) {

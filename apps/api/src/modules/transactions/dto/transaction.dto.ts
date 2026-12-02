@@ -97,6 +97,15 @@ export class CreateTransactionInput {
 
 @InputType()
 export class UpdateTransactionInput {
+  @Field({
+    nullable: true,
+    description:
+      "Moves a manual expense or income to another of the user's accounts (it takes that account's currency)",
+  })
+  @IsOptional()
+  @IsString()
+  accountId?: string;
+
   @Field({ nullable: true })
   @IsOptional()
   @IsString()

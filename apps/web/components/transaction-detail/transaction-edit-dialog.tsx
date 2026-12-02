@@ -57,7 +57,12 @@ import {
   isConflictReloaded,
   useConflictGuard,
 } from '@/hooks/use-conflict-guard';
-import { categoryOptions } from '@finnit/core/new-entry/options';
+import type { EntryAccount } from '@finnit/core/new-entry/graphql';
+import {
+  accountOptionLabel,
+  accountOptions,
+  categoryOptions,
+} from '@finnit/core/new-entry/options';
 import {
   SET_ALIAS_MUTATION,
   similarCategory,
@@ -106,6 +111,7 @@ export function TransactionEditDialog({
   rules,
   subject,
   currency,
+  accounts = [],
   categories,
   categoryKind,
   isTransfer,
@@ -122,6 +128,8 @@ export function TransactionEditDialog({
   /** Its name as the name section sees it. */
   subject: NameSubject;
   currency: string;
+  /** The accounts it can move to ("Cuenta"; a manual expense or income only). */
+  accounts?: EntryAccount[];
   categories: DetailCategory[];
   categoryKind: 'expense' | 'income';
   isTransfer: boolean;
@@ -156,6 +164,16 @@ export function TransactionEditDialog({
     () => categoryOptions(categories, categoryKind, locale),
     [categories, categoryKind, locale],
   );
+  const accountChoices = React.useMemo(
+    () => accountOptions(accounts),
+    [accounts],
+  );
+  const fromAccount = accounts.find((a) => a.id === initial.accountId);
+  const toAccount = accounts.find((a) => a.id === form.accountId);
+  const moved =
+    form.accountId !== initial.accountId && toAccount ? toAccount : null;
+  // The amount is typed in the account's currency (the movement takes it on save).
+  const shownCurrency = moved?.currency ?? currency;
   const similar = useSimilarCategory(transactionId, rules.category);
   const suggestion = shownSuggestion(similar, form.categoryId, options);
   const [aiBusy, setAiBusy] = React.useState(false);
@@ -422,6 +440,33 @@ export function TransactionEditDialog({
               )}
             </section>
 
+            {/* Account: one recorded by hand in the wrong account moves */}
+            {rules.account && accountChoices.length > 1 ? (
+              <div className="flex flex-col gap-2">
+                <Combobox
+                  label={tf('account')}
+                  options={accountChoices}
+                  value={form.accountId || undefined}
+                  onChange={(accountId) =>
+                    update({ accountId: accountId ?? initial.accountId })
+                  }
+                  searchPlaceholder={tf('accountSearch')}
+                  emptyText={tf('noResults')}
+                />
+                {moved ? (
+                  <p className="px-1 text-xs text-on-surface-variant">
+                    {tf('accountHint', {
+                      from: fromAccount ? accountOptionLabel(fromAccount) : '',
+                      to: accountOptionLabel(moved),
+                    })}
+                    {moved.currency !== currency
+                      ? ` ${tf('accountCurrency', { account: accountOptionLabel(moved), currency: moved.currency })}`
+                      : ''}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
             {/* Category */}
             {rules.category ? (
               <div className="flex flex-col gap-2">
@@ -498,7 +543,7 @@ export function TransactionEditDialog({
               <AmountField
                 value={form.amount}
                 onChange={(amount) => update({ amount })}
-                currency={currency}
+                currency={shownCurrency}
                 error={
                   errors.amount
                     ? t(`transaction.validation.${errors.amount}`)

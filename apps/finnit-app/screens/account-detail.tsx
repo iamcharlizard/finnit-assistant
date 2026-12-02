@@ -25,12 +25,15 @@ import {
   todayKey,
 } from '@finnit/core/finance/dates';
 import { toTransactionRow } from '@finnit/core/finance/transactions';
+import { ArrowRight } from 'lucide-react-native';
+
 import { TwView } from '@finnit/ui-native/lib/tw';
+import { Button } from '@finnit/ui-native/components/ui/button';
+import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Segmented } from '@finnit/ui-native/components/ui/segmented';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { AccountCardVisual } from '@/components/accounts/account-card-visual';
-import { AccountMovements } from '@/components/accounts/account-movements';
 import { CardMovementsTab } from '@/components/accounts/card-movements-tab';
 import { CardPeriodSpending } from '@/components/accounts/card-period-spending';
 import { CardPlansTab } from '@/components/accounts/card-plans-tab';
@@ -44,6 +47,7 @@ import { InTotalSwitch } from '@/components/accounts/in-total-switch';
 import { Screen } from '@/components/shell/screen';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { appHref } from '@/lib/nav/app-href';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
 
 /**
@@ -201,8 +205,15 @@ export function AccountDetailScreen() {
           ) : (
             <>
               <AccountStats detail={detail} />
+              {/* The movements live in the history, filtered by this account. */}
+              <Button
+                variant="outline"
+                label={t('detail.viewMovements')}
+                trailing={<Icon icon={ArrowRight} size={16} color="--brand-ink" />}
+                onPress={() => router.navigate(appHref(detail.historyHref))}
+                className="w-full"
+              />
               {card.archived ? null : <InTotalSwitch key={String(card.includedInTotal)} accountId={card.id} included={card.includedInTotal} />}
-              <AccountMovements rows={detail.recent} historyHref={detail.historyHref} />
             </>
           )}
         </TwView>

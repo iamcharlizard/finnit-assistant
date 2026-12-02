@@ -202,8 +202,13 @@ export class AccountsService {
     }
 
     // Merge, so fields set by the bank sync survive a personalization.
-    const metadata = input.metadata
-      ? this.mergeMetadata(existingAccount.metadata, input.metadata)
+    // "Efectivo" always has the neutral look: a design sent for it is ignored.
+    const metadataInput =
+      input.metadata && existingAccount.isDefaultCash
+        ? { ...input.metadata, design: undefined }
+        : input.metadata;
+    const metadata = metadataInput
+      ? this.mergeMetadata(existingAccount.metadata, metadataInput)
       : undefined;
 
     const updatedAccount = await versioned(

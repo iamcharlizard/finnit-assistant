@@ -19,7 +19,7 @@ const meta = {
   argTypes: {
     variant: {
       control: 'select',
-      options: ['platinum', 'virtual', 'premium', 'stealth'],
+      options: ['platinum', 'virtual', 'premium', 'stealth', 'neutral'],
     },
   },
 } satisfies Meta<typeof BankPaymentCard>;
@@ -50,6 +50,18 @@ export const Stealth: Story = {
     bankName: undefined,
     maskedNumber: '**** **** **** 4012',
     expiryDate: '05/26',
+  },
+};
+
+/** The default cash account ("Efectivo"): the theme's own surface. */
+export const Neutral: Story = {
+  args: {
+    variant: 'neutral',
+    cardTier: 'Efectivo',
+    bankName: undefined,
+    maskedNumber: '',
+    headerAmount: '$34.00',
+    headerAmountLabel: 'Disponible',
   },
 };
 

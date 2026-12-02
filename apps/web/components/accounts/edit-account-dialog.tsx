@@ -203,17 +203,20 @@ export function EditAccountDialog({
             />
           </div>
 
-          <section className="flex flex-col gap-3">
-            <h3 className="text-sm font-medium text-on-background">
-              {t('accounts.design.title')}
-            </h3>
-            <WizardDesignStep
-              preview={preview}
-              design={form.design}
-              onChange={(design) => update({ design })}
-              holderName={holderName}
-            />
-          </section>
+          {/* "Efectivo" always has the neutral look. */}
+          {initial.defaultCash ? null : (
+            <section className="flex flex-col gap-3">
+              <h3 className="text-sm font-medium text-on-background">
+                {t('accounts.design.title')}
+              </h3>
+              <WizardDesignStep
+                preview={preview}
+                design={form.design}
+                onChange={(design) => update({ design })}
+                holderName={holderName}
+              />
+            </section>
+          )}
 
           {initial.type !== 'cash' ? (
             <section className="flex flex-col gap-3">

@@ -68,6 +68,15 @@ export const CARD_PERIODS_QUERY = `query CardPeriods($accountId: ID!, $first: In
   }
 }`;
 
+/** One cycle by its cut-off day (YYYY-MM-DD): the screen of its movements. */
+export const CARD_PERIOD_QUERY = `query CardPeriod($accountId: ID!, $statementDate: String) {
+  creditCardPeriod(accountId: $accountId, statementDate: $statementDate) { ${CARD_PERIOD_FIELDS} }
+}`;
+
+export interface CardPeriodResult {
+  creditCardPeriod: ApiCardPeriod | null;
+}
+
 export interface CardPeriodsResult {
   creditCardPeriods: {
     edges: { node: ApiCardPeriod; cursor: string }[];

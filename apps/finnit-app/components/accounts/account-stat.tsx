@@ -18,6 +18,7 @@ export function AccountStat({
   progress,
   segments,
   muted = false,
+  compact = false,
 }: {
   icon: LucideIcon;
   label: string;
@@ -28,23 +29,27 @@ export function AccountStat({
   /** Instead of `progress`: a bar of several parts (0–100 each, of the whole bar). */
   segments?: readonly { key: string; value: number; color: string }[];
   muted?: boolean;
+  /** Half a row (two side by side): a smaller figure that shrinks to fit. */
+  compact?: boolean;
 }) {
   const color = useColor();
   return (
-    <Card className="gap-2 rounded-[20px] p-[18px]">
+    <Card className={cn('gap-2 rounded-[20px] p-[18px]', compact && 'flex-1 p-4')}>
       <TwView className="flex-row items-center gap-2">
         <Icon icon={icon} size={16} color="--brand-ink" />
-        <Text weight="medium" className="text-[11px] uppercase tracking-[0.15em] text-on-surface-variant">
+        <Text weight="medium" className="min-w-0 flex-1 text-[11px] uppercase tracking-[0.15em] text-on-surface-variant">
           {label}
         </Text>
       </TwView>
       <Text
         weight="bold"
         className={cn(
-          muted ? 'text-base text-on-surface-variant' : 'text-2xl text-on-background',
+          muted ? 'text-base text-on-surface-variant' : compact ? 'text-xl text-on-background' : 'text-2xl text-on-background',
           !muted && tone === 'expense' && 'text-expense',
         )}
         style={{ fontVariant: ['tabular-nums'] }}
+        numberOfLines={compact ? 1 : undefined}
+        adjustsFontSizeToFit={compact}
       >
         {value}
       </Text>

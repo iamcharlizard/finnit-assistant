@@ -1,7 +1,14 @@
 'use client';
 
 import type * as React from 'react';
-import { Cpu, CreditCard, EyeOff, Nfc, type LucideIcon } from 'lucide-react';
+import {
+  Cpu,
+  CreditCard,
+  EyeOff,
+  Nfc,
+  type LucideIcon,
+  Wallet,
+} from 'lucide-react';
 
 import {
   isHexColor,
@@ -107,6 +114,19 @@ const CARD_STYLES: Record<CardVariant, CardStyle> = {
     circles: ['rgba(199,197,211,0.35)', 'rgba(199,197,211,0.2)'],
     icon: Cpu,
     iconColor: 'text-[#c7c5d3]/55',
+  },
+  // The theme's own surface, in every palette and scheme ("Efectivo").
+  neutral: {
+    surface:
+      'border-outline bg-[linear-gradient(135deg,var(--surface)_0%,var(--muted)_100%)] shadow-[0_8px_24px_rgba(0,0,0,0.10)]',
+    tier: 'text-on-surface-variant',
+    name: 'text-on-background',
+    number: 'text-on-background',
+    label: 'text-on-surface-variant',
+    value: 'text-on-background',
+    circles: ['rgba(128,128,128,0.16)', 'rgba(128,128,128,0.12)'],
+    icon: Wallet,
+    iconColor: 'text-on-surface-variant',
   },
 };
 
@@ -220,9 +240,7 @@ function BankPaymentCard({
                 {headerAmountLabel}
               </span>
             ) : null}
-            <span
-              className={cn('text-[19px] font-bold tabular-nums', s.name)}
-            >
+            <span className={cn('text-[19px] font-bold tabular-nums', s.name)}>
               {headerAmount}
             </span>
           </span>

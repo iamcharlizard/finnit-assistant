@@ -11,6 +11,7 @@ import { useToken } from '@finnit/ui-native/theme/theme-root';
 /** Detail screens pushed over the tabs (declared, as Expo Router 58 expects). */
 const PUSHED_ROUTES = [
   'accounts/[accountId]',
+  'card-period/[accountId]/[statementDate]',
   'planning/debts/[id]',
   'planning/goals/[goalId]',
   'payments/[expenseId]',

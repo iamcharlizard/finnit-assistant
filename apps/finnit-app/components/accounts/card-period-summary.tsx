@@ -32,9 +32,12 @@ const BADGE: Record<
 export function CardPeriodSummary({
   period,
   compact = false,
+  onMovements,
 }: {
   period: CardPeriodView;
   compact?: boolean;
+  /** "Movimientos del periodo": its own screen (else the history). */
+  onMovements?: () => void;
 }) {
   const t = useTranslations('cards.period');
   const router = useRouter();
@@ -186,7 +189,7 @@ export function CardPeriodSummary({
           />
         ) : null}
         {!compact ? (
-          <TextLink href={period.historyHref} label={t('movements')} />
+          <TextLink href={period.historyHref} onPress={onMovements} label={t('movements')} />
         ) : null}
       </TwView>
     </TwView>

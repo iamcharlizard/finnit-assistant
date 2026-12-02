@@ -231,6 +231,8 @@ export interface MovementCaches {
   categories: Map<string, CategoryNode>;
   aliases: Map<string, Row>;
   transfers: Map<string, { transferId: string; direction: 'out' | 'in'; otherId: string; converted: boolean }>;
+  /** The accounts' open "Diferencia con el banco" movements. */
+  bankDifferences?: Set<string>;
 }
 
 export async function movementCaches(ctx: LocalContext): Promise<MovementCaches> {
@@ -240,7 +242,12 @@ export async function movementCaches(ctx: LocalContext): Promise<MovementCaches>
     transfers.set(String(t.fromTxnId), { transferId: t.id, direction: 'out', otherId: String(t.toTxnId), converted });
     transfers.set(String(t.toTxnId), { transferId: t.id, direction: 'in', otherId: String(t.fromTxnId), converted });
   }
+  const bankDifferences = new Set<string>();
+  for (const a of (await ctx.store.list('Account', { where: { userId: ctx.userId } })) as Row[]) {
+    if (a.bankDifferenceTransactionId) bankDifferences.add(String(a.bankDifferenceTransactionId));
+  }
   return {
+    bankDifferences,
     accounts: await accountNodes(ctx),
     categories: await categoryIndex(ctx),
     aliases: new Map(((await ctx.store.list('MerchantAlias', { where: { userId: ctx.userId } })) as Row[]).map((a) => [a.id, a])),
@@ -275,7 +282,7 @@ export function mapMovement(row: Row, caches: MovementCaches, rowsById?: Map<str
     version: num(row.version) || 1,
     aliasId: str(row.aliasId),
     categorySource: row.categorySource ?? null,
-    bankDifference: false,
+    bankDifference: caches.bankDifferences?.has(row.id) ?? false,
     ...shown,
     account: caches.accounts.get(String(row.accountId)) ?? null,
     category: row.categoryId ? (caches.categories.get(String(row.categoryId)) ?? null) : null,

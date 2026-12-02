@@ -419,6 +419,28 @@ describe('AccountsService', () => {
       expect(renamed).toMatchObject({ name: 'Billetera', isDefaultCash: true });
     });
 
+    it('ignores a design for the cash account (always neutral), keeps the nickname', async () => {
+      prismaService.account.findFirst.mockResolvedValue({
+        ...mockAccount,
+        isDefaultCash: true,
+        metadata: {},
+      } as any);
+      prismaService.account.update.mockResolvedValue({
+        ...mockAccount,
+        isDefaultCash: true,
+      } as any);
+
+      await service.update(mockAccount.id, mockUserId, {
+        metadata: {
+          nickname: 'Cartera',
+          design: { primaryColor: '#9500CA' },
+        },
+      });
+      const data = (prismaService.account.update.mock.calls[0]?.[0] as any)
+        .data;
+      expect(data.metadata).toEqual({ nickname: 'Cartera' });
+    });
+
     it('leaves an account out of the total, the cash one too', async () => {
       prismaService.account.findFirst.mockResolvedValue({
         ...mockAccount,

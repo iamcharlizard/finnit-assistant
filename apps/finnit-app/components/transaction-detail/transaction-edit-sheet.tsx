@@ -12,7 +12,8 @@ import {
   type NameSubject,
 } from '@finnit/core/categorize/rename';
 import type { DayKey } from '@finnit/core/finance/dates';
-import { categoryOptions } from '@finnit/core/new-entry/options';
+import type { EntryAccount } from '@finnit/core/new-entry/graphql';
+import { accountOptionLabel, accountOptions, categoryOptions } from '@finnit/core/new-entry/options';
 import {
   SET_ALIAS_MUTATION,
   similarCategory,
@@ -50,8 +51,9 @@ import { useLocalizer } from '@/lib/i18n/i18n-provider';
 /**
  * Editing a movement (the web's transaction-edit-dialog): its own name and
  * privacy, the category (with the "Sugerida" pill from the user's own
- * patterns), and the data the rules allow: amount, date, merchant,
- * description, notes.
+ * patterns), and the data the rules allow: account (a manual expense or
+ * income recorded in the wrong one), amount, date, merchant, description,
+ * notes.
  */
 export function TransactionEditSheet({
   open,
@@ -60,6 +62,7 @@ export function TransactionEditSheet({
   rules,
   subject,
   currency,
+  accounts,
   categories,
   categoryKind,
   isTransfer,
@@ -74,6 +77,8 @@ export function TransactionEditSheet({
   rules: EditRules;
   subject: NameSubject;
   currency: string;
+  /** The accounts it can move to. */
+  accounts: EntryAccount[];
   categories: DetailCategory[];
   categoryKind: 'expense' | 'income';
   isTransfer: boolean;
@@ -105,6 +110,13 @@ export function TransactionEditSheet({
     [categories, categoryKind, l.locale],
   );
   const suggestion = shownSuggestion(similar, form.categoryId, options);
+
+  const accountChoices = React.useMemo(() => accountOptions(accounts), [accounts]);
+  const fromAccount = accounts.find((a) => a.id === initial.accountId);
+  const toAccount = accounts.find((a) => a.id === form.accountId);
+  const moved = form.accountId !== initial.accountId && toAccount ? toAccount : null;
+  // The amount is typed in the account's currency (the movement takes it on save).
+  const shownCurrency = moved?.currency ?? currency;
 
   React.useEffect(() => {
     if (!open || !rules.category) return;
@@ -186,6 +198,32 @@ export function TransactionEditSheet({
 
         <Separator />
 
+        {rules.account && accountChoices.length > 1 ? (
+          <TwView className="gap-2">
+            <Select
+              label={t('form.account')}
+              value={form.accountId || null}
+              options={accountChoices}
+              onValueChange={(v) => set('accountId', v)}
+              searchable={accountChoices.length > 6}
+              searchPlaceholder={t('form.accountSearch')}
+              emptyLabel={t('form.noResults')}
+              closeLabel={tc('close')}
+            />
+            {moved ? (
+              <Text className="px-1 text-xs text-on-surface-variant">
+                {t('form.accountHint', {
+                  from: fromAccount ? accountOptionLabel(fromAccount) : '',
+                  to: accountOptionLabel(moved),
+                })}
+                {moved.currency !== currency
+                  ? ` ${t('form.accountCurrency', { account: accountOptionLabel(moved), currency: moved.currency })}`
+                  : ''}
+              </Text>
+            ) : null}
+          </TwView>
+        ) : null}
+
         {rules.category ? (
           <TwView className="gap-2">
             <Select
@@ -220,7 +258,7 @@ export function TransactionEditSheet({
             label={t('form.amount')}
             value={form.amount}
             onValueChange={(amount) => set('amount', amount)}
-            currency={currency}
+            currency={shownCurrency}
             error={errors.amount ? t(`validation.${errors.amount}`) : undefined}
           />
         ) : null}

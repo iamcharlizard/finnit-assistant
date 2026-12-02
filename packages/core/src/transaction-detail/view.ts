@@ -42,6 +42,12 @@ export function sourceKind(source: string): SourceKind {
  * Notes, the name and privacy are the user's on every movement.
  */
 export interface EditRules {
+  /**
+   * The account can change (a manual expense or income, not a transfer's
+   * side; the API also refuses a card purchase in installments or a loan's
+   * money and says why).
+   */
+  account: boolean;
   amount: boolean;
   date: boolean;
   merchant: boolean;
@@ -51,11 +57,13 @@ export interface EditRules {
 }
 
 export function editRules(
-  tx: Pick<TransactionDetail, 'source' | 'type'>,
+  tx: Pick<TransactionDetail, 'source' | 'type'> &
+    Partial<Pick<TransactionDetail, 'transferCounterpart' | 'transferId'>>,
 ): EditRules {
   const categorizable = tx.type === 'income' || tx.type === 'expense';
   if (tx.source !== 'manual') {
     return {
+      account: false,
       amount: false,
       date: false,
       merchant: false,
@@ -65,6 +73,7 @@ export function editRules(
     };
   }
   return {
+    account: categorizable && !tx.transferCounterpart && !tx.transferId,
     amount: categorizable,
     date: tx.type !== 'transfer',
     merchant: true,

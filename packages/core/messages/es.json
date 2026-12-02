@@ -3164,6 +3164,10 @@
     "editImported": "Viene del banco o de un estado de cuenta: su monto, fecha y texto no cambian. Aquí cambias su nombre, su categoría y tus notas.",
     "editTransfer": "En una transferencia el monto y la fecha no cambian; si están mal, elimínala desde la otra cuenta y vuelve a crearla.",
     "form": {
+      "account": "Cuenta",
+      "accountHint": "Al guardar, sale de {from} y entra a {to}: los saldos de las dos se ajustan.",
+      "accountCurrency": "{account} está en {currency}: el movimiento quedará en {currency} con el mismo monto. Corrígelo si hace falta.",
+      "accountSearch": "Buscar cuenta",
       "amount": "Monto",
       "date": "Fecha",
       "datePlaceholder": "Elige una fecha",
@@ -3260,7 +3264,11 @@
       "category": "Ya no encontramos esa categoría. Elige otra.",
       "attachmentNotFound": "Ese archivo ya no existe.",
       "notFound": "Este movimiento ya no existe.",
-      "loanMoney": "Este movimiento es el dinero de un préstamo; elimínalo desde el préstamo."
+      "loanMoney": "Este movimiento es el dinero de un préstamo; elimínalo desde el préstamo.",
+      "accountCardPurchase": "Esta compra a meses pertenece a su tarjeta; no se puede mover a otra cuenta.",
+      "accountLoanMoney": "Este movimiento es el dinero de un préstamo; su cuenta se cambia desde el préstamo.",
+      "accountMove": "Solo los gastos e ingresos se pueden mover a otra cuenta.",
+      "accountNotFound": "Ya no encontramos esa cuenta. Elige otra."
     },
     "name": {
       "bankText": "Texto del banco",

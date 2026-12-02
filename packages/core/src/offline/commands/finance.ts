@@ -48,6 +48,37 @@ async function showMovement(ctx: LocalContext, id: string) {
   return mapMovement(row, await movementCaches(ctx));
 }
 
+/**
+ * The account a movement moves to on edit (the API's rule), or null when it
+ * stays: only a manual expense or income, not a side of a transfer, a card
+ * purchase in installments or a loan's money; the new account must be one
+ * of the user's, not archived.
+ */
+async function accountToMoveTo(
+  ctx: LocalContext,
+  current: Row,
+  isTransferSide: boolean,
+  accountId: unknown,
+): Promise<{ id: string; currency: string } | null> {
+  if (accountId === undefined || accountId === null || String(accountId) === String(current.accountId)) return null;
+  if (isTransferSide || (current.type !== 'expense' && current.type !== 'income')) {
+    throw new LocalValidationError('Only an expense or income can move to another account');
+  }
+  const id = String(current.id);
+  if ((await ctx.store.list('Debt', { where: { purchaseTransactionId: id } })).length > 0) {
+    throw new LocalValidationError('A purchase in installments belongs to its card; it cannot move to another account');
+  }
+  if (
+    (await ctx.store.list('Debt', { where: { disbursementTransactionId: id } })).length > 0 ||
+    (await ctx.store.list('DebtCharge', { where: { transactionId: id } })).length > 0
+  ) {
+    throw new LocalValidationError("A loan's money is changed from the loan, not from the movement");
+  }
+  const account = await ctx.store.get('Account', String(accountId));
+  if (!account || account.archived) throw new LocalValidationError('Account not found');
+  return { id: String(account.id), currency: String(account.currency) };
+}
+
 export const financeCommands: Record<string, RootResolver> = {
   async createTransaction(args, ctx) {
     const input = args.input as Input;
@@ -116,17 +147,25 @@ export const financeCommands: Record<string, RootResolver> = {
     if (caches.transfers.has(id) && input.amount !== undefined && num(input.amount) !== num(current.amount)) {
       throw new LocalValidationError('Cannot change the amount of a transfer; delete it and create it again');
     }
+    const target = await accountToMoveTo(ctx, current, caches.transfers.has(id), input.accountId);
     const effect = effectOf({ type: current.type as 'income', amount: num(current.amount), balanceEffect: current.balanceEffect as number | null });
     const newEffect = input.amount !== undefined ? withAmount(effect, num(input.amount)) : effect;
-    const delta =
-      appliedEffect(newEffect, notCounted({ isPending: (input.isPending as boolean | undefined) ?? Boolean(current.isPending), cancelledAt: current.cancelledAt as string | null })) -
-      appliedEffect(effect, notCounted({ isPending: Boolean(current.isPending), cancelledAt: current.cancelledAt as string | null }));
+    const before = appliedEffect(effect, notCounted({ isPending: Boolean(current.isPending), cancelledAt: current.cancelledAt as string | null }));
+    const after = appliedEffect(newEffect, notCounted({ isPending: (input.isPending as boolean | undefined) ?? Boolean(current.isPending), cancelledAt: current.cancelledAt as string | null }));
+    const delta = after - before;
     const set: RowData = { ...input, balanceEffect: newEffect, updatedAt: ctx.now.toISOString() };
+    if (target) set.currency = target.currency;
     if (input.notes !== undefined) set.notes = String(input.notes ?? '').trim() || null;
     if (input.txnDate) set.txnDate = dateOnly(input.txnDate);
     if (input.categoryId) Object.assign(set, { categorySource: 'manual', suggestedCategoryId: null, suggestedBy: null });
     const effects: Effect[] = [{ kind: 'patch', entity: 'Transaction', id, set }];
-    if (delta !== 0) effects.push({ kind: 'patch', entity: 'Account', id: String(current.accountId), inc: { balanceCurrent: delta } });
+    if (target) {
+      // Out of the old account, into the new one (as the API does).
+      if (before !== 0) effects.push({ kind: 'patch', entity: 'Account', id: String(current.accountId), inc: { balanceCurrent: -before } });
+      if (after !== 0) effects.push({ kind: 'patch', entity: 'Account', id: target.id, inc: { balanceCurrent: after } });
+    } else if (delta !== 0) {
+      effects.push({ kind: 'patch', entity: 'Account', id: String(current.accountId), inc: { balanceCurrent: delta } });
+    }
     await recordChange(ctx.store, clock(ctx), {
       entity: 'Transaction',
       kind: 'update',
@@ -135,7 +174,7 @@ export const financeCommands: Record<string, RootResolver> = {
       base: await ctx.store.getBase('Transaction', id),
       effects,
       label: opLabel('movementEdited', { name: mapMovement(current, caches).displayName }),
-      dependsOn: needs(id, input.categoryId),
+      dependsOn: needs(id, input.categoryId, target?.id),
     });
     return showMovement(ctx, id);
   },

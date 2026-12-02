@@ -78,4 +78,5 @@ export const TRANSACTION_DETAIL_QUERY = `query TransactionDetail($id: String!) {
   transaction(id: $id) { ${TRANSACTION_DETAIL_FIELDS} }
   categories { id name parentId key kind icon }
   creditCards: accounts(first: 100, type: credit, archived: false) { edges { node { id } } }
+  accountChoices: accounts(first: 100, archived: false) { edges { node { id name type currency balanceCurrent archived metadata { nickname bank last4 } } } }
 }`;

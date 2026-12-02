@@ -79,6 +79,10 @@ export async function removeAttachment(
 
 /** API messages are English; show ours in the user's language. */
 const MESSAGES: [RegExp, Parameters<Translate>[0]][] = [
+  [/belongs to its card/i, 'transaction.errors.accountCardPurchase'],
+  [/changed from the loan/i, 'transaction.errors.accountLoanMoney'],
+  [/can move to another account/i, 'transaction.errors.accountMove'],
+  [/account not found/i, 'transaction.errors.accountNotFound'],
   [/money of a loan/i, 'transaction.errors.loanMoney'],
   [/both movements came from the bank/i, 'duplicates.errors.bothBank'],
   [/only the same amount/i, 'duplicates.errors.notSame'],

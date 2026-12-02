@@ -3164,6 +3164,10 @@
     "editImported": "It comes from your bank or a statement: its amount, date and text stay as they are. Here you change its name, category and your notes.",
     "editTransfer": "A transfer's amount and date don't change; if they're wrong, delete it from the other account and create it again.",
     "form": {
+      "account": "Account",
+      "accountHint": "When you save, it leaves {from} and goes into {to}: both balances are adjusted.",
+      "accountCurrency": "{account} is in {currency}: the movement will be in {currency} with the same amount. Fix it if needed.",
+      "accountSearch": "Search accounts",
       "amount": "Amount",
       "date": "Date",
       "datePlaceholder": "Pick a date",
@@ -3260,7 +3264,11 @@
       "category": "That category no longer exists. Pick another one.",
       "attachmentNotFound": "That file no longer exists.",
       "notFound": "This movement no longer exists.",
-      "loanMoney": "This movement is the money of a loan; delete it from the loan."
+      "loanMoney": "This movement is the money of a loan; delete it from the loan.",
+      "accountCardPurchase": "This purchase in installments belongs to its card; it can't move to another account.",
+      "accountLoanMoney": "This movement is the money of a loan; its account is changed from the loan.",
+      "accountMove": "Only expenses and income can move to another account.",
+      "accountNotFound": "That account no longer exists. Pick another one."
     },
     "name": {
       "bankText": "Bank text",

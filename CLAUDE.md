@@ -54,7 +54,7 @@ Auto-generated schema at `apps/api/src/schema.gql`.
 
 Unit tests exist for auth (service + resolver), accounts, budgets, debts, goals, transactions. Missing: categories, transfers, notifications, reports, users. No E2E tests, and CI only builds and deploys the API (no lint/test gate).
 
-Feature-by-feature status (API / mobile / web), verified against the code: `docs/features.md`. Keep it updated when a feature lands; the PRD checkboxes follow it.
+Feature-by-feature status (API / mobile / web), verified against the code: `docs/features.md`. Keep it updated when a feature lands; the PRD checkboxes follow it. Per-screen progress and what's left: `docs/screens.md` (keep "Hecha" and "Pendientes" current; "Revisada" is the user's).
 
 ### 🟡 Mobile App — real data, mirrors the web's mobile version
 `apps/finnit-app/` is an Expo Router app (Expo SDK 58, React Native 0.88, React 19.3) styled with NativeWind v5 (`5.0.0-rc.1` + `react-native-css@3.1.0-rc.1`, pinned exactly together). What's done and what's missing per screen: `docs/features.md` → "App móvil".
@@ -174,6 +174,8 @@ Migrations with hand-edited SQL wrap their body in `BEGIN; … COMMIT;`: Prisma 
 | `docs/database-monorepo-integration.md` | DB ↔ API integration guide |
 | `docs/deployment.md` | API deployment (Dokploy + GitHub Actions) and rollback |
 | `docs/reviews/` | Pull request reviews, one file per PR (`pr-<n>-review.md`): findings by commit and severity, and how each was resolved |
+| `docs/screens.md` | Screen board: per screen (mobile and web) whether it's built (Claude marks it), reviewed by the user (only the user marks it, with a date) and what's pending; plus general pending items. Update "Hecha" and "Pendientes" when a screen changes; never "Revisada" |
+| `docs/app-test-checklist.md` | On-device checklist of what to test in the mobile app since `75ff451` (#43 Pagos, #45, #46) |
 | `docs/offline-test-plan.md` | On-device test checklist for the offline mode (branch `feat/offline-sync`) |
 | `docs/document-ocr.md` | Receipt photos and statement OCR: engine comparison, design and task list |
 | `packages/database/prisma/schema.prisma` | Authoritative DB schema |

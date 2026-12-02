@@ -1,5 +1,7 @@
 # 📋 Checklist de Próximos Pasos - Finnit Assistant
 
+> **Reemplazado el 1 de diciembre de 2026 por [docs/screens.md](../docs/screens.md)** (tablero por pantalla y pendientes generales). Este archivo ya no se actualiza.
+
 **Creado:** 23 de Agosto, 2025
 **Última actualización:** 12 de Octubre, 2026
 **Prioridad:** Alta

@@ -4595,6 +4595,10 @@ input UpdateStatementLineInput {
 }
 
 input UpdateTransactionInput {
+  """
+  Moves a manual expense or income to another of the user's accounts (it takes that account's currency)
+  """
+  accountId: String
   amount: Float
   categoryId: String
   description: String

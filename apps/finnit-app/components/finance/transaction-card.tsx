@@ -3,18 +3,13 @@ import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
 import type { TransactionRow } from '@finnit/core/finance/transactions';
-import type { HistoryRow } from '@finnit/core/history/view';
 import { CATEGORY_ICONS } from '@finnit/ui-native/lib/category-icons';
-import type { DetailActionKey } from '@/lib/transactions/detail-action';
 import { TransactionCard, type CardTone } from '@finnit/ui-native/components/finance/transaction-card';
-
-import { ActionsMenu, type MenuAction } from '@/components/shell/actions-menu';
-
 
 /**
  * A movement in a list (history, Clasificar, account, dashboard), like the
- * web's TransactionListCard: the card opens its detail; the "⋮" opens iOS's
- * menu with what can be done with it (the name is edited in "Editar").
+ * web's TransactionListCard: the card opens its detail, where its actions are
+ * (no "⋮" on the card).
  */
 export function TransactionListCard({
   row,
@@ -43,35 +38,6 @@ export function TransactionListCard({
   const router = useRouter();
   const pending = row.status === 'pending';
 
-  // The detail opens and runs the chosen action (its sheets and checks live there).
-  const openDetail = (action?: DetailActionKey) =>
-    router.push({ pathname: '/transaction/[id]', params: action ? { id: row.id, action } : { id: row.id } });
-  const menuActions = (r: TransactionRow): MenuAction[] => {
-    const history = r as Partial<HistoryRow>;
-    return [
-      { key: 'details', label: t('transaction.menu.details'), icon: 'info.circle', onPress: () => openDetail() },
-      { key: 'edit', label: t('transaction.edit'), icon: 'pencil', onPress: () => openDetail('edit') },
-      ...(history.convert
-        ? [{ key: 'convert', label: t('transfers.convert.action'), icon: 'arrow.left.arrow.right' as const, onPress: () => openDetail('convert') }]
-        : []),
-      ...(history.turn
-        ? [
-            {
-              key: 'direction',
-              label: t(history.turn.to === 'income' ? 'transaction.direction.toIncome' : 'transaction.direction.toExpense'),
-              icon: history.turn.to === 'income' ? ('arrow.down.left' as const) : ('arrow.up.right' as const),
-              onPress: () => openDetail('direction'),
-            },
-          ]
-        : []),
-      ...(history.canCancel
-        ? [{ key: 'cancel', label: t('transaction.cancel.action'), icon: 'nosign' as const, onPress: () => openDetail('cancel') }]
-        : []),
-      ...(history.deletable
-        ? [{ key: 'delete', label: t('transaction.delete'), icon: 'trash' as const, destructive: true, onPress: () => openDetail('delete') }]
-        : []),
-    ];
-  };
   const cancelled = row.status === 'cancelled';
 
   return (
@@ -111,7 +77,6 @@ export function TransactionListCard({
       selected={selected}
       onSelectedChange={onSelectedChange}
       selectLabel={selectLabel}
-      menu={<ActionsMenu label={t('transaction.menu.label', { name: row.title })} actions={menuActions(row)} />}
       footer={footer}
       className={className}
     />

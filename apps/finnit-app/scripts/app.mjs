@@ -27,6 +27,9 @@
 //                                      .env.production, over .env.local
 //   --onboarding                       Debug only: the welcome slides and tour show
 //                                      on every launch (EXPO_PUBLIC_RESET_ONBOARDING=1)
+//   --reset-data | --keep-data         install only: whether the app deletes its local
+//                                      data (offline copies, queued files) and signs out
+//                                      the first time it opens after this install
 //   --clear                            start only: clears Metro's cache (after changing
 //                                      metro.config.js or CSS imported from packages)
 //   --yes                              start only: don't ask whether the Debug build
@@ -76,6 +79,7 @@ let target = null;
 let onboarding = false;
 let clear = false;
 let yes = false;
+let resetData = null;
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
   if (arg === '--env') env = args[++i];
@@ -89,6 +93,8 @@ for (let i = 0; i < args.length; i++) {
   else if (arg === '--onboarding') onboarding = true;
   else if (arg === '--clear') clear = true;
   else if (arg === '--yes' || arg === '-y') yes = true;
+  else if (arg === '--reset-data') resetData = true;
+  else if (arg === '--keep-data') resetData = false;
   else fail(`Unknown option: ${arg}`);
 }
 if (env !== null && !ENVS.includes(env)) fail(`--env must be one of: ${ENVS.join(', ')}`);
@@ -96,6 +102,7 @@ if (os !== null && !OSES.includes(os)) fail(`--os must be one of: ${OSES.join(',
 if (command === 'start' && build) fail('--debug / --release are for install (start always runs the Debug build)');
 if (command !== 'start' && clear) fail('--clear is for start only');
 if (command !== 'start' && yes) fail('--yes is for start only');
+if (command === 'start' && resetData !== null) fail('--reset-data / --keep-data are for install only');
 if (build === 'release' && onboarding) fail('--onboarding is for Debug builds only');
 
 /**
@@ -201,6 +208,13 @@ if (!env) {
   env = await choose('Which environment?', options);
 }
 
+if (command === 'install' && resetData === null) {
+  resetData = await choose('Reset the local data on the device? (the app deletes its offline copies and signs out the first time it opens)', [
+    { value: false, label: 'No, keep it' },
+    { value: true, label: 'Yes, start clean (pending changes not uploaded yet are lost)' },
+  ]);
+}
+
 const place = target === 'device' ? `the ${PHONES[os]}` : `the ${OS_NAMES[os]} ${SIMULATORS[os].toLowerCase()}`;
 if (command === 'start' && !yes && process.stdin.isTTY) {
   const installed = await choose(`Is the Debug build of Finnit installed on ${place}?`, [
@@ -246,6 +260,8 @@ if (env !== 'local') {
   Object.assign(childEnv, process.env);
 }
 if (onboarding) childEnv.EXPO_PUBLIC_RESET_ONBOARDING = '1';
+// A new mark per install: the app resets once when it sees a mark it hasn't run.
+if (resetData) childEnv.EXPO_PUBLIC_RESET_LOCAL_DATA = new Date().toISOString();
 
 const expoArgs =
   command === 'start'
@@ -268,7 +284,7 @@ const expoArgs =
         ];
 
 const api = debug ? '.env.local' : (childEnv.EXPO_PUBLIC_GRAPHQL_URL ?? '(lib/api/config.ts default)');
-console.log(`\n▸ expo ${expoArgs.join(' ')} · ${env} · API ${api}${onboarding ? ' · onboarding reset' : ''}\n`);
+console.log(`\n▸ expo ${expoArgs.join(' ')} · ${env} · API ${api}${onboarding ? ' · onboarding reset' : ''}${resetData ? ' · local data reset on first open' : ''}\n`);
 if (command === 'start' && target === 'device') {
   console.log(
     `  Open Finnit on the ${PHONES[os]} (the Debug build, on the same Wi-Fi as this Mac) and pick\n` +

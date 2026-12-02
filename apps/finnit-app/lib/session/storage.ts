@@ -37,6 +37,8 @@ const KEYS = {
   lastUser: 'lastUser',
   /** That user's profile, so the app opens without a connection. */
   cachedMe: 'cachedMe',
+  /** The last local-data reset run (`EXPO_PUBLIC_RESET_LOCAL_DATA` of the build that asked for it). */
+  resetLocalData: 'resetLocalData',
 } as const;
 
 type Key = keyof typeof KEYS;
@@ -54,6 +56,7 @@ const BACKGROUND: Partial<Record<Key, SecureStore.SecureStoreOptions>> = {
   provider: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK },
   remember: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK },
   lastUser: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK },
+  resetLocalData: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK },
   offlineDbKey: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY },
   deviceId: { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY },
 };

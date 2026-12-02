@@ -4,6 +4,7 @@ import * as TaskManager from 'expo-task-manager';
 import { graphqlClient } from '@/lib/graphql/client';
 import { rawRunner } from '@/lib/graphql/raw-runner';
 import { readItem } from '@/lib/session/storage';
+import { localResetPending } from './reset-local-data';
 import { offlineSync } from './sync-service';
 
 /** Uploads what waits on the phone and brings what changed, with the app closed. */
@@ -19,6 +20,8 @@ TaskManager.defineTask(OFFLINE_SYNC_TASK, async () => {
     // Only with a session: signed out, the changes wait for the next sign-in.
     const userId = readItem('lastUser');
     if (!userId || !readItem('accessToken')) return BackgroundTask.BackgroundTaskResult.Success;
+    // Installed with "Reset local data" and not opened yet: that copy goes first.
+    if (localResetPending()) return BackgroundTask.BackgroundTaskResult.Success;
     if (!offlineSync.store || offlineSync.userId !== userId) {
       await offlineSync.start(userId, rawRunner(() => graphqlClient));
     }

@@ -6,6 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/brand/finnit-icon-1024.png",
     "scheme": "finnitapp",
+    "platforms": ["ios", "android"],
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
@@ -22,11 +23,6 @@
         "foregroundImage": "./assets/images/brand/finnit-adaptive-icon-1024.png",
         "backgroundColor": "#12131a"
       }
-    },
-    "web": {
-      "bundler": "metro",
-      "output": "static",
-      "favicon": "./assets/images/brand/finnit-favicon-light.png"
     },
     "plugins": [
       "expo-router",

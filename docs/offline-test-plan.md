@@ -14,7 +14,7 @@ Lista para probar en el teléfono, en orden: cada bloque supone que el anterior 
 - [ ] API de esta rama corriendo, con las migraciones `20261130090000_offline_sync` y `20261201090000_import_ready_notification` aplicadas (`pnpm turbo run db:migrate:deploy --filter=@finnit/database`).
 - [ ] `pnpm --filter @finnit/rules build` antes de arrancar la API.
 - [ ] Web de esta rama corriendo (para comparar y para el paso 13).
-- [ ] App: `npx expo prebuild --clean` y luego `pnpm ios --device` (módulos nativos nuevos: `expo-sqlite` con SQLCipher, NetInfo, `expo-crypto`, `expo-file-system`).
+- [ ] App: `npx expo prebuild --clean` y luego `pnpm app:install --os ios --debug --device` (módulos nativos nuevos: `expo-sqlite` con SQLCipher, NetInfo, `expo-crypto`, `expo-file-system`).
 - [ ] Un usuario de prueba con datos variados: varias cuentas (una tarjeta de crédito con día de corte y de pago), movimientos de varios meses, un pago recurrente, un préstamo con calendario, un presupuesto del mes, una meta, un nombre automático y, si se puede, una conexión bancaria.
 - [ ] Para los conflictos (paso 12): un segundo dispositivo o simulador con el mismo usuario, o la web.
 

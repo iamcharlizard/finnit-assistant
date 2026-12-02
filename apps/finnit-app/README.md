@@ -1,50 +1,86 @@
-# Welcome to your Expo app 👋
+# Finnit — app móvil
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App de Expo Router (Expo SDK 58, React Native 0.88) para iOS y Android. No tiene versión web: la web de Finnit es `apps/web`.
 
-## Get started
+Todos los comandos se corren dentro de `apps/finnit-app`. Las preguntas que hacen se pueden saltar con opciones; `--help` las lista todas.
 
-1. Install dependencies
+| Comando | Qué hace |
+|---|---|
+| `pnpm app:install` | Compila la app y la instala en un simulador o un dispositivo. Pregunta el sistema operativo, **Debug** o **Release**, dónde y el entorno. |
+| `pnpm start` | Arranca el servidor de desarrollo para una build **Debug** ya instalada. |
+| `pnpm prebuild` | Genera de nuevo los proyectos nativos `ios/` y `android/` (`expo prebuild --clean`). |
 
-   ```bash
-   npm install
-   ```
+## Entornos
 
-2. Start the app
+Cada entorno tiene su archivo con su propio `EXPO_PUBLIC_GRAPHQL_URL` (la API a la que habla la app):
 
-   ```bash
-   npx expo start
-   ```
+- `local`: `.env.local`
+- `testing`: `.env.testing`
+- `production`: `.env.production`
 
-In the output, you'll find options to open the app in a
+Para crear uno, copia `.env.example`. La URL queda dentro del JavaScript de la app: para cambiar de entorno hay que volver a arrancar `pnpm start` (con otro entorno arranca con la caché limpia) o volver a instalar la build Release.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Cuándo hace falta prebuild
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+`ios/` y `android/` no están en git: se generan a partir de `app.json`, los plugins y las librerías nativas. Hay que correr el prebuild antes de instalar cuando:
 
-## Get a fresh project
-
-When you're ready, run:
+- es la primera vez en esta máquina (o se borró `ios/` / `android/`);
+- se agregó, quitó o actualizó una librería con código nativo (cualquier cambio de dependencias de la app, ante la duda);
+- cambió `app.json` o algo en `plugins/`.
 
 ```bash
-npm run reset-project
+LANG=en_US.UTF-8 pnpm prebuild   # pod install necesita LANG en UTF-8
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Un cambio solo de JavaScript o TypeScript no necesita prebuild: con Debug basta con que Metro recargue.
 
-## Learn more
+## Debug: desarrollar con el servidor
 
-To learn more about developing your project with Expo, look at the following resources:
+La build Debug no trae el JavaScript adentro. Lo pide al servidor de desarrollo (`pnpm start`), así que tiene recarga en vivo y herramientas de desarrollo.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+1. Si toca prebuild (ver arriba), córrelo.
+2. Instala la build Debug (una vez; de nuevo solo tras un prebuild o si instalaste una Release encima):
 
-## Join the community
+   ```bash
+   pnpm app:install --os ios --debug --device      # o --simulator
+   ```
 
-Join our community of developers creating universal apps.
+3. Arranca el servidor:
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+   ```bash
+   pnpm start --os ios --device --env local       # --env testing | production para otra API
+   ```
+
+   Antes de arrancar pregunta si la build Debug está instalada. Si no, te dice qué instalar.
+
+4. Abre la app:
+   - **Simulador:** `pnpm start` la abre solo.
+   - **iPhone:** en la misma red Wi-Fi que la Mac, abre Finnit y elige el servidor en su pantalla de desarrollo, o escanea el QR **desde esa pantalla**. La cámara del iPhone abriría el enlace en Safari, no en la app.
+
+Después de cambiar `metro.config.js` o el CSS importado de los paquetes, arranca con `pnpm start --clear`.
+
+Para probar el onboarding desde cero, instala con `--onboarding` (`pnpm app:install --debug --onboarding`) o arranca con `pnpm start --onboarding`: en cada arranque la app olvida que ya lo vio.
+
+## Release: probar la app como la usará el usuario
+
+La build Release trae el JavaScript adentro: funciona sola, sin `pnpm start`, y nunca abre el servidor de desarrollo.
+
+1. Corre el prebuild si es la primera vez, si cambió alguna librería o si cambió `app.json` (ver arriba):
+
+   ```bash
+   LANG=en_US.UTF-8 pnpm prebuild
+   ```
+
+2. Instala la build Release con el entorno al que debe hablar:
+
+   ```bash
+   pnpm app:install --os ios --release --device --env production   # o --env testing
+   ```
+
+3. Abre Finnit desde su ícono.
+
+Debug y Release usan el mismo identificador, así que una reemplaza a la otra en el dispositivo. Para volver a desarrollar después de instalar una Release, instala otra vez la Debug (paso 2 de Debug).
+
+## Más
+
+Cómo está hecha la app (pantallas, datos, tema, modo sin conexión, widget): la sección "Mobile App" de `CLAUDE.md` en la raíz del repo. Qué está hecho y qué falta por pantalla: `docs/features.md` → "App móvil".

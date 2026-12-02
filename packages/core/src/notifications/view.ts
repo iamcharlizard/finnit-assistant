@@ -68,7 +68,7 @@ export function isUnread(status: NotificationStatus): boolean {
 
 /**
  * Where a notification takes you, when it's about something with a screen:
- * a recurring payment's reminder opens its day in /recurring, budgets and
+ * a recurring payment's reminder opens its day in /payments, budgets and
  * debts their planning screens, a balance that doesn't match the bank its
  * account, movements left to review (uncategorized, possible transfers)
  * "Por clasificar" across every month, a credit card's reminders its
@@ -83,7 +83,7 @@ export function notificationHref(
     case 'recurring': {
       // relatedEntityId of a reminder is "<expense id>:<due day>".
       const day = n.relatedEntityId?.split(':')[1];
-      return isDayKey(day) ? `/recurring?date=${day}` : '/recurring';
+      return isDayKey(day) ? `/payments?date=${day}` : '/payments';
     }
     case 'budget':
       return '/planning/budgets';

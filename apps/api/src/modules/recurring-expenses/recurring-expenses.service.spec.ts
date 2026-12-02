@@ -50,6 +50,8 @@ describe('RecurringExpensesService', () => {
       essentialLevel: null,
       essentialReason: null,
       essentialAt: null,
+      originalAmount: null,
+      originalCurrency: null,
       createdAt: d('2026-01-01'),
       updatedAt: d('2026-01-01'),
       ...overrides,
@@ -347,6 +349,51 @@ describe('RecurringExpensesService', () => {
       expect(result.status).toBe(OccurrenceStatus.paid);
     });
 
+    it('only attaches the movement to a payment paid by hand', async () => {
+      prisma.recurringOccurrence.findFirst.mockResolvedValue({
+        ...(occurrenceRow({
+          status: OccurrenceStatus.paid,
+          transactionId: null,
+        }) as object),
+        recurringExpense: expenseRow({
+          trackingMode: RecurringTrackingMode.manual,
+        }),
+      } as never);
+      prisma.transaction.findFirst.mockResolvedValue({
+        id: 'txn-1',
+        recurringPayment: null,
+      } as never);
+      prisma.recurringOccurrence.update.mockResolvedValue(
+        occurrenceRow({
+          status: OccurrenceStatus.paid,
+          transactionId: 'txn-1',
+        }),
+      );
+
+      await service.markOccurrencePaid('occ-1', userId, 'txn-1');
+
+      // Its paid date and the installments it counted stay as they were.
+      expect(prisma.recurringOccurrence.update).toHaveBeenCalledWith({
+        where: { id: 'occ-1' },
+        data: {
+          transactionId: 'txn-1',
+          matchedBy: OccurrenceMatchSource.manual,
+        },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('still refuses to pay twice without a movement', async () => {
+      prisma.recurringOccurrence.findFirst.mockResolvedValue({
+        ...(occurrenceRow({ status: OccurrenceStatus.paid }) as object),
+        recurringExpense: expenseRow(),
+      } as never);
+
+      await expect(service.markOccurrencePaid('occ-1', userId)).rejects.toThrow(
+        ConflictError,
+      );
+    });
+
     it('rejects a transaction that already pays another expense', async () => {
       prisma.recurringOccurrence.findFirst.mockResolvedValue({
         ...(occurrenceRow() as object),
@@ -467,12 +514,14 @@ describe('RecurringExpensesService', () => {
         ['Netflix', '2026-10-10', 'occ-1', OccurrenceStatus.upcoming],
       ]);
       // Reminder-only expenses never get stored occurrences.
-      expect(prisma.recurringOccurrence.findMany).toHaveBeenCalledWith({
-        where: {
-          recurringExpenseId: { in: ['rec-1'] },
-          dueDate: { gte: d('2026-10-01'), lte: d('2026-10-31') },
-        },
-      });
+      expect(prisma.recurringOccurrence.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            recurringExpenseId: { in: ['rec-1'] },
+            dueDate: { gte: d('2026-10-01'), lte: d('2026-10-31') },
+          },
+        }),
+      );
     });
 
     it('rejects ranges longer than 400 days', async () => {

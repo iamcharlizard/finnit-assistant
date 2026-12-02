@@ -10,7 +10,13 @@
     "loadMore": "Load more",
     "connectBank": "Connect bank",
     "comingSoon": "Coming soon",
-    "back": "Back"
+    "back": "Back",
+    "refresh": {
+      "done": "Up to date",
+      "offline": "Offline: showing what's saved on the phone",
+      "failed": "Couldn't refresh. Try again",
+      "slow": "Still refreshing in the background"
+    }
   },
   "metadata": {
     "description": "Your personal finance assistant."
@@ -48,7 +54,8 @@
       "adminUsers": "Active",
       "waitlist": "Waitlist",
       "adminAi": "Artificial intelligence",
-      "adminBanks": "Banks"
+      "adminBanks": "Banks",
+      "payments": "Payments"
     },
     "short": {
       "dashboard": "Home",
@@ -93,7 +100,8 @@
     "privacyReset": "New privacy PIN",
     "adminWaitlist": "Waitlist",
     "calendar": "Payments calendar",
-    "adminBanks": "Bank sync"
+    "adminBanks": "Bank sync",
+    "payments": "Payments"
   },
   "newEntry": {
     "title": "New transaction",
@@ -233,7 +241,9 @@
       "withAttachment": "With its receipt.",
       "withoutAttachment": "Without receipt: it couldn't be uploaded.",
       "attached": "Receipt added to the transaction you already had.",
-      "alreadyRegistered": "Done, that transaction was already recorded."
+      "alreadyRegistered": "Done, that transaction was already recorded.",
+      "paymentLinked": "Expense recorded and linked to the {name} payment",
+      "alreadyRegisteredLinked": "Done, we linked that movement to the {name} payment."
     },
     "transferLegs": {
       "existing": "Already in {account}",
@@ -244,7 +254,26 @@
         "mismatch": "That movement no longer matches the transfer. Pick another or create a new one."
       }
     },
-    "cardPaymentLate": "This date is after the due date ({date}): the payment counts for the next cycle."
+    "cardPaymentLate": "This date is after the due date ({date}): the payment counts for the next cycle.",
+    "pays": {
+      "band": "Payment of {name}",
+      "bandLoan": "Payment of the loan {name}",
+      "advanced": "Advanced",
+      "field": "It pays…",
+      "none": "None",
+      "placeholder": "Pick a pending payment",
+      "hint": "Link it to a recurring or loan payment: it is marked paid with this expense.",
+      "locked": "From the payment you are recording.",
+      "paidWithoutExpense": "Marked without expense",
+      "loan": "Loan",
+      "loanNote": "Recorded as a loan payment: the merchant will be the loan's."
+    },
+    "matchAsk": {
+      "title": "Is it the {name} payment?",
+      "description": "You had {name} due {date} for {amount}. If you link it, that payment is paid with this expense.",
+      "yes": "Yes, link it",
+      "no": "No, just save the expense"
+    }
   },
   "errors": {
     "network": "We couldn't reach Finnit. Check your connection.",
@@ -394,7 +423,17 @@
       "suggestCreate": "Create PIN",
       "suggestLater": "Not now",
       "suggestNever": "Don’t ask again"
-    }
+    },
+    "upcomingView": {
+      "label": "How to see upcoming payments",
+      "list": "List",
+      "calendar": "Calendar"
+    },
+    "upcomingDay": "Payments on {date}",
+    "upcomingMonth": "Pending in {period}",
+    "upcomingDayEmpty": "No payments this day",
+    "upcomingMonthEmpty": "Nothing left to pay this month",
+    "upcomingShowMonth": "Show the month"
   },
   "history": {
     "title": "History",
@@ -946,7 +985,8 @@
       "skipped": "Skipped",
       "missed": "Not paid",
       "overdue": "Overdue",
-      "reminder": "Reminder"
+      "reminder": "Reminder",
+      "paidWithoutExpense": "Paid, no expense"
     },
     "actions": {
       "pay": "Mark paid",
@@ -960,7 +1000,13 @@
       "more": "More actions for {name}",
       "pause": "Pause",
       "resume": "Resume",
-      "delete": "Delete"
+      "delete": "Delete",
+      "link": "Link expense",
+      "linkLabel": "Link an expense to the {name} payment",
+      "confirm": "Yes, it's this",
+      "confirmLabel": "Confirm the charge is the {name} payment",
+      "dismiss": "No",
+      "dismissLabel": "Dismiss the charge for the {name} payment"
     },
     "toasts": {
       "pay": "{name} marked as paid",
@@ -974,7 +1020,11 @@
       "deleted": "{name} deleted",
       "accepted": "{name} added to your recurring payments",
       "dismissed": "Suggestion {name} dismissed",
-      "acceptedAsLoan": "We saved {name} as a loan"
+      "acceptedAsLoan": "We saved {name} as a loan",
+      "linked": "We linked the expense to the {name} payment",
+      "payRegistered": "We recorded the expense and marked {name} as paid",
+      "confirm": "We linked the charge to the {name} payment",
+      "dismiss": "We dismissed that charge for {name}"
     },
     "cardDates": {
       "statement": "{name} statement",
@@ -1087,7 +1137,12 @@
       "accept": "Add",
       "saving": "Saving…",
       "loanSwitchHint": "A loan has an amount, a term and payments already made. Save it as a loan to keep track of it.",
-      "loanSwitch": "Save as a loan"
+      "loanSwitch": "Save as a loan",
+      "originalTitle": "Charged in another currency",
+      "originalAmount": "Price in the original currency",
+      "originalCurrency": "Original currency",
+      "originalCurrencyPlaceholder": "USD",
+      "originalHint": "For example 15 USD on a card in pesos: the amount above is your estimate in pesos. When your bank syncs, charges with another amount are asked about."
     },
     "validation": {
       "nameRequired": "Enter a name.",
@@ -1103,7 +1158,10 @@
       "installmentsPaidInvalid": "Enter a whole number.",
       "installmentsPaidTooMany": "Can't be more than the number of payments.",
       "patternTooLong": "100 characters at most.",
-      "notesTooLong": "500 characters at most."
+      "notesTooLong": "500 characters at most.",
+      "originalAmountInvalid": "Enter a price above zero.",
+      "originalCurrencyRequired": "Enter the currency as 3 letters (USD, EUR…).",
+      "originalAmountRequired": "Enter the price in that currency."
     },
     "delete": {
       "title": "Delete {name}?",
@@ -1123,7 +1181,9 @@
       "paymentNotFound": "This payment no longer exists.",
       "alreadyPaid": "This payment was already marked as paid.",
       "reopenFirst": "Reopen the payment before skipping it.",
-      "suggestionGone": "This suggestion is no longer available."
+      "suggestionGone": "This suggestion is no longer available.",
+      "matchGone": "That charge was already answered or is gone. Refresh the list.",
+      "originalPrice": "For a price in another currency, enter both the amount and the currency."
     },
     "suggestions": {
       "subtitle": "Payments that repeat in your transactions and you haven't added yet.",
@@ -1281,6 +1341,32 @@
       },
       "other": "Other",
       "ofTotal": "of the total"
+    },
+    "pay": {
+      "title": "How did you pay {name}?",
+      "description": "Payment due {date} for {amount}.",
+      "register": "Record the expense",
+      "registerHint": "It goes into your history and the account's balance, linked to this payment.",
+      "link": "Link an expense I already recorded",
+      "linkHint": "Find the expense or bank charge you paid it with.",
+      "markOnly": "Just mark it as paid",
+      "markOnlyHint": "Without recording any expense.",
+      "confirmTitle": "Mark it without an expense?",
+      "confirmBody": "If you only mark it as paid, no expense is recorded: this payment won't show in your history, won't move your accounts' balance and won't count in your analytics.",
+      "confirmTip": "You can link an expense later from the payment, or let us find it when your bank syncs.",
+      "confirmRegister": "Record the expense instead",
+      "confirmMark": "Mark without expense",
+      "back": "Back"
+    },
+    "reconcile": {
+      "group": "Pending reconciliation",
+      "unlinked": "No expense linked",
+      "toConfirm": "Match to confirm",
+      "toRecord": "To record",
+      "matchQuestion": "Is this the charge? {label}",
+      "matchCurrency": "Charged in another currency: the amount moves with the exchange rate.",
+      "matchAmount": "The amount isn't the one we expected.",
+      "toRecordHint": "This account doesn't sync on its own: record the expense when you pay it."
     }
   },
   "budgets": {
@@ -4772,7 +4858,9 @@
       "suggestionToSomeone": "Payment to {name}",
       "suggestionToSomeoneElse": "Payment to someone",
       "completesOnSync": "completed when it syncs",
-      "unknown": "Change without a description"
+      "unknown": "Change without a description",
+      "recurringMatchAccepted": "Payment confirmed · {name}",
+      "recurringMatchDismissed": "Match dismissed · {name}"
     },
     "errors": {
       "RETRY_LIMIT": "It couldn't upload after several tries. Edit it or discard it.",
@@ -4790,5 +4878,77 @@
     "acceptDeleted": "OK",
     "restoreNote": "It is created again with what you have here; what depended on the deleted one doesn't come back.",
     "objectFields": "{count, plural, one {# value} other {# values}}"
+  },
+  "payments": {
+    "help": "Your recurring and loan payments: what's left to pay with its calendar, your recurring expenses, the ones we found in your movements and a summary of the month.",
+    "tabs": {
+      "label": "Payments sections",
+      "payments": "Payments",
+      "recurring": "Recurring",
+      "suggestions": "Suggested",
+      "summary": "Summary"
+    },
+    "calendar": {
+      "show": "Show calendar",
+      "hide": "Hide calendar"
+    },
+    "filters": {
+      "search": "Search payment",
+      "searchLabel": "Search a payment by name or account",
+      "showPaid": "Show paid",
+      "button": "Filters",
+      "kinds": "Type",
+      "accounts": "Account",
+      "clear": "Clear filters",
+      "apply": "Done",
+      "noAccount": "No account",
+      "count": "{count, plural, one {# payment} other {# payments}}"
+    },
+    "empty": {
+      "pending": "No payments left to pay in {period}",
+      "all": "No payments in {period}",
+      "filtered": "No payment matches the filters"
+    },
+    "actions": {
+      "more": "More actions for {name}",
+      "viewExpense": "View the recurring expense",
+      "new": "New recurring payment",
+      "detail": "View details",
+      "edit": "Edit",
+      "pause": "Pause",
+      "resume": "Resume",
+      "delete": "Delete"
+    },
+    "delete": {
+      "title": "Delete {name}?",
+      "description": "Its scheduled payments go; the expenses you already recorded stay in your history.",
+      "confirm": "Delete",
+      "cancel": "Cancel"
+    },
+    "detail": {
+      "title": "Details",
+      "original": "Charged in another currency: {amount}",
+      "monthsTitle": "Charged each month",
+      "monthsHint": "What its linked expense charged; in grey, what was expected for payments marked without an expense.",
+      "yearTotal": "This year",
+      "average": "Monthly average",
+      "upcoming": "Next payments",
+      "noUpcoming": "No pending payments",
+      "facts": {
+        "frequency": "Frequency",
+        "amount": "Amount",
+        "account": "Account",
+        "category": "Category",
+        "next": "Next payment",
+        "tracking": "Tracking"
+      },
+      "none": "—"
+    },
+    "summaryFilters": {
+      "account": "Account",
+      "kind": "Type",
+      "all": "All"
+    },
+    "analyticsTitle": "Recurring payments"
   }
 }

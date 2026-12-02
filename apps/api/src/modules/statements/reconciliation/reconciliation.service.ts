@@ -112,7 +112,19 @@ export class ReconciliationService {
       this.prisma.recurringOccurrence.findMany({
         where: {
           dueDate: { gte: from, lte: to },
-          status: { in: [OccurrenceStatus.upcoming, OccurrenceStatus.missed] },
+          // Paid by hand without its movement: the bank's charge still is it.
+          OR: [
+            {
+              status: {
+                in: [OccurrenceStatus.upcoming, OccurrenceStatus.missed],
+              },
+            },
+            {
+              status: OccurrenceStatus.paid,
+              transactionId: null,
+              recurringExpense: { debtId: null },
+            },
+          ],
           recurringExpense: {
             userId,
             trackingMode: { not: RecurringTrackingMode.reminder },

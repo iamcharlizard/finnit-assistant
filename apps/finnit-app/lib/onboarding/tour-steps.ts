@@ -12,7 +12,7 @@ const STEPS = [
   { id: 'history', target: 'nav-history' },
   { id: 'cards', target: 'nav-cards' },
   { id: 'more', target: 'nav-more' },
-  { id: 'calendar', target: 'calendar', route: '/calendar' },
+  { id: 'calendar', target: 'calendar', route: '/payments' },
   { id: 'profile', target: 'profile' },
 ] as const;
 

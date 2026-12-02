@@ -262,7 +262,7 @@ describe('transaction detail: view', () => {
       txnDate: '2026-10-12T00:00:00.000Z',
     });
     assert.deepEqual(view.recurring, {
-      href: '/recurring?date=2026-10-05',
+      href: '/payments?date=2026-10-05',
       label: 'Netflix · vencía el 5 de octubre',
       occurrenceId: 'occ-1',
     });

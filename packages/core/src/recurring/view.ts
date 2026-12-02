@@ -49,6 +49,25 @@ export type PaymentStatus =
   | 'missed'
   | 'reminder';
 
+/**
+ * "Conciliación pendiente": a payment whose expense isn't settled yet.
+ * `unlinked`: marked paid without an expense; `toConfirm`: a bank charge
+ * may be it (the user confirms or dismisses); `toRecord`: due on an
+ * account that doesn't update on its own, already past and without one.
+ */
+export type ReconcileState = 'unlinked' | 'toConfirm' | 'toRecord';
+
+/** The bank charge a payment may be, as the list shows it. */
+export interface PaymentMatchItem {
+  id: string;
+  version: number | null;
+  transactionId: string;
+  /** "SPOTIFY P2D3 · 9 dic · $318.40" */
+  label: string;
+  /** Why it is asked: another currency, or a different amount. */
+  reason: 'amount' | 'currency';
+}
+
 /** One due payment as the side panel and the calendar show it. */
 export interface PaymentItem {
   key: string;
@@ -69,6 +88,14 @@ export interface PaymentItem {
   overdue: boolean;
   /** Still to pay: upcoming, overdue, missed or a reminder. */
   open: boolean;
+  /** Marked paid by hand, without the expense that paid it (not loans'). */
+  paidWithoutExpense: boolean;
+  reconcile: ReconcileState | null;
+  match: PaymentMatchItem | null;
+  /** Set for a loan's payment. */
+  debtId: string | null;
+  accountId: string | null;
+  categoryId: string | null;
   actions: PaymentAction[];
 }
 
@@ -104,6 +131,8 @@ export interface RecurringData {
   accounts: ApiAccount[];
   categories: ApiRecurringCategory[];
   monthlyTotals: { currency: string; monthlyCost: number }[];
+  /** Accounts a bank connection updates; absent: unknown (no "Por registrar"). */
+  syncedAccountIds?: ReadonlySet<string>;
 }
 
 export interface RecurringScreenView {
@@ -152,8 +181,12 @@ export function paymentStatus(
 export function paymentActions(
   occurrenceId: string | null,
   status: PaymentStatus,
+  paidWithoutExpense = false,
+  reconcile: ReconcileState | null = null,
 ): PaymentAction[] {
   if (!occurrenceId || status === 'reminder') return [];
+  if (reconcile === 'toConfirm') return ['confirm', 'dismiss'];
+  if (paidWithoutExpense) return ['link', 'reopen'];
   if (status === 'paid' || status === 'skipped') return ['reopen'];
   return ['pay', 'skip'];
 }
@@ -162,15 +195,41 @@ export function kindColor(kind: RecurringKind): string {
   return ICON_COLORS[recurringKindIcon(kind)];
 }
 
+/** Which "Conciliación pendiente" case a payment is in, if any. */
+export function reconcileState(
+  payment: Pick<ApiRecurringPayment, 'transactionId' | 'matchSuggestion'> & {
+    recurringExpense: Pick<ApiRecurringExpense, 'accountId' | 'debtId'>;
+  },
+  status: PaymentStatus,
+  syncedAccountIds?: ReadonlySet<string>,
+): ReconcileState | null {
+  if (status === 'reminder' || status === 'skipped') return null;
+  if (payment.transactionId) return null;
+  if (payment.matchSuggestion) return 'toConfirm';
+  if (status === 'paid')
+    return payment.recurringExpense.debtId ? null : 'unlinked';
+  if (status === 'missed' && syncedAccountIds) {
+    const accountId = payment.recurringExpense.accountId;
+    if (!accountId || !syncedAccountIds.has(accountId)) return 'toRecord';
+  }
+  return null;
+}
+
 export function toPaymentItem(
   payment: ApiRecurringPayment,
   accountsById: ReadonlyMap<string, ApiAccount>,
   today: DayKey,
   { locale, t }: Localizer,
+  syncedAccountIds?: ReadonlySet<string>,
 ): PaymentItem {
   const expense = payment.recurringExpense;
   const day = dayKeyOf(payment.dueDate);
   const { status, overdue } = paymentStatus(payment, today);
+  const paidWithoutExpense =
+    status === 'paid' && !payment.transactionId && !expense.debtId;
+  const reconcile = reconcileState(payment, status, syncedAccountIds);
+  const suggestion =
+    reconcile === 'toConfirm' ? payment.matchSuggestion! : null;
   const amount = formatMoney(payment.expectedAmount, expense.currency, locale);
   const account = expense.accountId
     ? accountsById.get(expense.accountId)
@@ -196,7 +255,30 @@ export function toPaymentItem(
     status,
     overdue,
     open: status !== 'paid' && status !== 'skipped',
-    actions: paymentActions(payment.occurrenceId, status),
+    paidWithoutExpense,
+    reconcile,
+    match: suggestion
+      ? {
+          id: suggestion.id,
+          version: suggestion.version ?? null,
+          transactionId: suggestion.transactionId,
+          label: [
+            suggestion.description,
+            shortDate(dayKeyOf(suggestion.date), locale),
+            formatMoney(suggestion.amount, suggestion.currency, locale),
+          ].join(' · '),
+          reason: suggestion.reason === 'currency' ? 'currency' : 'amount',
+        }
+      : null,
+    debtId: expense.debtId ?? null,
+    accountId: expense.accountId ?? null,
+    categoryId: expense.categoryId ?? null,
+    actions: paymentActions(
+      payment.occurrenceId,
+      status,
+      paidWithoutExpense,
+      reconcile,
+    ),
   };
 }
 
@@ -343,7 +425,7 @@ export function buildRecurringView(
     DEFAULT_CURRENCY;
 
   const payments = data.payments
-    .map((p) => toPaymentItem(p, accountsById, today, l))
+    .map((p) => toPaymentItem(p, accountsById, today, l, data.syncedAccountIds))
     .filter((p) => inRange(p.day, range))
     .sort(
       (a, b) =>

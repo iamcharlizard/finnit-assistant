@@ -1,29 +1,45 @@
 import { useTranslations } from 'use-intl';
-import { Pause, Play } from 'lucide-react-native';
 
 import type { ExpenseItem } from '@finnit/core/recurring/view';
 import { cn } from '@finnit/ui-native/lib/utils';
-import { TwView } from '@finnit/ui-native/lib/tw';
+import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
-import { Button } from '@finnit/ui-native/components/ui/button';
 import { Progress } from '@finnit/ui-native/components/ui/progress';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
+import { ActionsMenu } from '@/components/shell/actions-menu';
 import { KindIcon } from './kind-icon';
 
-/** A recurring expense: what, how often, how much a month and when next. */
+/**
+ * A recurring expense: what, how often, how much a month and when next.
+ * Tapping it opens its detail; its "⋮" has the detail, edit, pause or
+ * resume, and delete.
+ */
 export function ExpenseCard({
   item,
   busy,
+  onOpen,
+  onEdit,
   onToggleActive,
+  onDelete,
 }: {
   item: ExpenseItem;
   busy: boolean;
+  onOpen: () => void;
+  onEdit: () => void;
   onToggleActive: () => void;
+  onDelete: () => void;
 }) {
   const t = useTranslations();
+  const ta = useTranslations('payments.actions');
   return (
-    <TwView className={cn('gap-3 rounded-2xl border border-outline bg-surface p-4')}>
+    <TwPressable
+      accessibilityRole="button"
+      accessibilityLabel={item.name}
+      onPress={onOpen}
+      disabled={busy}
+      className={cn('gap-3 rounded-2xl border border-outline bg-surface p-4 active:opacity-80')}
+    >
       <TwView className="flex-row items-start gap-3">
         <TwView className={cn(!item.active && 'opacity-60')}>
           <KindIcon kind={item.kind} />
@@ -36,13 +52,20 @@ export function ExpenseCard({
             {t(`finance.recurringKinds.${item.kind}`)} · {item.frequencyLabel}
           </Text>
         </TwView>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          icon={item.active ? Pause : Play}
-          disabled={busy}
-          onPress={onToggleActive}
-          label={item.active ? t('recurring.actions.pause') : t('recurring.actions.resume')}
+        <ActionsMenu
+          label={ta('more', { name: item.name })}
+          actions={[
+            { key: 'detail', label: ta('detail'), icon: 'info.circle', onPress: onOpen },
+            { key: 'edit', label: ta('edit'), icon: 'pencil', onPress: onEdit, disabled: busy },
+            {
+              key: 'toggle',
+              label: item.active ? ta('pause') : ta('resume'),
+              icon: item.active ? 'pause.circle' : 'play.circle',
+              onPress: onToggleActive,
+              disabled: busy,
+            },
+            { key: 'delete', label: ta('delete'), icon: 'trash', onPress: onDelete, destructive: true, disabled: busy },
+          ]}
         />
       </TwView>
       <TwView className="flex-row flex-wrap items-end justify-between gap-2">
@@ -74,6 +97,6 @@ export function ExpenseCard({
           ))}
         </TwView>
       ) : null}
-    </TwView>
+    </TwPressable>
   );
 }

@@ -33,6 +33,7 @@ const TAB_ROUTES = [
   'dashboard',
   'history',
   'accounts',
+  'payments',
   'recurring',
   'calendar',
   'analytics',

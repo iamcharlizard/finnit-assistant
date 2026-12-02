@@ -347,6 +347,7 @@ model User {
   receiptImports            ReceiptImport[]
   screenshotImports         ScreenshotImport[]
   transferSuggestions       TransferSuggestion[]
+  recurringMatchSuggestions RecurringMatchSuggestion[]
   merchantTaxIds            MerchantTaxId[]
   hiddenCategories          CategoryHidden[]
   privacyPinResets          PrivacyPinReset[]
@@ -607,19 +608,20 @@ model Transaction {
   attachments               Attachment[]
   debtPayment               DebtPayment?
   debtCharge                DebtCharge?
-  debtDisbursement          Debt?                 @relation("debt_disbursement")
-  debtPurchase              Debt?                 @relation("debt_purchase")
-  bankDifferenceOf          Account?              @relation("account_bank_difference")
+  debtDisbursement          Debt?                      @relation("debt_disbursement")
+  debtPurchase              Debt?                      @relation("debt_purchase")
+  bankDifferenceOf          Account?                   @relation("account_bank_difference")
   goalContributions         GoalContribution[] // <-- ahora 1–N (fix)
   transactionTags           TransactionTag[]
-  importedMatches           ImportedTransaction[] @relation("imported_matched")
+  importedMatches           ImportedTransaction[]      @relation("imported_matched")
   recurringPayment          RecurringOccurrence?
-  receiptImport             ReceiptImport?        @relation("receipt_transaction")
-  receiptMatches            ReceiptImport[]       @relation("receipt_matched_transaction")
-  transferSuggestion        TransferSuggestion?   @relation("transfer_suggestion_transaction")
-  transferSuggestionMatches TransferSuggestion[]  @relation("transfer_suggestion_counterpart")
-  duplicateKeeps            DuplicateSuggestion[] @relation("duplicate_keep")
-  duplicateDrops            DuplicateSuggestion[] @relation("duplicate_drop")
+  receiptImport             ReceiptImport?             @relation("receipt_transaction")
+  receiptMatches            ReceiptImport[]            @relation("receipt_matched_transaction")
+  transferSuggestion        TransferSuggestion?        @relation("transfer_suggestion_transaction")
+  recurringMatchSuggestions RecurringMatchSuggestion[]
+  transferSuggestionMatches TransferSuggestion[]       @relation("transfer_suggestion_counterpart")
+  duplicateKeeps            DuplicateSuggestion[]      @relation("duplicate_keep")
+  duplicateDrops            DuplicateSuggestion[]      @relation("duplicate_drop")
 
   // Offline sync: bumped by database triggers on every change.
   version         Int       @default(1)
@@ -789,6 +791,42 @@ model TransferSuggestion {
   @@index([userId, syncTxid])
 }
 
+enum RecurringMatchStatus {
+  pending
+  accepted
+  dismissed
+}
+
+// A bank movement that may pay a scheduled payment but not clearly enough
+// to link it alone (the amount is off: another currency, a price change;
+// or several payments fit): the user confirms or dismisses it. Clear
+// matches are linked by the sync itself.
+model RecurringMatchSuggestion {
+  id            String               @id @default(uuid())
+  userId        String
+  occurrenceId  String
+  transactionId String
+  // Why it wasn't linked alone: amount | currency | several.
+  reason        String               @db.VarChar(16)
+  status        RecurringMatchStatus @default(pending)
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  occurrence  RecurringOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+  transaction Transaction         @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  // Offline sync: bumped by database triggers on every change.
+  version         Int       @default(1)
+  syncTxid        BigInt    @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  clientUpdatedAt DateTime?
+
+  @@unique([occurrenceId, transactionId])
+  @@index([userId, status])
+  @@index([transactionId])
+  @@index([userId, syncTxid])
+}
+
 // Files live in the private S3 bucket (fileKey); they are only served by the
 // API to the owner of the transaction. fileUrl is legacy (external links).
 model Attachment {
@@ -827,6 +865,11 @@ model RecurringExpense {
   amount            Decimal               @db.Decimal(18, 2)
   isVariableAmount  Boolean               @default(false) // e.g. power bill: amount is an estimate
   currency          String                @db.VarChar(3)
+  // Charged in another currency (e.g. 15 USD on a card in MXN): what it
+  // costs there; `amount` is then the estimate in `currency`. The bank's
+  // charge is matched with a wider tolerance (the exchange rate moves).
+  originalAmount    Decimal?              @db.Decimal(18, 2)
+  originalCurrency  String?               @db.VarChar(3)
   accountId         String? // account or card it is paid with
   categoryId        String?
   debtId            String?               @unique // loan this expense pays
@@ -897,10 +940,11 @@ model RecurringOccurrence {
   createdAt          DateTime               @default(now())
   updatedAt          DateTime               @updatedAt
 
-  recurringExpense RecurringExpense        @relation(fields: [recurringExpenseId], references: [id], onDelete: Cascade)
-  transaction      Transaction?            @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  recurringExpense RecurringExpense           @relation(fields: [recurringExpenseId], references: [id], onDelete: Cascade)
+  transaction      Transaction?               @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   importedLines    ImportedTransaction[]
   allocations      DebtPaymentAllocation[]
+  matchSuggestions RecurringMatchSuggestion[]
 
   // Offline sync: bumped by database triggers on every change.
   version         Int       @default(1)

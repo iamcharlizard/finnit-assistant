@@ -1186,6 +1186,14 @@ input CreateRecurringExpenseInput {
   name: String!
   notes: String
 
+  """
+  Charged in another currency: what it costs there (with originalCurrency); amount is then the estimate in currency. Null clears it.
+  """
+  originalAmount: Float
+
+  """ISO code of originalAmount (e.g. USD)"""
+  originalCurrency: String
+
   """First due date; later dates keep its day of month"""
   startDate: DateTime!
   trackingMode: RecurringTrackingMode!
@@ -2247,6 +2255,11 @@ type Mutation {
   acceptCategorySuggestions(ids: [ID!]!): Int!
 
   """
+  Confirms a synced movement as a recurring payment's (a doubtful match, UpcomingPayment.matchSuggestion): the payment is paid with it
+  """
+  acceptRecurringMatch(expectedVersion: Int, id: ID!): Boolean!
+
+  """
   Creates the recurring expense of a suggestion and links its past movements as paid occurrences
   """
   acceptRecurringSuggestion(fingerprint: ID!, input: AcceptRecurringSuggestionInput): RecurringExpense!
@@ -2419,6 +2432,9 @@ type Mutation {
 
   """Discards the screenshot and deletes the image"""
   discardScreenshotImport(id: ID!): Boolean!
+
+  """Dismisses a doubtful match: the movement is not that payment"""
+  dismissRecurringMatch(expectedVersion: Int, id: ID!): Boolean!
   dismissRecurringSuggestion(fingerprint: ID!): Boolean!
 
   """Admin only"""
@@ -3066,6 +3082,18 @@ type Query {
   """
   recurringEssentialProfile: RecurringEssentialProfile
   recurringExpense(id: ID!): RecurringExpense!
+
+  """
+  Expense movements that could be this recurring payment (not a loan's): close in amount and date, those naming it first. Link one with markRecurringPaymentPaid(occurrenceId, transactionId)
+  """
+  recurringExpenseCandidates(
+    occurrenceId: ID!
+
+    """
+    Text to look for instead (any amount, the last year): when the movement is not among the matches
+    """
+    search: String
+  ): [LoanExpenseCandidate!]!
   recurringExpenseOccurrences(from: DateTime, recurringExpenseId: ID!, to: DateTime): [RecurringOccurrence!]!
   recurringExpenses(
     accountId: String
@@ -3333,6 +3361,10 @@ type RecurringExpense {
   name: String!
   nextDueDate: DateTime
   notes: String
+
+  """Charged in another currency: what it costs there"""
+  originalAmount: Float
+  originalCurrency: String
   startDate: DateTime!
   trackingMode: RecurringTrackingMode!
   updatedAt: DateTime!
@@ -3447,7 +3479,27 @@ enum RecurringLinkSlotStatus {
   unscheduled
 }
 
+"""
+A movement that may pay a scheduled payment, not clearly enough to link it alone (the amount is off, or it was charged in another currency)
+"""
+type RecurringMatch {
+  amount: Float!
+  currency: String!
+  date: DateTime!
+  description: String!
+  id: ID!
+
+  """amount | currency"""
+  reason: String!
+  transactionId: ID!
+  version: Int!
+}
+
 type RecurringOccurrence {
+  """
+  What its movement charged (recurringExpenseOccurrences only); null without a movement
+  """
+  chargedAmount: Float
   dueDate: DateTime!
   expectedAmount: Float!
   id: ID!
@@ -4264,9 +4316,19 @@ A due payment. Reminder-only expenses have no occurrence: occurrenceId and statu
 type UpcomingPayment {
   dueDate: DateTime!
   expectedAmount: Float!
+
+  """
+  A synced movement that may pay it, waiting for the user to confirm it (acceptRecurringMatch) or dismiss it
+  """
+  matchSuggestion: RecurringMatch
+  matchedBy: OccurrenceMatchSource
   occurrenceId: String
+  paidAt: DateTime
   recurringExpense: RecurringExpense!
   status: OccurrenceStatus
+
+  """The movement it was paid with; null when paid by hand without one"""
+  transactionId: String
 }
 
 input UpdateAccountInput {
@@ -4491,6 +4553,14 @@ input UpdateRecurringExpenseInput {
   merchantPattern: String
   name: String
   notes: String
+
+  """
+  Charged in another currency: what it costs there (with originalCurrency); amount is then the estimate in currency. Null clears it.
+  """
+  originalAmount: Float
+
+  """ISO code of originalAmount (e.g. USD)"""
+  originalCurrency: String
   startDate: DateTime
   trackingMode: RecurringTrackingMode
 }

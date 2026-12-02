@@ -68,6 +68,8 @@ export function mapExpense(row: Row) {
     amount,
     isVariableAmount: Boolean(row.isVariableAmount),
     currency: row.currency,
+    originalAmount: row.originalAmount === null || row.originalAmount === undefined ? null : num(row.originalAmount),
+    originalCurrency: str(row.originalCurrency),
     accountId: str(row.accountId),
     categoryId: str(row.categoryId),
     debtId: str(row.debtId),
@@ -266,10 +268,15 @@ export const recurringQueries: Record<string, RootResolver> = {
     if (!expense || expense.userId !== ctx.userId) throw new LocalNotFoundError('Recurring expense not found');
     const from = args.from ? toDateOnly(new Date(String(args.from))).toISOString() : null;
     const to = args.to ? toDateOnly(new Date(String(args.to))).toISOString() : null;
-    return (await reader.list('RecurringOccurrence', { recurringExpenseId: expense.id }))
+    const rows = (await reader.list('RecurringOccurrence', { recurringExpenseId: expense.id }))
       .filter((o) => (!from || String(o.dueDate) >= from) && (!to || String(o.dueDate) <= to))
-      .sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)))
-      .map(mapOccurrence);
+      .sort((a, b) => String(b.dueDate).localeCompare(String(a.dueDate)));
+    const out = [];
+    for (const o of rows) {
+      const charged = o.transactionId ? await reader.get('Transaction', String(o.transactionId)) : null;
+      out.push({ ...mapOccurrence(o), chargedAmount: charged ? num(charged.amount) : null });
+    }
+    return out;
   },
 
   async upcomingPayments(args, ctx) {
@@ -285,7 +292,9 @@ export const recurringQueries: Record<string, RootResolver> = {
       accountId: args.accountId,
       excludeCardInstallments: args.excludeCardInstallments,
     });
-    const payments: { dueDate: Date; expectedAmount: number; occurrenceId: string | null; status: string | null; recurringExpense: ReturnType<typeof mapExpense> }[] = [];
+    type Payment = { dueDate: Date; expectedAmount: number; occurrenceId: string | null; status: string | null; recurringExpense: ReturnType<typeof mapExpense>; transactionId?: string | null; paidAt?: unknown; matchedBy?: string | null; matchSuggestion?: unknown };
+    const payments: Payment[] = [];
+    let pendingMatches: Row[] | undefined;
     for (const expense of expenses) {
       const mapped = mapExpense(expense);
       if (expense.trackingMode === RecurringTrackingMode.reminder) {
@@ -295,10 +304,38 @@ export const recurringQueries: Record<string, RootResolver> = {
         continue;
       }
       const all = await reader.list('RecurringOccurrence', { recurringExpenseId: expense.id });
+      const matchOf = async (occurrenceId: string) => {
+        const [match] = (pendingMatches ??= await reader.list('RecurringMatchSuggestion', { userId: ctx.userId, status: 'pending' })).filter(
+          (m) => m.occurrenceId === occurrenceId,
+        );
+        if (!match) return null;
+        const t = await reader.get('Transaction', String(match.transactionId));
+        if (!t) return null;
+        return {
+          id: match.id,
+          version: num(match.version) || 1,
+          transactionId: t.id,
+          date: t.txnDate,
+          amount: num(t.amount),
+          currency: String(t.currency),
+          description: String(t.merchantName || t.description || ''),
+          reason: String(match.reason),
+        };
+      };
       for (const o of all) {
         const due = dateOf(o.dueDate)!;
         if (due < from || due > to) continue;
-        payments.push({ dueDate: due, expectedAmount: num(o.expectedAmount), occurrenceId: o.id, status: String(o.status), recurringExpense: mapped });
+        payments.push({
+          dueDate: due,
+          expectedAmount: num(o.expectedAmount),
+          occurrenceId: o.id,
+          status: String(o.status),
+          recurringExpense: mapped,
+          transactionId: str(o.transactionId),
+          paidAt: o.paidAt ?? null,
+          matchedBy: str(o.matchedBy),
+          matchSuggestion: o.transactionId || o.status === 'skipped' ? null : await matchOf(o.id),
+        });
       }
       for (const v of await missingOccurrences(reader, expense, from, to, all)) {
         payments.push({ dueDate: v.dueDate, expectedAmount: v.expectedAmount, occurrenceId: v.id, status: 'upcoming', recurringExpense: mapped });

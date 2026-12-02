@@ -2,7 +2,8 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
 import { debtErrorMessage } from '@finnit/core/debts/api';
-import { linkLoanPayment } from '@finnit/core/debts/links';
+import { linkLoanPayment, type PaymentSource } from '@finnit/core/debts/links';
+import { payWithExpense, recurringErrorMessage } from '@finnit/core/recurring/api';
 import type { DayKey } from '@finnit/core/finance/dates';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
@@ -12,8 +13,12 @@ import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { ExpensePicker } from './expense-picker';
 
-/** "Ligar gasto" on a loan payment (open, or paid without a movement): pick the expense that paid it. */
+/**
+ * "Ligar gasto" on a payment (open, or paid without a movement) of a loan or
+ * a recurring expense: pick the expense that paid it.
+ */
 export function LinkExpenseSheet({
+  source = 'loan',
   occurrenceId,
   dateLabel,
   amountLabel,
@@ -21,6 +26,7 @@ export function LinkExpenseSheet({
   onClose,
   onLinked,
 }: {
+  source?: PaymentSource;
   occurrenceId: string;
   dateLabel: string;
   amountLabel: string;
@@ -41,10 +47,11 @@ export function LinkExpenseSheet({
     setSaving(true);
     setError(null);
     try {
-      await linkLoanPayment(occurrenceId, transactionId, gql);
+      if (source === 'loan') await linkLoanPayment(occurrenceId, transactionId, gql);
+      else await payWithExpense(occurrenceId, transactionId, gql);
       onLinked();
     } catch (e) {
-      setError(debtErrorMessage(e, l.t));
+      setError(source === 'loan' ? debtErrorMessage(e, l.t) : recurringErrorMessage(e, l.t));
       setSaving(false);
     }
   }
@@ -58,7 +65,7 @@ export function LinkExpenseSheet({
       closeLabel={tc('close')}
       footer={<Button label={saving ? t('saving') : t('expense.submit')} onPress={save} disabled={saving || !transactionId} className="w-full" />}>
       <SheetBody maxHeight={520}>
-        <ExpensePicker occurrenceId={occurrenceId} today={today} value={transactionId} onChange={setTransactionId} />
+        <ExpensePicker source={source} occurrenceId={occurrenceId} today={today} value={transactionId} onChange={setTransactionId} />
         {error ? <Text className="text-[13px] text-expense">{error}</Text> : null}
       </SheetBody>
     </Sheet>

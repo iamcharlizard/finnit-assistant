@@ -15,6 +15,7 @@ import { BOTTOM_NAV_SPACE } from '@finnit/ui-native/components/navigation/bottom
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 import { LogoSpinner } from '@finnit/ui-native/components/ui/logo-spinner';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { PageHeader } from './page-header';
 import { StickyContext, type StickyScroll } from './sticky';
@@ -26,6 +27,9 @@ const PULL_FULL = 80;
 const PULL_AREA = 64;
 /** Room above the content. */
 const CONTENT_TOP = 8;
+/** How long a pull waits for the sync, then for the screen's data (ms). */
+const SYNC_WAIT = 8000;
+const LOAD_WAIT = 8000;
 /** How close to the end the lists start loading their next page. */
 const END_DISTANCE = 600;
 
@@ -80,9 +84,12 @@ interface ScreenProps {
   /** Icon buttons in the header, before the bell (a screen's main action, e.g. "+"). */
   headerTools?: React.ReactNode;
   back?: boolean;
-  /** Pull to refresh. */
+  /**
+   * Pull to refresh. A promise (e.g. `useView`'s `refresh`) holds the loader
+   * until the data is in, and its `false` says it couldn't load.
+   */
   refreshing?: boolean;
-  onRefresh?: () => void;
+  onRefresh?: () => void | Promise<unknown>;
   /** First load: a spinner instead of the content. */
   loading?: boolean;
   /** Load failed: a retry message instead of the content. */
@@ -129,15 +136,31 @@ export function Screen({
   const [viewportHeight, setViewportHeight] = React.useState(0);
   // How far the content is pulled down (0 → 1 at PULL_FULL), for the mark.
   const pull = useSharedValue(0);
-  // Only a pull shows the loader: refreshes after an edit stay quiet.
+  // Only a pull shows the loader: refreshes after an edit stay quiet. It
+  // stays while the pull syncs and the screen reloads.
   const [pulled, setPulled] = React.useState(false);
-  const pulling = refreshing && pulled;
+  const [busy, setBusy] = React.useState(false);
+  const pulling = pulled && (busy || refreshing);
+  // When it all ends, forget the pull (state adjusted during render).
+  if (pulled && !busy && !refreshing) setPulled(false);
 
-  // When the refresh ends, forget the pull (state adjusted during render).
-  const [wasRefreshing, setWasRefreshing] = React.useState(refreshing);
-  if (refreshing !== wasRefreshing) {
-    setWasRefreshing(refreshing);
-    if (!refreshing) setPulled(false);
+  async function pullToRefresh() {
+    setPulled(true);
+    setBusy(true);
+    // With the offline copy, screens read the phone: pulling brings what
+    // changed on the server first (a long sync doesn't hold the loader).
+    const synced = await within(offlineSync.sync(), SYNC_WAIT, 'slow' as const);
+    const loaded = await within(
+      Promise.resolve(onRefresh?.()).catch(() => false),
+      LOAD_WAIT,
+      undefined,
+    );
+    setBusy(false);
+    // Always say how it went: the loader alone doesn't tell.
+    if (synced === 'offline') toast.info(t('common.refresh.offline'));
+    else if (synced === 'error' || loaded === false) toast.error(t('common.refresh.failed'));
+    else if (synced === 'slow') toast.info(t('common.refresh.slow'));
+    else toast.success(t('common.refresh.done'));
   }
 
   const listeners = React.useRef(new Set<EndListener>());
@@ -222,13 +245,7 @@ export function Screen({
               // The native gesture, with its spinner hidden: the Finnit mark shows instead.
               <RefreshControl
                 refreshing={pulling}
-                onRefresh={() => {
-                  setPulled(true);
-                  // With the offline copy, screens read the phone: pulling
-                  // brings what changed on the server first.
-                  // (A long sync doesn't hold the spinner: 8 s at most.)
-                  void Promise.race([offlineSync.sync(), new Promise((resolve) => setTimeout(resolve, 8000))]).finally(onRefresh);
-                }}
+                onRefresh={() => void pullToRefresh()}
                 tintColor="transparent"
                 colors={['transparent']}
                 progressBackgroundColor="transparent"
@@ -263,7 +280,7 @@ export function Screen({
               description={t('errors.loadFailedDescription')}
               action={
                 onRefresh
-                  ? { label: t('common.retry'), onPress: onRefresh }
+                  ? { label: t('common.retry'), onPress: () => void onRefresh() }
                   : undefined
               }
             />
@@ -305,4 +322,12 @@ export function Screen({
       </View>
     </TwView>
   );
+}
+
+/** `promise`'s value, or `fallback` when it takes longer than `ms`. */
+function within<T, F>(promise: Promise<T>, ms: number, fallback: F): Promise<T | F> {
+  return Promise.race([
+    promise.catch(() => fallback),
+    new Promise<F>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
 }

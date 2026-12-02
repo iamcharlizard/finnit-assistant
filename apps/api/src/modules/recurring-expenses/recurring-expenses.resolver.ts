@@ -3,6 +3,7 @@ import { PrismaService } from '../../services/prisma.service';
 import { Resolver, Query, Mutation, Args, ID, Int } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { RecurringExpensesService } from './recurring-expenses.service';
+import { RecurringMatchesService } from './recurring-matches.service';
 import {
   CreateRecurringExpenseInput,
   RecurringExpense,
@@ -25,6 +26,7 @@ export class RecurringExpensesResolver {
   constructor(
     private readonly service: RecurringExpensesService,
     private readonly prisma: PrismaService,
+    private readonly matches: RecurringMatchesService,
   ) {}
 
   @Query(() => RecurringExpenseConnection)
@@ -144,6 +146,45 @@ export class RecurringExpensesResolver {
     @Args('occurrenceId', { type: () => ID }) occurrenceId: string,
   ): Promise<RecurringOccurrence> {
     return this.service.skipOccurrence(occurrenceId, user.id);
+  }
+
+  @Mutation(() => Boolean, {
+    description:
+      "Confirms a synced movement as a recurring payment's (a doubtful match, UpcomingPayment.matchSuggestion): the payment is paid with it",
+  })
+  acceptRecurringMatch(
+    @CurrentUser() user: User,
+    @Args('id', { type: () => ID }) id: string,
+    @Args('expectedVersion', { type: () => Int, nullable: true })
+    expectedVersion?: number | null,
+  ): Promise<boolean> {
+    return versionedCall(
+      this.prisma,
+      'RecurringMatchSuggestion',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.matches.accept(user.id, id),
+    );
+  }
+
+  @Mutation(() => Boolean, {
+    description: 'Dismisses a doubtful match: the movement is not that payment',
+  })
+  dismissRecurringMatch(
+    @CurrentUser() user: User,
+    @Args('id', { type: () => ID }) id: string,
+    @Args('expectedVersion', { type: () => Int, nullable: true })
+    expectedVersion?: number | null,
+  ): Promise<boolean> {
+    return versionedCall(
+      this.prisma,
+      'RecurringMatchSuggestion',
+      id,
+      user.id,
+      expectedVersion,
+      () => this.matches.dismiss(user.id, id),
+    );
   }
 
   @Mutation(() => RecurringOccurrence, {

@@ -134,7 +134,7 @@ export const WIDGET_MAX_ROWS = 4;
 /** Masked amounts ("Ocultar montos"). */
 export const HIDDEN_AMOUNT = '••••';
 /** Deep link opened on tap (Expo Router path in the app). */
-export const WIDGET_URL = 'finnitapp:///calendar';
+export const WIDGET_URL = 'finnitapp:///payments';
 
 const MARK_RANK: Record<WidgetDayMark, number> = {
   none: 0,

@@ -10,7 +10,13 @@
     "loadMore": "Cargar más",
     "connectBank": "Conectar banco",
     "comingSoon": "Próximamente",
-    "back": "Regresar"
+    "back": "Regresar",
+    "refresh": {
+      "done": "Actualizado",
+      "offline": "Sin conexión: mostrando lo guardado en el teléfono",
+      "failed": "No se pudo actualizar. Intenta de nuevo",
+      "slow": "Sigue actualizándose en segundo plano"
+    }
   },
   "metadata": {
     "description": "Tu asistente de finanzas personales."
@@ -48,7 +54,8 @@
       "adminUsers": "Activos",
       "waitlist": "Lista de espera",
       "adminAi": "Inteligencia artificial",
-      "adminBanks": "Bancos"
+      "adminBanks": "Bancos",
+      "payments": "Pagos"
     },
     "short": {
       "dashboard": "Inicio",
@@ -93,7 +100,8 @@
     "privacyReset": "Nuevo PIN de privacidad",
     "adminWaitlist": "Lista de espera",
     "calendar": "Calendario de pagos",
-    "adminBanks": "Sincronización bancaria"
+    "adminBanks": "Sincronización bancaria",
+    "payments": "Pagos"
   },
   "newEntry": {
     "title": "Nuevo movimiento",
@@ -233,7 +241,9 @@
       "withAttachment": "Con su comprobante.",
       "withoutAttachment": "Sin comprobante: no se pudo subir.",
       "attached": "Comprobante agregado al movimiento que ya tenías.",
-      "alreadyRegistered": "Listo, ese movimiento ya estaba registrado."
+      "alreadyRegistered": "Listo, ese movimiento ya estaba registrado.",
+      "paymentLinked": "Gasto registrado y ligado al pago de {name}",
+      "alreadyRegisteredLinked": "Listo, ligamos ese movimiento al pago de {name}."
     },
     "transferLegs": {
       "existing": "Ya existe en {account}",
@@ -244,7 +254,26 @@
         "mismatch": "Ese movimiento ya no coincide con la transferencia. Elige otro o crea uno nuevo."
       }
     },
-    "cardPaymentLate": "Esta fecha es después de la fecha límite ({date}): el pago contará para el siguiente periodo."
+    "cardPaymentLate": "Esta fecha es después de la fecha límite ({date}): el pago contará para el siguiente periodo.",
+    "pays": {
+      "band": "Pago de {name}",
+      "bandLoan": "Pago del préstamo {name}",
+      "advanced": "Avanzado",
+      "field": "Es el pago de…",
+      "none": "Ninguno",
+      "placeholder": "Elige un pago pendiente",
+      "hint": "Lígalo a un pago recurrente o de un préstamo: se marcará como pagado con este gasto.",
+      "locked": "Viene del pago que estás registrando.",
+      "paidWithoutExpense": "Marcado sin gasto",
+      "loan": "Préstamo",
+      "loanNote": "Se registra como pago del préstamo: el comercio será el del préstamo."
+    },
+    "matchAsk": {
+      "title": "¿Es el pago de {name}?",
+      "description": "Tenías pendiente {name} del {date} por {amount}. Si lo ligas, ese pago queda pagado con este gasto.",
+      "yes": "Sí, ligarlo",
+      "no": "No, solo guardar el gasto"
+    }
   },
   "errors": {
     "network": "No pudimos conectar con Finnit. Revisa tu conexión.",
@@ -394,7 +423,17 @@
       "suggestCreate": "Crear PIN",
       "suggestLater": "Ahora no",
       "suggestNever": "No volver a preguntar"
-    }
+    },
+    "upcomingView": {
+      "label": "Cómo ver los próximos pagos",
+      "list": "Lista",
+      "calendar": "Calendario"
+    },
+    "upcomingDay": "Pagos del {date}",
+    "upcomingMonth": "Pendientes de {period}",
+    "upcomingDayEmpty": "Sin pagos este día",
+    "upcomingMonthEmpty": "No te queda nada por pagar este mes",
+    "upcomingShowMonth": "Ver el mes"
   },
   "history": {
     "title": "Historial",
@@ -946,7 +985,8 @@
       "skipped": "Omitido",
       "missed": "No pagado",
       "overdue": "Vencido",
-      "reminder": "Recordatorio"
+      "reminder": "Recordatorio",
+      "paidWithoutExpense": "Pagado sin gasto"
     },
     "actions": {
       "pay": "Marcar pagado",
@@ -960,7 +1000,13 @@
       "more": "Más acciones para {name}",
       "pause": "Pausar",
       "resume": "Reanudar",
-      "delete": "Eliminar"
+      "delete": "Eliminar",
+      "link": "Ligar gasto",
+      "linkLabel": "Ligar un gasto al pago de {name}",
+      "confirm": "Sí, es este",
+      "confirmLabel": "Confirmar que el cargo es el pago de {name}",
+      "dismiss": "No es",
+      "dismissLabel": "Descartar el cargo para el pago de {name}"
     },
     "toasts": {
       "pay": "Marcamos {name} como pagado",
@@ -974,7 +1020,11 @@
       "deleted": "Eliminaste {name}",
       "accepted": "Agregamos {name} a tus pagos recurrentes",
       "dismissed": "Descartamos la sugerencia {name}",
-      "acceptedAsLoan": "Registramos {name} como préstamo"
+      "acceptedAsLoan": "Registramos {name} como préstamo",
+      "linked": "Ligamos el gasto al pago de {name}",
+      "payRegistered": "Registramos el gasto y marcamos {name} como pagado",
+      "confirm": "Ligamos el cargo al pago de {name}",
+      "dismiss": "Descartamos ese cargo para {name}"
     },
     "cardDates": {
       "statement": "Corte de {name}",
@@ -1087,7 +1137,12 @@
       "accept": "Agregar",
       "saving": "Guardando…",
       "loanSwitchHint": "Un préstamo tiene monto, plazo y pagos ya hechos. Regístralo como préstamo para darle seguimiento.",
-      "loanSwitch": "Registrar como préstamo"
+      "loanSwitch": "Registrar como préstamo",
+      "originalTitle": "Se cobra en otra moneda",
+      "originalAmount": "Precio en la moneda original",
+      "originalCurrency": "Moneda original",
+      "originalCurrencyPlaceholder": "USD",
+      "originalHint": "Por ejemplo 15 USD en una tarjeta en pesos: el monto de arriba es lo que estimas en pesos. Al sincronizar tu banco, los cargos con otro monto se te preguntan."
     },
     "validation": {
       "nameRequired": "Escribe un nombre.",
@@ -1103,7 +1158,10 @@
       "installmentsPaidInvalid": "Escribe un número entero.",
       "installmentsPaidTooMany": "No puede ser mayor al número de pagos.",
       "patternTooLong": "Máximo 100 caracteres.",
-      "notesTooLong": "Máximo 500 caracteres."
+      "notesTooLong": "Máximo 500 caracteres.",
+      "originalAmountInvalid": "Escribe un precio mayor a cero.",
+      "originalCurrencyRequired": "Escribe la moneda en 3 letras (USD, EUR…).",
+      "originalAmountRequired": "Escribe el precio en esa moneda."
     },
     "delete": {
       "title": "¿Eliminar {name}?",
@@ -1123,7 +1181,9 @@
       "paymentNotFound": "Este pago ya no existe.",
       "alreadyPaid": "Este pago ya estaba marcado como pagado.",
       "reopenFirst": "Reabre el pago antes de omitirlo.",
-      "suggestionGone": "Esta sugerencia ya no está disponible."
+      "suggestionGone": "Esta sugerencia ya no está disponible.",
+      "matchGone": "Ese cargo ya se respondió o ya no existe. Actualiza la lista.",
+      "originalPrice": "Para el precio en otra moneda escribe el monto y la moneda."
     },
     "suggestions": {
       "subtitle": "Pagos que se repiten en tus movimientos y aún no registras.",
@@ -1281,6 +1341,32 @@
       },
       "other": "Otros",
       "ofTotal": "del total"
+    },
+    "pay": {
+      "title": "¿Cómo pagaste {name}?",
+      "description": "Pago del {date} por {amount}.",
+      "register": "Registrar el gasto",
+      "registerHint": "Lo anotamos en tu historial y en el saldo de la cuenta, ligado a este pago.",
+      "link": "Ligar a un gasto que ya registré",
+      "linkHint": "Busca el gasto o el cargo del banco con el que lo pagaste.",
+      "markOnly": "Solo marcarlo como pagado",
+      "markOnlyHint": "Sin registrar ningún gasto.",
+      "confirmTitle": "¿Marcarlo sin un gasto?",
+      "confirmBody": "Si solo lo marcas como pagado, no se registrará ningún gasto: este pago no aparecerá en tu historial, no moverá el saldo de tus cuentas y no contará en tus análisis.",
+      "confirmTip": "Puedes ligarle un gasto después desde el pago, o dejar que lo encontremos cuando sincronices tu banco.",
+      "confirmRegister": "Mejor registrar el gasto",
+      "confirmMark": "Marcar sin gasto",
+      "back": "Volver"
+    },
+    "reconcile": {
+      "group": "Conciliación pendiente",
+      "unlinked": "Sin gasto ligado",
+      "toConfirm": "Coincidencia por confirmar",
+      "toRecord": "Por registrar",
+      "matchQuestion": "¿Es este cargo? {label}",
+      "matchCurrency": "Se cobró en otra moneda: el monto cambia con el tipo de cambio.",
+      "matchAmount": "El monto no es el que esperábamos.",
+      "toRecordHint": "Esta cuenta no se sincroniza sola: registra el gasto cuando lo pagues."
     }
   },
   "budgets": {
@@ -4772,7 +4858,9 @@
       "suggestionToSomeone": "Pago a {name}",
       "suggestionToSomeoneElse": "Pago a alguien",
       "completesOnSync": "se completa al sincronizar",
-      "unknown": "Cambio sin descripción"
+      "unknown": "Cambio sin descripción",
+      "recurringMatchAccepted": "Pago confirmado · {name}",
+      "recurringMatchDismissed": "Coincidencia descartada · {name}"
     },
     "errors": {
       "RETRY_LIMIT": "No se pudo subir después de varios intentos. Edítalo o descártalo.",
@@ -4790,5 +4878,77 @@
     "acceptDeleted": "Aceptar",
     "restoreNote": "Se crea de nuevo con lo que tienes aquí; lo que dependía de lo eliminado no regresa.",
     "objectFields": "{count, plural, one {# dato} other {# datos}}"
+  },
+  "payments": {
+    "help": "Tus pagos recurrentes y de préstamos: lo que falta pagar con su calendario, tus gastos recurrentes, los que detectamos en tus movimientos y un resumen del mes.",
+    "tabs": {
+      "label": "Secciones de pagos",
+      "payments": "Pagos",
+      "recurring": "Recurrentes",
+      "suggestions": "Sugeridos",
+      "summary": "Resumen"
+    },
+    "calendar": {
+      "show": "Ver calendario",
+      "hide": "Ocultar calendario"
+    },
+    "filters": {
+      "search": "Buscar pago",
+      "searchLabel": "Buscar un pago por nombre o cuenta",
+      "showPaid": "Mostrar pagados",
+      "button": "Filtros",
+      "kinds": "Tipo",
+      "accounts": "Cuenta",
+      "clear": "Quitar filtros",
+      "apply": "Listo",
+      "noAccount": "Sin cuenta",
+      "count": "{count, plural, one {# pago} other {# pagos}}"
+    },
+    "empty": {
+      "pending": "No tienes pagos pendientes en {period}",
+      "all": "No hay pagos en {period}",
+      "filtered": "Ningún pago coincide con los filtros"
+    },
+    "actions": {
+      "more": "Más acciones para {name}",
+      "viewExpense": "Ver el recurrente",
+      "new": "Nuevo pago recurrente",
+      "detail": "Ver detalle",
+      "edit": "Editar",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "delete": "Eliminar"
+    },
+    "delete": {
+      "title": "¿Eliminar {name}?",
+      "description": "Se borran sus pagos programados; los gastos que ya registraste se quedan en tu historial.",
+      "confirm": "Eliminar",
+      "cancel": "Cancelar"
+    },
+    "detail": {
+      "title": "Detalle",
+      "original": "Se cobra en otra moneda: {amount}",
+      "monthsTitle": "Lo cobrado cada mes",
+      "monthsHint": "Lo que cobró su gasto ligado; en gris, lo esperado de los pagos marcados sin gasto.",
+      "yearTotal": "En el año",
+      "average": "Promedio al mes",
+      "upcoming": "Próximos pagos",
+      "noUpcoming": "Sin pagos pendientes",
+      "facts": {
+        "frequency": "Periodicidad",
+        "amount": "Monto",
+        "account": "Cuenta",
+        "category": "Categoría",
+        "next": "Próximo pago",
+        "tracking": "Seguimiento"
+      },
+      "none": "—"
+    },
+    "summaryFilters": {
+      "account": "Cuenta",
+      "kind": "Tipo",
+      "all": "Todos"
+    },
+    "analyticsTitle": "Pagos recurrentes"
   }
 }

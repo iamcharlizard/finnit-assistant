@@ -212,6 +212,61 @@ async function occurrenceChange(
   return mapOccurrence((await readerOf(ctx).get('RecurringOccurrence', occurrence.id))!);
 }
 
+/**
+ * "Coincidencia por confirmar": yes (the payment is paid with the bank's
+ * charge; one paid by hand only takes it) or no. Answering one closes the
+ * other questions about the same payment or charge.
+ */
+async function answerMatch(ctx: LocalContext, id: string, accept: boolean) {
+  const draft = new Draft(ctx);
+  const match = await draft.get('RecurringMatchSuggestion', id);
+  if (!match || match.userId !== ctx.userId) throw new LocalNotFoundError('Match suggestion not found');
+  if (match.status !== 'pending') throw new LocalRuleError('This match was already answered', 'CONFLICT');
+  const transactionId = String(match.transactionId);
+  const found = await occurrenceById(draft, ctx, String(match.occurrenceId));
+  const { occurrence, expense, virtual } = found;
+  const now = ctx.now.toISOString();
+  if (accept) {
+    const [taken] = await draft.list('RecurringOccurrence', { transactionId });
+    if (taken && taken.id !== occurrence.id) throw new LocalRuleError('This transaction already pays another recurring expense', 'CONFLICT');
+    if (occurrence.status === 'paid') {
+      if (occurrence.transactionId) throw new LocalRuleError('This payment is already marked as paid', 'CONFLICT');
+      writeOccurrence(draft, occurrence, virtual, { transactionId, matchedBy: 'bank', updatedAt: now });
+    } else {
+      await applyPayment(ctx, draft, occurrence, expense, virtual, transactionId);
+      draft.patch('RecurringOccurrence', occurrence.id, { matchedBy: 'bank' });
+    }
+    for (const other of await draft.list('RecurringMatchSuggestion', { userId: ctx.userId, status: 'pending' })) {
+      if (other.id !== id && (other.occurrenceId === occurrence.id || other.transactionId === transactionId)) {
+        draft.patch('RecurringMatchSuggestion', other.id, { status: 'dismissed', updatedAt: now });
+      }
+    }
+  }
+  draft.patch('RecurringMatchSuggestion', id, { status: accept ? 'accepted' : 'dismissed', updatedAt: now });
+  await recordChange(ctx.store, clockOf(ctx), {
+    entity: 'RecurringMatchSuggestion',
+    kind: accept ? 'accept' : 'dismiss',
+    entityId: id,
+    args: null,
+    base: await ctx.store.getBase('RecurringMatchSuggestion', id),
+    effects: draft.effects,
+    label: opLabel(accept ? 'recurringMatchAccepted' : 'recurringMatchDismissed', { name: String(expense.name) }),
+    dependsOn: needs(id, occurrence.id, transactionId),
+  });
+  return true;
+}
+
+/** The API's original price rule: both or neither (null clears it), the code in capitals. */
+function originalPrice(input: Input, current?: Row): RowData {
+  if (input.originalAmount === undefined && input.originalCurrency === undefined) return {};
+  const amount = input.originalAmount !== undefined ? input.originalAmount : (current?.originalAmount ?? null);
+  const currency = input.originalCurrency !== undefined ? input.originalCurrency : (current?.originalCurrency ?? null);
+  const noCurrency = currency === null || String(currency).trim() === '';
+  if ((amount === null) !== noCurrency) throw new LocalRuleError('The original price needs both its amount and its currency');
+  if (amount === null) return { originalAmount: null, originalCurrency: null };
+  return { originalAmount: num(amount), originalCurrency: String(currency).trim().toUpperCase() };
+}
+
 export const recurringCommands: Record<string, RootResolver> = {
   async createRecurringExpense(args, ctx) {
     const input = args.input as Input;
@@ -247,6 +302,9 @@ export const recurringCommands: Record<string, RootResolver> = {
       amount: num(input.amount),
       isVariableAmount: Boolean(input.isVariableAmount),
       currency: String(input.currency ?? 'MXN').toUpperCase(),
+      originalAmount: null,
+      originalCurrency: null,
+      ...originalPrice(input),
       accountId: (input.accountId as string | undefined) ?? null,
       categoryId,
       debtId: (input.debtId as string | undefined) ?? null,
@@ -336,6 +394,7 @@ export const recurringCommands: Record<string, RootResolver> = {
     }
     if (typeof input.name === 'string') set.name = input.name.trim();
     if (input.merchantPattern !== undefined) set.merchantPattern = normalizePattern(input.merchantPattern);
+    Object.assign(set, originalPrice(input, current));
     const next = nextDueDate({ frequency, interval, startDate: dateOf(startDate)!, endDate: dateOf(endDate) }, apiToday(ctx));
     set.nextDueDate = next ? next.toISOString() : null;
     draft.patch('RecurringExpense', id, set);
@@ -395,7 +454,9 @@ export const recurringCommands: Record<string, RootResolver> = {
       'pay',
       String(args.occurrenceId),
       async (draft, { occurrence, expense, virtual }) => {
-        if (occurrence.status === 'paid') throw new LocalRuleError('This payment is already marked as paid', 'CONFLICT');
+        // Paid by hand earlier: it only takes the movement it was paid with.
+        const attach = occurrence.status === 'paid' && !occurrence.transactionId && !expense.debtId && Boolean(transactionId);
+        if (occurrence.status === 'paid' && !attach) throw new LocalRuleError('This payment is already marked as paid', 'CONFLICT');
         if (expense.debtId && !transactionId) throw new LocalRuleError('A loan payment needs the movement it was paid with');
         if (transactionId) {
           const transaction = await draft.get('Transaction', transactionId);
@@ -403,10 +464,22 @@ export const recurringCommands: Record<string, RootResolver> = {
           const [taken] = await draft.list('RecurringOccurrence', { transactionId });
           if (taken) throw new LocalRuleError('This transaction already pays another recurring expense', 'CONFLICT');
         }
+        if (attach) {
+          writeOccurrence(draft, occurrence, virtual, { transactionId, matchedBy: 'manual', updatedAt: ctx.now.toISOString() });
+          return;
+        }
         await applyPayment(ctx, draft, occurrence, expense, virtual, transactionId);
       },
       transactionId ? { transactionId } : {},
     );
+  },
+
+  async acceptRecurringMatch(args, ctx) {
+    return answerMatch(ctx, String(args.id), true);
+  },
+
+  async dismissRecurringMatch(args, ctx) {
+    return answerMatch(ctx, String(args.id), false);
   },
 
   async skipRecurringPayment(args, ctx) {

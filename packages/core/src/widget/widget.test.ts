@@ -195,7 +195,7 @@ describe('buildWidgetProps', () => {
   });
 
   it('opens the calendar on tap', () => {
-    assert.equal(props.url, 'finnitapp:///calendar');
+    assert.equal(props.url, 'finnitapp:///payments');
   });
 });
 

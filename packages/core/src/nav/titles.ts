@@ -6,8 +6,7 @@
 export type PageTitleKey =
   | 'app'
   | 'history'
-  | 'recurring'
-  | 'calendar'
+  | 'payments'
   | 'cards'
   | 'budgets'
   | 'debts'
@@ -32,9 +31,8 @@ export const PAGE_TITLES: ReadonlyArray<
 > = [
   ['/dashboard', 'app'],
   ['/history', 'history'],
-  ['/recurring', 'recurring'],
-  ['/recurring/[...rest]', 'recurring'],
-  ['/calendar', 'calendar'],
+  ['/payments', 'payments'],
+  ['/payments/[...rest]', 'payments'],
   ['/accounts', 'cards'],
   ['/planning/budgets', 'budgets'],
   ['/planning/debts', 'debts'],

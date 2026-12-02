@@ -146,6 +146,8 @@ export interface ApiUpcomingPayment {
   occurrenceId: string | null;
   /** Null for reminder-only expenses. */
   status: OccurrenceStatus | null;
+  /** The movement it was paid with; null when paid without one (or not paid). */
+  transactionId?: string | null;
   recurringExpense: {
     id: string;
     name: string;
@@ -157,7 +159,7 @@ export interface ApiUpcomingPayment {
 }
 
 export const UPCOMING_PAYMENT_FIELDS =
-  'dueDate expectedAmount occurrenceId status recurringExpense { id name kind currency accountId isVariableAmount }';
+  'dueDate expectedAmount occurrenceId status transactionId recurringExpense { id name kind currency accountId isVariableAmount }';
 
 export interface ApiMonthlyReport {
   year: number;

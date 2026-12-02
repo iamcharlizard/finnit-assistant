@@ -181,6 +181,39 @@ Después de instalar la versión con los arreglos, la primera sincronización vu
 - [ ] 18.7 Haz scroll en el detalle: el resumen se va y las pestañas se quedan bajo el encabezado; al soltar cerca del inicio, el resumen se ve completo o se esconde.
 - [ ] 18.8 Edita el mismo pago en la web y en el teléfono sin conexión: al sincronizar aparece el conflicto (fecha y monto).
 
+## 19. Marcar pagado: registrar, ligar o solo marcar
+
+- [ ] 19.1 Registra un gasto desde Nuevo movimiento y vuelve a Inicio sin jalar: el saldo ya cambió. Igual al pagar una deuda y al marcar un pago.
+- [ ] 19.2 Jala para actualizar con conexión: el logo gira mientras sincroniza y sale "Actualizado". En modo avión sale "Sin conexión: mostrando lo guardado en el teléfono".
+- [ ] 19.3 Sin conexión, en Calendario toca "Marcar pagado" → "Registrar el gasto": el formulario llega con monto, cuenta, categoría y comercio del pago, la banda "Pago de …" y, en Avanzado, el pago fijo. Al guardar, el pago queda Pagado y el gasto aparece en el historial. Al sincronizar quedan ligados en la web.
+- [ ] 19.4 "Ligar a un gasto que ya registré": la lista sale sin conexión (cerca en monto y fecha, primero los que dicen el nombre); la búsqueda por texto también. Al ligar, el pago queda Pagado.
+- [ ] 19.5 "Solo marcarlo como pagado": pide confirmación; al confirmar queda "Pagado sin gasto" con el botón "Ligar gasto", que liga un gasto sin cambiar su fecha de pago.
+- [ ] 19.6 En un pago de préstamo, "Marcar pagado" solo ofrece registrar o ligar; registrar crea el pago del préstamo (baja el saldo de la deuda).
+- [ ] 19.7 En Nuevo movimiento (gasto) abre Avanzado → "Es el pago de…" y elige un pago: llena lo vacío sin borrar lo que escribiste. Si avisa de un posible duplicado y eliges "Es este", ese movimiento queda ligado al pago.
+
+## 20. Conciliación pendiente
+
+- [ ] 20.1 Marca un pago "Solo como pagado" y sincroniza el banco con su cargo: el pago queda ligado solo (sin preguntar) y deja de decir "Sin gasto ligado".
+- [ ] 20.2 Un recurrente con precio en otra moneda (p. ej. 7.99 USD) cobrado en una cuenta sincronizada: tras sincronizar aparece "Coincidencia por confirmar" con el cargo y el aviso de otra moneda. Sin conexión, "Sí, es este" lo liga y "No es" lo descarta; al sincronizar queda igual en la web.
+- [ ] 20.3 Un pago vencido de una cuenta manual sin gasto dice "Por registrar"; en una cuenta conectada dice "Vencido".
+- [ ] 20.4 Registra a mano un gasto "Netflix" cerca de su fecha y monto: antes de cerrar pregunta "¿Es el pago de Netflix?". "Sí, ligarlo" lo marca pagado con ese gasto (también sin conexión); "No" solo guarda el gasto.
+- [ ] 20.5 En la web, edita un recurrente: "Se cobra en otra moneda" pide monto y moneda juntos; al guardar se ve igual en el teléfono.
+
+## 21. Pantalla Pagos
+
+- [ ] 21.1 En Más aparece "Pagos" (ya no Recurrentes ni Calendario). Un enlace viejo (notificación de un pago, el widget) abre Pagos en su día.
+- [ ] 21.2 Pagos: el calendario se pliega y despliega; la lista muestra solo lo pendiente o por conciliar; "Mostrar pagados" agrega el resto; buscar, tipo y cuenta filtran; tocar un día lo filtra.
+- [ ] 21.3 Recurrentes: "+" crea uno sin conexión; ⋮ → Editar (también el precio en otra moneda), Pausar, Eliminar (pide confirmación) y Ver detalle.
+- [ ] 21.4 Detalle: barras de los últimos 12 meses (gris lo marcado sin gasto), total, promedio y próximos pagos; editar desde ahí.
+- [ ] 21.5 Resumen: los filtros de cuenta y tipo cambian tarjetas y gráficas.
+- [ ] 21.6 Análisis termina con "Pagos recurrentes" y su cuestionario.
+
+## 22. Calendario en Inicio
+
+- [ ] 22.1 En Inicio → Próximos pagos cambia a "Calendario": muestra el mes con recurrentes y pagos de préstamos; abre en hoy con sus pagos; "Ver el mes" lista lo pendiente del mes; las flechas cambian de mes (también sin conexión).
+- [ ] 22.2 Desde un pago del calendario, "Marcar pagado" ofrece registrar, ligar o solo marcar; tocar el pago abre su recurrente o su préstamo.
+- [ ] 22.3 Cierra y abre la app: Próximos pagos sigue en Calendario.
+
 ---
 
 ## Lo que se sabe que necesita conexión

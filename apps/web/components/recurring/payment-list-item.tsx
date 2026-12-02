@@ -1,7 +1,17 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Check, Pencil, RotateCcw, SkipForward } from 'lucide-react';
+import {
+  Check,
+  CircleHelp,
+  Link2,
+  Pencil,
+  RotateCcw,
+  SkipForward,
+  X,
+} from 'lucide-react';
+
+import { Badge } from '@finnit/ui/components/ui/badge';
 
 import { Button } from '@finnit/ui/components/ui/button';
 import { cn } from '@finnit/ui/lib/utils';
@@ -11,7 +21,14 @@ import type { PaymentItem } from '@finnit/core/recurring/view';
 import { KindIcon } from './kind-icon';
 import { PaymentStatusBadge } from './payment-status-badge';
 
-const ACTION_ICONS = { pay: Check, skip: SkipForward, reopen: RotateCcw };
+const ACTION_ICONS = {
+  pay: Check,
+  skip: SkipForward,
+  reopen: RotateCcw,
+  link: Link2,
+  confirm: Check,
+  dismiss: X,
+};
 
 /** A due payment with its status and what can be done with it. */
 export function PaymentListItem({
@@ -54,9 +71,43 @@ export function PaymentListItem({
             </span>
           </div>
           <span className="text-xs text-on-surface-variant">{details}</span>
-          <PaymentStatusBadge status={item.status} overdue={item.overdue} />
+          {item.reconcile ? (
+            <Badge
+              variant={item.reconcile === 'toRecord' ? 'expense' : 'highlight'}
+            >
+              {t(`reconcile.${item.reconcile}`)}
+            </Badge>
+          ) : (
+            <PaymentStatusBadge
+              status={item.status}
+              overdue={item.overdue}
+              withoutExpense={item.paidWithoutExpense}
+            />
+          )}
         </div>
       </div>
+      {item.match ? (
+        <div className="flex flex-col gap-1 rounded-input bg-muted/60 p-3">
+          <p className="flex items-start gap-2 text-sm">
+            <CircleHelp
+              aria-hidden
+              className="mt-0.5 size-4 shrink-0 text-on-surface-variant"
+            />
+            {t('reconcile.matchQuestion', { label: item.match.label })}
+          </p>
+          <p className="text-xs text-on-surface-variant">
+            {t(
+              item.match.reason === 'currency'
+                ? 'reconcile.matchCurrency'
+                : 'reconcile.matchAmount',
+            )}
+          </p>
+        </div>
+      ) : item.reconcile === 'toRecord' ? (
+        <p className="px-1 text-xs text-on-surface-variant">
+          {t('reconcile.toRecordHint')}
+        </p>
+      ) : null}
       {item.actions.length > 0 || onEdit ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
           {item.actions.map((action) => {
@@ -66,7 +117,11 @@ export function PaymentListItem({
                 key={action}
                 type="button"
                 size="sm"
-                variant={action === 'pay' ? 'secondary' : 'outline'}
+                variant={
+                  action === 'pay' || action === 'link' || action === 'confirm'
+                    ? 'secondary'
+                    : 'outline'
+                }
                 disabled={busy}
                 onClick={() => onAction(action)}
                 aria-label={t(`actions.${action}Label`, { name: item.name })}

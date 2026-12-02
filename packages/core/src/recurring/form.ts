@@ -31,6 +31,9 @@ export interface RecurringForm {
   amount: string;
   isVariableAmount: boolean;
   currency: string;
+  /** Charged in another currency: its price there ('' = none) and the code. */
+  originalAmount: string;
+  originalCurrency: string;
   /** '' = none. */
   accountId: string;
   categoryId: string;
@@ -56,7 +59,10 @@ export type FormErrorCode =
   | 'installmentsPaidInvalid'
   | 'installmentsPaidTooMany'
   | 'patternTooLong'
-  | 'notesTooLong';
+  | 'notesTooLong'
+  | 'originalAmountInvalid'
+  | 'originalCurrencyRequired'
+  | 'originalAmountRequired';
 
 export type FormErrors = Partial<Record<FormField, FormErrorCode>>;
 
@@ -84,6 +90,8 @@ export function newRecurringForm({
     amount: '',
     isVariableAmount: false,
     currency,
+    originalAmount: '',
+    originalCurrency: '',
     accountId: '',
     categoryId: '',
     merchantPattern: '',
@@ -108,6 +116,9 @@ export function formOfExpense(expense: ApiRecurringExpense): RecurringForm {
     amount: amountText(expense.amount),
     isVariableAmount: expense.isVariableAmount,
     currency: expense.currency,
+    originalAmount:
+      expense.originalAmount != null ? amountText(expense.originalAmount) : '',
+    originalCurrency: expense.originalCurrency ?? '',
     accountId: expense.accountId ?? '',
     categoryId: expense.categoryId ?? '',
     merchantPattern: expense.merchantPattern ?? '',
@@ -145,6 +156,8 @@ export function formOfSuggestion(
     amount: amountText(Math.round(suggestion.amount * 100) / 100),
     isVariableAmount: suggestion.isVariableAmount,
     currency: suggestion.currency,
+    originalAmount: '',
+    originalCurrency: '',
     accountId: suggestion.account?.id ?? '',
     categoryId: suggestion.category?.id ?? '',
     merchantPattern: suggestion.merchant.trim().toUpperCase(),
@@ -200,6 +213,21 @@ export function validateRecurringForm(form: RecurringForm): FormErrors {
     errors.merchantPattern = 'patternTooLong';
   }
   if (form.notes.trim().length > NOTES_MAX) errors.notes = 'notesTooLong';
+
+  // A price in another currency needs both its amount and its code.
+  const originalAmount = form.originalAmount.trim();
+  const originalCurrency = form.originalCurrency.trim();
+  if (originalAmount) {
+    const value = parseAmount(originalAmount);
+    if (value === null || value <= 0 || value > MAX_AMOUNT) {
+      errors.originalAmount = 'originalAmountInvalid';
+    }
+    if (!/^[a-z]{3}$/i.test(originalCurrency)) {
+      errors.originalCurrency = 'originalCurrencyRequired';
+    }
+  } else if (originalCurrency) {
+    errors.originalAmount = 'originalAmountRequired';
+  }
   return errors;
 }
 
@@ -226,6 +254,12 @@ function normalized(form: RecurringForm) {
     amount: parseAmount(form.amount) ?? 0,
     isVariableAmount: form.isVariableAmount,
     currency: form.currency,
+    originalAmount: form.originalAmount.trim()
+      ? parseAmount(form.originalAmount)
+      : null,
+    originalCurrency: form.originalAmount.trim()
+      ? form.originalCurrency.trim().toUpperCase() || null
+      : null,
     accountId: optional(form.accountId),
     categoryId: optional(form.categoryId),
     merchantPattern: optional(form.merchantPattern)?.toUpperCase() ?? null,
@@ -258,6 +292,8 @@ const UPDATABLE = [
   'endDate',
   'amount',
   'isVariableAmount',
+  'originalAmount',
+  'originalCurrency',
   'accountId',
   'categoryId',
   'merchantPattern',

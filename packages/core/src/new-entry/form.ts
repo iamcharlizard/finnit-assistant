@@ -24,6 +24,11 @@ export interface EntryDraft {
   categoryId: string | undefined;
   /** The user chose the category: suggestions no longer replace it. */
   categoryPicked: boolean;
+  /**
+   * The scheduled payment (occurrence id) this expense pays ("Es el pago
+   * de…", `@finnit/core/recurring/pay`): saving marks it paid with it.
+   */
+  pays?: string | null;
 }
 
 export interface TransferDraft {

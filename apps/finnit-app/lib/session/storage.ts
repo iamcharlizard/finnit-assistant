@@ -21,6 +21,8 @@ const KEYS = {
   pinSuggestion: 'pinSuggestion',
   /** Home sections folded on this device, comma separated ("accounts,debts"). */
   collapsedSections: 'collapsedSections',
+  /** 'calendar': Inicio's "Próximos pagos" shows the month's calendar instead of the list. */
+  upcomingView: 'upcomingView',
   /** The onboarding version seen on this device ("v1"): it isn't shown again. */
   onboarding: 'onboarding',
   /** '1': transfers don't list their two sides ("Modo compacto en transferencias"). */

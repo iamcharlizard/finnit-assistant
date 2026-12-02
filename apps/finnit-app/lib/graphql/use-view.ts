@@ -17,7 +17,7 @@ interface ViewQuery<Result, Variables extends AnyVariables, View> {
  * The mobile counterpart of the web's `lib/<area>/load.ts`: one request
  * (urql, cached; shows the cache first and updates it), then core's view
  * builder in the user's language. `refresh` forces a new request (pull to
- * refresh, after a change).
+ * refresh, after a change) and resolves with whether it loaded.
  */
 export function useView<Result, Variables extends AnyVariables, View>({
   query,
@@ -41,15 +41,30 @@ export function useView<Result, Variables extends AnyVariables, View>({
   if (fresh) last.current = fresh;
   const view = fresh ?? (result.fetching ? last.current : null);
 
-  const refresh = React.useCallback(() => {
-    if (__DEV__) console.log('[refresh] pulled: asking the API again');
+  // Refreshes waiting for their answer: true when it came without an error.
+  const waiting = React.useRef<((ok: boolean) => void)[]>([]);
+
+  const refresh = React.useCallback((): Promise<boolean> => {
     setRefreshing(true);
     reexecute({ requestPolicy: 'network-only' });
+    return new Promise<boolean>((resolve) => waiting.current.push(resolve));
   }, [reexecute]);
 
+  // `fetching` turns true for the new request first, so the effect only
+  // settles refreshes once that answer is in.
+  const seenFetching = React.useRef(false);
   React.useEffect(() => {
-    if (!result.fetching) setRefreshing(false);
-  }, [result.fetching]);
+    if (result.fetching) {
+      seenFetching.current = true;
+      return;
+    }
+    setRefreshing(false);
+    if (!seenFetching.current) return;
+    seenFetching.current = false;
+    const settle = waiting.current;
+    waiting.current = [];
+    settle.forEach((resolve) => resolve(!result.error));
+  }, [result.fetching, result.error]);
 
   return {
     view,

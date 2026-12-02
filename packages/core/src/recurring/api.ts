@@ -11,9 +11,10 @@ import {
   RECURRING_SUGGESTION_FIELDS,
   type ApiRecurringSuggestion,
   type PaymentAction,
+  type PaymentMutation,
 } from '@finnit/core/recurring/types';
 
-export type { PaymentAction };
+export type { PaymentAction, PaymentMutation };
 
 /** Recurring-payment mutations, run from client components through /api/graphql. */
 
@@ -23,7 +24,7 @@ export const UPDATE_MUTATION = `mutation UpdateRecurringExpense($id: ID!, $input
 
 export const DELETE_MUTATION = `mutation DeleteRecurringExpense($id: ID!, $expectedVersion: Int) { deleteRecurringExpense(id: $id, expectedVersion: $expectedVersion) }`;
 
-export const MARK_PAID_MUTATION = `mutation MarkRecurringPaymentPaid($occurrenceId: ID!) { markRecurringPaymentPaid(occurrenceId: $occurrenceId) { id status } }`;
+export const MARK_PAID_MUTATION = `mutation MarkRecurringPaymentPaid($occurrenceId: ID!, $transactionId: ID) { markRecurringPaymentPaid(occurrenceId: $occurrenceId, transactionId: $transactionId) { id status } }`;
 
 export const SKIP_MUTATION = `mutation SkipRecurringPayment($occurrenceId: ID!) { skipRecurringPayment(occurrenceId: $occurrenceId) { id status } }`;
 
@@ -35,19 +36,50 @@ export const ACCEPT_SUGGESTION_MUTATION = `mutation AcceptRecurringSuggestion($f
 
 export const DISMISS_SUGGESTION_MUTATION = `mutation DismissRecurringSuggestion($fingerprint: ID!) { dismissRecurringSuggestion(fingerprint: $fingerprint) }`;
 
-
-const PAYMENT_MUTATIONS: Record<PaymentAction, string> = {
+const PAYMENT_MUTATIONS: Record<PaymentMutation, string> = {
   pay: MARK_PAID_MUTATION,
   skip: SKIP_MUTATION,
   reopen: REOPEN_MUTATION,
 };
 
+/** Marks paid without an expense, skips or reopens a payment. */
 export async function runPaymentAction(
-  action: PaymentAction,
+  action: PaymentMutation,
   occurrenceId: string,
   run: GqlRunner,
 ): Promise<void> {
   await run(PAYMENT_MUTATIONS[action], { occurrenceId });
+}
+
+/**
+ * Marks a payment paid with the expense that paid it (one already paid by
+ * hand only takes the movement). Runs on the device too.
+ */
+export async function payWithExpense(
+  occurrenceId: string,
+  transactionId: string,
+  run: GqlRunner,
+): Promise<void> {
+  await run(MARK_PAID_MUTATION, { occurrenceId, transactionId });
+}
+
+export const ACCEPT_MATCH_MUTATION = `mutation AcceptRecurringMatch($id: ID!, $expectedVersion: Int) { acceptRecurringMatch(id: $id, expectedVersion: $expectedVersion) }`;
+
+export const DISMISS_MATCH_MUTATION = `mutation DismissRecurringMatch($id: ID!, $expectedVersion: Int) { dismissRecurringMatch(id: $id, expectedVersion: $expectedVersion) }`;
+
+/**
+ * "Coincidencia por confirmar": yes, that bank charge is the payment (it is
+ * paid with it), or no. Run on the device too.
+ */
+export async function answerRecurringMatch(
+  match: { id: string; version?: number | null },
+  accept: boolean,
+  run: GqlRunner,
+): Promise<void> {
+  await run(accept ? ACCEPT_MATCH_MUTATION : DISMISS_MATCH_MUTATION, {
+    id: match.id,
+    expectedVersion: match.version ?? null,
+  });
 }
 
 /** What the dialog is saving: a new expense, an edit, or a suggestion. */
@@ -128,6 +160,11 @@ const MESSAGES: [RegExp, Parameters<Translate>[0]][] = [
   [/recurring expense not found/i, 'recurring.errors.notFound'],
   [/recurring payment not found/i, 'recurring.errors.paymentNotFound'],
   [/already marked as paid/i, 'recurring.errors.alreadyPaid'],
+  [
+    /match was already answered|match suggestion not found/i,
+    'recurring.errors.matchGone',
+  ],
+  [/original price needs both/i, 'recurring.errors.originalPrice'],
   [/reopen the payment before/i, 'recurring.errors.reopenFirst'],
   [/suggestion not found/i, 'recurring.errors.suggestionGone'],
 ];

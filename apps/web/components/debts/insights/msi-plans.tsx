@@ -27,7 +27,7 @@ export function MsiPlans({ rows }: { rows: MsiRow[] }) {
         </h2>
         {rows.some((row) => !row.href) ? (
           <Link
-            href="/recurring?tab=list"
+            href="/payments?tab=recurring"
             className="text-xs font-medium text-income hover:underline"
           >
             {t('manage')}

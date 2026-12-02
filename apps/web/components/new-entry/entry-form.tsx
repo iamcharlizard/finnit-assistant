@@ -22,10 +22,18 @@ import {
   type EntryDraft,
   type EntryErrors,
 } from '@finnit/core/new-entry/form';
-import type { EntryAccount, EntryCategory } from '@finnit/core/new-entry/graphql';
-import { accountOptions, categoryOptions } from '@finnit/core/new-entry/options';
+import type {
+  EntryAccount,
+  EntryCategory,
+} from '@finnit/core/new-entry/graphql';
+import {
+  accountOptions,
+  categoryOptions,
+} from '@finnit/core/new-entry/options';
 import type { CheckField } from '@finnit/core/receipts/prefill';
+import type { PayableOption } from '@finnit/core/recurring/pay';
 import { AmountField } from './amount-field';
+import { PaysBand, PaysField } from './pays-field';
 
 /** Fields to double-check after a receipt was read (amber outline). */
 const CHECK_CLASS =
@@ -47,7 +55,13 @@ export function EntryForm({
   receiptSlot,
   check = [],
   showAttachment = true,
+  payable = [],
+  paysLocked = false,
 }: {
+  /** The payments an expense can pay ("Avanzado" → "Es el pago de…"). */
+  payable?: PayableOption[];
+  /** Opened from a payment: what it pays is fixed. */
+  paysLocked?: boolean;
   draft: EntryDraft;
   onChange: (draft: EntryDraft) => void;
   accounts: EntryAccount[];
@@ -95,6 +109,10 @@ export function EntryForm({
   const isExpense = draft.type === 'expense';
   const checkClass = (field: CheckField) =>
     check.includes(field) ? CHECK_CLASS : undefined;
+  const paying =
+    isExpense && draft.pays
+      ? payable.find((o) => o.occurrenceId === draft.pays)
+      : undefined;
 
   return (
     <form
@@ -105,6 +123,7 @@ export function EntryForm({
       }}
       className="flex flex-col gap-4"
     >
+      {paying ? <PaysBand option={paying} /> : null}
       {receiptSlot}
       <AmountField
         value={draft.amount}
@@ -196,6 +215,14 @@ export function EntryForm({
             className="[&>button]:min-h-24 [&>button]:py-4"
           />
         </div>
+      ) : null}
+      {isExpense && (payable.length > 0 || paysLocked) ? (
+        <PaysField
+          draft={draft}
+          onChange={onChange}
+          options={payable}
+          locked={paysLocked}
+        />
       ) : null}
       {submitError ? (
         <p role="alert" className="text-sm text-expense">

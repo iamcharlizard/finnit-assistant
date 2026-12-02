@@ -14,11 +14,12 @@ import { planningQueries } from './resolvers/planning';
 import { recurringQueries } from './resolvers/recurring';
 import { reportQueries } from './resolvers/reports';
 import { cardQueries } from './resolvers/cards';
+import { candidateQueries } from './resolvers/candidates';
 import { suggestionQueries } from './resolvers/suggestions';
 
 /** Every root field the device answers itself, by operation type. */
 export const LOCAL_ROOTS: { Query: Record<string, RootResolver>; Mutation: Record<string, RootResolver> } = {
-  Query: { ...financeQueries, ...recurringQueries, ...debtQueries, ...planningQueries, ...catalogQueries, ...reportQueries, ...cardQueries, ...suggestionQueries },
+  Query: { ...financeQueries, ...recurringQueries, ...debtQueries, ...planningQueries, ...catalogQueries, ...reportQueries, ...cardQueries, ...suggestionQueries, ...candidateQueries },
   Mutation: { ...financeCommands, ...recurringCommands, ...debtCommands, ...planningCommands, ...catalogCommands, ...suggestionCommands },
 };
 

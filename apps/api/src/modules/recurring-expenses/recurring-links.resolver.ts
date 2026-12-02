@@ -7,6 +7,10 @@ import { User } from '../../common/types/models/user.model';
 import { ValidationError } from '../../common/exceptions/graphql-error.exception';
 import './dto/recurring-expense.dto';
 import { RecurringLinkOptions } from './dto/recurring-link.dto';
+import {
+  LoanExpenseCandidate,
+  LoanExpenseCandidatesArgs,
+} from '../debts/dto/loan-link.dto';
 import { RecurringLinksService } from './recurring-links.service';
 
 @Resolver()
@@ -23,6 +27,21 @@ export class RecurringLinksResolver {
     @Args('transactionId', { type: () => ID }) transactionId: string,
   ): Promise<RecurringLinkOptions> {
     return this.links.options(user.id, transactionId);
+  }
+
+  @Query(() => [LoanExpenseCandidate], {
+    description:
+      "Expense movements that could be this recurring payment (not a loan's): close in amount and date, those naming it first. Link one with markRecurringPaymentPaid(occurrenceId, transactionId)",
+  })
+  recurringExpenseCandidates(
+    @CurrentUser() user: User,
+    @Args() args: LoanExpenseCandidatesArgs,
+  ): Promise<LoanExpenseCandidate[]> {
+    return this.links.expenseCandidates(
+      user.id,
+      args.occurrenceId,
+      args.search,
+    );
   }
 
   @Mutation(() => Boolean, {

@@ -9,13 +9,23 @@ import type { PaymentStatus } from '@finnit/core/recurring/view';
 export function PaymentStatusBadge({
   status,
   overdue,
+  withoutExpense = false,
 }: {
   status: PaymentStatus;
   overdue: boolean;
+  /** Paid by hand, without the expense that paid it. */
+  withoutExpense?: boolean;
 }) {
   const t = useTranslations('recurring.status');
   switch (status) {
     case 'paid':
+      if (withoutExpense) {
+        return (
+          <Badge variant="highlight">
+            <Check aria-hidden /> {t('paidWithoutExpense')}
+          </Badge>
+        );
+      }
       return (
         <Badge variant="income">
           <Check aria-hidden /> {t('paid')}

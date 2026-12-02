@@ -56,6 +56,15 @@ export const LOAN_EXPENSE_CANDIDATES_QUERY = `query LoanExpenseCandidates($occur
   }
 }`;
 
+export const RECURRING_EXPENSE_CANDIDATES_QUERY = `query RecurringExpenseCandidates($occurrenceId: ID!, $search: String) {
+  recurringExpenseCandidates(occurrenceId: $occurrenceId, search: $search) {
+    transactionId date amount description accountName nameMatch exactAmount score
+  }
+}`;
+
+/** Whose payment the movement is for: a loan's or a recurring expense's. */
+export type PaymentSource = 'loan' | 'recurring';
+
 export const LINK_LOAN_PAYMENT_MUTATION = `mutation LinkLoanPayment($occurrenceId: ID!, $transactionId: ID!) { linkLoanPayment(occurrenceId: $occurrenceId, transactionId: $transactionId) { id } }`;
 
 export const UNLINK_LOAN_PAYMENT_MUTATION = `mutation UnlinkLoanPayment($occurrenceId: ID!, $keepPaid: Boolean!) { unlinkLoanPayment(occurrenceId: $occurrenceId, keepPaid: $keepPaid) { id } }`;
@@ -81,6 +90,32 @@ export async function loadLoanExpenseCandidates(
     { occurrenceId, search: search?.trim() || null },
   );
   return data.loanExpenseCandidates;
+}
+
+/** Movements that could be a recurring expense's (not a loan's) payment. */
+export async function loadRecurringExpenseCandidates(
+  occurrenceId: string,
+  search: string | null,
+  run: GqlRunner,
+): Promise<ApiLoanExpenseCandidate[]> {
+  const data = await run<{
+    recurringExpenseCandidates: ApiLoanExpenseCandidate[];
+  }>(RECURRING_EXPENSE_CANDIDATES_QUERY, {
+    occurrenceId,
+    search: search?.trim() || null,
+  });
+  return data.recurringExpenseCandidates;
+}
+
+export function loadExpenseCandidates(
+  source: PaymentSource,
+  occurrenceId: string,
+  search: string | null,
+  run: GqlRunner,
+): Promise<ApiLoanExpenseCandidate[]> {
+  return source === 'loan'
+    ? loadLoanExpenseCandidates(occurrenceId, search, run)
+    : loadRecurringExpenseCandidates(occurrenceId, search, run);
 }
 
 export async function linkLoanPayment(

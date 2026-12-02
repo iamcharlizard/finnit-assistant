@@ -1,3 +1,4 @@
+import { RecurringMatchesService } from '../recurring-expenses/recurring-matches.service';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   AccountType,
@@ -98,7 +99,6 @@ type ConnectionWithAccounts = BankConnectionRow & {
  */
 /** A balance mismatch is only reported once it has lasted this long. */
 const MISMATCH_NOTICE_AFTER_MS = 24 * 60 * 60 * 1000;
-
 @Injectable()
 export class BankConnectionsService {
   private readonly logger = new Logger(BankConnectionsService.name);
@@ -113,6 +113,7 @@ export class BankConnectionsService {
     private readonly notifications: NotificationsService,
     private readonly syncReview: SyncReviewService,
     private readonly cardInstallments: CardInstallmentsService,
+    private readonly recurringMatches: RecurringMatchesService,
     private readonly globalSettings: GlobalSettingsService,
   ) {}
 
@@ -139,6 +140,14 @@ export class BankConnectionsService {
     } catch (error) {
       this.logger.warn(
         `Card installments linking failed for user ${userId}: ${(error as Error).message}`,
+      );
+    }
+    try {
+      // Charges that may be a recurring payment, but not clearly enough.
+      await this.recurringMatches.suggest(userId, createdIds);
+    } catch (error) {
+      this.logger.warn(
+        `Recurring match suggestions failed for user ${userId}: ${(error as Error).message}`,
       );
     }
     try {

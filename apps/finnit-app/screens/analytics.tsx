@@ -6,6 +6,10 @@ import { ChartLine, PieChart } from 'lucide-react-native';
 import { PROJECTION_MONTHS, analyticsData, analyticsQuery, type AnalyticsResult } from '@finnit/core/analytics/request';
 import { buildAnalyticsView } from '@finnit/core/analytics/view';
 import { monthOf, parseMonthParam, todayKey } from '@finnit/core/finance/dates';
+import { buildRecurringAnalytics } from '@finnit/core/recurring/analytics';
+import { ESSENTIAL_PROFILE_QUERY, answersOf, type ApiEssentialProfile } from '@finnit/core/recurring/essentials';
+import { RECURRING_QUERY, recurringData, recurringVariables, type RecurringResult } from '@finnit/core/recurring/request';
+import { useQuery } from 'urql';
 import { CATEGORY_ICONS } from '@finnit/ui-native/lib/category-icons';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { AnalyticsHeroCard } from '@finnit/ui-native/components/finance/analytics-hero-card';
@@ -16,13 +20,17 @@ import { SectionHeading } from '@finnit/ui-native/components/ui/section-heading'
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { CashFlowProjection } from '@/components/analytics/cash-flow-projection';
+import { RecurringAnalytics } from '@/components/recurring/analytics/recurring-analytics';
 import { IncomeExpenseTrend } from '@/components/analytics/income-expense-trend';
 import { MonthSwitcher } from '@/components/finance/month-switcher';
 import { Screen } from '@/components/shell/screen';
 import { useView } from '@/lib/graphql/use-view';
 import { hrefParam } from '@/lib/nav/href';
 
-/** Análisis: the month's spending, savings rate, trend, categories and projection. */
+/**
+ * Análisis: the month's spending, savings rate, trend, categories and
+ * projection, and the recurring payments' analytics (moved from "Pagos").
+ */
 export function AnalyticsScreen() {
   const t = useTranslations();
   const router = useRouter();
@@ -37,9 +45,21 @@ export function AnalyticsScreen() {
     build: (data: AnalyticsResult, l) => buildAnalyticsView(analyticsData(data, selected), { selected, current }, l),
   });
   const goTo = (href: string | null) => href && router.setParams({ month: hrefParam(href, 'month') });
+  const today = todayKey();
+  const recurring = useView({
+    query: RECURRING_QUERY,
+    variables: recurringVariables('month', today, { excludeCardInstallments: true }),
+    build: (data: RecurringResult, l) => buildRecurringAnalytics(recurringData(data), l),
+  });
+  const [profile, reloadProfile] = useQuery<{ recurringEssentialProfile: ApiEssentialProfile | null }>({ query: ESSENTIAL_PROFILE_QUERY });
+  const reload = () => {
+    reloadProfile({ requestPolicy: 'network-only' });
+    void recurring.refresh();
+    return refresh();
+  };
 
   return (
-    <Screen title={t('pageTitles.analytics')} loading={loading} error={error} refreshing={refreshing} onRefresh={refresh}>
+    <Screen title={t('pageTitles.analytics')} loading={loading} error={error} refreshing={refreshing} onRefresh={reload}>
       {view ? (
         view.isEmpty ? (
           <EmptyState
@@ -107,6 +127,16 @@ export function AnalyticsScreen() {
               <SectionHeading title={t('analytics.cashFlow')} />
               <CashFlowProjection points={view.projection} />
             </TwView>
+            {recurring.view && !(profile.fetching && !profile.data) ? (
+              <TwView>
+                <SectionHeading title={t('payments.analyticsTitle')} />
+                <RecurringAnalytics
+                  analytics={recurring.view}
+                  answers={profile.data?.recurringEssentialProfile ? answersOf(profile.data.recurringEssentialProfile) : null}
+                  onChanged={() => void reload()}
+                />
+              </TwView>
+            ) : null}
           </TwView>
         )
       ) : null}

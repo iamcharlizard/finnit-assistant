@@ -24,7 +24,6 @@ describe('nav sections', () => {
       'home',
       'transactions',
       'accounts',
-      'calendar',
       'planning',
       'analytics',
     ]);
@@ -43,7 +42,7 @@ describe('nav sections', () => {
     assert.deepEqual(
       groups.map((g) => [g.key, g.items.map((i) => i.key)]),
       [
-        ['transactions', ['history', 'recurring', 'statements']],
+        ['transactions', ['history', 'payments', 'statements']],
         ['planning', ['budgets', 'debts', 'goals', 'simulator']],
         ['users', ['adminUsers', 'waitlist']],
         ['system', ['adminAi', 'adminBanks']],
@@ -57,7 +56,7 @@ describe('nav sections', () => {
   });
 
   it('knows the group of the current page', () => {
-    assert.equal(activeGroupKey(NAV_SECTIONS, '/recurring'), 'transactions');
+    assert.equal(activeGroupKey(NAV_SECTIONS, '/payments'), 'transactions');
     assert.equal(activeGroupKey(NAV_SECTIONS, '/planning/debts'), 'planning');
     assert.equal(activeGroupKey(NAV_SECTIONS, '/admin/waitlist'), 'users');
     assert.equal(
@@ -78,9 +77,9 @@ describe('nav sections', () => {
     assert.equal(activeNavHref(hrefs, '/settings/banks'), '/settings');
     assert.equal(activeNavHref(hrefs, '/admin/ai'), '/admin');
     assert.equal(activeNavHref(hrefs, '/settingsx'), null);
-    // History and recurring live side by side in "Movimientos".
-    const tx = ['/history', '/recurring'];
-    assert.equal(activeNavHref(tx, '/recurring'), '/recurring');
+    // History and payments live side by side in "Movimientos".
+    const tx = ['/history', '/payments'];
+    assert.equal(activeNavHref(tx, '/payments'), '/payments');
   });
 });
 
@@ -139,7 +138,7 @@ describe('page titles', () => {
     assert.equal(pageTitleKey('/admin/users'), 'adminUsers');
     assert.equal(pageTitleKey('/admin/settings/banks'), 'adminBanks');
     assert.equal(pageTitleKey('/admin/other'), 'admin');
-    assert.equal(pageTitleKey('/calendar'), 'calendar');
+    assert.equal(pageTitleKey('/payments'), 'payments');
     assert.equal(pageTitleKey('/accounts'), 'cards');
     assert.equal(pageTitleKey('/nowhere'), 'app');
   });

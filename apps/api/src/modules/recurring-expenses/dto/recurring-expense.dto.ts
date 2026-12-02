@@ -17,6 +17,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Length,
   Max,
   Min,
 } from 'class-validator';
@@ -90,6 +91,15 @@ export class RecurringExpense {
 
   @Field()
   currency: string;
+
+  @Field(() => Float, {
+    nullable: true,
+    description: 'Charged in another currency: what it costs there',
+  })
+  originalAmount?: number;
+
+  @Field({ nullable: true })
+  originalCurrency?: string;
 
   @Field({ nullable: true })
   accountId?: string;
@@ -187,6 +197,43 @@ export class RecurringOccurrence {
 
   @Field(() => OccurrenceMatchSource, { nullable: true })
   matchedBy?: OccurrenceMatchSource;
+
+  @Field(() => Float, {
+    nullable: true,
+    description:
+      'What its movement charged (recurringExpenseOccurrences only); null without a movement',
+  })
+  chargedAmount?: number;
+}
+
+@ObjectType({
+  description:
+    'A movement that may pay a scheduled payment, not clearly enough to link it alone (the amount is off, or it was charged in another currency)',
+})
+export class RecurringMatch {
+  @Field(() => ID)
+  id: string;
+
+  @Field(() => Int)
+  version: number;
+
+  @Field(() => ID)
+  transactionId: string;
+
+  @Field()
+  date: Date;
+
+  @Field(() => Float)
+  amount: number;
+
+  @Field()
+  currency: string;
+
+  @Field()
+  description: string;
+
+  @Field({ description: 'amount | currency' })
+  reason: string;
 }
 
 @ObjectType({
@@ -208,6 +255,26 @@ export class UpcomingPayment {
 
   @Field(() => OccurrenceStatus, { nullable: true })
   status?: OccurrenceStatus;
+
+  @Field({
+    nullable: true,
+    description:
+      'The movement it was paid with; null when paid by hand without one',
+  })
+  transactionId?: string;
+
+  @Field({ nullable: true })
+  paidAt?: Date;
+
+  @Field(() => OccurrenceMatchSource, { nullable: true })
+  matchedBy?: OccurrenceMatchSource;
+
+  @Field(() => RecurringMatch, {
+    nullable: true,
+    description:
+      'A synced movement that may pay it, waiting for the user to confirm it (acceptRecurringMatch) or dismiss it',
+  })
+  matchSuggestion?: RecurringMatch;
 }
 
 @ObjectType()
@@ -316,6 +383,25 @@ export class CreateRecurringExpenseInput {
   @IsString()
   currency?: string;
 
+  @Field(() => Float, {
+    nullable: true,
+    description:
+      'Charged in another currency: what it costs there (with originalCurrency); amount is then the estimate in currency. Null clears it.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @IsPositive()
+  originalAmount?: number | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description: 'ISO code of originalAmount (e.g. USD)',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(3, 3)
+  originalCurrency?: string | null;
+
   @Field({ nullable: true })
   @IsOptional()
   @IsString()
@@ -403,6 +489,25 @@ export class UpdateRecurringExpenseInput {
   @IsOptional()
   @IsBoolean()
   isVariableAmount?: boolean;
+
+  @Field(() => Float, {
+    nullable: true,
+    description:
+      'Charged in another currency: what it costs there (with originalCurrency); amount is then the estimate in currency. Null clears it.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @IsPositive()
+  originalAmount?: number | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description: 'ISO code of originalAmount (e.g. USD)',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(3, 3)
+  originalCurrency?: string | null;
 
   @Field({ nullable: true })
   @IsOptional()

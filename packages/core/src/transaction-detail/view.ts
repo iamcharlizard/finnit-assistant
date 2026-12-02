@@ -6,10 +6,7 @@ import { dayKeyOf, longDate, timeOf, type DayKey } from '../finance/dates';
 import { formatMoney } from '../finance/money';
 import { direction, transactionTitle } from '../finance/transactions';
 import { canCancelMovement } from '../finance/transactions';
-import {
-  directionChangeOf,
-  type DirectionChange,
-} from './direction';
+import { directionChangeOf, type DirectionChange } from './direction';
 export { canCancelMovement };
 import {
   canConvertToTransfer,
@@ -342,7 +339,7 @@ export function toTransactionDetailView(
     recurring:
       recurring && recurringDay && !loan
         ? {
-            href: `/recurring?date=${recurringDay}`,
+            href: `/payments?date=${recurringDay}`,
             occurrenceId: recurring.occurrenceId,
             label: t('transaction.recurringPaid', {
               name: recurring.name,

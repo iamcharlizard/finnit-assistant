@@ -223,7 +223,7 @@ export function toLineView(
     matchedTransactionId: line.matchedTransactionId ?? null,
     recurring: recurring
       ? {
-          href: `/recurring?date=${dayKeyOf(recurring.dueDate)}`,
+          href: `/payments?date=${dayKeyOf(recurring.dueDate)}`,
           label: recurring.name,
         }
       : null,

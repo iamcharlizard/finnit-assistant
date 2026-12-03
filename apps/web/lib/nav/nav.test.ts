@@ -27,7 +27,7 @@ describe('nav sections', () => {
       'planning',
       'analytics',
     ]);
-    assert.deepEqual(keys(true), ['users', 'system']);
+    assert.deepEqual(keys(true), ['users', 'support', 'system']);
     const empty = { key: 'planning' as const, items: [] };
     assert.deepEqual(
       visibleSections(true, [...NAV_SECTIONS, empty]).filter(
@@ -137,6 +137,7 @@ describe('page titles', () => {
     assert.equal(pageTitleKey('/settings/aliases'), 'aliases');
     assert.equal(pageTitleKey('/admin/users'), 'adminUsers');
     assert.equal(pageTitleKey('/admin/settings/banks'), 'adminBanks');
+    assert.equal(pageTitleKey('/admin/support'), 'adminSupport');
     assert.equal(pageTitleKey('/admin/other'), 'admin');
     assert.equal(pageTitleKey('/payments'), 'payments');
     assert.equal(pageTitleKey('/accounts'), 'cards');

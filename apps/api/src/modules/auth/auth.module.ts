@@ -5,6 +5,7 @@ import { AuthService } from './auth.service';
 import { AuthResolver } from './auth.resolver';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { GoogleIdTokenVerifier } from './google-id-token.verifier';
+import { AppleIdTokenVerifier } from './apple-id-token.verifier';
 import { getJwtSecret } from '../../common/utils/jwt-secret.util';
 
 @Module({
@@ -20,6 +21,7 @@ import { getJwtSecret } from '../../common/utils/jwt-secret.util';
     AuthResolver,
     JwtStrategy,
     GoogleIdTokenVerifier,
+    { provide: AppleIdTokenVerifier, useFactory: () => new AppleIdTokenVerifier() },
   ],
   exports: [AuthService],
 })

@@ -13,7 +13,7 @@ import {
 import { UserAccessMethods } from './user-access-methods';
 import { UserActionsMenu } from './user-actions-menu';
 import { UserRoleBadge } from './user-role-badge';
-import { UserStatusBadge } from './user-status-badge';
+import { PendingDeletionBadge, UserStatusBadge } from './user-status-badge';
 
 /** Wide content (@3xl): one row per user, sortable by name and last sign-in. */
 export function UsersTable({
@@ -55,7 +55,12 @@ export function UsersTable({
       {
         id: 'status',
         header: t('admin.users.columns.status'),
-        cell: ({ row }) => <UserStatusBadge status={row.original.status} />,
+        cell: ({ row }) => (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <UserStatusBadge status={row.original.status} />
+            <PendingDeletionBadge user={row.original} />
+          </div>
+        ),
       },
       {
         id: 'access',

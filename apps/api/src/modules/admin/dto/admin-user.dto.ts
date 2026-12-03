@@ -8,6 +8,7 @@ import {
   registerEnumType,
 } from '@nestjs/graphql';
 import {
+  IsBoolean,
   IsEmail,
   IsEnum,
   IsInt,
@@ -60,6 +61,19 @@ export class AdminUser {
   @Field({ nullable: true })
   disabledAt?: Date;
 
+  @Field({
+    nullable: true,
+    description: 'When they asked to delete their account (pending)',
+  })
+  deletionRequestedAt?: Date;
+
+  @Field({
+    nullable: true,
+    description:
+      'When their account is deleted, unless they sign in or an admin cancels it',
+  })
+  deleteAfter?: Date;
+
   @Field({ nullable: true, description: 'Name of the admin who added them' })
   invitedByName?: string;
 
@@ -105,6 +119,14 @@ export class AdminUsersArgs {
   @IsOptional()
   @IsEnum(UserRole)
   role?: UserRole;
+
+  @Field({
+    nullable: true,
+    description: 'true: only users whose account deletion is pending',
+  })
+  @IsOptional()
+  @IsBoolean()
+  pendingDeletion?: boolean;
 
   @Field(() => Int, { nullable: true, defaultValue: 50 })
   @IsOptional()

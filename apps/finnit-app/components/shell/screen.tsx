@@ -3,7 +3,6 @@ import { RefreshControl, View, type HostInstance } from 'react-native';
 import {
   useAnimatedScrollHandler,
   useSharedValue,
-  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,28 +15,16 @@ import { BOTTOM_NAV_SPACE } from '@finnit/ui-native/components/navigation/bottom
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 import { LogoSpinner } from '@finnit/ui-native/components/ui/logo-spinner';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { PageHeader } from './page-header';
+import { ScrollEndProvider, useScrollEndListeners } from './screen-scroll';
 import { StickyContext, type StickyScroll } from './sticky';
-import { offlineSync } from '@/lib/offline/sync-service';
+import { PULL_FULL, PullMark, usePullToRefresh } from './use-pull-to-refresh';
 
-/** How far to pull for the mark to finish its first 120° turn. */
-const PULL_FULL = 80;
-/** The room the pull opens above the content (iOS holds about this much while refreshing). */
-const PULL_AREA = 64;
 /** Room above the content. */
 const CONTENT_TOP = 8;
-/** How long a pull waits for the sync, then for the screen's data (ms). */
-const SYNC_WAIT = 4000;
-const LOAD_WAIT = 8000;
 /** How close to the end the lists start loading their next page. */
 const END_DISTANCE = 600;
-
-type EndListener = () => void;
-const ScrollEndContext = React.createContext<
-  ((listener: EndListener) => () => void) | null
->(null);
 
 const ScrollLockContext = React.createContext<
   ((locked: boolean) => void) | null
@@ -53,20 +40,6 @@ export function useScreenScrollLock(): (locked: boolean) => void {
 }
 
 function noop() {}
-
-/**
- * Infinite scroll inside a Screen: `onEnd` runs when the content's end comes
- * near (the lists load their next page). A list outside a Screen never
- * hears it.
- */
-export function useOnScrollEnd(onEnd: () => void) {
-  const subscribe = React.useContext(ScrollEndContext);
-  const latest = React.useRef(onEnd);
-  React.useEffect(() => {
-    latest.current = onEnd;
-  }, [onEnd]);
-  React.useEffect(() => subscribe?.(() => latest.current()), [subscribe]);
-}
 
 interface ScreenProps {
   title: string;
@@ -136,62 +109,11 @@ export function Screen({
   const t = useTranslations();
   const [scrollLocked, setScrollLocked] = React.useState(false);
   const [viewportHeight, setViewportHeight] = React.useState(0);
-  // How far the content is pulled down (0 → 1 at PULL_FULL), for the mark.
-  const pull = useSharedValue(0);
-  // Only a pull shows the loader: refreshes after an edit stay quiet. It
-  // stays while the pull syncs and the screen reloads, each with its time
-  // limit: a reload that never ends (a request left hanging) doesn't keep it.
-  const [pulled, setPulled] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
-  const pulling = pulled && busy;
-  // When it all ends, forget the pull (state adjusted during render).
-  if (pulled && !busy) setPulled(false);
-  // The screen's own "still loading", read by the pull after it awaited.
-  const refreshingNow = React.useRef(refreshing);
-  React.useEffect(() => {
-    refreshingNow.current = refreshing;
-  }, [refreshing]);
-  // And put the mark away: the scroll view may settle back (a snap point, a
-  // locked scroll) without a last scroll event, which would leave it shown.
-  React.useEffect(() => {
-    if (!pulling) pull.set(withTiming(0, { duration: 200 }));
-  }, [pulling, pull]);
-
-  async function pullToRefresh() {
-    setPulled(true);
-    setBusy(true);
-    // With the offline copy, screens read the phone: pulling brings what
-    // changed on the server first (a long sync doesn't hold the loader).
-    const synced = await within(offlineSync.sync(), SYNC_WAIT, 'slow' as const);
-    const started = Date.now();
-    const loaded = await within(
-      Promise.resolve(onRefresh?.()).catch(() => false),
-      LOAD_WAIT,
-      undefined,
-    );
-    // Screens whose reload returns nothing say it with `refreshing`: wait for
-    // it too, within the same limit (after a render, so it has turned on).
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    await waitFor(() => !refreshingNow.current, LOAD_WAIT - (Date.now() - started));
-    setBusy(false);
-    // Always say how it went: the loader alone doesn't tell.
-    if (synced === 'offline') toast.info(t('common.refresh.offline'));
-    else if (synced === 'error' || loaded === false) toast.error(t('common.refresh.failed'));
-    else if (synced === 'slow') toast.info(t('common.refresh.slow'));
-    else toast.success(t('common.refresh.done'));
-  }
-
-  const listeners = React.useRef(new Set<EndListener>());
-  const subscribe = React.useCallback((listener: EndListener) => {
-    listeners.current.add(listener);
-    return () => {
-      listeners.current.delete(listener);
-    };
-  }, []);
-
-  const notifyEnd = React.useCallback(() => {
-    listeners.current.forEach((listener) => listener());
-  }, []);
+  const { pull, pulling, pullToRefresh } = usePullToRefresh({
+    refreshing,
+    onRefresh,
+  });
+  const { subscribe, notifyEnd } = useScrollEndListeners();
 
   // Read on the UI thread, so stuck headings move with the scroll.
   const scrollY = useSharedValue(0);
@@ -304,7 +226,7 @@ export function Screen({
             />
           ) : (
             <ScrollLockContext.Provider value={setScrollLocked}>
-              <ScrollEndContext.Provider value={subscribe}>
+              <ScrollEndProvider value={subscribe}>
                 <StickyContext.Provider value={stickyScroll}>
                   {/* When anything in here changes size, stuck headings
                     measure again. */}
@@ -317,47 +239,12 @@ export function Screen({
                     {children}
                   </View>
                 </StickyContext.Provider>
-              </ScrollEndContext.Provider>
+              </ScrollEndProvider>
             </ScrollLockContext.Provider>
           )}
         </TwAnimatedScrollView>
-        {onRefresh ? (
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              height: PULL_AREA,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <LogoSpinner size={32} spinning={pulling} progress={pull} />
-          </View>
-        ) : null}
+        {onRefresh ? <PullMark pull={pull} pulling={pulling} /> : null}
       </View>
     </TwView>
   );
-}
-
-/** Resolves once `done()` is true, or after `ms`. */
-function waitFor(done: () => boolean, ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const until = Date.now() + ms;
-    const check = () => {
-      if (done() || Date.now() >= until) resolve();
-      else setTimeout(check, 100);
-    };
-    check();
-  });
-}
-
-/** `promise`'s value, or `fallback` when it takes longer than `ms`. */
-function within<T, F>(promise: Promise<T>, ms: number, fallback: F): Promise<T | F> {
-  return Promise.race([
-    promise.catch(() => fallback),
-    new Promise<F>((resolve) => setTimeout(() => resolve(fallback), ms)),
-  ]);
 }

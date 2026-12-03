@@ -23,9 +23,12 @@ export function setOfflineLocale(locale: string) {
   localLocale = locale;
 }
 
+/** What this file reads of a document (@0no-co/graphql.web 1.3's types don't narrow urql's union). */
+type DocumentShape = { definitions: readonly { kind: string; name?: { value: string } }[] };
+
 function operationName(operation: Operation): string {
-  const def = operation.query.definitions.find((d) => d.kind === 'OperationDefinition');
-  return (def && 'name' in def && def.name?.value) || 'anonymous';
+  const def = (operation.query as unknown as DocumentShape).definitions.find((d) => d.kind === 'OperationDefinition');
+  return def?.name?.value || 'anonymous';
 }
 
 /** The same operation with the same variables (keys in a stable order). */
@@ -50,7 +53,7 @@ const texts = new WeakMap<object, string>();
 function textOf(operation: Operation): string {
   let text = texts.get(operation.query);
   if (text === undefined) {
-    text = stringifyDocument(operation.query);
+    text = stringifyDocument(operation.query as Parameters<typeof stringifyDocument>[0]);
     texts.set(operation.query, text);
   }
   return text;

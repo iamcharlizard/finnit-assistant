@@ -5,9 +5,11 @@
   "description": "Headless bank connection with Syncfy for web and React Native: bank logins go from the device straight to Syncfy, never to Finnit.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "react-native": "./src/index.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "react-native": "./src/index.ts",
       "default": "./dist/index.js"
     }
   },

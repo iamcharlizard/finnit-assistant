@@ -3,22 +3,16 @@
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
 
-import { Button } from '@finnit/ui/components/ui/button';
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@finnit/ui/components/ui/dialog';
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
 import { Input } from '@finnit/ui/components/ui/input';
-import { NumberInput } from '@finnit/ui/components/ui/number-input';
-import { MoneyInput } from '@finnit/ui/components/ui/money-input';
-import { Label } from '@finnit/ui/components/ui/label';
-import { Switch } from '@finnit/ui/components/ui/switch';
+import { SwitchField } from '@finnit/ui/components/ui/switch-field';
 
 import {
   accountErrorMessage,
@@ -42,9 +36,9 @@ import {
   isConflictReloaded,
   useConflictGuard,
 } from '@/hooks/use-conflict-guard';
-import { ArchiveAccountButton } from './archive-account-button';
-import { BankField } from './bank-field';
 import { CreditTermsFields } from './credit-terms-fields';
+import { EditAccountDataSection } from './edit-account-data-section';
+import { EditAccountFooter } from './edit-account-footer';
 import { WizardDesignStep } from './wizard-design-step';
 
 /**
@@ -183,25 +177,14 @@ export function EditAccountDialog({
             </p>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
-              <Label
-                htmlFor="edit-account-in-total"
-                className="normal-case tracking-normal text-sm text-on-background"
-              >
-                {t('accounts.inTotal.label')}
-              </Label>
-              <p className="text-xs text-on-surface-variant">
-                {t('accounts.inTotal.hint')}
-              </p>
-            </div>
-            <Switch
-              id="edit-account-in-total"
-              checked={inTotal}
-              onCheckedChange={setInTotal}
-              disabled={saving}
-            />
-          </div>
+          <SwitchField
+            id="edit-account-in-total"
+            label={t('accounts.inTotal.label')}
+            hint={t('accounts.inTotal.hint')}
+            checked={inTotal}
+            onCheckedChange={setInTotal}
+            disabled={saving}
+          />
 
           {/* "Efectivo" always has the neutral look. */}
           {initial.defaultCash ? null : (
@@ -219,85 +202,29 @@ export function EditAccountDialog({
           )}
 
           {initial.type !== 'cash' ? (
-            <section className="flex flex-col gap-3">
-              <h3 className="text-sm font-medium text-on-background">
-                {t('accounts.editDialog.accountData')}
-              </h3>
-              {editableBank ? (
-                <>
-                  <BankField
-                    choice={form.bankChoice}
-                    other={form.bankOther}
-                    optional
-                    onChange={({ choice, other }) =>
-                      update({ bankChoice: choice, bankOther: other })
-                    }
-                    error={errorText(errors.bank)}
-                  />
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <NumberInput
-                      label={tw('last4')}
-                      maxDigits={4}
-                      value={form.last4}
-                      placeholder={tw('last4Placeholder')}
-                      onValueChange={(value) => update({ last4: value })}
-                      error={errorText(errors.last4)}
-                    />
-                    {isCredit ? (
-                      <MoneyInput
-                        label={tw('creditLimit')}
-                        currency={account.currency}
-                        value={form.creditLimit}
-                        onValueChange={(value) =>
-                          update({ creditLimit: value })
-                        }
-                        error={errorText(errors.creditLimit)}
-                      />
-                    ) : null}
-                  </div>
-                </>
-              ) : (
-                <div className="flex flex-col gap-1 rounded-input bg-track p-3 text-sm text-on-surface-variant">
-                  <p>{t('accounts.editDialog.linkedNote')}</p>
-                  {account.bankName ? (
-                    <p className="text-on-background">
-                      {t('accounts.editDialog.readOnlyBank', {
-                        bank: account.bankName,
-                      })}
-                    </p>
-                  ) : null}
-                  {account.last4 ? (
-                    <p className="text-on-background">
-                      {t('accounts.editDialog.readOnlyLast4', {
-                        last4: account.last4,
-                      })}
-                    </p>
-                  ) : null}
-                </div>
-              )}
-            </section>
+            <EditAccountDataSection
+              account={account}
+              form={form}
+              editable={editableBank}
+              isCredit={isCredit}
+              errors={{
+                bank: errorText(errors.bank),
+                last4: errorText(errors.last4),
+                creditLimit: errorText(errors.creditLimit),
+              }}
+              onChange={update}
+            />
           ) : null}
 
           {isCredit ? (
             <section className="flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <Label
-                    htmlFor="edit-account-terms"
-                    className="normal-case tracking-normal text-sm text-on-background"
-                  >
-                    {t('accounts.editDialog.hasTerms')}
-                  </Label>
-                  <p className="text-xs text-on-surface-variant">
-                    {t('accounts.editDialog.hasTermsHint')}
-                  </p>
-                </div>
-                <Switch
-                  id="edit-account-terms"
-                  checked={form.hasTerms}
-                  onCheckedChange={(hasTerms) => update({ hasTerms })}
-                />
-              </div>
+              <SwitchField
+                id="edit-account-terms"
+                label={t('accounts.editDialog.hasTerms')}
+                hint={t('accounts.editDialog.hasTermsHint')}
+                checked={form.hasTerms}
+                onCheckedChange={(hasTerms) => update({ hasTerms })}
+              />
               {form.hasTerms ? (
                 <CreditTermsFields
                   value={form}
@@ -318,34 +245,13 @@ export function EditAccountDialog({
             </p>
           ) : null}
 
-          <DialogFooter className="sm:justify-between">
-            {initial.defaultCash ? (
-              <p className="flex items-center gap-1.5 text-xs text-on-surface-variant">
-                {t('accounts.editDialog.defaultCashNote')}
-              </p>
-            ) : (
-              <ArchiveAccountButton
-                accountId={account.id}
-                label={account.label}
-                archived={account.archived}
-                disabled={saving}
-                onDone={(archived) => exit.after(onSaved)({ archived })}
-                onError={setSubmitError}
-              />
-            )}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row">
-              <DialogClose asChild>
-                <Button type="button" variant="outline" disabled={saving}>
-                  {t('common.cancel')}
-                </Button>
-              </DialogClose>
-              <Button type="submit" variant="secondary" disabled={saving}>
-                {saving
-                  ? t('accounts.editDialog.saving')
-                  : t('accounts.editDialog.save')}
-              </Button>
-            </div>
-          </DialogFooter>
+          <EditAccountFooter
+            account={account}
+            defaultCash={initial.defaultCash}
+            saving={saving}
+            onArchived={(archived) => exit.after(onSaved)({ archived })}
+            onError={setSubmitError}
+          />
         </form>
       </DialogContent>
     </Dialog>

@@ -16,6 +16,7 @@ export type NavSectionKey =
   | 'planning'
   | 'analytics'
   | 'users'
+  | 'support'
   | 'system';
 
 export type NavItemKey =
@@ -32,7 +33,8 @@ export type NavItemKey =
   | 'adminUsers'
   | 'waitlist'
   | 'adminAi'
-  | 'adminBanks';
+  | 'adminBanks'
+  | 'adminSupport';
 
 export interface NavEntry {
   key: NavItemKey;
@@ -78,7 +80,7 @@ export const NAV_SECTIONS: ReadonlyArray<NavSection> = [
     key: 'analytics',
     items: [{ key: 'analytics', href: '/analytics' }],
   },
-  // The admin panel: people, then platform-wide settings.
+  // The admin panel: people, their support requests, then platform-wide settings.
   {
     key: 'users',
     adminOnly: true,
@@ -86,6 +88,11 @@ export const NAV_SECTIONS: ReadonlyArray<NavSection> = [
       { key: 'adminUsers', href: '/admin/users' },
       { key: 'waitlist', href: '/admin/waitlist' },
     ],
+  },
+  {
+    key: 'support',
+    adminOnly: true,
+    items: [{ key: 'adminSupport', href: '/admin/support' }],
   },
   {
     key: 'system',

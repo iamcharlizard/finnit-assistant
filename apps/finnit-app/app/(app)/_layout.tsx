@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { decideOnboarding } from '@/lib/onboarding/onboarding';
 import { AmountsVisibilityProvider } from '@/lib/privacy/amounts-visibility';
 import { DisplayPreferencesProvider } from '@/lib/preferences/display-preferences';
+import { usePushNotifications } from '@/lib/push/use-push';
 import { useWidgetSync } from '@/lib/widget/use-widget-sync';
 import { useToken } from '@finnit/ui-native/theme/theme-root';
 
@@ -39,6 +40,8 @@ export default function AppLayout() {
   // radius all around: the native sheet draws its own outline and shadow.
   const fitSheetBackground = useToken('--popover');
   useWidgetSync();
+  // Pushes: this device registered while signed in, taps open their screen.
+  usePushNotifications(status === 'signedIn' && Boolean(user));
 
   // First sign-in on this device: the welcome slides (then the tour),
   // checked once per user and app start.

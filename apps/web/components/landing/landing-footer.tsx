@@ -22,7 +22,23 @@ export async function LandingFooter() {
               {t('signIn')}
             </Link>
           </p>
-          <p>{t('rights', { year: new Date().getFullYear() })}</p>
+          <p>
+            <Link
+              href="/privacy"
+              className="underline-offset-4 hover:text-on-background hover:underline"
+            >
+              {t('privacy')}
+            </Link>
+            {' · '}
+            <Link
+              href="/support"
+              className="underline-offset-4 hover:text-on-background hover:underline"
+            >
+              {t('support')}
+            </Link>
+            {' · '}
+            {t('rights', { year: new Date().getFullYear() })}
+          </p>
         </div>
       </div>
     </footer>

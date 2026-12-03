@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { Image } from 'expo-image';
@@ -19,14 +19,15 @@ import { Switch } from '@finnit/ui-native/components/ui/switch';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { BodyMd, HeadlineLg } from '@finnit/ui-native/components/ui/typography';
 
-import { useAuth, type LoginError } from '@/contexts/AuthContext';
+import { AppleSignInButton } from '@/components/auth/apple-sign-in-button';
+import { useAuth, type LoginError, type LoginOutcome } from '@/contexts/AuthContext';
 import { useAppearance } from '@/lib/theme/appearance';
 
 // Brand logo (symbol + lettering); @2x/@3x picked by density.
 const LOGO_LIGHT = require('../assets/images/brand/finnit-logo-light.png');
 const LOGO_DARK = require('../assets/images/brand/finnit-logo-dark.png');
 
-type Busy = 'password' | 'google' | null;
+type Busy = 'password' | 'google' | 'apple' | null;
 
 /** The web's two blurred blobs (dark mode): soft radial glows. */
 function AmbientGlow() {
@@ -57,7 +58,7 @@ function AmbientGlow() {
 export function LoginScreen() {
   const t = useTranslations('login');
   const tc = useTranslations('settings');
-  const { login, signInWithGoogle } = useAuth();
+  const { login, signInWithGoogle, signInWithApple } = useAuth();
   const { scheme } = useAppTheme();
   const { setAppearance } = useAppearance();
   const insets = useSafeAreaInsets();
@@ -76,21 +77,21 @@ export function LoginScreen() {
   const compact = height - insets.top - insets.bottom < 720;
   const dark = scheme === 'dark';
 
-  async function submit() {
+  async function run(kind: Exclude<Busy, null>, signIn: () => Promise<LoginOutcome>) {
     setError(null);
-    setBusy('password');
-    const outcome = await login(email, password, remember);
+    setBusy(kind);
+    const outcome = await signIn();
     setBusy(null);
     if (outcome.error) setError(outcome.error);
+    // Signing in during the grace period cancelled a requested deletion.
+    if (outcome.deletionCancelled) {
+      Alert.alert(t('deletionCancelled.title'), t('deletionCancelled.message'));
+    }
   }
 
-  async function google() {
-    setError(null);
-    setBusy('google');
-    const outcome = await signInWithGoogle(remember);
-    setBusy(null);
-    if (outcome.error) setError(outcome.error);
-  }
+  const submit = () => run('password', () => login(email, password, remember));
+  const google = () => run('google', () => signInWithGoogle(remember));
+  const apple = () => run('apple', () => signInWithApple(remember));
 
   return (
     <KeyboardAvoidingView
@@ -226,7 +227,7 @@ export function LoginScreen() {
                 onPress={google}
                 className={cn(
                   'min-h-12 w-full flex-row items-center justify-center gap-2 rounded-[14px] border border-outline active:opacity-75',
-                  busy === 'password' && 'opacity-60',
+                  busy !== null && busy !== 'google' && 'opacity-60',
                 )}
               >
                 {busy === 'google' ? <ActivityIndicator size="small" color={muted} /> : <GoogleIcon />}
@@ -234,6 +235,8 @@ export function LoginScreen() {
                   {t('google')}
                 </Text>
               </TwPressable>
+
+              <AppleSignInButton onPress={apple} busy={busy === 'apple'} disabled={busy !== null} />
             </TwView>
           </Animated.View>
 

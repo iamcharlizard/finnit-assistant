@@ -1,2 +1,2 @@
-import { AliasesScreen } from '@/screens/aliases';
+import { AliasesScreen } from '@/screens/aliases/aliases-screen';
 export default AliasesScreen;

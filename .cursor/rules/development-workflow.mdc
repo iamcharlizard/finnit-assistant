@@ -5,11 +5,11 @@ alwaysApply: true
 # Development Workflow
 
 ## Before Starting
-- Read the development plan in `docs/development-plan.md`
+- Read the development plan in `dev-plans/development-plan.md`
 - Understand the current architecture
 - Check existing implementations
 - Review related documentation
-- Check the project README in `docs/README.md`
+- Check the project overview in `docs/architecture/monorepo-overview.md`
 
 ## During Development
 - Follow the established patterns
@@ -48,11 +48,11 @@ alwaysApply: true
 # Development Workflow
 
 ## Before Starting
-- Read the development plan in `docs/development-plan.md`
+- Read the development plan in `dev-plans/development-plan.md`
 - Understand the current architecture
 - Check existing implementations
 - Review related documentation
-- Check the project README in `docs/README.md`
+- Check the project overview in `docs/architecture/monorepo-overview.md`
 
 ## During Development
 - Follow the established patterns

@@ -9,7 +9,7 @@ This plan defines the full breakdown of the MVP for Finnit Assistant, structured
 **Goal:** Load initial project context for AI/agent tools.
 
 ### Tasks:
-- Read the PRD (`docs/prd.md`).
+- Read the PRD (`docs/product/prd.md`).
 - Understand tech stack: NestJS (GraphQL), React Native, Next.js, PostgreSQL (Prisma), AWS S3.
 - Initialize `dev-plans/progress.md` to track completion.
 

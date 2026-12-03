@@ -3,10 +3,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 
-import {
-  RecurringCalendar,
-  type RecurringCalendarLabels,
-} from '@finnit/ui/components/finance/recurring-calendar';
+import { RecurringCalendar } from '@finnit/ui/components/finance/recurring-calendar';
 import { toast } from '@finnit/ui/components/ui/toaster';
 import { cn } from '@finnit/ui/lib/utils';
 
@@ -15,28 +12,17 @@ import {
   type ExpenseDialogSubject,
 } from '@/components/recurring/expense-dialog';
 import { PaymentList } from '@/components/recurring/payment-list';
-import { PayChoiceDialog } from '@/components/recurring/pay-choice-dialog';
-import { LinkExpenseDialog } from '@/components/loan-links/link-expense-dialog';
-import { useNewEntry } from '@/components/new-entry/new-entry-context';
-import {
-  longDate,
-  monthNames,
-  shortDate,
-  weekdayNames,
-} from '@finnit/core/finance/dates';
-import { gql } from '@/lib/graphql/client';
+import { longDate, shortDate } from '@finnit/core/finance/dates';
 import { useLocalizer } from '@/lib/i18n/client';
-import {
-  answerRecurringMatch,
-  recurringErrorMessage,
-  runPaymentAction,
-  type PaymentAction,
-} from '@finnit/core/recurring/api';
 import { calendarHref, inRange } from '@finnit/core/recurring/range';
 import type {
   PaymentItem,
   RecurringScreenView,
 } from '@finnit/core/recurring/view';
+
+import { PaymentActionDialogs } from './payment-action-dialogs';
+import { useCalendarLabels } from './use-calendar-labels';
+import { usePaymentActions } from './use-payment-actions';
 
 /**
  * The payments calendar (month, week or day) and, beside it, the period's
@@ -66,10 +52,6 @@ export function PaymentsCalendar({
   const [pending, startTransition] = React.useTransition();
   const [selectedDay, setSelectedDay] = React.useState<string | null>(null);
   const [dialog, setDialog] = React.useState<ExpenseDialogSubject | null>(null);
-  const [busyKey, setBusyKey] = React.useState<string | null>(null);
-  const [choosing, setChoosing] = React.useState<PaymentItem | null>(null);
-  const [linking, setLinking] = React.useState<PaymentItem | null>(null);
-  const openNewEntry = useNewEntry();
 
   // A selection outside the visible period (after navigating) is dropped.
   const selected =
@@ -80,34 +62,8 @@ export function PaymentsCalendar({
     startTransition(() => router.push(href, { scroll: false }));
   const refresh = () => startTransition(() => router.refresh());
 
-  const labels = React.useMemo<Partial<RecurringCalendarLabels>>(() => {
-    const weekdays = weekdayNames(locale);
-    return {
-      views: {
-        day: t('recurring.calendar.views.day'),
-        week: t('recurring.calendar.views.week'),
-        month: t('recurring.calendar.views.month'),
-      },
-      viewSwitcher: t('recurring.calendar.viewSwitcher'),
-      today: t('recurring.calendar.today'),
-      previous: t(`recurring.calendar.previous.${data.view}`),
-      next: t(`recurring.calendar.next.${data.view}`),
-      months: monthNames(locale),
-      weekdays,
-      weekdaysShort: weekdays.map((w) => w.slice(0, 3)),
-      weekdaysNarrow: weekdays.map((w) => w.charAt(0).toUpperCase()),
-      status: {
-        upcoming: t('recurring.status.upcoming'),
-        paid: t('recurring.status.paid'),
-        skipped: t('recurring.status.skipped'),
-        missed: t('recurring.status.overdue'),
-        reminder: t('recurring.status.reminder'),
-      },
-      more: (count) => t('recurring.calendar.more', { count }),
-      eventCount: (count) => t('recurring.calendar.eventCount', { count }),
-      noEvents: t('recurring.calendar.noEvents'),
-    };
-  }, [t, locale, data.view]);
+  const labels = useCalendarLabels(data.view);
+  const actions = usePaymentActions(refresh);
 
   const dayPayments = panelDay
     ? data.payments.filter((p) => p.day === panelDay)
@@ -116,60 +72,6 @@ export function PaymentsCalendar({
   const panelCardDates = panelDay
     ? data.cardDates.filter((c) => c.day === panelDay)
     : data.cardDates;
-
-  /**
-   * "Marcar pagado" asks how it was paid; "Ligar gasto" picks the expense;
-   * skip and reopen run right away.
-   */
-  function onPaymentAction(item: PaymentItem, action: PaymentAction) {
-    if (action === 'pay') setChoosing(item);
-    else if (action === 'link') setLinking(item);
-    else if (action === 'confirm' || action === 'dismiss') {
-      void answer(item, action === 'confirm');
-    } else void mutate(item, action);
-  }
-
-  /** "Coincidencia por confirmar": yes, that bank charge is it (or no). */
-  async function answer(item: PaymentItem, accept: boolean) {
-    if (!item.match) return;
-    setBusyKey(item.key);
-    try {
-      await answerRecurringMatch(item.match, accept, gql);
-      toast.success(
-        t(accept ? 'recurring.toasts.confirm' : 'recurring.toasts.dismiss', {
-          name: item.name,
-        }),
-      );
-      refresh();
-    } catch (error) {
-      toast.error(recurringErrorMessage(error, t));
-    } finally {
-      setBusyKey(null);
-    }
-  }
-
-  function registerExpense(item: PaymentItem) {
-    setChoosing(null);
-    if (!item.occurrenceId) return;
-    openNewEntry('expense', {
-      pays: { occurrenceId: item.occurrenceId, due: item.day },
-    });
-  }
-
-  async function mutate(item: PaymentItem, action: 'pay' | 'skip' | 'reopen') {
-    if (!item.occurrenceId) return;
-    setBusyKey(item.key);
-    try {
-      await runPaymentAction(action, item.occurrenceId, gql);
-      toast.success(t(`recurring.toasts.${action}`, { name: item.name }));
-      setChoosing(null);
-      refresh();
-    } catch (error) {
-      toast.error(recurringErrorMessage(error, t));
-    } finally {
-      setBusyKey(null);
-    }
-  }
 
   function editExpense(id: string) {
     const item = data.expenses.find((e) => e.id === id);
@@ -243,11 +145,11 @@ export function PaymentsCalendar({
                 ? t('recurring.panel.emptyDay')
                 : (emptyText ?? t('recurring.panel.emptyPeriod'))
             }
-            busyKey={busyKey}
+            busyKey={actions.busyKey}
             cardDateLabel={
               panelDay ? undefined : (item) => shortDate(item.day, locale)
             }
-            onAction={onPaymentAction}
+            onAction={actions.onPaymentAction}
             onEdit={(item) => editExpense(item.expenseId)}
             onShowPeriod={
               selected && data.view !== 'day'
@@ -258,34 +160,11 @@ export function PaymentsCalendar({
         </div>
       </div>
 
-      {choosing ? (
-        <PayChoiceDialog
-          item={choosing}
-          busy={busyKey === choosing.key}
-          onRegister={() => registerExpense(choosing)}
-          onLink={() => {
-            setLinking(choosing);
-            setChoosing(null);
-          }}
-          onMarkOnly={() => void mutate(choosing, 'pay')}
-          onClose={() => setChoosing(null)}
-        />
-      ) : null}
-      {linking?.occurrenceId ? (
-        <LinkExpenseDialog
-          source={linking.debtId ? 'loan' : 'recurring'}
-          occurrenceId={linking.occurrenceId}
-          dateLabel={linking.dateLabel}
-          amountLabel={linking.amountLabel}
-          today={data.today}
-          onClose={() => setLinking(null)}
-          onLinked={() => {
-            toast.success(t('recurring.toasts.linked', { name: linking.name }));
-            setLinking(null);
-            refresh();
-          }}
-        />
-      ) : null}
+      <PaymentActionDialogs
+        actions={actions}
+        today={data.today}
+        onLinked={refresh}
+      />
       {dialog ? (
         <ExpenseDialog
           subject={dialog}

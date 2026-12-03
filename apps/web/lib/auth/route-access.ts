@@ -11,6 +11,10 @@ export const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   '/sitemap.xml',
   '/opengraph-image',
   '/twitter-image',
+  // Legal pages the stores and the apps link to.
+  '/privacy',
+  // Help and contact form (the App Store's Support URL).
+  '/support',
   // Signing in.
   '/login',
   '/api/auth/google',

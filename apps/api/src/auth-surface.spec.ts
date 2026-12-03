@@ -18,11 +18,13 @@ const RESOLVER_TYPE = 'graphql:resolver_type';
 const PUBLIC_OPERATIONS = new Set([
   'AuthResolver.signIn',
   'AuthResolver.signInWithGoogle',
+  'AuthResolver.signInWithApple',
   'AuthResolver.refreshToken',
   'AuthResolver.requestPasswordReset',
   'AuthResolver.resetPassword',
   'AuthResolver.validateToken',
   'WaitlistResolver.joinWaitlist',
+  'SupportResolver.createSupportRequest',
   'HealthController.check',
 ]);
 /** Public REST routes (probes) need no rate limit. */

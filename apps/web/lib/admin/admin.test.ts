@@ -9,6 +9,8 @@ import {
   formatDate,
   formatLastSignIn,
   generatePassword,
+  pendingDeletionLabel,
+  statusFilterArgs,
   type AdminUser,
 } from './users';
 
@@ -22,6 +24,8 @@ const user = (overrides: Partial<AdminUser> = {}): AdminUser => ({
   hasPassword: true,
   hasGoogle: false,
   lastLoginAt: null,
+  deletionRequestedAt: null,
+  deleteAfter: null,
   invitedByName: null,
   createdAt: '2026-10-01T00:00:00.000Z',
   ...overrides,
@@ -83,6 +87,51 @@ describe('availableActions', () => {
         admin,
       ).includes('removePassword'),
     );
+  });
+});
+
+describe('pending account deletion', () => {
+  const pending = user({
+    deletionRequestedAt: '2026-12-03T18:00:00.000Z',
+    // 2 Jan 2027, 03:00 UTC = 1 Jan 2027, 21:00 in Mexico City.
+    deleteAfter: '2027-01-02T03:00:00.000Z',
+  });
+
+  it('offers cancelling it only while pending', () => {
+    assert.ok(!availableActions(user(), admin).includes('cancelDeletion'));
+    assert.ok(availableActions(pending, admin).includes('cancelDeletion'));
+    // Same rules as the other actions: nothing on the master for others.
+    assert.deepEqual(
+      availableActions({ ...pending, id: 'm', isMaster: true }, admin),
+      [],
+    );
+  });
+
+  it('labels the badge with the Mexico City day', () => {
+    assert.equal(
+      pendingDeletionLabel(pending, testLocalizer('es')),
+      'Borrado pendiente · 1 de enero de 2027',
+    );
+    assert.equal(
+      pendingDeletionLabel(pending, testLocalizer('en')),
+      'Deletion pending · January 1, 2027',
+    );
+    assert.equal(pendingDeletionLabel(user(), testLocalizer('es')), null);
+  });
+
+  it('maps the status filter to the API arguments', () => {
+    assert.deepEqual(statusFilterArgs(undefined), {
+      status: null,
+      pendingDeletion: null,
+    });
+    assert.deepEqual(statusFilterArgs('disabled'), {
+      status: 'disabled',
+      pendingDeletion: null,
+    });
+    assert.deepEqual(statusFilterArgs('pendingDeletion'), {
+      status: null,
+      pendingDeletion: true,
+    });
   });
 });
 

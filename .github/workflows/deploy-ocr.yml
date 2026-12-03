@@ -105,7 +105,7 @@ jobs:
           DOKPLOY_OCR_APPLICATION_ID: ${{ secrets.DOKPLOY_OCR_APPLICATION_ID }}
         run: |
           if [ -z "$DOKPLOY_OCR_APPLICATION_ID" ]; then
-            echo "::error::Secret DOKPLOY_OCR_APPLICATION_ID is not set for this environment (see docs/deployment.md, OCR)."
+            echo "::error::Secret DOKPLOY_OCR_APPLICATION_ID is not set for this environment (see docs/operations/deployment.md, OCR)."
             exit 1
           fi
           curl --fail-with-body -sS -X POST "$DOKPLOY_URL/api/application.deploy" \

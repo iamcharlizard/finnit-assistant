@@ -18,6 +18,13 @@ export class AuthPayload {
 
   @Field(() => User)
   user: User;
+
+  @Field({
+    nullable: true,
+    description:
+      'True when this sign-in cancelled a pending account deletion (clients tell the user)',
+  })
+  accountDeletionCancelled?: boolean;
 }
 
 @InputType()
@@ -41,6 +48,23 @@ export class SignInWithGoogleInput {
   @Field({
     nullable: true,
     description: 'Nonce sent to Google; when given it must match the token',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(256)
+  nonce?: string;
+}
+
+@InputType()
+export class AppleIdentityTokenInput {
+  @Field({ description: 'Identity token returned by Sign in with Apple' })
+  @IsString()
+  @MaxLength(4096)
+  identityToken: string;
+
+  @Field({
+    nullable: true,
+    description: 'Nonce sent to Apple; when given it must match the token',
   })
   @IsOptional()
   @IsString()

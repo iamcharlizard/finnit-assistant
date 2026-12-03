@@ -22,7 +22,8 @@ import type { ApiMerchantAlias } from '@finnit/core/aliases/types';
 import type { CategorizeCategory } from '@finnit/core/categorize/types';
 import { useLocalizer } from '@/lib/i18n/client';
 import { isConflictReloaded } from '@/hooks/use-conflict-guard';
-import { AliasFields, AliasFormInvalid, useAliasEditor } from './alias-fields';
+import { AliasFields } from './alias-fields';
+import { AliasFormInvalid, useAliasEditor } from './use-alias-editor';
 
 /**
  * Create or edit an alias rule, with a live preview of the movements it

@@ -1,5 +1,7 @@
 import type { Href } from 'expo-router';
 
+import { isAdminHref } from '@finnit/core/nav/sections';
+
 import { hrefParam } from './href';
 
 /**
@@ -16,5 +18,7 @@ export function appHref(href: string): Href {
   const movement = /^\/transactions\/([\w-]+)$/.exec(path);
   if (movement && movement[1] !== 'categorize') return { pathname: '/transaction/[id]', params: { id: movement[1]! } };
   if (path === '/settings/banks/connect') return '/connect-bank';
+  // The admin panel is web only (e.g. an admin's "new support request").
+  if (isAdminHref(path)) return '/notifications';
   return href as Href;
 }

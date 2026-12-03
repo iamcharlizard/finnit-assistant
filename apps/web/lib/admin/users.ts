@@ -1,10 +1,13 @@
 import type { Locale } from '@finnit/core/i18n/locales';
 import type { Translate } from '@finnit/core/i18n/translator';
+import { dayKeyOf, fullDate } from '@finnit/core/finance/dates';
 
 /** Admin panel, users: GraphQL documents, types and pure helpers. */
 
 export type UserRole = 'admin' | 'user';
 export type UserStatus = 'active' | 'disabled';
+/** The status filter: the API's statuses plus "deletion pending". */
+export type UserStatusFilter = UserStatus | 'pendingDeletion';
 
 export interface AdminUser {
   id: string;
@@ -16,6 +19,9 @@ export interface AdminUser {
   hasPassword: boolean;
   hasGoogle: boolean;
   lastLoginAt: string | null;
+  /** They asked to delete their account; erased at `deleteAfter` unless cancelled. */
+  deletionRequestedAt: string | null;
+  deleteAfter: string | null;
   invitedByName: string | null;
   createdAt: string;
 }
@@ -33,10 +39,10 @@ export const MIN_PASSWORD_LENGTH = 10;
 export const USERS_PAGE_SIZE = 25;
 
 const USER_FIELDS =
-  'id name email role isMaster status hasPassword hasGoogle lastLoginAt invitedByName createdAt';
+  'id name email role isMaster status hasPassword hasGoogle lastLoginAt deletionRequestedAt deleteAfter invitedByName createdAt';
 
-export const ADMIN_USERS_QUERY = `query AdminUsers($first: Int, $after: String, $search: String, $status: UserStatus, $role: UserRole) {
-  adminUsers(first: $first, after: $after, search: $search, status: $status, role: $role) {
+export const ADMIN_USERS_QUERY = `query AdminUsers($first: Int, $after: String, $search: String, $status: UserStatus, $role: UserRole, $pendingDeletion: Boolean) {
+  adminUsers(first: $first, after: $after, search: $search, status: $status, role: $role, pendingDeletion: $pendingDeletion) {
     totalCount
     edges { node { ${USER_FIELDS} } }
     pageInfo { endCursor hasNextPage }
@@ -55,6 +61,7 @@ export const USER_ACTION_MUTATIONS = {
   enable: `mutation EnableUser($id: ID!) { result: enableUser(id: $id) { ${USER_FIELDS} } }`,
   makeAdmin: `mutation MakeAdmin($id: ID!) { result: updateUser(id: $id, input: { role: admin }) { ${USER_FIELDS} } }`,
   removeAdmin: `mutation RemoveAdmin($id: ID!) { result: updateUser(id: $id, input: { role: user }) { ${USER_FIELDS} } }`,
+  cancelDeletion: `mutation CancelAccountDeletion($id: ID!) { result: cancelAccountDeletion(id: $id) { ${USER_FIELDS} } }`,
 } as const;
 
 export type UserAction = keyof typeof USER_ACTION_MUTATIONS | 'setPassword';
@@ -82,7 +89,29 @@ export function availableActions(
   if (!target.isMaster && target.id !== me.id) {
     actions.push(target.status === 'active' ? 'disable' : 'enable');
   }
+  if (target.deleteAfter) actions.push('cancelDeletion');
   return actions;
+}
+
+/** The list's API arguments for the status filter. */
+export function statusFilterArgs(filter: UserStatusFilter | undefined): {
+  status: UserStatus | null;
+  pendingDeletion: boolean | null;
+} {
+  if (filter === 'pendingDeletion')
+    return { status: null, pendingDeletion: true };
+  return { status: filter ?? null, pendingDeletion: null };
+}
+
+/** "Borrado pendiente · 2 de enero de 2027" (Mexico City day), or null. */
+export function pendingDeletionLabel(
+  user: Pick<AdminUser, 'deleteAfter'>,
+  { locale, t }: { locale: Locale; t: Translate },
+): string | null {
+  if (!user.deleteAfter) return null;
+  return t('admin.users.pendingDeletion', {
+    date: fullDate(dayKeyOf(user.deleteAfter), locale),
+  });
 }
 
 const PASSWORD_SETS = [

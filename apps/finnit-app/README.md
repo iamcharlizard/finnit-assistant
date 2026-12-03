@@ -1,95 +1,122 @@
-# Finnit — app móvil
+# Finnit — mobile app
 
-App de Expo Router (Expo SDK 58, React Native 0.88) para iOS y Android. No tiene versión web: la web de Finnit es `apps/web`.
+Expo Router app (Expo SDK 58, React Native 0.88) for iOS and Android. It has no web version: Finnit's web is `apps/web`.
 
-Todos los comandos se corren dentro de `apps/finnit-app`. Las preguntas que hacen se pueden saltar con opciones; `--help` las lista todas.
+Run every command inside `apps/finnit-app`. The questions they ask can be skipped with flags; `--help` lists them all.
 
-| Comando | Qué hace |
+| Command | What it does |
 |---|---|
-| `pnpm app:install` | Compila la app y la instala en un simulador o un dispositivo. Pregunta el sistema operativo, **Debug** o **Release**, dónde y el entorno. |
-| `pnpm start` | Arranca el servidor de desarrollo para una build **Debug** ya instalada. |
-| `pnpm prebuild` | Genera de nuevo los proyectos nativos `ios/` y `android/` (`expo prebuild --clean`). |
+| `pnpm app:install` | Builds the app and installs it on a simulator or a device. Asks the operating system, **Debug** or **Release**, where, and the environment. |
+| `pnpm start` | Starts the development server for a **Debug** build already installed. |
+| `pnpm prebuild` | Generates the native `ios/` and `android/` projects again (`expo prebuild --clean`). |
 
-## Entornos
+## Environments
 
-Cada entorno tiene su archivo con su propio `EXPO_PUBLIC_GRAPHQL_URL` (la API a la que habla la app):
+Each environment has its own file with its own `EXPO_PUBLIC_GRAPHQL_URL` (the API the app talks to):
 
 - `local`: `.env.local`
 - `testing`: `.env.testing`
 - `production`: `.env.production`
 
-Para crear uno, copia `.env.example`.
+To create one, copy `.env.example`.
 
-- **Debug y `pnpm start` usan siempre `.env.local`** (el script lo avisa y no pregunta el entorno). En desarrollo Expo mete en la app un módulo que lee los archivos `.env` directamente, así que `.env.local` ganaría sobre cualquier otro entorno. Para que la Debug hable con otra API, cambia `EXPO_PUBLIC_GRAPHQL_URL` en `.env.local` y arranca con `pnpm start --clear`.
-- **Release pregunta el entorno.** La URL queda dentro de la app al compilar: para cambiarla hay que volver a instalar la Release.
+- **Debug and `pnpm start` always use `.env.local`** (the script says so and doesn't ask for the environment). In development Expo bundles a module that reads the `.env` files directly, so `.env.local` would win over any other environment. To point Debug at another API, change `EXPO_PUBLIC_GRAPHQL_URL` in `.env.local` and start with `pnpm start --clear`.
+- **Release asks for the environment.** The URL is baked into the app at build time: to change it, install the Release again.
 
-## Reiniciar los datos locales
+## Resetting local data
 
-Al final de sus preguntas, `pnpm app:install` pregunta si quieres reiniciar los datos locales del dispositivo (`--reset-data` / `--keep-data`). Si dices que sí, la primera vez que abras esa instalación la app borra sus copias sin conexión y los archivos en cola, y cierra la sesión: empiezas desde el login y baja todo de nuevo. Solo pasa una vez por instalación. Los cambios que no se hayan subido se pierden.
+At the end of its questions, `pnpm app:install` asks whether to reset the device's local data (`--reset-data` / `--keep-data`). If you say yes, the first time you open that install the app deletes its offline copies and queued files and signs out: you start from the login and everything downloads again. It happens only once per install. Changes that weren't uploaded are lost.
 
-Úsalo cuando cambies de entorno o cuando los datos del teléfono no cuadren con el servidor. En Debug, abre la app con el servidor que levantó `pnpm app:install`: si antes lo detienes y corres `pnpm start`, ese servidor no lleva la marca y no se reinicia nada.
+Use it when you switch environments or when the phone's data doesn't match the server. In Debug, open the app with the server `pnpm app:install` started: if you stop it first and run `pnpm start`, that server doesn't carry the mark and nothing is reset.
 
-## Cuándo hace falta prebuild
+## When prebuild is needed
 
-`ios/` y `android/` no están en git: se generan a partir de `app.json`, los plugins y las librerías nativas. Hay que correr el prebuild antes de instalar cuando:
+`ios/` and `android/` are not in git: they're generated from `app.json`, the plugins and the native libraries. Run prebuild before installing when:
 
-- es la primera vez en esta máquina (o se borró `ios/` / `android/`);
-- se agregó, quitó o actualizó una librería con código nativo (cualquier cambio de dependencias de la app, ante la duda);
-- cambió `app.json` o algo en `plugins/`.
+- it's the first time on this machine (or `ios/` / `android/` were deleted);
+- a library with native code was added, removed or updated (any change to the app's dependencies, when in doubt);
+- `app.json` or something in `plugins/` changed.
 
 ```bash
-LANG=en_US.UTF-8 pnpm prebuild   # pod install necesita LANG en UTF-8
+LANG=en_US.UTF-8 pnpm prebuild   # pod install needs a UTF-8 LANG
 ```
 
-Un cambio solo de JavaScript o TypeScript no necesita prebuild: con Debug basta con que Metro recargue.
+A JavaScript- or TypeScript-only change doesn't need prebuild: with Debug, Metro reloading is enough.
 
-## Debug: desarrollar con el servidor
+## Debug: developing with the server
 
-La build Debug no trae el JavaScript adentro. Lo pide al servidor de desarrollo (`pnpm start`), así que tiene recarga en vivo y herramientas de desarrollo.
+The Debug build doesn't carry the JavaScript inside. It asks the development server (`pnpm start`) for it, so it has live reload and developer tools.
 
-1. Si toca prebuild (ver arriba), córrelo.
-2. Instala la build Debug (una vez; de nuevo solo tras un prebuild o si instalaste una Release encima):
-
-   ```bash
-   pnpm app:install --os ios --debug --device      # o --simulator
-   ```
-
-3. Arranca el servidor:
+1. If prebuild is due (see above), run it.
+2. Install the Debug build (once; again only after a prebuild or if you installed a Release over it):
 
    ```bash
-   pnpm start --os ios --device                   # usa la API de .env.local
+   pnpm app:install --os ios --debug --device      # or --simulator
    ```
 
-   Antes de arrancar pregunta si la build Debug está instalada. Si no, te dice qué instalar.
+3. Start the server:
 
-4. Abre la app:
-   - **Simulador:** `pnpm start` la abre solo.
-   - **iPhone:** en la misma red Wi-Fi que la Mac, abre Finnit y elige el servidor en su pantalla de desarrollo, o escanea el QR **desde esa pantalla**. La cámara del iPhone abriría el enlace en Safari, no en la app.
+   ```bash
+   pnpm start --os ios --device                   # uses the API in .env.local
+   ```
 
-Después de cambiar `metro.config.js` o el CSS importado de los paquetes, arranca con `pnpm start --clear`.
+   Before starting it asks whether the Debug build is installed. If not, it tells you what to install.
 
-Para probar el onboarding desde cero, instala con `--onboarding` (`pnpm app:install --debug --onboarding`) o arranca con `pnpm start --onboarding`: en cada arranque la app olvida que ya lo vio.
+4. Open the app:
+   - **Simulator:** `pnpm start` opens it.
+   - **iPhone:** on the same Wi-Fi as the Mac, open Finnit and pick the server on its development screen, or scan the QR **from that screen**. The iPhone's camera would open the link in Safari, not in the app.
 
-## Release: probar la app como la usará el usuario
+After changing `metro.config.js` or the CSS imported from the packages, start with `pnpm start --clear`.
 
-La build Release trae el JavaScript adentro: funciona sola, sin `pnpm start`, y nunca abre el servidor de desarrollo.
+To test onboarding from scratch, install with `--onboarding` (`pnpm app:install --debug --onboarding`) or start with `pnpm start --onboarding`: on every launch the app forgets it was seen.
 
-1. Corre el prebuild si es la primera vez, si cambió alguna librería o si cambió `app.json` (ver arriba):
+## Release: testing the app as the user will use it
+
+The Release build carries the JavaScript inside: it works on its own, without `pnpm start`, and never opens the development server.
+
+1. Run prebuild if it's the first time, if a library changed or if `app.json` changed (see above):
 
    ```bash
    LANG=en_US.UTF-8 pnpm prebuild
    ```
 
-2. Instala la build Release con el entorno al que debe hablar:
+2. Install the Release build with the environment it should talk to:
 
    ```bash
-   pnpm app:install --os ios --release --device --env production   # o --env testing
+   pnpm app:install --os ios --release --device --env production   # or --env testing
    ```
 
-3. Abre Finnit desde su ícono.
+3. Open Finnit from its icon.
 
-Debug y Release usan el mismo identificador, así que una reemplaza a la otra en el dispositivo. Para volver a desarrollar después de instalar una Release, instala otra vez la Debug (paso 2 de Debug).
+Debug and Release use the same identifier, so one replaces the other on the device. To develop again after installing a Release, install the Debug again (Debug step 2).
 
-## Más
+## Publishing to TestFlight (EAS)
 
-Cómo está hecha la app (pantallas, datos, tema, modo sin conexión, widget): la sección "Mobile App" de `CLAUDE.md` en la raíz del repo. Qué está hecho y qué falta por pantalla: `docs/features.md` → "App móvil".
+Full guide (prerequisites, testers, Apple review, what to do when a build fails): [`docs/operations/ios-release.md`](../../docs/operations/ios-release.md).
+
+The TestFlight build is compiled in Expo's cloud (EAS Build) with the `testflight` profile in `eas.json`. It talks to the **production** API and takes its variables from EAS's `production` environment, not from the `.env` files (they aren't uploaded because they're in `.gitignore`). EAS keeps the build number and bumps it on its own.
+
+Once:
+
+```bash
+npm i -g eas-cli
+eas login                                    # your Expo account
+cd apps/finnit-app
+eas init                                     # links the project (writes projectId and owner in app.json)
+eas env:push --environment production --path .env.production
+```
+
+Every build:
+
+```bash
+cd apps/finnit-app
+eas build -p ios --profile testflight --auto-submit
+```
+
+The first time it asks for your Apple ID and creates the distribution certificate and the app's and widget's profiles, and for the upload an App Store Connect API key. Once done, the build takes 5 to 30 minutes to process in App Store Connect → TestFlight; internal testers get it automatically, external ones after Apple's review (first build of each version). To change the visible version, bump `version` in `app.json`. If you change a variable in `.env.production`, run `eas env:push` again.
+
+The TestFlight build uses the same identifier as Debug and Release: on an iPhone, installing one replaces the other.
+
+## More
+
+How the app is built (screens, data, theme, offline mode, widget): the "Mobile App" section of `CLAUDE.md` at the repo root. What's done and what's missing per screen: `docs/product/features.md` → "Mobile app".

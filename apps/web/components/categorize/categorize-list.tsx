@@ -1,11 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { Sparkles } from 'lucide-react';
 
 import { Button } from '@finnit/ui/components/ui/button';
 import { LabelSm } from '@finnit/ui/components/ui/typography';
-import { toast } from '@finnit/ui/components/ui/toaster';
 
 import { useCategorizePages } from '@/hooks/use-categorize-pages';
 import {
@@ -13,20 +11,11 @@ import {
   useShownInUrl,
 } from '@/hooks/use-load-more-sentinel';
 import { SHOWN_PARAM, shownParam } from '@finnit/core/history/filters';
-import {
-  categorize,
-  categorizeErrorMessage,
-  reviewSuggestions,
-  suggestCategories,
-} from '@finnit/core/categorize/api';
 import type { ApiTransactionFilters } from '@finnit/core/categorize/filters';
 import {
-  SUGGEST_MAX,
   isAllSelected,
   pruneSelection,
   reviewTargets,
-  selectedIds,
-  suggestionOutcome,
   suggestionTargets,
   toggleAll,
   toggleSelection,
@@ -46,9 +35,8 @@ import { AiNotice } from './ai-notice';
 import { CategorizeRow } from './categorize-row';
 import { MoveBar } from './move-bar';
 import { renameTransaction } from '@finnit/core/categorize/api';
-import { SelectAllToggle } from './select-all-toggle';
-
-type Busy = 'move' | 'suggest' | 'accept' | 'reject' | `row:${string}` | null;
+import { CategorizeToolbar } from './categorize-toolbar';
+import { useCategorizeActions } from './use-categorize-actions';
 
 /**
  * "Por clasificar" in the history: the movements without a category,
@@ -86,8 +74,6 @@ export function CategorizeList({
   const [selection, setSelection] = React.useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [busy, setBusy] = React.useState<Busy>(null);
-  const [notice, setNotice] = React.useState<string | null>(null);
 
   const index = React.useMemo(() => indexCategories(categories), [categories]);
   const rows = React.useMemo(
@@ -109,64 +95,13 @@ export function CategorizeList({
   );
   const review = reviewTargets(rows, selected);
 
-  const fail = (e: unknown) => toast.error(categorizeErrorMessage(e, t));
-
-  async function run(kind: Exclude<Busy, null>, action: () => Promise<void>) {
-    if (busy) return;
-    setBusy(kind);
-    try {
-      await action();
-    } catch (e) {
-      fail(e);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  const move = (categoryId: string, remember: boolean) =>
-    run('move', async () => {
-      const ids = selectedIds(rows, selected);
-      const changed = await categorize(ids, categoryId, remember, gql);
-      toast.success(t('categorize.toasts.categorized', { count: changed }));
-      setSelection(new Set());
-      await pages.reload();
-      onChange?.();
-    });
-
-  const suggest = () =>
-    run('suggest', async () => {
-      const { ids, truncated } = suggestionTargets(rows, selected);
-      setNotice(
-        truncated ? t('categorize.tooMany', { max: SUGGEST_MAX }) : null,
-      );
-      const returned = await suggestCategories(ids, gql);
-      pages.merge(returned);
-      const outcome = suggestionOutcome(ids, returned);
-      if (outcome.unavailable) setNotice(t('categorize.aiUnavailable'));
-      else {
-        toast.success(
-          t('categorize.toasts.suggested', { count: outcome.suggested }),
-        );
-      }
-    });
-
-  const reviewMany = (
-    action: 'accept' | 'reject',
-    ids: string[],
-    kind: Exclude<Busy, null>,
-  ) =>
-    run(kind, async () => {
-      const count = await reviewSuggestions(action, ids, gql);
-      toast.success(
-        t(
-          action === 'accept'
-            ? 'categorize.toasts.accepted'
-            : 'categorize.toasts.rejected',
-          { count },
-        ),
-      );
-      await pages.reload();
-      onChange?.();
+  const { busy, notice, dismissNotice, move, suggest, reviewMany } =
+    useCategorizeActions({
+      pages,
+      rows,
+      selected,
+      clearSelection: () => setSelection(new Set()),
+      onChange,
     });
 
   if (rows.length === 0) return <>{empty}</>;
@@ -175,58 +110,20 @@ export function CategorizeList({
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SelectAllToggle
-          checked={isAllSelected(rows, selected)}
-          onToggle={() => setSelection(toggleAll(rows, selected))}
-        />
-        <p
-          className="mr-auto px-1 text-xs text-on-surface-variant"
-          aria-live="polite"
-        >
-          {t('categorize.count', {
-            shown: String(rows.length),
-            total: totalCount,
-          })}
-        </p>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={busy !== null || suggestTargets.ids.length === 0}
-          onClick={suggest}
-          title={t('categorize.suggestHint')}
-        >
-          <Sparkles aria-hidden />
-          {busy === 'suggest'
-            ? t('categorize.suggesting')
-            : t('categorize.suggest')}
-        </Button>
-      </div>
+      <CategorizeToolbar
+        allSelected={isAllSelected(rows, selected)}
+        onToggleAll={() => setSelection(toggleAll(rows, selected))}
+        shown={rows.length}
+        total={totalCount}
+        busy={busy !== null}
+        canSuggest={suggestTargets.ids.length > 0}
+        suggesting={busy === 'suggest'}
+        onSuggest={suggest}
+        reviewCount={review.length}
+        onReviewAll={(action) => reviewMany(action, review, action)}
+      />
 
-      {review.length > 0 ? (
-        <div className="mb-4 flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy !== null}
-            onClick={() => reviewMany('accept', review, 'accept')}
-          >
-            {t('categorize.acceptAll', { count: review.length })}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy !== null}
-            onClick={() => reviewMany('reject', review, 'reject')}
-          >
-            {t('categorize.rejectAll', { count: review.length })}
-          </Button>
-        </div>
-      ) : null}
-
-      {notice ? (
-        <AiNotice message={notice} onDismiss={() => setNotice(null)} />
-      ) : null}
+      {notice ? <AiNotice message={notice} onDismiss={dismissNotice} /> : null}
 
       <div aria-busy={busy === 'suggest' || undefined}>
         {groups.map((group) => (

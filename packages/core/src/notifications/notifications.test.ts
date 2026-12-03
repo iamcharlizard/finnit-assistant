@@ -55,6 +55,14 @@ describe('notifications', () => {
       notificationHref(n({ type: 'card_unpaid', relatedEntityId: null })),
       '/accounts',
     );
+    assert.equal(
+      notificationHref(n({ type: 'support_request', relatedEntityId: 'sr-1' })),
+      '/admin/support?request=sr-1',
+    );
+    assert.equal(
+      notificationHref(n({ type: 'support_request', relatedEntityId: null })),
+      '/admin/support',
+    );
   });
 
   it('unread means scheduled or sent', () => {

@@ -17,7 +17,7 @@ import {
   type AdminUser,
   type UserAction,
   type UserRole,
-  type UserStatus,
+  type UserStatusFilter,
 } from '@/lib/admin/users';
 import { gql } from '@/lib/graphql/client';
 import type { Translate } from '@finnit/core/i18n/translator';
@@ -41,7 +41,10 @@ function confirmCopy(
     title: t(`admin.users.confirm.${action}.title`, values),
     description: t(`admin.users.confirm.${action}.description`, values),
     confirmLabel: t(`admin.users.actions.${action}`),
-    destructive: action !== 'enable' && action !== 'makeAdmin',
+    destructive:
+      action !== 'enable' &&
+      action !== 'makeAdmin' &&
+      action !== 'cancelDeletion',
   };
 }
 
@@ -50,7 +53,7 @@ export function AdminUsersScreen() {
   const me = useSessionUser();
   const t = useTranslations();
   const [search, setSearch] = React.useState('');
-  const [status, setStatus] = React.useState<UserStatus>();
+  const [status, setStatus] = React.useState<UserStatusFilter>();
   const [role, setRole] = React.useState<UserRole>();
   const debouncedSearch = useDebouncedValue(search, 300);
   const list = useAdminUsers({ search: debouncedSearch, status, role });
@@ -80,7 +83,9 @@ export function AdminUsersScreen() {
         window.location.assign('/login');
         return;
       }
-      list.replace(data.result);
+      // Cancelling a deletion can take the row out of the current filter.
+      if (action === 'cancelDeletion') void list.reload();
+      else list.replace(data.result);
     } catch (error) {
       setNotice({ text: adminErrorMessage(error, t), error: true });
     }

@@ -55,7 +55,7 @@ class Settings:
             models_dir=Path(os.environ.get("OCR_MODELS_DIR", "/opt/models")),
             max_concurrency=_int("OCR_MAX_CONCURRENCY", 1, 1, 16),
             request_timeout_seconds=_int("OCR_REQUEST_TIMEOUT_SECONDS", 30, 1, 600),
-            # PDFs take seconds per page (see docs/document-ocr.md, Phase 0).
+            # PDFs take seconds per page (see docs/architecture/document-ocr.md, Phase 0).
             pdf_timeout_seconds=_int("OCR_PDF_TIMEOUT_SECONDS", 300, 1, 3600),
             max_upload_bytes=_int("OCR_MAX_UPLOAD_MB", 15, 1, 100) * 1024 * 1024,
             pdf_dpi=_int("OCR_PDF_DPI", 200, 72, 400),

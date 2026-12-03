@@ -398,7 +398,9 @@ export class RecurringExpensesService {
     });
     return rows.map((row) => ({
       ...this.mapOccurrence(row),
-      chargedAmount: row.transaction ? Number(row.transaction.amount) : undefined,
+      chargedAmount: row.transaction
+        ? Number(row.transaction.amount)
+        : undefined,
     }));
   }
 
@@ -1081,8 +1083,10 @@ export class RecurringExpensesService {
     notified: number;
   }> {
     const today = this.today();
+    // A user who asked to delete the account is left alone (no reminders);
+    // signing in again cancels it and the next run catches up.
     const expenses = await this.prisma.recurringExpense.findMany({
-      where: { active: true },
+      where: { active: true, user: { deletionRequestedAt: null } },
     });
 
     let generated = 0;

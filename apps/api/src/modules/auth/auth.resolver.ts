@@ -5,6 +5,7 @@ import {
   AuthPayload,
   SignInInput,
   SignInWithGoogleInput,
+  AppleIdentityTokenInput,
   RefreshTokenInput,
   RequestPasswordResetInput,
   ResetPasswordInput,
@@ -42,6 +43,36 @@ export class AuthResolver {
     @Args('input') input: SignInWithGoogleInput,
   ): Promise<AuthPayload> {
     return this.authService.signInWithGoogle(input);
+  }
+
+  @UseGuards(GqlThrottlerGuard)
+  @Throttle(limits(10, 20))
+  @Mutation(() => AuthPayload, {
+    description:
+      'Signs in with a Sign in with Apple identity token. Gets in when the Apple account is linked, or on first use when the email Apple shares matches a user an admin added; it never creates accounts.',
+  })
+  async signInWithApple(
+    @Args('input') input: AppleIdentityTokenInput,
+  ): Promise<AuthPayload> {
+    return this.authService.signInWithApple(input);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Mutation(() => User, {
+    description:
+      'Links an Apple account to the signed-in user, so Sign in with Apple works even with a hidden email',
+  })
+  async linkApple(
+    @CurrentUser() user: UserRecord,
+    @Args('input') input: AppleIdentityTokenInput,
+  ): Promise<User> {
+    return this.authService.linkApple(user.id, input);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Mutation(() => User, { description: 'Unlinks the Apple account' })
+  async unlinkApple(@CurrentUser() user: UserRecord): Promise<User> {
+    return this.authService.unlinkApple(user.id);
   }
 
   @UseGuards(GqlThrottlerGuard)

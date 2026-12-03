@@ -36,6 +36,7 @@ type UserWithInviter = UserRow & { invitedBy: { name: string } | null };
  *   disable), so one admin can't take over another.
  * - Admins can't disable themselves. Users are disabled, never deleted.
  * - Disabling a user or changing their password ends their open sessions.
+ * - A pending account deletion can be cancelled (same rules as enabling).
  */
 @Injectable()
 export class AdminUsersService {
@@ -55,6 +56,7 @@ export class AdminUsersService {
         disabledAt: { not: null },
       }),
       ...(args.role && { role: args.role }),
+      ...(args.pendingDeletion && { deleteAfter: { not: null } }),
     };
     const first = pageSize(args.first, 50);
     const [rows, totalCount] = await Promise.all([
@@ -190,6 +192,18 @@ export class AdminUsersService {
     return this.save(id, { disabledAt: null });
   }
 
+  /**
+   * Stops a pending account deletion. Their sessions stay ended: they sign
+   * in again (which would also have cancelled it).
+   */
+  async cancelDeletion(actor: Actor, id: string): Promise<AdminUser> {
+    const target = await this.findTarget(actor, id);
+    if (!target.deleteAfter) {
+      throw new ValidationError('This account has no pending deletion');
+    }
+    return this.save(id, { deletionRequestedAt: null, deleteAfter: null });
+  }
+
   private async get(id: string): Promise<AdminUser> {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id },
@@ -247,6 +261,8 @@ function toAdminUser(user: UserWithInviter): AdminUser {
     hasGoogle: Boolean(user.googleSubject),
     lastLoginAt: user.lastLoginAt ?? undefined,
     disabledAt: user.disabledAt ?? undefined,
+    deletionRequestedAt: user.deletionRequestedAt ?? undefined,
+    deleteAfter: user.deleteAfter ?? undefined,
     invitedByName: user.invitedBy?.name,
     createdAt: user.createdAt,
   };

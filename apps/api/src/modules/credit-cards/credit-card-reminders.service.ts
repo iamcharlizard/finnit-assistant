@@ -59,13 +59,18 @@ export class CreditCardRemindersService {
     const cards = await this.cards.cardsWithTerms();
     if (cards.length === 0) return 0;
     const users = await this.prisma.user.findMany({
-      where: { id: { in: [...new Set(cards.map((c) => c.userId))] } },
+      // A user who asked to delete the account gets no more reminders.
+      where: {
+        id: { in: [...new Set(cards.map((c) => c.userId))] },
+        deletionRequestedAt: null,
+      },
       select: { id: true, locale: true },
     });
     const locales = new Map(users.map((u) => [u.id, u.locale]));
 
     let created = 0;
     for (const card of cards) {
+      if (!locales.has(card.userId)) continue;
       const dates = payingCycle(today, card.terms);
       const [period] = await this.cards.figures(card, [dates], today);
       if (!period) continue;

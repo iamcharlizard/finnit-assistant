@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import type { NewEntryAction, NewEntryPrefill } from './new-entry-flow';
+import type { NewEntryAction, NewEntryPrefill } from './new-entry-flow/types';
 
 type OpenNewEntry = (
   action?: NewEntryAction,

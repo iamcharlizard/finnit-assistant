@@ -6,6 +6,7 @@ import { PrismaService } from '../../services/prisma.service';
 import {
   SignInInput,
   SignInWithGoogleInput,
+  AppleIdentityTokenInput,
   AuthPayload,
   RefreshTokenInput,
   RequestPasswordResetInput,
@@ -25,6 +26,11 @@ import {
   InvalidGoogleTokenError,
   type GoogleIdentity,
 } from './google-id-token.verifier';
+import {
+  AppleIdTokenVerifier,
+  InvalidAppleTokenError,
+  type AppleIdentity,
+} from './apple-id-token.verifier';
 
 /** Access and refresh token payload. `ver` must match User.tokenVersion. */
 export interface JwtAuthPayload {
@@ -43,6 +49,10 @@ interface JwtResetPayload {
 
 export const NO_ACCESS_MESSAGE =
   'Tu cuenta no tiene acceso a Finnit. Pide acceso al administrador.';
+
+/** Apple shared no email, or a private relay one, and no user has it linked. */
+export const APPLE_NOT_LINKED_MESSAGE =
+  'Este Apple ID no está vinculado a una cuenta de Finnit. Entra con tu correo o con Google y vincúlalo en Ajustes.';
 
 /** A user may hold a session: exists, is enabled, and the token is current. */
 export function isSessionValid(
@@ -68,6 +78,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly google: GoogleIdTokenVerifier,
+    private readonly apple: AppleIdTokenVerifier,
   ) {}
 
   async signIn(input: SignInInput): Promise<AuthPayload> {
@@ -134,6 +145,100 @@ export class AuthService {
             },
           });
     return this.startSession(linked);
+  }
+
+  /**
+   * Signs in with Sign in with Apple. A linked Apple account gets in; on
+   * first use, the email Apple shares links it when it matches an invited
+   * user. A hidden (private relay) email never matches: that user links
+   * Apple from settings while signed in (`linkApple`).
+   */
+  async signInWithApple(input: AppleIdentityTokenInput): Promise<AuthPayload> {
+    const identity = await this.verifyApple(input);
+    const bySubject = await this.prisma.user.findUnique({
+      where: { appleSubject: identity.subject },
+    });
+    const byEmail =
+      bySubject ??
+      (identity.email && identity.emailVerified && !identity.isPrivateEmail
+        ? await this.prisma.user.findFirst({
+            where: {
+              email: { equals: identity.email, mode: 'insensitive' },
+              appleSubject: null,
+            },
+          })
+        : null);
+    if (!byEmail) {
+      throw new ForbiddenError(
+        identity.email && !identity.isPrivateEmail
+          ? NO_ACCESS_MESSAGE
+          : APPLE_NOT_LINKED_MESSAGE,
+      );
+    }
+    if (byEmail.disabledAt) throw new ForbiddenError(NO_ACCESS_MESSAGE);
+    const user = byEmail.appleSubject
+      ? byEmail
+      : await this.prisma.user.update({
+          where: { id: byEmail.id },
+          data: { appleSubject: identity.subject },
+        });
+    return this.startSession(user);
+  }
+
+  /** Links an Apple account to the signed-in user (any email, also hidden). */
+  async linkApple(
+    userId: string,
+    input: AppleIdentityTokenInput,
+  ): Promise<User> {
+    const identity = await this.verifyApple(input);
+    const owner = await this.prisma.user.findUnique({
+      where: { appleSubject: identity.subject },
+    });
+    if (owner && owner.id !== userId) {
+      throw new ValidationError(
+        'Este Apple ID ya está vinculado a otra cuenta de Finnit.',
+      );
+    }
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { appleSubject: identity.subject },
+    });
+    return toUserModel(user);
+  }
+
+  /** Unlinks Apple; refused when it is the only way to sign in. */
+  async unlinkApple(userId: string): Promise<User> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundError('User not found');
+    if (!user.passwordHash && !user.googleSubject) {
+      throw new ValidationError(
+        'Apple es tu única forma de entrar: vincula Google o pide una contraseña antes de quitarlo.',
+      );
+    }
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { appleSubject: null },
+    });
+    return toUserModel(updated);
+  }
+
+  private async verifyApple(
+    input: AppleIdentityTokenInput,
+  ): Promise<AppleIdentity> {
+    let identity: AppleIdentity;
+    try {
+      identity = await this.apple.verify(input.identityToken);
+    } catch (error) {
+      if (error instanceof InvalidAppleTokenError) {
+        this.logger.warn(`Rejected Apple token: ${error.message}`);
+        throw new UnauthorizedError('Invalid Apple sign-in');
+      }
+      throw error;
+    }
+    if (input.nonce !== undefined && identity.nonce !== input.nonce) {
+      throw new UnauthorizedError('Invalid Apple sign-in');
+    }
+    return identity;
   }
 
   async refreshToken(input: RefreshTokenInput): Promise<AuthPayload> {
@@ -254,13 +359,28 @@ export class AuthService {
   }
 
   private async startSession(user: UserRow): Promise<AuthPayload> {
+    // Signing in during the grace period cancels a requested deletion.
+    const cancelsDeletion = Boolean(user.deletionRequestedAt);
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { lastLoginAt: new Date() },
+      data: {
+        lastLoginAt: new Date(),
+        ...(cancelsDeletion && {
+          deletionRequestedAt: null,
+          deleteAfter: null,
+        }),
+      },
     });
+    if (cancelsDeletion) {
+      this.logger.log(`Account deletion cancelled by sign-in (${user.id})`);
+    }
     // Users created before it existed, or by a script.
     await ensureDefaultCashAccount(this.prisma, user.id, user.locale);
-    return { ...this.generateTokens(user), user: toUserModel(user) };
+    return {
+      ...this.generateTokens(user),
+      user: toUserModel(user),
+      ...(cancelsDeletion && { accountDeletionCancelled: true }),
+    };
   }
 
   private generateTokens(user: Pick<UserRow, 'id' | 'email' | 'tokenVersion'>) {

@@ -4,7 +4,6 @@ import * as React from 'react';
 import { useTranslations } from 'next-intl';
 import { Search } from 'lucide-react';
 
-import { Badge } from '@finnit/ui/components/ui/badge';
 import { Button } from '@finnit/ui/components/ui/button';
 import {
   Dialog,
@@ -26,7 +25,6 @@ import {
 } from '@finnit/ui/components/ui/select';
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
 
-import { ChoiceOption } from '@/components/loan-links/choice-option';
 import {
   initialLinkChoice,
   linkIntro,
@@ -34,11 +32,12 @@ import {
   loadRecurringLinkOptions,
   toRecurringLinkView,
   type ApiRecurringLinkOptions,
-  type RecurringLinkRow,
 } from '@finnit/core/recurring/links';
 import { transactionErrorMessage } from '@finnit/core/transaction-detail/api';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+
+import { LinkChoiceList } from './link-choice-list';
 
 type State =
   | { status: 'loading' }
@@ -121,36 +120,6 @@ export function LinkRecurringDialog({
     }
   }
 
-  const list = (title: string, items: RecurringLinkRow[]) =>
-    items.length > 0 ? (
-      <section className="flex flex-col gap-2">
-        <h3 className="px-1 text-xs font-semibold tracking-wide text-on-surface-variant uppercase">
-          {title}
-        </h3>
-        <div
-          role="radiogroup"
-          aria-label={title}
-          className="flex flex-col gap-2"
-        >
-          {items.map((row) => (
-            <ChoiceOption
-              key={row.id}
-              selected={picked === row.id}
-              title={row.name}
-              meta={row.detail}
-              badges={
-                row.id === options?.proposedId && row.suggested ? (
-                  <Badge variant="brand">{t('proposed')}</Badge>
-                ) : null
-              }
-              disabled={row.disabled}
-              onSelect={() => setPicked(row.id)}
-            />
-          ))}
-        </div>
-      </section>
-    ) : null;
-
   return (
     <Dialog
       open={exit.open}
@@ -224,8 +193,20 @@ export function LinkRecurringDialog({
                     {t('noResults')}
                   </p>
                 ) : null}
-                {list(t('suggestedTitle'), view.suggested)}
-                {list(t('othersTitle'), view.others)}
+                <LinkChoiceList
+                  title={t('suggestedTitle')}
+                  items={view.suggested}
+                  picked={picked}
+                  proposedId={options.proposedId}
+                  onPick={setPicked}
+                />
+                <LinkChoiceList
+                  title={t('othersTitle')}
+                  items={view.others}
+                  picked={picked}
+                  proposedId={options.proposedId}
+                  onPick={setPicked}
+                />
               </>
             ) : null}
             {error ? (

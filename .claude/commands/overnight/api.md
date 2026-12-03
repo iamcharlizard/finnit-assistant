@@ -14,7 +14,7 @@ Run a background, autonomous build of the NestJS GraphQL API in `apps/api` for t
 
 ```
 Context:
-- Read: docs/PRD.md, docs/user-stories.md, docs/requirements.md, docs/db/er-diagram.png
+- Read: docs/product/prd.md, docs/product/user-stories.md, docs/product/requirements.md, docs/architecture/er-diagram.md
 - Read/verify: packages/database/prisma/schema.prisma
 - Respect CLAUDE.md guardrails (DTOs, cursor pagination, typed errors, snake_case in SQL, DoD)
 - Sub‑agents available: prisma-migrations, api-scaffolder, graphql-resolvers, test-runner, pr-manager
@@ -33,7 +33,7 @@ Steps:
    - On failure for a module: mark `blocked:<module>` and continue with the next.
 4) Call **graphql-resolvers** to implement resolvers with DTOs, input types, cursor-based pagination and typed error mapping.
 5) Call **test-runner** to add minimal unit tests (services/resolvers) and a basic e2e for critical paths.
-6) Update docs minimally (append to `docs/PRD.md` → *Scope implemented*).
+6) Update docs minimally (append to `docs/product/prd.md` → *Scope implemented*).
 7) Call **pr-manager** to open PRs (one per major module). Include in each PR: summary, risks, affected migrations, test steps, and rollback.
 8) Run a final consistency check: lints/types/tests. If some modules are blocked, ensure PR descriptions include TODOs and exact failing commands/logs.
 

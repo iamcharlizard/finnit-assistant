@@ -16,17 +16,14 @@ import {
   indexAt,
   labeledIndexes,
 } from '@finnit/core/simulator/chart';
+import {
+  DailyBalanceLines,
+  DailyBalanceMarkers,
+  type ChartSeries,
+} from './daily-balance-lines';
+import { DailyBalanceTooltip } from './daily-balance-tooltip';
 
-export interface ChartSeries {
-  key: string;
-  label: string;
-  /** A `--chart-N` slot, in the fixed order (never a status color). */
-  color: string;
-  /** One per day. */
-  values: number[];
-  /** Formatted values. */
-  amounts: string[];
-}
+export type { ChartSeries } from './daily-balance-lines';
 
 /**
  * Balances at the end of each day, one line per series on one scale (two
@@ -163,139 +160,36 @@ export function DailyBalanceChart({
             onBlur={() => setActive(null)}
             className="relative h-44 cursor-pointer touch-pan-y rounded-input outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
-            <svg
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              aria-hidden
-              className="absolute inset-0 size-full overflow-visible"
-            >
-              {shadeTo > 0 ? (
-                <rect
-                  x="0"
-                  y="0"
-                  width={shadeTo}
-                  height="100"
-                  fill="var(--on-surface-variant)"
-                  fillOpacity="0.08"
-                />
-              ) : null}
-              {geometry.ticks.map((tick) => (
-                <line
-                  key={tick.y}
-                  x1="0"
-                  x2="100"
-                  y1={tick.y}
-                  y2={tick.y}
-                  stroke="var(--outline)"
-                  strokeOpacity="0.5"
-                  strokeWidth="1"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
-              {geometry.zeroY !== null ? (
-                <line
-                  x1="0"
-                  x2="100"
-                  y1={geometry.zeroY}
-                  y2={geometry.zeroY}
-                  stroke="var(--on-surface-variant)"
-                  strokeOpacity="0.6"
-                  strokeWidth="1"
-                  strokeDasharray="2 3"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ) : null}
-              {series.map((s, i) => (
-                <path
-                  key={s.key}
-                  d={geometry.paths[i]}
-                  fill="none"
-                  stroke={s.color}
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
-              {selectedX !== null ? (
-                <line
-                  x1={selectedX}
-                  x2={selectedX}
-                  y1="0"
-                  y2="100"
-                  stroke="var(--highlight)"
-                  strokeWidth="1.5"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ) : null}
-              {index !== null ? (
-                <line
-                  x1={x}
-                  x2={x}
-                  y1="0"
-                  y2="100"
-                  stroke="var(--on-surface-variant)"
-                  strokeOpacity="0.5"
-                  strokeWidth="1"
-                  vectorEffect="non-scaling-stroke"
-                />
-              ) : null}
-            </svg>
-
-            {selected >= 0
-              ? series.map((s, i) => (
-                  <span
-                    key={s.key}
-                    aria-hidden
-                    className="absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface bg-highlight"
-                    style={{
-                      left: `${selectedX}%`,
-                      top: `${geometry.ys[i]![selected]}%`,
-                    }}
-                  />
-                ))
-              : null}
-
+            <DailyBalanceLines
+              geometry={geometry}
+              series={series}
+              shadeTo={shadeTo}
+              selectedX={selectedX}
+              activeX={index !== null ? x : null}
+            />
+            {selected >= 0 && selectedX !== null ? (
+              <DailyBalanceMarkers
+                geometry={geometry}
+                series={series}
+                index={selected}
+                x={selectedX}
+                selected
+              />
+            ) : null}
             {index !== null ? (
               <>
-                {series.map((s, i) => (
-                  <span
-                    key={s.key}
-                    aria-hidden
-                    className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface"
-                    style={{
-                      left: `${x}%`,
-                      top: `${geometry.ys[i]![index]}%`,
-                      backgroundColor: s.color,
-                    }}
-                  />
-                ))}
-                <div
-                  role="status"
-                  className="pointer-events-none absolute top-1 z-10 flex w-max max-w-[15rem] flex-col gap-0.5 rounded-input border border-outline bg-popover px-3 py-2 text-xs shadow-md"
-                  style={
-                    x > 50
-                      ? { right: `${100 - x}%`, marginRight: 8 }
-                      : { left: `${x}%`, marginLeft: 8 }
-                  }
-                >
-                  <span className="font-bold text-on-background">
-                    {days[index]!.title}
-                  </span>
-                  {series.map((s) => (
-                    <span key={s.key} className="text-on-surface-variant">
-                      {series.length > 1 ? `${s.label}: ` : null}
-                      <span className="font-medium text-on-background tabular-nums">
-                        {s.amounts[index]}
-                      </span>
-                    </span>
-                  ))}
-                  {days[index]!.complete ? null : (
-                    <span className="text-on-surface-variant">
-                      {t('incompleteShort')}
-                    </span>
-                  )}
-                </div>
+                <DailyBalanceMarkers
+                  geometry={geometry}
+                  series={series}
+                  index={index}
+                  x={x}
+                />
+                <DailyBalanceTooltip
+                  day={days[index]!}
+                  series={series}
+                  index={index}
+                  x={x}
+                />
               </>
             ) : null}
           </div>

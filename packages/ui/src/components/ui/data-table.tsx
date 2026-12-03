@@ -11,33 +11,16 @@ import {
   type RowData,
   type SortingState,
 } from '@tanstack/react-table';
-import {
-  ArrowDownIcon,
-  ArrowUpDownIcon,
-  ArrowUpIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ChevronsLeftIcon,
-  ChevronsRightIcon,
-} from 'lucide-react';
 
 import { cn } from '../../lib/utils';
-import { Button } from './button';
+import { HeaderCell } from './data-table/header-cell';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from './select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from './table';
+  alignClass,
+  defaultLabels,
+  type DataTableLabels,
+} from './data-table/labels';
+import { TablePager } from './data-table/table-pager';
+import { Table, TableBody, TableCell, TableHeader, TableRow } from './table';
 
 declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -50,30 +33,6 @@ declare module '@tanstack/react-table' {
     cellClassName?: string;
   }
 }
-
-interface DataTableLabels {
-  rowsPerPage: string;
-  /** "Page 2 of 5". */
-  page: (page: number, pageCount: number) => string;
-  firstPage: string;
-  previousPage: string;
-  nextPage: string;
-  lastPage: string;
-  /** Accessible name of a sortable header's button. */
-  sortBy: (column: string) => string;
-  empty: string;
-}
-
-const defaultLabels: DataTableLabels = {
-  rowsPerPage: 'Rows per page',
-  page: (page, pageCount) => `Page ${page} of ${pageCount}`,
-  firstPage: 'First page',
-  previousPage: 'Previous page',
-  nextPage: 'Next page',
-  lastPage: 'Last page',
-  sortBy: (column) => `Sort by ${column}`,
-  empty: 'No results.',
-};
 
 interface DataTableProps<TData> {
   // Each column has its own value type; TanStack's own docs type them so.
@@ -138,8 +97,6 @@ function DataTable<TData>({
   const pageCount = Math.max(1, table.getPageCount());
   const page = Math.min(pagination.pageIndex + 1, pageCount);
   const showPager = paginate && data.length > Math.min(...pageSizes);
-  const align = (meta?: { align?: 'right' }) =>
-    meta?.align === 'right' ? 'text-right' : undefined;
 
   return (
     <div data-slot="data-table" className={cn('flex flex-col', className)}>
@@ -147,59 +104,9 @@ function DataTable<TData>({
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
             <TableRow key={group.id} className="hover:bg-transparent">
-              {group.headers.map((header) => {
-                const meta = header.column.columnDef.meta;
-                const sorted = header.column.getIsSorted();
-                const content = header.isPlaceholder
-                  ? null
-                  : flexRender(
-                      header.column.columnDef.header,
-                      header.getContext(),
-                    );
-                const SortIcon =
-                  sorted === 'asc'
-                    ? ArrowUpIcon
-                    : sorted === 'desc'
-                      ? ArrowDownIcon
-                      : ArrowUpDownIcon;
-                return (
-                  <TableHead
-                    key={header.id}
-                    aria-sort={
-                      sorted === 'asc'
-                        ? 'ascending'
-                        : sorted === 'desc'
-                          ? 'descending'
-                          : undefined
-                    }
-                    className={cn(align(meta), meta?.headerClassName)}
-                  >
-                    {header.column.getCanSort() ? (
-                      <button
-                        type="button"
-                        onClick={header.column.getToggleSortingHandler()}
-                        aria-label={labels.sortBy(
-                          typeof header.column.columnDef.header === 'string'
-                            ? header.column.columnDef.header
-                            : header.column.id,
-                        )}
-                        className={cn(
-                          '-mx-1 inline-flex items-center gap-1 rounded-sm px-1 uppercase outline-none hover:text-on-background focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                          sorted && 'text-on-background',
-                        )}
-                      >
-                        {content}
-                        <SortIcon
-                          aria-hidden
-                          className={cn('size-3.5', !sorted && 'opacity-50')}
-                        />
-                      </button>
-                    ) : (
-                      content
-                    )}
-                  </TableHead>
-                );
-              })}
+              {group.headers.map((header) => (
+                <HeaderCell key={header.id} header={header} labels={labels} />
+              ))}
             </TableRow>
           ))}
         </TableHeader>
@@ -228,7 +135,7 @@ function DataTable<TData>({
                       key={cell.id}
                       className={cn(
                         'py-2',
-                        align(meta),
+                        alignClass(meta),
                         meta?.align === 'right' &&
                           'whitespace-nowrap tabular-nums',
                         meta?.cellClassName,
@@ -248,79 +155,17 @@ function DataTable<TData>({
       </Table>
 
       {showPager ? (
-        <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2 border-t border-outline px-3 py-2">
-          <div className="flex items-center gap-2 text-sm text-on-surface-variant">
-            <span aria-hidden>{labels.rowsPerPage}</span>
-            <Select
-              value={String(pagination.pageSize)}
-              onValueChange={(value) =>
-                setPagination({ pageIndex: 0, pageSize: Number(value) })
-              }
-            >
-              <SelectTrigger
-                aria-label={labels.rowsPerPage}
-                className="min-h-9 w-20 px-3"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {pageSizes.map((size) => (
-                  <SelectItem key={size} value={String(size)}>
-                    {size}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-1">
-            <span
-              aria-live="polite"
-              className="mr-2 text-sm whitespace-nowrap text-on-surface-variant tabular-nums"
-            >
-              {labels.page(page, pageCount)}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={labels.firstPage}
-              disabled={!table.getCanPreviousPage()}
-              onClick={() => table.setPageIndex(0)}
-            >
-              <ChevronsLeftIcon aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={labels.previousPage}
-              disabled={!table.getCanPreviousPage()}
-              onClick={() => table.previousPage()}
-            >
-              <ChevronLeftIcon aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={labels.nextPage}
-              disabled={!table.getCanNextPage()}
-              onClick={() => table.nextPage()}
-            >
-              <ChevronRightIcon aria-hidden />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={labels.lastPage}
-              disabled={!table.getCanNextPage()}
-              onClick={() => table.setPageIndex(table.getPageCount() - 1)}
-            >
-              <ChevronsRightIcon aria-hidden />
-            </Button>
-          </div>
-        </div>
+        <TablePager
+          table={table}
+          labels={labels}
+          page={page}
+          pageCount={pageCount}
+          pageSize={pagination.pageSize}
+          pageSizes={pageSizes}
+          onPageSizeChange={(size) =>
+            setPagination({ pageIndex: 0, pageSize: size })
+          }
+        />
       ) : null}
     </div>
   );

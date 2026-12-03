@@ -1,2 +1,2 @@
-import { PaymentsScreen } from '@/screens/payments';
+import { PaymentsScreen } from '@/screens/payments/payments-screen';
 export default PaymentsScreen;

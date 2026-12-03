@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
-import { CategoriesScreen } from '@/components/screens/categories-screen';
+import { CategoriesScreen } from '@/components/screens/categories/categories-screen';
 import { loadCategories } from '@/lib/categories/load';
 
 export async function generateMetadata(): Promise<Metadata> {

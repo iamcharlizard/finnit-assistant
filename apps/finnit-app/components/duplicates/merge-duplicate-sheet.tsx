@@ -9,11 +9,9 @@ import {
 import {
   mergePlan,
   toMergeSide,
-  type MergeSide,
 } from '@finnit/core/duplicates/view';
 import type { ApiTransaction } from '@finnit/core/finance/types';
 import { transactionErrorMessage } from '@finnit/core/transaction-detail/api';
-import { cn } from '@finnit/ui-native/lib/utils';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Sheet } from '@finnit/ui-native/components/ui/sheet';
@@ -22,6 +20,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 import { ChoiceRow } from '@/components/loan-links/choice-row';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { SideCard } from './merge-side-card';
 
 /** Days apart two records of the same money may be (the API's window). */
 const DAYS = 3;
@@ -212,43 +211,5 @@ export function MergeDuplicateSheet({
         </TwView>
       </TwView>
     </Sheet>
-  );
-}
-
-function SideCard({
-  side,
-  label,
-  keep,
-}: {
-  side: MergeSide;
-  label: string;
-  keep: boolean;
-}) {
-  return (
-    <TwView
-      className={cn(
-        'gap-1 rounded-xl border p-3',
-        keep ? 'border-income-40 bg-income-5' : 'border-outline bg-track',
-      )}
-    >
-      <Text
-        weight="bold"
-        className={cn(
-          'text-[11px] tracking-widest uppercase',
-          keep ? 'text-income' : 'text-on-surface-variant',
-        )}
-      >
-        {label}
-      </Text>
-      <Text weight="medium" numberOfLines={1} className="text-sm">
-        {side.title}
-      </Text>
-      <Text weight="bold" className="text-sm">
-        {side.amount}
-      </Text>
-      <Text numberOfLines={1} className="text-xs text-on-surface-variant">
-        {[side.date, side.origin, side.category].join(' · ')}
-      </Text>
-    </TwView>
   );
 }

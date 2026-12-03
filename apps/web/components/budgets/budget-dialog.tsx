@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Plus } from 'lucide-react';
 
 import { Button } from '@finnit/ui/components/ui/button';
 import {
@@ -30,7 +29,6 @@ import {
   validateBudgetForm,
   type BudgetForm,
   type BudgetFormErrors,
-  type CapRow,
 } from '@finnit/core/budgets/form';
 import { budgetCategoryOptions } from '@finnit/core/budgets/options';
 import type { BudgetCategory } from '@finnit/core/budgets/types';
@@ -40,7 +38,7 @@ import {
   isConflictReloaded,
   useConflictGuard,
 } from '@/hooks/use-conflict-guard';
-import { CapField } from './cap-field';
+import { CapsFieldset } from './caps-fieldset';
 
 /**
  * Create or edit a month's budget: an optional overall limit and caps per
@@ -72,7 +70,6 @@ export function BudgetDialog({
   const [errors, setErrors] = React.useState<BudgetFormErrors>({});
   const [saving, setSaving] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
-  const nextKey = React.useRef(0);
 
   const allOptions = React.useMemo(
     () => budgetCategoryOptions(categories, locale),
@@ -84,24 +81,6 @@ export function BudgetDialog({
   function update(patch: Partial<BudgetForm>) {
     setForm((current) => ({ ...current, ...patch }));
     setErrors({});
-  }
-
-  function updateRow(key: string, patch: Partial<CapRow>) {
-    update({
-      caps: form.caps.map((row) =>
-        row.key === key ? { ...row, ...patch } : row,
-      ),
-    });
-  }
-
-  function addRow() {
-    nextKey.current += 1;
-    update({
-      caps: [
-        ...form.caps,
-        { key: `new-${nextKey.current}`, categoryId: '', amount: '' },
-      ],
-    });
   }
 
   const guard = useConflictGuard(
@@ -168,64 +147,14 @@ export function BudgetDialog({
               </p>
             </div>
 
-            <fieldset className="flex flex-col gap-3">
-              <legend className="mb-2 px-1 text-sm font-bold text-on-background">
-                {tf('caps')}
-              </legend>
-              {form.caps.length > 0 ? (
-                <ul className="flex flex-col gap-3">
-                  {form.caps.map((row) => {
-                    const usedElsewhere = new Set(
-                      form.caps
-                        .filter((other) => other.key !== row.key)
-                        .map((other) => other.categoryId),
-                    );
-                    return (
-                      <CapField
-                        key={row.key}
-                        row={row}
-                        options={allOptions.map((option) => ({
-                          ...option,
-                          disabled: usedElsewhere.has(option.value),
-                        }))}
-                        categoryLabel={nameOf(row.categoryId)}
-                        errors={errors.caps?.[row.key]}
-                        onChange={(patch) => updateRow(row.key, patch)}
-                        onRemove={() =>
-                          update({
-                            caps: form.caps.filter(
-                              (other) => other.key !== row.key,
-                            ),
-                          })
-                        }
-                      />
-                    );
-                  })}
-                </ul>
-              ) : (
-                <p className="px-1 text-sm text-on-surface-variant">
-                  {tf('noCaps')}
-                </p>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={addRow}
-                >
-                  <Plus aria-hidden /> {tf('addCap')}
-                </Button>
-                {form.caps.length > 0 ? (
-                  <span className="text-xs text-on-surface-variant tabular-nums">
-                    {tf('capsSum', { amount: sum })}
-                  </span>
-                ) : null}
-              </div>
-              <p className="px-1 text-xs text-on-surface-variant">
-                {tf('capsHint')}
-              </p>
-            </fieldset>
+            <CapsFieldset
+              caps={form.caps}
+              options={allOptions}
+              nameOf={nameOf}
+              errors={errors.caps}
+              sum={sum}
+              onChange={(caps) => update({ caps })}
+            />
 
             {totalBelowCaps(form) ? (
               <p className="rounded-input bg-amber-500/10 p-3 text-xs text-on-background">

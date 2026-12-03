@@ -43,9 +43,12 @@ export function onSessionEnded(listener: () => void): () => void {
 /** Dev only: when each request left for the API, to log how long it took. */
 const startedAt = new Map<number, number>();
 
+/** What this file reads of a document (@0no-co/graphql.web 1.3's types don't narrow urql's union). */
+type DocumentShape = { definitions: readonly { kind: string; name?: { value: string } }[] };
+
 function operationName(query: Operation['query']): string {
-  const def = query.definitions.find((d) => d.kind === 'OperationDefinition');
-  return (def && 'name' in def && def.name?.value) || 'anonymous';
+  const def = (query as unknown as DocumentShape).definitions.find((d) => d.kind === 'OperationDefinition');
+  return def?.name?.value || 'anonymous';
 }
 
 function isUnauthenticated(error: CombinedError): boolean {

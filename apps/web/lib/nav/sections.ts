@@ -9,6 +9,7 @@ import {
   History,
   House,
   Landmark,
+  LifeBuoy,
   Mail,
   RefreshCw,
   PiggyBank,
@@ -59,6 +60,7 @@ const ITEM_ICONS: Record<NavItemKey, LucideIcon> = {
   waitlist: Mail,
   adminAi: Sparkles,
   adminBanks: RefreshCw,
+  adminSupport: LifeBuoy,
 };
 
 /** Groups' own icons (their submenu button). */

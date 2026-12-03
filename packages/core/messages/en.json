@@ -36,6 +36,7 @@
       "analytics": "Analytics",
       "calendar": "Calendar",
       "users": "Users",
+      "support": "Support",
       "system": "Global settings"
     },
     "items": {
@@ -55,6 +56,7 @@
       "waitlist": "Waitlist",
       "adminAi": "Artificial intelligence",
       "adminBanks": "Banks",
+      "adminSupport": "Support",
       "payments": "Payments"
     },
     "short": {
@@ -67,7 +69,8 @@
       "adminUsers": "Users",
       "waitlist": "Waitlist",
       "adminAi": "AI",
-      "adminBanks": "Banks"
+      "adminBanks": "Banks",
+      "adminSupport": "Support"
     },
     "collapse": "Collapse menu",
     "expand": "Expand menu",
@@ -101,6 +104,7 @@
     "adminWaitlist": "Waitlist",
     "calendar": "Payments calendar",
     "adminBanks": "Bank sync",
+    "adminSupport": "Support requests",
     "payments": "Payments"
   },
   "newEntry": {
@@ -305,8 +309,17 @@
       "google_no_access": "Your Google account doesn't have access to Finnit. Ask the administrator for access.",
       "google_failed": "We couldn't sign you in with Google. Try again.",
       "google_unavailable": "Signing in with Google isn't available.",
-      "tooManyAttempts": "Too many attempts. Wait a few minutes and try again."
-    }
+      "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+      "apple_no_access": "Your Apple ID has no access to Finnit. Ask the administrator for access.",
+      "apple_not_linked": "This Apple ID is not linked to a Finnit account. Sign in with your email or Google and link it in Settings → Account.",
+      "apple_failed": "We couldn't sign you in with Apple. Try again.",
+      "apple_unavailable": "Sign in with Apple is not available on this device."
+    },
+    "deletionCancelled": {
+      "title": "Your account is back",
+      "message": "Your account was scheduled for deletion. Since you signed in again, we cancelled it and your data is still here."
+    },
+    "accountDeleted": "Your account will be deleted on {date}. If you change your mind, sign in before then."
   },
   "finance": {
     "uncategorized": "Uncategorized",
@@ -2509,7 +2522,67 @@
     "compactTransfers": "Compact transfers",
     "compactTransfersDescription": "Transfers don't list the account the money leaves and the one it enters",
     "showSyncMode": "Show sync mode",
-    "showSyncModeDescription": "Accounts show “Manual” or when they last synced"
+    "showSyncModeDescription": "Accounts show “Manual” or when they last synced",
+    "push": {
+      "section": "Notifications",
+      "cards": "Cards",
+      "cardsDescription": "Statement dates, payment due dates and missed payments",
+      "payments": "Payments",
+      "paymentsDescription": "Recurring payments, debts and budgets",
+      "banks": "Banks",
+      "banksDescription": "Bank updates, balances that don't match and cancelled movements",
+      "movements": "Movements",
+      "movementsDescription": "Movements to categorize, files ready and summaries",
+      "support": "Support",
+      "supportDescription": "New requests from the support page",
+      "denied": "Notifications are turned off",
+      "deniedDescription": "Turn them on in your phone's settings to get Finnit's alerts.",
+      "openSettings": "Open settings",
+      "off": "Turn on notifications",
+      "offDescription": "We'll let you know about your payments, cards and banks even when Finnit is closed.",
+      "enable": "Turn on",
+      "offline": "You're offline: you can change them once you're back online.",
+      "loadError": "We couldn't load your notifications.",
+      "saveError": "We couldn't save the change. Try again."
+    },
+    "account": {
+      "section": "Account",
+      "apple": {
+        "label": "Sign in with Apple",
+        "linked": "Linked: you can sign in with your Apple ID.",
+        "notLinked": "Link it to sign in with your Apple ID, even if you hide your email.",
+        "unlinkTitle": "Unlink Apple?",
+        "unlinkMessage": "You won't be able to sign in with your Apple ID until you link it again.",
+        "unlink": "Unlink",
+        "linked_toast": "Apple ID linked",
+        "unlinked_toast": "Apple ID unlinked",
+        "errors": {
+          "failed": "We couldn't finish that with Apple. Try again.",
+          "unavailable": "Sign in with Apple is not available on this device.",
+          "linkedElsewhere": "That Apple ID is already linked to another Finnit account.",
+          "onlyWay": "Apple is your only way to sign in: link Google or ask for a password before removing it."
+        }
+      },
+      "privacyPolicy": {
+        "label": "Privacy notice",
+        "description": "What data we process and how to exercise your rights."
+      },
+      "support": {
+        "label": "Help and support",
+        "description": "Frequently asked questions and how to reach us."
+      },
+      "delete": {
+        "label": "Delete my account",
+        "description": "Erases your account and all your data. You have {days} days to change your mind.",
+        "confirmTitle": "Delete your account?",
+        "confirmMessage": "You'll be signed out on every device and bank syncing will stop. In {days} days we'll permanently erase your account, transactions, files and bank connections. If you change your mind, sign in before then.",
+        "confirm": "Delete account",
+        "doneTitle": "Your account will be deleted",
+        "doneMessage": "We'll erase your account and data on {date}. If you change your mind, sign in before then.",
+        "error": "We couldn't delete your account. Check your connection and try again.",
+        "deleting": "Deleting…"
+      }
+    }
   },
   "banks": {
     "title": "Connected banks",
@@ -2616,6 +2689,8 @@
       "allStatuses": "All statuses",
       "activePlural": "Active",
       "disabledPlural": "Disabled",
+      "pendingDeletionPlural": "Deletion pending",
+      "pendingDeletion": "Deletion pending · {date}",
       "role": "Role",
       "allRoles": "All roles",
       "adminsPlural": "Administrators",
@@ -2661,7 +2736,8 @@
         "makeAdmin": "Make administrator",
         "removeAdmin": "Remove administrator",
         "enable": "Reactivate",
-        "disable": "Deactivate"
+        "disable": "Deactivate",
+        "cancelDeletion": "Cancel deletion"
       },
       "confirm": {
         "removePassword": {
@@ -2687,6 +2763,10 @@
         "removeAdmin": {
           "title": "Remove {name} as administrator?",
           "description": "They'll keep using Finnit, without access to Administration."
+        },
+        "cancelDeletion": {
+          "title": "Cancel the deletion of {name}'s account?",
+          "description": "Their account and data are kept. Their sessions stay ended: they'll have to sign in again."
         }
       },
       "create": {
@@ -2814,6 +2894,44 @@
         "source": "Source",
         "locale": "Language",
         "joinedAt": "Date"
+      }
+    },
+    "support": {
+      "count": "{count, plural, =0 {No requests.} one {# request} other {# requests}}",
+      "empty": "When someone writes from the support page, it shows up here.",
+      "noMatch": "No requests match these filters.",
+      "open": "View",
+      "openFrom": "View {name}'s request",
+      "filters": {
+        "status": "Status",
+        "topic": "Topic",
+        "allStatuses": "All statuses",
+        "allTopics": "All topics"
+      },
+      "statuses": {
+        "new": "New",
+        "in_progress": "In progress",
+        "resolved": "Resolved"
+      },
+      "columns": {
+        "received": "Received",
+        "from": "From",
+        "topic": "Topic",
+        "status": "Status"
+      },
+      "detail": {
+        "received": "Received on {date}",
+        "contact": "Contact",
+        "message": "Message",
+        "replySubject": "Re: your message to Finnit",
+        "isUser": "Has a Finnit account",
+        "notUser": "No Finnit account",
+        "language": "Language: {locale}",
+        "status": "Status",
+        "note": "Internal note",
+        "noteHint": "Only admins see it. Reply by email with the link above.",
+        "save": "Save",
+        "saving": "Saving…"
       }
     },
     "banks": {
@@ -3454,7 +3572,8 @@
       "card_unpaid": "Card payment overdue",
       "movement_cancelled": "Cancelled movement",
       "bank_sync": "Bank update",
-      "import_ready": "File ready"
+      "import_ready": "File ready",
+      "support_request": "Support"
     }
   },
   "statements": {
@@ -4497,7 +4616,84 @@
       "tagline": "AI personal finance. Made in Mexico.",
       "haveInvite": "Already invited?",
       "signIn": "Sign in",
-      "rights": "© {year} Finnit"
+      "rights": "© {year} Finnit",
+      "privacy": "Privacy notice",
+      "support": "Support"
+    }
+  },
+  "support": {
+    "title": "Help and support",
+    "description": "Answers to the most common questions about Finnit and a form to reach us.",
+    "intro": "Here are the answers to what we get asked most. If yours isn't here, write to us and we'll reply by email.",
+    "faq": {
+      "title": "Frequently asked questions",
+      "access": {
+        "question": "How do I get access to Finnit?",
+        "answer": "For now Finnit is invitation-only: an administrator creates your account with your email, and then you sign in with your password, Google or Apple. If you were invited and can't sign in, write to us with the topic “Account access”."
+      },
+      "delete": {
+        "question": "How do I delete my account?",
+        "answer": "From Settings → Account → “Delete my account”, in the app or on the web. You have 30 days to change your mind; after that we erase your account and all your data. The details are in the <deleteLink>privacy notice</deleteLink>."
+      },
+      "banks": {
+        "question": "How are my banks connected?",
+        "answer": "Bank connections go through Syncfy, a financial data aggregator. Your bank credentials go straight to Syncfy, never to Finnit, and we only read your transactions and balances: we can't move your money. You can pause or remove a connection at any time from Settings → Connected banks."
+      },
+      "privacy": {
+        "question": "What do you do with my data?",
+        "answer": "We use your data only to provide the service: we don't sell it or use it for advertising, and it travels encrypted. Read the <privacyLink>privacy notice</privacyLink> to see what we process and how to exercise your rights."
+      },
+      "bug": {
+        "question": "I found a bug. How do I report it?",
+        "answer": "Use the <formLink>form below</formLink> with the topic “App bug”. Tell us what you were doing, what you expected and what happened, and which device and app version (or browser) you were using."
+      }
+    },
+    "form": {
+      "title": "Write to us",
+      "description": "We'll reply to the email you leave us.",
+      "name": "Name",
+      "email": "Email",
+      "topic": "Topic",
+      "topicPlaceholder": "Choose a topic",
+      "message": "Message",
+      "messageHint": "{count} of {max} characters",
+      "submit": "Send message",
+      "submitting": "Sending…",
+      "note": "We'll never ask for your password or your bank credentials.",
+      "successTitle": "We got your message!",
+      "successDescription": "We'll reply by email as soon as we can.",
+      "sendAnother": "Send another message",
+      "errors": {
+        "name": {
+          "required": "Enter your name.",
+          "invalid": "Enter your name.",
+          "tooLong": "Your name is too long."
+        },
+        "email": {
+          "required": "Enter your email.",
+          "invalid": "Enter a valid email.",
+          "tooLong": "Enter a valid email."
+        },
+        "topic": {
+          "required": "Choose a topic.",
+          "invalid": "Choose a topic.",
+          "tooLong": "Choose a topic."
+        },
+        "message": {
+          "required": "Write your message.",
+          "invalid": "Write your message.",
+          "tooLong": "Your message is over 4,000 characters."
+        },
+        "tooMany": "You sent several messages in a row. Wait a few minutes and try again.",
+        "failed": "We couldn't send your message. Try again in a moment."
+      }
+    },
+    "topics": {
+      "account_access": "Account access",
+      "banks": "Bank connections",
+      "app_bug": "App bug",
+      "privacy": "Privacy and data",
+      "other": "Other"
     }
   },
   "calendar": {

@@ -23,6 +23,7 @@ import { TourProvider } from '@finnit/ui-native/components/tour/tour-provider';
 
 import { NAV_ITEM_ICONS } from '@/lib/nav/icons';
 import { useOnTourRequest } from '@/lib/onboarding/onboarding';
+import { usePushPrompt } from '@/lib/push/use-push';
 import { tourSteps } from '@/lib/onboarding/tour-steps';
 import { useNav } from '@/lib/nav/use-nav';
 
@@ -92,6 +93,7 @@ export default function TabsLayout() {
       onEnd={() => router.navigate('/dashboard')}
     >
       <TourAutostart />
+      <PushPrompt />
       <View style={{ flex: 1 }}>
         <Tabs
           tabBar={() => null}
@@ -173,5 +175,11 @@ export default function TabsLayout() {
 function TourAutostart() {
   const tour = useTour();
   useOnTourRequest(() => tour?.start());
+  return null;
+}
+
+/** Asks for the notifications permission once the welcome slides and the tour are over. */
+function PushPrompt() {
+  usePushPrompt();
   return null;
 }

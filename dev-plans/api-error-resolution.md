@@ -1,130 +1,130 @@
-# 🔧 Resolución de Errores de API - Finnit Assistant
+# 🔧 API Error Resolution - Finnit Assistant
 
-**Fecha:** 23 de Agosto, 2025
-**Estado:** ✅ Completado
-**Tiempo estimado:** 2-3 horas
+**Date:** August 23, 2025
+**Status:** ✅ Completed
+**Estimated time:** 2-3 hours
 
-## 📋 Resumen
+## 📋 Summary
 
-Se resolvieron exitosamente todos los errores de TypeScript y GraphQL que impedían el inicio de la API de Finnit Assistant. La aplicación ahora se ejecuta correctamente con `yarn api:dev`.
+Every TypeScript and GraphQL error that kept the Finnit Assistant API from starting was resolved. The application now runs correctly with `yarn api:dev`.
 
-## 🚨 Errores Identificados y Resueltos
+## 🚨 Errors Found and Resolved
 
-### 1. **DebtsArgs - Extensión de Interfaz Incorrecta**
+### 1. **DebtsArgs - Wrong Interface Extension**
 **Error:** `Type 'DebtsArgs' has no properties in common with type 'PaginationArgs'`
 
-**Problema:** `DebtsArgs` intentaba extender `PaginationArgs` como una clase, pero `PaginationArgs` estaba definido como una interfaz.
+**Problem:** `DebtsArgs` tried to extend `PaginationArgs` as a class, but `PaginationArgs` was defined as an interface.
 
-**Solución:**
-- Cambié `DebtsArgs` de `@InputType()` a `@ArgsType()`
-- Implementé las propiedades de paginación directamente en lugar de extender
-- Agregué imports necesarios: `Int`, `Min`, `Max`
+**Solution:**
+- Changed `DebtsArgs` from `@InputType()` to `@ArgsType()`
+- Implemented the pagination properties directly instead of extending
+- Added the needed imports: `Int`, `Min`, `Max`
 
-**Archivos modificados:**
+**Files changed:**
 - `apps/api/src/modules/debts/dto/debt.dto.ts`
 
-### 2. **Campos pageInfo con tipo 'any'**
+### 2. **pageInfo fields typed as 'any'**
 **Error:** `Undefined type error. Make sure you are providing an explicit type for the "pageInfo"`
 
-**Problema:** Los campos `pageInfo` en las clases de conexión estaban definidos como `any`.
+**Problem:** The `pageInfo` fields in the connection classes were defined as `any`.
 
-**Solución:**
-- Agregué import de `PageInfo` en todos los DTOs afectados
-- Cambié `@Field() pageInfo: any;` por `@Field(() => PageInfo) pageInfo: PageInfo;`
+**Solution:**
+- Imported `PageInfo` in every affected DTO
+- Changed `@Field() pageInfo: any;` to `@Field(() => PageInfo) pageInfo: PageInfo;`
 
-**Archivos modificados:**
+**Files changed:**
 - `apps/api/src/modules/accounts/dto/account.dto.ts`
 - `apps/api/src/modules/transactions/dto/transaction.dto.ts`
 - `apps/api/src/modules/notifications/dto/notification.dto.ts`
 
-### 3. **Campos JSON con tipo 'any'**
+### 3. **JSON fields typed as 'any'**
 **Error:** `Cannot determine a GraphQL output type for the "metadata"`
 
-**Problema:** Los campos `metadata` y `extra` estaban definidos como `any` sin un tipo GraphQL específico.
+**Problem:** The `metadata` and `extra` fields were defined as `any` without a specific GraphQL type.
 
-**Solución:**
-- Cambié temporalmente los campos JSON a `String` para evitar problemas de escalares
-- Removí configuraciones de escalares JSON que causaban conflictos
+**Solution:**
+- Temporarily changed the JSON fields to `String` to avoid scalar issues
+- Removed the JSON scalar configuration that caused conflicts
 
-**Archivos modificados:**
+**Files changed:**
 - `apps/api/src/modules/accounts/dto/account.dto.ts`
 - `apps/api/src/modules/transactions/dto/transaction.dto.ts`
 
-### 4. **CategoryUsageArgs - Tipo Incorrecto**
+### 4. **CategoryUsageArgs - Wrong Type**
 **Error:** `"CategoryUsageArgs" cannot be found in the registry`
 
-**Problema:** `CategoryUsageArgs` estaba definido como `@InputType()` pero se usaba con `@Args()`.
+**Problem:** `CategoryUsageArgs` was defined as `@InputType()` but used with `@Args()`.
 
-**Solución:**
-- Cambié `CategoryUsageArgs` de `@InputType()` a `@ArgsType()`
+**Solution:**
+- Changed `CategoryUsageArgs` from `@InputType()` to `@ArgsType()`
 
-**Archivos modificados:**
+**Files changed:**
 - `apps/api/src/modules/categories/dto/category.dto.ts`
 
-### 5. **Duplicación de Clase User**
+### 5. **Duplicate User Class**
 **Error:** `Schema must contain uniquely named types but contains multiple types named "User"`
 
-**Problema:** La clase `User` estaba definida tanto en `auth.dto.ts` como en `user.dto.ts`.
+**Problem:** The `User` class was defined both in `auth.dto.ts` and in `user.dto.ts`.
 
-**Solución:**
-- Eliminé la definición duplicada de `User` en `auth.dto.ts`
-- Agregué import y re-export de `User` desde `user.dto.ts`
+**Solution:**
+- Removed the duplicate `User` definition in `auth.dto.ts`
+- Imported and re-exported `User` from `user.dto.ts`
 
-**Archivos modificados:**
+**Files changed:**
 - `apps/api/src/modules/auth/dto/auth.dto.ts`
 
-### 6. **Configuración de Resolvers JSON**
+### 6. **JSON Resolver Configuration**
 **Error:** `"JSON" defined in resolvers, but not in schema`
 
-**Problema:** Se intentó configurar un resolver JSON que no estaba definido en el esquema.
+**Problem:** A JSON resolver was configured that wasn't defined in the schema.
 
-**Solución:**
-- Removí la configuración de resolvers JSON de `app.module.ts`
-- Limpié imports no utilizados
+**Solution:**
+- Removed the JSON resolver configuration from `app.module.ts`
+- Cleaned up unused imports
 
-**Archivos modificados:**
+**Files changed:**
 - `apps/api/src/modules/app.module.ts`
 
-## 🛠️ Herramientas y Librerías Utilizadas
+## 🛠️ Tools and Libraries Used
 
-- **graphql-scalars:** Instalada para manejo de escalares JSON (aunque no se usó finalmente)
-- **Limpieza de caché:** `rm -rf apps/api/dist` para eliminar archivos compilados problemáticos
+- **graphql-scalars:** Installed to handle JSON scalars (not used in the end)
+- **Cache cleanup:** `rm -rf apps/api/dist` to remove problematic compiled files
 
-## 📊 Estado Final
+## 📊 Final Status
 
-### ✅ Errores Resueltos
-- [x] 0 errores de TypeScript
-- [x] 0 errores de GraphQL
-- [x] Todos los módulos inicializados correctamente
-- [x] GraphQL funcionando (ruta `/graphql` mapeada)
-- [x] Aplicación iniciada exitosamente
+### ✅ Errors Resolved
+- [x] 0 TypeScript errors
+- [x] 0 GraphQL errors
+- [x] Every module initialized correctly
+- [x] GraphQL working (`/graphql` route mapped)
+- [x] Application started successfully
 
-### 🎯 Comandos de Verificación
+### 🎯 Verification Commands
 ```bash
-# Ejecutar la API
+# Run the API
 yarn api:dev
 
-# Verificar que no hay errores de TypeScript
+# Check there are no TypeScript errors
 yarn check-types
 
-# Verificar linting
+# Check linting
 yarn lint
 ```
 
-## 🔄 Próximos Pasos Recomendados
+## 🔄 Recommended Next Steps
 
-1. **Restaurar campos JSON:** Una vez que la API esté estable, considerar restaurar los campos `metadata` y `extra` como JSON usando un escalar apropiado
-2. **Tests:** Agregar tests unitarios para los servicios críticos
-3. **Validación:** Probar las queries y mutations GraphQL en el playground
-4. **Documentación:** Generar documentación de la API usando GraphQL introspection
+1. **Restore JSON fields:** once the API is stable, consider restoring the `metadata` and `extra` fields as JSON with a proper scalar
+2. **Tests:** add unit tests for the critical services
+3. **Validation:** try the GraphQL queries and mutations in the playground
+4. **Documentation:** generate API documentation with GraphQL introspection
 
-## 📝 Notas Técnicas
+## 📝 Technical Notes
 
-- Los campos JSON se simplificaron temporalmente a `String` para evitar complejidades de escalares GraphQL
-- Se mantuvieron las validaciones de class-validator intactas
-- La estructura de paginación se mantiene consistente en todos los módulos
-- Los imports se organizaron para evitar duplicaciones
+- JSON fields were temporarily simplified to `String` to avoid GraphQL scalar complexity
+- class-validator validations were kept intact
+- The pagination structure stays consistent across modules
+- Imports were organized to avoid duplicates
 
-## 🎉 Resultado
+## 🎉 Result
 
-La API de Finnit Assistant ahora está completamente funcional y lista para el desarrollo de las aplicaciones móvil y web. Todos los módulos (Users, Accounts, Transactions, Debts, Categories, Notifications, Reports, Auth) se inicializan correctamente y GraphQL está configurado y funcionando.
+The Finnit Assistant API is now fully working and ready for developing the mobile and web apps. Every module (Users, Accounts, Transactions, Debts, Categories, Notifications, Reports, Auth) initializes correctly and GraphQL is configured and working.

@@ -25,7 +25,7 @@ import {
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useLocalizer } from '@/lib/i18n/client';
 import { DetailHostProvider, type DetailHost } from './detail-host';
-import { TransactionDetailScreen } from './transaction-detail-screen';
+import { TransactionDetailScreen } from './transaction-detail-screen/transaction-detail-screen';
 
 export interface OpenOptions {
   /**

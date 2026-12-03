@@ -1,78 +1,78 @@
-# Servicio OCR (`apps/ocr`)
+# OCR service (`apps/ocr`)
 
-Servicio interno que lee fotos de tickets y PDFs escaneados: **RapidOCR** con los modelos **PP-OCRv5** (ONNX Runtime, CPU), preprocesado con OpenCV, PDFs con `pypdfium2` y QR/códigos de barras con `zxing-cpp`. Solo lo llama la API de Finnit, por la red interna; no tiene dominio público. Diseño y resultados: [`docs/document-ocr.md`](../../docs/document-ocr.md). Despliegue: [`docs/deployment.md`](../../docs/deployment.md#ocr-servicio-interno).
+Internal service that reads receipt photos and scanned PDFs: **RapidOCR** with the **PP-OCRv5** models (ONNX Runtime, CPU), preprocessing with OpenCV, PDFs with `pypdfium2` and QR/barcodes with `zxing-cpp`. Only Finnit's API calls it, over the internal network; it has no public domain. Design and results: [`docs/architecture/document-ocr.md`](../../docs/architecture/document-ocr.md). Deployment: [`docs/operations/deployment.md`](../../docs/operations/deployment.md#ocr-internal-service).
 
-Es Python, no un paquete del workspace de pnpm (no tiene `package.json`), así que pnpm y turbo lo ignoran.
+It's Python, not a pnpm workspace package (it has no `package.json`), so pnpm and turbo ignore it.
 
-## Contrato HTTP
+## HTTP contract
 
-Todos los endpoints salvo `/health` exigen `Authorization: Bearer <OCR_SERVICE_TOKEN>` (comparación en tiempo constante; si falta o no coincide: `401`). Sin `OCR_SERVICE_TOKEN` el servicio no arranca.
+Every endpoint except `/health` requires `Authorization: Bearer <OCR_SERVICE_TOKEN>` (constant-time comparison; missing or wrong: `401`). Without `OCR_SERVICE_TOKEN` the service doesn't start.
 
-| Método y ruta | Entrada | Respuesta |
+| Method and route | Input | Response |
 |---|---|---|
-| `GET /health` | — | `{"status":"ok","engine":"rapidocr","models":"PP-OCRv5"}` (200 solo con los modelos cargados) |
-| `POST /v1/image` | multipart `file`: JPEG, PNG, WEBP o HEIC, máx. 15 MB | `{"width","height","lines":[{"text","confidence","box"}],"qr":[{"text","format"}],"timingsMs":{"decode","preprocess","ocr","qr","total"}}` |
-| `POST /v1/pdf` | multipart `file` (PDF, máx. 15 MB) y `maxPages` opcional (1–50, por defecto 10) | `{"pages":[{"page","width","height","lines","qr"}],"timingsMs":{...}}` |
+| `GET /health` | — | `{"status":"ok","engine":"rapidocr","models":"PP-OCRv5"}` (200 only with the models loaded) |
+| `POST /v1/image` | multipart `file`: JPEG, PNG, WEBP or HEIC, max 15 MB | `{"width","height","lines":[{"text","confidence","box"}],"qr":[{"text","format"}],"timingsMs":{"decode","preprocess","ocr","qr","total"}}` |
+| `POST /v1/pdf` | multipart `file` (PDF, max 15 MB) and optional `maxPages` (1–50, default 10) | `{"pages":[{"page","width","height","lines","qr"}],"timingsMs":{...}}` |
 
-- `lines` va en orden de lectura (arriba→abajo, izquierda→derecha). Los fragmentos de una misma fila (por ejemplo `TOTAL` y `$116.00`) se unen en una línea separada por espacios. `box` son las 4 esquinas `[[x,y],…]` (sup. izq., sup. der., inf. der., inf. izq.) en las coordenadas de la imagen que se leyó: en `/v1/image`, la foto ya orientada, recortada y escalada (`width` × `height`); en `/v1/pdf`, la página renderizada.
-- `confidence` está entre 0 y 1. `qr[].format` es el nombre de zxing (`QRCode`, `EAN13`, `Code128`…); `text` es el contenido crudo (para un CFDI, la URL del SAT con `re`, `rr`, `tt`, `id` y `fe`).
-- El tipo se detecta por los bytes, no por el nombre ni el `Content-Type`.
-- Errores, siempre JSON `{"error": "<código>", "message": "..."}`:
+- `lines` come in reading order (top→bottom, left→right). Fragments of the same row (for example `TOTAL` and `$116.00`) are joined into one line separated by spaces. `box` is the 4 corners `[[x,y],…]` (top left, top right, bottom right, bottom left) in the coordinates of the image that was read: in `/v1/image`, the photo already oriented, cropped and scaled (`width` × `height`); in `/v1/pdf`, the rendered page.
+- `confidence` is between 0 and 1. `qr[].format` is zxing's name (`QRCode`, `EAN13`, `Code128`…); `text` is the raw content (for a CFDI, the SAT URL with `re`, `rr`, `tt`, `id` and `fe`).
+- The type is detected from the bytes, not from the name or the `Content-Type`.
+- Errors, always JSON `{"error": "<code>", "message": "..."}`:
 
-| HTTP | `error` | Cuándo |
+| HTTP | `error` | When |
 |---|---|---|
-| 400 | `invalid_request`, `missing_file`, `empty_file`, `invalid_max_pages` | Multipart mal formado, sin `file`, archivo vacío, `maxPages` fuera de rango |
-| 401 | `unauthorized` | Token ausente o incorrecto |
-| 413 | `payload_too_large`, `image_too_large` | Más de 15 MB, o más de 60 megapíxeles |
-| 415 | `unsupported_media_type` | No es una imagen soportada (o no es PDF en `/v1/pdf`) |
-| 422 | `invalid_image`, `invalid_pdf` | No se puede decodificar, o PDF dañado / con contraseña |
-| 503 | `busy` | Esperó más de `OCR_REQUEST_TIMEOUT_SECONDS` por un turno |
-| 504 | `timeout` | La lectura no terminó a tiempo |
-| 500 | `internal_error` | Error inesperado (sin detalles en la respuesta) |
+| 400 | `invalid_request`, `missing_file`, `empty_file`, `invalid_max_pages` | Malformed multipart, no `file`, empty file, `maxPages` out of range |
+| 401 | `unauthorized` | Missing or wrong token |
+| 413 | `payload_too_large`, `image_too_large` | Over 15 MB, or over 60 megapixels |
+| 415 | `unsupported_media_type` | Not a supported image (or not a PDF on `/v1/pdf`) |
+| 422 | `invalid_image`, `invalid_pdf` | Can't be decoded, or a damaged / password-protected PDF |
+| 503 | `busy` | Waited more than `OCR_REQUEST_TIMEOUT_SECONDS` for a turn |
+| 504 | `timeout` | Reading didn't finish in time |
+| 500 | `internal_error` | Unexpected error (no details in the response) |
 
-## Preprocesado de fotos
+## Photo preprocessing
 
-1. Orientación EXIF; JPEG grandes se decodifican a 1/2, 1/4 u 1/8 (lado mayor ≥ 2000 px).
-2. Recorte y corrección de perspectiva del ticket **solo** si el contorno se detecta con seguridad (cuadrilátero convexo, 25–95 % de la foto, ángulos de 60–120°, papel más claro que el fondo). Si no, se usa la foto completa.
-3. Lado mayor a 1600 px (las imágenes pequeñas se amplían hasta 2×).
-4. Escala de grises + CLAHE (contraste local). Sin binarizar: los modelos PP-OCRv5 pierden precisión con imágenes umbralizadas.
-5. QR/códigos de barras con zxing-cpp sobre la imagen decodificada y sobre la preprocesada.
+1. EXIF orientation; large JPEGs are decoded at 1/2, 1/4 or 1/8 (long side ≥ 2000 px).
+2. Receipt crop and perspective correction **only** when the outline is detected with confidence (convex quadrilateral, 25–95 % of the photo, angles of 60–120°, paper lighter than the background). Otherwise the whole photo is used.
+3. Long side to 1600 px (small images are upscaled up to 2×).
+4. Grayscale + CLAHE (local contrast). No binarization: the PP-OCRv5 models lose accuracy with thresholded images.
+5. QR/barcodes with zxing-cpp on the decoded image and on the preprocessed one.
 
-Los PDFs se renderizan a `OCR_PDF_DPI` (200) sin preprocesado ni clasificador de orientación.
+PDFs are rendered at `OCR_PDF_DPI` (200) without preprocessing or the orientation classifier.
 
-## Configuración
+## Configuration
 
-| Variable | Por defecto | Uso |
+| Variable | Default | Use |
 |---|---|---|
-| `OCR_SERVICE_TOKEN` | — (obligatoria) | Token compartido con la API (`openssl rand -hex 32`) |
-| `OCR_MAX_CONCURRENCY` | `1` | Trabajos de OCR simultáneos (acota la memoria) |
-| `OCR_REQUEST_TIMEOUT_SECONDS` | `30` | Tiempo máximo de una imagen, y de espera por turno |
-| `OCR_PDF_TIMEOUT_SECONDS` | `300` | Tiempo máximo de un PDF (unos 5–10 s por página) |
-| `OCR_MAX_UPLOAD_MB` | `15` | Tamaño máximo del archivo |
-| `OCR_PDF_DPI` | `200` | Resolución de render; `150` usa ~25 % menos memoria |
-| `OCR_PDF_MAX_PAGES` | `50` | Máximo aceptado en `maxPages` |
-| `OCR_THREADS` | `0` (todos los núcleos) | Hilos de ONNX Runtime. Con límite de CPU, igual al límite (ONNX Runtime no ve la cuota) |
-| `OCR_USE_CLS` | `true` | Clasificador de orientación de líneas en fotos |
-| `PORT` | `8090` | Puerto del contenedor |
+| `OCR_SERVICE_TOKEN` | — (required) | Token shared with the API (`openssl rand -hex 32`) |
+| `OCR_MAX_CONCURRENCY` | `1` | Simultaneous OCR jobs (bounds memory) |
+| `OCR_REQUEST_TIMEOUT_SECONDS` | `30` | Max time for an image, and for waiting for a turn |
+| `OCR_PDF_TIMEOUT_SECONDS` | `300` | Max time for a PDF (about 5–10 s per page) |
+| `OCR_MAX_UPLOAD_MB` | `15` | Max file size |
+| `OCR_PDF_DPI` | `200` | Render resolution; `150` uses ~25 % less memory |
+| `OCR_PDF_MAX_PAGES` | `50` | Max accepted in `maxPages` |
+| `OCR_THREADS` | `0` (all cores) | ONNX Runtime threads. With a CPU limit, set it to the limit (ONNX Runtime doesn't see the quota) |
+| `OCR_USE_CLS` | `true` | Line orientation classifier on photos |
+| `PORT` | `8090` | Container port |
 
-Un solo worker de uvicorn: los modelos se cargan una vez y los trabajos pasan por un semáforo. Si una petición vence, su trabajo conserva el turno hasta terminar, para no rebasar la memoria.
+A single uvicorn worker: the models load once and jobs go through a semaphore. If a request times out, its job keeps the turn until it finishes, so memory isn't exceeded.
 
-## Desarrollo
+## Development
 
 ```bash
-# Imagen y servicio local (puerto 8090 solo en 127.0.0.1, token dev-ocr-token)
+# Image and local service (port 8090 only on 127.0.0.1, token dev-ocr-token)
 docker compose up -d --build ocr
 curl -s localhost:8090/health
 curl -s -H 'Authorization: Bearer dev-ocr-token' -F file=@ticket.jpg localhost:8090/v1/image
 
-# Pruebas (imágenes sintéticas generadas en las pruebas; nunca tickets reales en el repo)
+# Tests (synthetic images generated in the tests; never real receipts in the repo)
 docker build --target test -t finnit-ocr:test apps/ocr && docker run --rm finnit-ocr:test
 
-# Smoke test de la imagen (lo mismo que corre CI)
+# Image smoke test (the same one CI runs)
 docker build -t finnit-ocr:local apps/ocr && apps/ocr/scripts/smoke-test.sh finnit-ocr:local
 ```
 
-Sin Docker (Python 3.12):
+Without Docker (Python 3.12):
 
 ```bash
 cd apps/ocr
@@ -84,11 +84,11 @@ OCR_MODELS_DIR=.models .venv/bin/python -m pytest
 OCR_MODELS_DIR=.models OCR_SERVICE_TOKEN=dev .venv/bin/uvicorn app.main:app --port 8090
 ```
 
-### Dependencias y modelos
+### Dependencies and models
 
-- `requirements.txt` fija **todo** el árbol de dependencias y se instala con `--no-deps`: `rapidocr` declara `opencv-python` (con GUI) y usamos `opencv-python-headless`. Al actualizar, resuelve en un contenedor `python:3.12` arm64 y elige versiones publicadas hace al menos dos semanas.
-- `models.json` fija las URLs y el sha256 de los modelos (detección `ch_PP-OCRv5_det_mobile`, orientación `ch_PP-LCNet_x0_25_textline_ori_cls_mobile`, reconocimiento `latin_PP-OCRv5_rec_mobile`, que cubre español). Se descargan al construir la imagen y la descarga falla si el hash no coincide. Los modelos no se suben al repo.
+- `requirements.txt` pins the **whole** dependency tree and is installed with `--no-deps`: `rapidocr` declares `opencv-python` (with GUI) and we use `opencv-python-headless`. When updating, resolve in an arm64 `python:3.12` container and pick versions published at least two weeks ago.
+- `models.json` pins the models' URLs and sha256 (detection `ch_PP-OCRv5_det_mobile`, orientation `ch_PP-LCNet_x0_25_textline_ori_cls_mobile`, recognition `latin_PP-OCRv5_rec_mobile`, which covers Spanish). They're downloaded when building the image and the download fails if the hash doesn't match. Models are not committed to the repo.
 
 ## Benchmark
 
-`scripts/benchmark.sh` arranca la imagen con límite de memoria, envía archivos y reporta latencia, tiempos del servidor, memoria en reposo y pico, sin imprimir el texto leído. Instrucciones para el servidor en [`docs/deployment.md`](../../docs/deployment.md#ocr-servicio-interno).
+`scripts/benchmark.sh` starts the image with a memory limit, sends files and reports latency, server timings, idle and peak memory, without printing the text read. Instructions for the server in [`docs/operations/deployment.md`](../../docs/operations/deployment.md#ocr-internal-service).

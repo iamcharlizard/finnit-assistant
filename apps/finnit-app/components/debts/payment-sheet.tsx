@@ -1,8 +1,7 @@
 import * as React from 'react';
 import { useTranslations } from 'use-intl';
-import { AlertTriangle, CheckCircle2, Info, type LucideIcon } from 'lucide-react-native';
+import { Info } from 'lucide-react-native';
 
-import { budgetCategoryOptions } from '@finnit/core/budgets/options';
 import type { BudgetCategory } from '@finnit/core/budgets/types';
 import { previewAllocation, type PaymentSurplus, type PendingPayment } from '@finnit/core/debts/allocation';
 import { debtErrorMessage, registerDebtPayment } from '@finnit/core/debts/api';
@@ -13,7 +12,6 @@ import {
   paymentMode,
   paymentSources,
   validatePaymentForm,
-  type PaymentErrorCode,
   type PaymentForm,
   type PaymentFormErrors,
 } from '@finnit/core/debts/form';
@@ -24,15 +22,7 @@ import type { DayKey } from '@finnit/core/finance/dates';
 import { DEFAULT_CURRENCY, formatMoney, roundCents } from '@finnit/core/finance/money';
 import type { ApiAccount } from '@finnit/core/finance/types';
 import { parseAmount } from '@finnit/core/new-entry/form';
-import { accountOptions } from '@finnit/core/new-entry/options';
-import { cn } from '@finnit/ui-native/lib/utils';
-import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
-import { Checkbox } from '@finnit/ui-native/components/ui/checkbox';
-import { DatePicker } from '@finnit/ui-native/components/ui/date-picker';
-import { Icon } from '@finnit/ui-native/components/ui/icon';
-import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
-import { Select } from '@finnit/ui-native/components/ui/select';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { ToggleGroup } from '@finnit/ui-native/components/ui/toggle-group';
@@ -40,6 +30,9 @@ import { ToggleGroup } from '@finnit/ui-native/components/ui/toggle-group';
 import { ExpensePicker } from '@/components/loan-links/expense-picker';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { AllocationPicker } from './payment/allocation-picker';
+import { PaymentFields } from './payment/payment-fields';
+import { PaymentNote } from './payment/payment-note';
 
 /**
  * The web's PaymentDialog: a payment of a loan (an expense, or a transfer
@@ -71,7 +64,6 @@ export function PaymentSheet({
   onSaved: () => void;
 }) {
   const tf = useTranslations('debts.payment');
-  const ta = useTranslations('debts.payment.allocation');
   const tl = useTranslations('debts.links');
   const { t, locale } = useLocalizer();
   const gql = useGql();
@@ -105,17 +97,6 @@ export function PaymentSheet({
   const [submitError, setSubmitError] = React.useState<string | null>(null);
 
   const money = (n: number) => formatMoney(n, DEFAULT_CURRENCY, locale);
-  const errorText = (code: PaymentErrorCode | undefined) => (code ? t(`debts.paymentValidation.${code}`) : undefined);
-  const sourceItems = React.useMemo(() => accountOptions(sources).map(({ value, label }) => ({ value, label })), [sources]);
-  const categoryItems = React.useMemo(
-    () =>
-      budgetCategoryOptions(categories, locale).map((o) => ({
-        value: o.value,
-        label: o.label,
-        hint: o.group && o.group !== o.label ? o.group : undefined,
-      })),
-    [categories, locale],
-  );
   const amount = parseAmount(form.amount);
   const preview = allocating && amount !== null ? previewAllocation(amount, pending!, chosen, surplus) : null;
 
@@ -209,116 +190,31 @@ export function PaymentSheet({
         ) : (
           <>
             {mode.kind === 'transfer' ? (
-              <Note icon={Info}>{tf('transferNote', { card: accountLabel(mode.card) })}</Note>
+              <PaymentNote icon={Info}>{tf('transferNote', { card: accountLabel(mode.card) })}</PaymentNote>
             ) : null}
 
             {allocating && pending!.length > 0 ? (
-              <TwView className="gap-2">
-                <Text weight="medium" className="text-sm">
-                  {ta('title')}
-                </Text>
-                <Text className="text-xs text-on-surface-variant">{ta('hint')}</Text>
-                <TwView className="rounded-input border border-input">
-                  {pending!.map((p, index) => (
-                    <TwView key={p.occurrenceId} className={cn('flex-row items-center gap-3 px-3 py-2', index > 0 && 'border-t border-glass-border')}>
-                      <Checkbox
-                        checked={chosen.includes(p.occurrenceId)}
-                        onCheckedChange={(on) => toggle(p.occurrenceId, on)}
-                        label={p.dateLabel}
-                        hideLabel
-                      />
-                      <TwView className="min-w-0 flex-1">
-                        <Text className="text-sm">{p.dateLabel}</Text>
-                        {p.concepts.length > 0 ? (
-                          <Text numberOfLines={1} className="text-xs text-on-surface-variant">
-                            {p.concepts.join(' · ')}
-                          </Text>
-                        ) : null}
-                      </TwView>
-                      <Text className="text-sm" style={{ fontVariant: ['tabular-nums'] }}>
-                        {ta('due', { amount: money(p.due) })}
-                      </Text>
-                    </TwView>
-                  ))}
-                </TwView>
-                {chosen.length === 0 ? (
-                  <Note icon={Info}>{ta('abonoNote')}</Note>
-                ) : preview && preview.shortfall > 0 ? (
-                  <Note icon={AlertTriangle} warning>
-                    {ta('shortfall', { amount: money(preview.shortfall), date: preview.partial?.dateLabel ?? '' })}
-                  </Note>
-                ) : preview && preview.surplus > 0 ? (
-                  <TwView className="gap-2">
-                    <Note icon={AlertTriangle} warning>
-                      {ta('surplus', { amount: money(preview.surplus) })}
-                    </Note>
-                    <ToggleGroup
-                      options={[
-                        { value: 'next', label: ta('surplusNext') },
-                        { value: 'balance', label: ta('surplusBalance') },
-                      ]}
-                      value={surplus}
-                      onValueChange={setSurplus}
-                      accessibilityLabel={ta('surplus', { amount: money(preview.surplus) })}
-                    />
-                  </TwView>
-                ) : preview ? (
-                  <Note icon={CheckCircle2}>{ta('exact')}</Note>
-                ) : null}
-              </TwView>
+              <AllocationPicker
+                pending={pending!}
+                chosen={chosen}
+                onToggle={toggle}
+                preview={preview}
+                surplus={surplus}
+                onSurplusChange={setSurplus}
+                money={money}
+              />
             ) : null}
 
-            <MoneyInput
-              label={tf('amount')}
-              value={form.amount}
-              onValueChange={(value) => {
-                setAmountTyped(true);
-                update({ amount: value });
-              }}
-              error={errorText(errors.amount)}
+            <PaymentFields
+              form={form}
+              errors={errors}
+              update={update}
+              onAmountTyped={() => setAmountTyped(true)}
+              mode={mode}
+              sources={sources}
+              categories={categories}
+              today={today}
             />
-            <DatePicker
-              label={tf('date')}
-              value={form.date || undefined}
-              onChange={(day) => update({ date: day ?? '' })}
-              max={today}
-              locale={locale}
-              error={errorText(errors.date)}
-              closeLabel={t('common.close')}
-            />
-            {sources.length > 0 ? (
-              <Select
-                label={tf('account')}
-                title={tf('account')}
-                options={sourceItems}
-                value={form.accountId || null}
-                onValueChange={(accountId) => update({ accountId })}
-                placeholder={tf('accountPlaceholder')}
-                searchable
-                searchPlaceholder={tf('accountSearch')}
-                emptyLabel={tf('noResults')}
-                error={errorText(errors.accountId)}
-                closeLabel={t('common.close')}
-              />
-            ) : (
-              <Text accessibilityRole="alert" className="text-[13px] text-expense">
-                {mode.kind === 'transfer' ? tf('noSourcesTransfer') : tf('noSources')}
-              </Text>
-            )}
-            {mode.kind === 'expense' ? (
-              <Select
-                label={tf('category')}
-                title={tf('category')}
-                options={categoryItems}
-                value={form.categoryId || null}
-                onValueChange={(categoryId) => update({ categoryId })}
-                placeholder={tf('categoryPlaceholder')}
-                searchable
-                searchPlaceholder={tf('categorySearch')}
-                emptyLabel={tf('noResults')}
-                closeLabel={t('common.close')}
-              />
-            ) : null}
           </>
         )}
         {submitError ? (
@@ -328,14 +224,5 @@ export function PaymentSheet({
         ) : null}
       </SheetBody>
     </Sheet>
-  );
-}
-
-function Note({ icon, warning, children }: { icon: LucideIcon; warning?: boolean; children: React.ReactNode }) {
-  return (
-    <TwView className={cn('flex-row items-start gap-2 rounded-input p-3', warning ? 'bg-highlight-10' : 'bg-track')}>
-      <Icon icon={icon} size={16} color={warning ? '--highlight' : '--on-surface-variant'} />
-      <Text className="flex-1 text-xs">{children}</Text>
-    </TwView>
   );
 }

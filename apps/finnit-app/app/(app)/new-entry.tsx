@@ -1,2 +1,2 @@
-import { NewEntryScreen } from '@/screens/new-entry';
+import { NewEntryScreen } from '@/screens/new-entry/new-entry-screen';
 export default NewEntryScreen;

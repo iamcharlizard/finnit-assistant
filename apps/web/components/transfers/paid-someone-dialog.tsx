@@ -26,7 +26,7 @@ import {
   RESOLVE_TRANSFER_SUGGESTION_MUTATION,
   type TransferSuggestionView,
 } from '@finnit/core/transfers/suggestions';
-import { RememberField } from './convert-transfer-dialog';
+import { RememberField } from './remember-field';
 
 const CONCEPT_MAX = 80;
 

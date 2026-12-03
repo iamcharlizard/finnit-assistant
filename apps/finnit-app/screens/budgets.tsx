@@ -17,7 +17,12 @@ import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
-import { AlertsList, BudgetOverview, CapListItem, NoBudget, OutsideCapsNote, SuggestionsCard } from '@/components/budgets/budget-parts';
+import { AlertsList } from '@/components/budgets/alerts-list';
+import { BudgetOverview } from '@/components/budgets/budget-overview';
+import { CapListItem } from '@/components/budgets/cap-list-item';
+import { NoBudget } from '@/components/budgets/no-budget';
+import { OutsideCapsNote } from '@/components/budgets/outside-caps-note';
+import { SuggestionsCard } from '@/components/budgets/suggestions-card';
 import { BudgetSheet } from '@/components/budgets/budget-sheet';
 import { MonthSwitcher } from '@/components/finance/month-switcher';
 import { Screen } from '@/components/shell/screen';

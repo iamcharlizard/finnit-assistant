@@ -61,7 +61,7 @@ services:
       # Bound to localhost only: the service has no public exposure.
       - "127.0.0.1:${OCR_PORT:-8090}:8090"
     # Measured peak ~0.6 GB for photos and ~0.8 GB for PDF pages at 200 dpi
-    # (docs/document-ocr.md, Phase 0).
+    # (docs/architecture/document-ocr.md, Phase 0).
     mem_limit: 1g
     networks:
       - finnit-network

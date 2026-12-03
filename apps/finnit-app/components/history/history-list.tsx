@@ -1,7 +1,5 @@
 import * as React from 'react';
-import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
-import { CalendarSearch, Inbox, SearchX } from 'lucide-react-native';
 
 import { indexCategories } from '@finnit/core/finance/categories';
 import { monthName, type DayKey } from '@finnit/core/finance/dates';
@@ -16,7 +14,6 @@ import { requestErrorMessage } from '@finnit/core/graphql/request';
 import {
   HISTORY_MAX_SHOWN,
   HISTORY_PAGE_SIZE,
-  hasFilters,
   monthLinks,
   toApiFilters,
   withPeriod,
@@ -32,14 +29,14 @@ import {
 import { cn } from '@finnit/ui-native/lib/utils';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
-import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { LabelSm } from '@finnit/ui-native/components/ui/typography';
 
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
-import { useOnScrollEnd } from '@/components/shell/screen';
+import { useOnScrollEnd } from '@/components/shell/screen-scroll';
 import { StickyGroup } from '@/components/shell/sticky';
+import { HistoryEmpty } from './history-empty';
 import { HistoryRow } from './history-row';
 import { TransferGroupCard } from './transfer-group-card';
 
@@ -60,7 +57,6 @@ export function HistoryList({
   const t = useTranslations();
   const l = useLocalizer();
   const gql = useGql();
-  const router = useRouter();
   const [page, setPage] = React.useState(initial);
   const [seed, setSeed] = React.useState(initial);
   if (seed !== initial) {
@@ -146,51 +142,14 @@ export function HistoryList({
     }
   }
 
-  if (page.rows.length === 0) {
-    if (filters.search && filters.period !== 'all') {
-      return (
-        <EmptyState
-          icon={SearchX}
-          title={t('history.noResultsTitle')}
-          description={t('history.searchOtherMonths')}
-          action={{
-            label: t('history.searchAllTime'),
-            onPress: () => onFiltersChange(withPeriod(filters, 'all')),
-          }}
-        />
-      );
-    }
-    if (hasFilters(filters)) {
-      return (
-        <EmptyState
-          icon={SearchX}
-          title={t('history.noResultsTitle')}
-          description={t('history.noResultsDescription')}
-        />
-      );
-    }
-    if (previous) {
-      return (
-        <EmptyState
-          icon={CalendarSearch}
-          title={t('history.emptyMonthTitle')}
-          description={t('history.emptyMonthDescription')}
-          action={previous}
-        />
-      );
-    }
+  if (page.rows.length === 0)
     return (
-      <EmptyState
-        icon={Inbox}
-        title={t('history.emptyTitle')}
-        description={t('history.emptyDescription')}
-        action={{
-          label: t('common.connectBank'),
-          onPress: () => router.push('/connect-bank'),
-        }}
+      <HistoryEmpty
+        filters={filters}
+        previous={previous}
+        onFiltersChange={onFiltersChange}
       />
     );
-  }
 
   return (
     <TwView>

@@ -12,16 +12,16 @@ Mark each item when it's done. Steps marked _(Claude)_ are code work in the repo
 - [x] Create the app in App Store Connect (Apple ID `6842092786`, in `eas.json` → `submit.testflight.ios.ascAppId`).
 - [x] `eas login` with your own Expo account and `eas init` (owner `karlhub`).
 - [x] `eas env:push --environment production --path .env.production` (with `EXPO_PUBLIC_PRIVACY_URL`).
-- [ ] `eas env:push` again once `EXPO_PUBLIC_SUPPORT_URL` is in `.env.production`.
+- [x] `eas env:push` again once `EXPO_PUBLIC_SUPPORT_URL` is in `.env.production`.
 - [x] Privacy notice: address shown as "Jalisco, México".
-- [ ] Optional: Expo access token with "Enhanced push security" → `EXPO_ACCESS_TOKEN` in the API's environment in Dokploy (testing and production).
+- [x] Optional: Expo access token with "Enhanced push security" → `EXPO_ACCESS_TOKEN` in the API's environment in Dokploy (testing and production).
 
 **Code and deploy**
 
-- [ ] _(Claude)_ Commit, push and open the PR for `feat/app-store-readiness`.
-- [ ] Merge to `testing`, test, then to `main`.
-- [ ] Deploy the API (the container applies the migrations: account deletion + Apple, push notifications, support requests).
-- [ ] Deploy the web, so `https://finnit.app/privacy` and `https://finnit.app/support` exist.
+- [x] _(Claude)_ Commit, push and open the PR for `feat/app-store-readiness`.
+- [x] Merge to `testing`, test, then to `main`.
+- [x] Deploy the API (the container applies the migrations: account deletion + Apple, push notifications, support requests).
+- [x] Deploy the web, so `https://finnit.app/privacy` and `https://finnit.app/support` exist.
 
 **Build**
 
@@ -70,7 +70,7 @@ eas init             # only if app.json has no projectId/owner yet
 eas env:push --environment production --path .env.production
 ```
 
-- **Variables:** EAS doesn't upload the `.env`\* files because they're in `.gitignore`; the variables live in EAS's `production` environment. They are:
+- **Variables:** EAS doesn't upload the `.env` files because they're in `.gitignore`; the variables live in EAS's `production` environment. They are:
   - `EXPO_PUBLIC_GRAPHQL_URL`: the production API.
   - `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`: Google Sign-In. `app.config.ts` adds Google's plugin only when the URL scheme is set.
   - `EXPO_PUBLIC_PRIVACY_URL`: `https://<web domain>/privacy`. Without it, "Ajustes → Cuenta" doesn't show the privacy notice.

@@ -61,7 +61,9 @@
     "workbench.editor.labelFormat": "short",
     "workbench.tree.indent": 20,
     "workbench.tree.renderIndentGuides": "always",
-    "workbench.colorTheme": "Dracula Theme",
+    "window.autoDetectColorScheme": true,
+    "workbench.preferredLightColorTheme": "Quiet Light",
+    "workbench.preferredDarkColorTheme": "Dracula Theme",
     "workbench.iconTheme": "material-icon-theme",
     "material-icon-theme.folders.associations": {
       "components": "./packages/ui",

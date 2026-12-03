@@ -1,6 +1,6 @@
 """Image decoding and preprocessing for receipt photos.
 
-Steps (see docs/document-ocr.md, "Pipeline"):
+Steps (see docs/architecture/document-ocr.md, "Pipeline"):
 1. Detect the type from the bytes (never from the file name) and decode it,
    applying the EXIF orientation.
 2. Optionally crop and straighten the receipt when its outline is detected

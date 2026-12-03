@@ -22,7 +22,8 @@ export type NotificationType =
   | 'card_unpaid'
   | 'movement_cancelled'
   | 'bank_sync'
-  | 'import_ready';
+  | 'import_ready'
+  | 'support_request';
 export type NotificationStatus = 'scheduled' | 'sent' | 'read' | 'dismissed';
 
 export interface ApiNotification {
@@ -73,8 +74,8 @@ export function isUnread(status: NotificationStatus): boolean {
  * account, movements left to review (uncategorized, possible transfers)
  * "Por clasificar" across every month, a credit card's reminders its
  * account at that cycle, a bank's update the accounts, a file read from
- * the app's offline queue its review. Summaries have
- * nowhere to go.
+ * the app's offline queue its review, a new support request (admins only)
+ * the admin panel's list with it open. Summaries have nowhere to go.
  */
 export function notificationHref(
   n: Pick<ApiNotification, 'type' | 'relatedEntityId' | 'relatedEntityType'>,
@@ -111,6 +112,11 @@ export function notificationHref(
       if (n.relatedEntityType === 'screenshot') return `/new-entry?screenshot=${id}`;
       return null;
     }
+    case 'support_request':
+      // Admins only: the panel's list, with that request open.
+      return n.relatedEntityId
+        ? `/admin/support?request=${encodeURIComponent(n.relatedEntityId)}`
+        : '/admin/support';
     case 'card_statement':
     case 'card_due':
     case 'card_unpaid': {

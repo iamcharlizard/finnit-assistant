@@ -1,6 +1,4 @@
 import * as React from 'react';
-import { useTranslations } from 'use-intl';
-import { Sparkles } from 'lucide-react-native';
 
 import {
   categorize,
@@ -37,17 +35,15 @@ import type { EntryCategory } from '@finnit/core/new-entry/graphql';
 import { categoryOptions } from '@finnit/core/new-entry/options';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
-import { Checkbox } from '@finnit/ui-native/components/ui/checkbox';
-import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 import { LabelSm } from '@finnit/ui-native/components/ui/typography';
 
 import { MoveBar } from '@/components/categorize/move-sheet';
-import { SuggestionPill } from '@/components/categorize/suggestion-pill';
-import { TransactionListCard } from '@/components/finance/transaction-card';
-import { useOnScrollEnd } from '@/components/shell/screen';
+import { useOnScrollEnd } from '@/components/shell/screen-scroll';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { ReviewRow } from './review-row';
+import { ReviewToolbar } from './review-toolbar';
 
 type Busy = 'move' | 'suggest' | 'review' | null;
 
@@ -74,7 +70,6 @@ export function ReviewList({
 }) {
   const l = useLocalizer();
   const { t, locale } = l;
-  const tc = useTranslations('categorize');
   const gql = useGql();
   const [page, setPage] = React.useState<CategorizePageData>(initial);
   // A refresh of the screen brings a new first page.
@@ -201,87 +196,35 @@ export function ReviewList({
 
   return (
     <TwView className="gap-4">
-      <TwView className="flex-row flex-wrap items-center gap-2">
-        <Checkbox
-          checked={isAllSelected(rows, selected)}
-          onCheckedChange={() => setSelection(toggleAll(rows, selected))}
-          label={tc('selectAll')}
-        />
-        <Text
-          accessibilityLiveRegion="polite"
-          className="flex-1 px-1 text-xs text-on-surface-variant"
-        >
-          {tc('count', { shown: String(rows.length), total: page.totalCount })}
-        </Text>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={Sparkles}
-          disabled={
-            busy !== null || suggestionTargets(rows, selected).ids.length === 0
-          }
-          label={busy === 'suggest' ? tc('suggesting') : tc('suggest')}
-          onPress={suggest}
-        />
-      </TwView>
-      {review.length > 0 ? (
-        <TwView className="flex-row flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy !== null}
-            label={tc('acceptAll', { count: review.length })}
-            onPress={() => reviewMany('accept', review)}
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={busy !== null}
-            label={tc('rejectAll', { count: review.length })}
-            onPress={() => reviewMany('reject', review)}
-          />
-        </TwView>
-      ) : null}
+      <ReviewToolbar
+        allSelected={isAllSelected(rows, selected)}
+        onToggleAll={() => setSelection(toggleAll(rows, selected))}
+        shown={rows.length}
+        total={page.totalCount}
+        canSuggest={suggestionTargets(rows, selected).ids.length > 0}
+        suggesting={busy === 'suggest'}
+        busy={busy !== null}
+        onSuggest={suggest}
+        reviewCount={review.length}
+        onReviewAll={(action) => reviewMany(action, review)}
+      />
       {groups.map((group) => (
         <TwView key={group.day} className="gap-2">
           <LabelSm accessibilityRole="header" className="px-1">
             {group.heading}
           </LabelSm>
-          {group.rows.map((row) => {
-            const source =
-              row.categoryId &&
-              row.categorySource &&
-              row.categorySource !== 'manual'
-                ? ` (${tc(`sources.${row.categorySource}`)})`
-                : '';
-            return (
-              <TransactionListCard
-                key={row.id}
-                row={row}
-                category={
-                  row.selectable
-                    ? `${row.category}${source}`
-                    : tc('notCategorizable')
-                }
-                selectable={row.selectable}
-                selected={selected.has(row.id)}
-                onSelectedChange={(checked) =>
-                  setSelection(toggleSelection(selected, row.id, checked))
-                }
-                selectLabel={tc('selectRow', { name: row.title })}
-                footer={
-                  row.suggestion ? (
-                    <SuggestionPill
-                      label={row.suggestion.label}
-                      busy={busy !== null}
-                      onAccept={() => reviewMany('accept', [row.id])}
-                      onReject={() => reviewMany('reject', [row.id])}
-                    />
-                  ) : undefined
-                }
-              />
-            );
-          })}
+          {group.rows.map((row) => (
+            <ReviewRow
+              key={row.id}
+              row={row}
+              selected={selected.has(row.id)}
+              busy={busy !== null}
+              onSelectedChange={(checked) =>
+                setSelection(toggleSelection(selected, row.id, checked))
+              }
+              onReview={(action) => reviewMany(action, [row.id])}
+            />
+          ))}
         </TwView>
       ))}
       {page.hasNextPage ? (

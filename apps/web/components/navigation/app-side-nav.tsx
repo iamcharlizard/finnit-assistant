@@ -1,107 +1,30 @@
 'use client';
 
 import * as React from 'react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { ChevronDown, PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react';
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuTrigger,
-} from '@finnit/ui/components/ui/dropdown-menu';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@finnit/ui/components/ui/tooltip';
+import { TooltipProvider } from '@finnit/ui/components/ui/tooltip';
 import { cn } from '@finnit/ui/lib/utils';
 
 import { BrandMark, BrandWordmark } from '@/components/brand/finnit-brand';
 import { withLayoutTransition } from '@/components/navigation/layout-transition';
+import {
+  EASE,
+  FADE,
+  RowLabel,
+  RowTooltip,
+} from '@/components/navigation/side-nav/row';
+import { SideNavGroup } from '@/components/navigation/side-nav/side-nav-group';
+import { SideNavLink } from '@/components/navigation/side-nav/side-nav-link';
 import { isEditable } from '@/components/navigation/use-sidebar-state';
 import {
   isNavGroup,
-  type NavEntry,
   type NavSection,
   type NavSectionKey,
 } from '@/lib/nav/sections';
 
 export const SIDEBAR_ID = 'app-sidebar';
-
-/*
- * Collapsed or expanded is drawn by CSS (the `rail-collapsed:` variant in
- * app/globals.css, from `data-pref`), so the server renders it right. The
- * sidebar shows from lg; below, the bottom bar takes over.
- *
- * Every row keeps the same left padding in both states, so while the width
- * animates the icons stay put and only the labels fade. Collapsed, the inner
- * width is 50px and a 20px icon with 15px of padding sits centered.
- */
-const ROW =
-  'flex min-h-11 items-center gap-3 rounded-chip pr-3 pl-[15px] text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50';
-
-const EASE = 'ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none';
-
-/** Fades in after the width opens; fades out at once when it closes. */
-const FADE =
-  'transition-[opacity,transform] duration-200 delay-100 rail-collapsed:delay-0 rail-collapsed:opacity-0';
-
-/** A label that fades and slides out when the menu collapses. */
-function RowLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <span
-      className={cn(
-        'truncate whitespace-nowrap',
-        FADE,
-        EASE,
-        'rail-collapsed:pointer-events-none rail-collapsed:-translate-x-1',
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-/** Shows the row's name beside it while the menu is collapsed. */
-function RowTooltip({
-  collapsed,
-  label,
-  children,
-}: {
-  collapsed: boolean;
-  label: string;
-  children: React.ReactElement;
-}) {
-  /*
-   * Controlled: Radix keeps a trigger's "open" state even while there is no
-   * content (menu expanded), so on collapsing every row hovered or focused
-   * meanwhile would pop up at once. It only opens while collapsed, and any
-   * open state resets when the menu changes.
-   */
-  const [state, setState] = React.useState({ open: false, collapsed });
-  if (state.collapsed !== collapsed) setState({ open: false, collapsed });
-  const open = collapsed && state.collapsed === collapsed && state.open;
-
-  return (
-    <Tooltip
-      open={open}
-      onOpenChange={(next) =>
-        setState((s) => ({ ...s, open: collapsed && next }))
-      }
-    >
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      {collapsed ? (
-        <TooltipContent side="right" sideOffset={12}>
-          {label}
-        </TooltipContent>
-      ) : null}
-    </Tooltip>
-  );
-}
 
 /**
  * Sidebar from lg up: a floating glass rail. A one-screen section is a plain
@@ -192,149 +115,6 @@ export function AppSideNav({
     'aria-keyshortcuts': 'Meta+B Control+B',
   };
 
-  const link = (entry: NavEntry, label: string, nested = false) => {
-    const isActive = entry.href === activeHref;
-    const Icon = entry.icon;
-    return (
-      <RowTooltip key={entry.href} collapsed={collapsed} label={label}>
-        <Link
-          href={entry.href}
-          aria-current={isActive ? 'page' : undefined}
-          className={cn(
-            ROW,
-            nested && 'min-h-10 pl-3',
-            isActive
-              ? 'bg-primary/15 text-on-background dark:bg-primary/20'
-              : 'text-on-surface-variant hover:bg-accent hover:text-on-background',
-          )}
-        >
-          <Icon
-            aria-hidden
-            className={cn(
-              'shrink-0',
-              nested ? 'size-[18px]' : 'size-5',
-              isActive && 'text-brand-ink',
-            )}
-          />
-          <RowLabel>{label}</RowLabel>
-        </Link>
-      </RowTooltip>
-    );
-  };
-
-  const group = (section: NavSection) => {
-    const label = t(`sections.${section.key}`);
-    const Icon = section.icon ?? section.items[0]!.icon;
-    const hasActive = section.items.some((i) => i.href === activeHref);
-    const panelId = `nav-group-${section.key}`;
-
-    if (collapsed) {
-      // A flyout with the group's screens beside the rail.
-      return (
-        <DropdownMenu key={section.key} modal={false}>
-          <RowTooltip collapsed={collapsed} label={label}>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                aria-label={label}
-                className={cn(
-                  ROW,
-                  'w-full data-[state=open]:bg-accent',
-                  hasActive
-                    ? 'bg-primary/15 text-on-background dark:bg-primary/20'
-                    : 'text-on-surface-variant hover:bg-accent hover:text-on-background',
-                )}
-              >
-                <Icon
-                  aria-hidden
-                  className={cn(
-                    'size-5 shrink-0',
-                    hasActive && 'text-brand-ink',
-                  )}
-                />
-              </button>
-            </DropdownMenuTrigger>
-          </RowTooltip>
-          <DropdownMenuContent side="right" align="start" sideOffset={14}>
-            <DropdownMenuLabel>{label}</DropdownMenuLabel>
-            {section.items.map((entry) => {
-              const ItemIcon = entry.icon;
-              const isActive = entry.href === activeHref;
-              return (
-                <DropdownMenuItem key={entry.href} asChild>
-                  <Link
-                    href={entry.href}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={cn(isActive && 'bg-primary/15 font-medium')}
-                  >
-                    <ItemIcon
-                      aria-hidden
-                      className={cn(isActive && 'text-brand-ink!')}
-                    />
-                    {t(`items.${entry.key}`)}
-                  </Link>
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      );
-    }
-
-    const open = openGroups.has(section.key);
-    return (
-      <div key={section.key} className="flex flex-col">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => onToggleGroup(section.key)}
-          className={cn(
-            ROW,
-            'w-full text-left',
-            hasActive && !open
-              ? 'bg-primary/15 text-on-background dark:bg-primary/20'
-              : 'text-on-surface-variant hover:bg-accent hover:text-on-background',
-          )}
-        >
-          <Icon
-            aria-hidden
-            className={cn('size-5 shrink-0', hasActive && 'text-brand-ink')}
-          />
-          <RowLabel>{label}</RowLabel>
-          <ChevronDown
-            aria-hidden
-            className={cn(
-              'ml-auto size-4 shrink-0 transition-transform duration-200',
-              EASE,
-              open && 'rotate-180',
-            )}
-          />
-        </button>
-        {/* Height animates through the grid row; closed, it's inert. */}
-        <div
-          id={panelId}
-          role="group"
-          aria-label={label}
-          inert={!open}
-          className={cn(
-            'grid transition-[grid-template-rows,opacity] duration-300',
-            EASE,
-            open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
-          )}
-        >
-          <div className="flex min-h-0 flex-col gap-1 overflow-hidden">
-            <div className="ml-[24px] flex flex-col gap-1 border-l border-outline/60 pt-1 pl-1.5">
-              {section.items.map((entry) =>
-                link(entry, t(`items.${entry.key}`), true),
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
   return (
     <TooltipProvider delayDuration={100}>
       {/* Takes the rail's width in the page. */}
@@ -417,9 +197,26 @@ export function AppSideNav({
             {sections.map((section) => {
               const [only] = section.items;
               if (!isNavGroup(section) && only) {
-                return link(only, t(`sections.${section.key}`));
+                return (
+                  <SideNavLink
+                    key={only.href}
+                    entry={only}
+                    label={t(`sections.${section.key}`)}
+                    active={only.href === activeHref}
+                    collapsed={collapsed}
+                  />
+                );
               }
-              return group(section);
+              return (
+                <SideNavGroup
+                  key={section.key}
+                  section={section}
+                  activeHref={activeHref}
+                  collapsed={collapsed}
+                  open={openGroups.has(section.key)}
+                  onToggle={() => onToggleGroup(section.key)}
+                />
+              );
             })}
           </nav>
           {footer ? (

@@ -102,7 +102,13 @@ export function isUnauthenticated(errors: GraphqlError[] | undefined): boolean {
 }
 
 const AUTH_FIELDS =
-  'accessToken refreshToken user { id name email role isMaster }';
+  'accessToken refreshToken accountDeletionCancelled user { id name email role isMaster }';
+
+/** What a sign-in returns: the tokens, the user and whether it cancelled a pending account deletion. */
+export type SignInResult = SessionTokens & {
+  user: AuthUser;
+  accountDeletionCancelled?: boolean | null;
+};
 
 export type UserRole = 'admin' | 'user';
 
@@ -139,10 +145,8 @@ export function isRateLimited(errors: GraphqlError[] | undefined): boolean {
 export async function apiSignIn(
   email: string,
   password: string,
-): Promise<(SessionTokens & { user: AuthUser }) | null> {
-  const result = await apiGraphql<{
-    signIn: SessionTokens & { user: AuthUser };
-  }>(
+): Promise<SignInResult | null> {
+  const result = await apiGraphql<{ signIn: SignInResult }>(
     `mutation SignIn($input: SignInInput!) { signIn(input: $input) { ${AUTH_FIELDS} } }`,
     { input: { email, password } },
   );
@@ -170,10 +174,8 @@ export class ApiRequestError extends Error {
 export async function apiSignInWithGoogle(
   idToken: string,
   nonce: string,
-): Promise<SessionTokens & { user: AuthUser }> {
-  const result = await apiGraphql<{
-    signInWithGoogle: SessionTokens & { user: AuthUser };
-  }>(
+): Promise<SignInResult> {
+  const result = await apiGraphql<{ signInWithGoogle: SignInResult }>(
     `mutation SignInWithGoogle($input: SignInWithGoogleInput!) { signInWithGoogle(input: $input) { ${AUTH_FIELDS} } }`,
     { input: { idToken, nonce } },
   );
@@ -198,4 +200,21 @@ export async function apiRefresh(
     clientIp,
   );
   return result.data?.refreshToken ?? null;
+}
+
+/**
+ * Asks the API to delete the signed-in user's account (it ends every
+ * session). Returns when it will be erased; null if the API refused.
+ */
+export async function apiRequestAccountDeletion(
+  accessToken: string,
+): Promise<{ deleteAfter: string } | null> {
+  const result = await apiGraphql<{
+    requestAccountDeletion: { deleteAfter: string; graceDays: number };
+  }>(
+    'mutation RequestAccountDeletion { requestAccountDeletion { deleteAfter graceDays } }',
+    {},
+    accessToken,
+  );
+  return result.data?.requestAccountDeletion ?? null;
 }

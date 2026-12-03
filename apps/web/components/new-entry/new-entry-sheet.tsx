@@ -5,11 +5,8 @@ import { useTranslations } from 'next-intl';
 
 import { Sheet, SheetContent } from '@finnit/ui/components/ui/sheet';
 
-import {
-  NewEntryFlow,
-  type NewEntryAction,
-  type NewEntryPrefill,
-} from './new-entry-flow';
+import { NewEntryFlow } from './new-entry-flow/new-entry-flow';
+import type { NewEntryAction, NewEntryPrefill } from './new-entry-flow/types';
 
 /**
  * "Nuevo movimiento" from the "+" buttons: a bottom sheet on phones, a

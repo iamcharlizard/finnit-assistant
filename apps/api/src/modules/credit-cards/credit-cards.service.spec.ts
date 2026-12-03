@@ -205,8 +205,43 @@ describe('CreditCardRemindersService', () => {
       relatedEntityId: 'card-1:2026-11-07:unpaid',
     });
 
+    expect(prisma.user.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ['user-1'] }, deletionRequestedAt: null },
+      select: { id: true, locale: true },
+    });
+
     notifications.notify.mockClear();
     expect(await service.remind('2026-11-20')).toBe(0);
+    expect(notifications.notify).not.toHaveBeenCalled();
+  });
+
+  it('skips users with a pending account deletion', async () => {
+    const prisma = mockDeep<PrismaService>();
+    const cards = mockDeep<CreditCardsService>();
+    const notifications = mockDeep<NotificationsService>();
+    const service = new CreditCardRemindersService(
+      prisma,
+      cards,
+      notifications,
+    );
+    cards.cardsWithTerms.mockResolvedValue([
+      {
+        id: 'card-1',
+        userId: 'user-1',
+        name: 'Nu',
+        currency: 'MXN',
+        balance: -5000,
+        terms: { statementDay: 7, paymentDueDay: 27 },
+        interestRateAnnual: 36,
+        connected: false,
+        bankDifferenceId: null,
+      },
+    ]);
+    // The query filters them out: no user comes back.
+    prisma.user.findMany.mockResolvedValue([] as never);
+
+    expect(await service.remind('2026-11-28')).toBe(0);
+    expect(cards.figures).not.toHaveBeenCalled();
     expect(notifications.notify).not.toHaveBeenCalled();
   });
 });

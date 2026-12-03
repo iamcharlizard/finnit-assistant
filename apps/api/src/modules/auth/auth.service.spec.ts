@@ -2,7 +2,13 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import { mockDeep, DeepMockProxy } from 'jest-mock-extended';
 import { UserRole, type User as UserRow } from '@finnit/database';
-import { AuthService, NO_ACCESS_MESSAGE, isSessionValid } from './auth.service';
+import {
+  APPLE_NOT_LINKED_MESSAGE,
+  AuthService,
+  NO_ACCESS_MESSAGE,
+  isSessionValid,
+} from './auth.service';
+import { AppleIdTokenVerifier } from './apple-id-token.verifier';
 import {
   GoogleIdentity,
   GoogleIdTokenVerifier,
@@ -36,6 +42,14 @@ function userRow(overrides: Partial<UserRow> = {}): UserRow {
     role: UserRole.user,
     isMaster: false,
     googleSubject: null,
+    appleSubject: null,
+    deletionRequestedAt: null,
+    deleteAfter: null,
+    pushCards: true,
+    pushPayments: true,
+    pushBanks: true,
+    pushMovements: true,
+    pushSupport: true,
     disabledAt: null,
     lastLoginAt: null,
     tokenVersion: 3,
@@ -62,6 +76,7 @@ const expectedUserModel = (user: UserRow) => ({
   isMaster: user.isMaster,
   hasPassword: Boolean(user.passwordHash),
   hasGoogle: Boolean(user.googleSubject),
+  hasApple: Boolean(user.appleSubject),
   avatar: null,
   locale: user.locale,
   createdAt: user.createdAt,
@@ -73,10 +88,12 @@ describe('AuthService', () => {
   let prismaService: DeepMockProxy<PrismaService>;
   let jwtService: jest.Mocked<JwtService>;
   let google: { isConfigured: boolean; verify: jest.Mock };
+  let apple: { verify: jest.Mock };
 
   beforeEach(async () => {
     prismaService = mockDeep<PrismaService>();
     google = { isConfigured: true, verify: jest.fn() };
+    apple = { verify: jest.fn() };
 
     const mockJwtService = {
       sign: jest.fn(),
@@ -89,6 +106,7 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: prismaService },
         { provide: JwtService, useValue: mockJwtService },
         { provide: GoogleIdTokenVerifier, useValue: google },
+        { provide: AppleIdTokenVerifier, useValue: apple },
       ],
     }).compile();
 
@@ -426,6 +444,146 @@ describe('AuthService', () => {
         ForbiddenError,
       );
       expect(google.verify).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('signInWithApple', () => {
+    const input = { identityToken: 'apple-token', nonce: 'nonce-1' };
+    const identity = {
+      subject: 'apple-sub',
+      email: 'test@example.com',
+      emailVerified: true,
+      isPrivateEmail: false,
+      nonce: 'nonce-1',
+    };
+
+    beforeEach(() => {
+      apple.verify.mockResolvedValue(identity);
+    });
+
+    it('signs in a user already linked by Apple subject', async () => {
+      const user = userRow({ appleSubject: 'apple-sub' });
+      prismaService.user.findUnique.mockResolvedValue(user);
+
+      const result = await service.signInWithApple(input);
+
+      expect(prismaService.user.findUnique).toHaveBeenCalledWith({
+        where: { appleSubject: 'apple-sub' },
+      });
+      expect(prismaService.user.findFirst).not.toHaveBeenCalled();
+      expect(result.user.hasApple).toBe(true);
+    });
+
+    it('links the Apple account by the shared email on first use', async () => {
+      prismaService.user.findUnique.mockResolvedValue(null);
+      prismaService.user.findFirst.mockResolvedValue(userRow());
+
+      await service.signInWithApple(input);
+
+      expect(prismaService.user.findFirst).toHaveBeenCalledWith({
+        where: {
+          email: { equals: 'test@example.com', mode: 'insensitive' },
+          appleSubject: null,
+        },
+      });
+      expect(prismaService.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { appleSubject: 'apple-sub' },
+      });
+    });
+
+    it('never matches a hidden (private relay) email: asks to link it', async () => {
+      apple.verify.mockResolvedValue({
+        ...identity,
+        email: 'abc@privaterelay.appleid.com',
+        isPrivateEmail: true,
+      });
+      prismaService.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.signInWithApple(input)).rejects.toThrow(
+        APPLE_NOT_LINKED_MESSAGE,
+      );
+      expect(prismaService.user.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('never creates users: an unknown email gets ForbiddenError', async () => {
+      prismaService.user.findUnique.mockResolvedValue(null);
+      prismaService.user.findFirst.mockResolvedValue(null);
+
+      await expect(service.signInWithApple(input)).rejects.toThrow(
+        NO_ACCESS_MESSAGE,
+      );
+    });
+
+    it('rejects a nonce mismatch', async () => {
+      await expect(
+        service.signInWithApple({ ...input, nonce: 'other' }),
+      ).rejects.toBeInstanceOf(UnauthorizedError);
+    });
+
+    it('cancels a pending account deletion and says so', async () => {
+      const user = userRow({
+        appleSubject: 'apple-sub',
+        deletionRequestedAt: new Date('2026-12-01'),
+        deleteAfter: new Date('2026-12-31'),
+      });
+      prismaService.user.findUnique.mockResolvedValue(user);
+
+      const result = await service.signInWithApple(input);
+
+      expect(prismaService.user.update).toHaveBeenCalledWith({
+        where: { id: user.id },
+        data: {
+          lastLoginAt: expect.any(Date),
+          deletionRequestedAt: null,
+          deleteAfter: null,
+        },
+      });
+      expect(result.accountDeletionCancelled).toBe(true);
+    });
+  });
+
+  describe('linkApple / unlinkApple', () => {
+    beforeEach(() => {
+      apple.verify.mockResolvedValue({
+        subject: 'apple-sub',
+        emailVerified: false,
+        isPrivateEmail: true,
+      });
+    });
+
+    it('links any Apple account, also with a hidden email', async () => {
+      prismaService.user.findUnique.mockResolvedValue(null);
+
+      const result = await service.linkApple('user-1', {
+        identityToken: 'apple-token',
+      });
+
+      expect(prismaService.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { appleSubject: 'apple-sub' },
+      });
+      expect(result.hasApple).toBe(true);
+    });
+
+    it('refuses an Apple account linked to someone else', async () => {
+      prismaService.user.findUnique.mockResolvedValue(
+        userRow({ id: 'user-2', appleSubject: 'apple-sub' }),
+      );
+
+      await expect(
+        service.linkApple('user-1', { identityToken: 'apple-token' }),
+      ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('refuses to unlink the only way to sign in', async () => {
+      prismaService.user.findUnique.mockResolvedValue(
+        userRow({ passwordHash: null, googleSubject: null, appleSubject: 'a' }),
+      );
+
+      await expect(service.unlinkApple('user-1')).rejects.toBeInstanceOf(
+        ValidationError,
+      );
     });
   });
 

@@ -1,134 +1,36 @@
-# Finnit Assistant
+# Finnit documentation
 
-A modern monorepo built with Turborepo for the Finnit Assistant project.
+Every document is in English (see the documentation rule in the root `CLAUDE.md`).
 
-## Project Structure
+## product/ — what Finnit is and how far along it is
 
-This project uses [Turborepo](https://turbo.build/repo) to manage a monorepo containing multiple applications and shared packages.
+- [prd.md](./product/prd.md) — product requirements (MVP) and the *Scope Implemented* log.
+- [features.md](./product/features.md) — every feature's real status per platform (API, mobile, web); the source of truth for progress.
+- [screens.md](./product/screens.md) — board per screen (built, reviewed by the user, pending) and general pending items.
+- [user-stories.md](./product/user-stories.md) — user stories and acceptance criteria by feature.
+- [requirements.md](./product/requirements.md) — functional and non-functional requirements summary.
+- [global-context.md](./product/global-context.md) — why the project exists.
 
-### Root Configuration
+## architecture/ — how it's built
 
-- **`turbo.json`**: Turborepo configuration defining build pipeline and task dependencies
-- **`package.json`**: Root package configuration with workspace definitions
-- **`yarn.lock`**: Lock file for dependency management
+- [tech-stack.md](./architecture/tech-stack.md) — technology decisions.
+- [monorepo-overview.md](./architecture/monorepo-overview.md) — the Turborepo layout and its packages.
+- [er-diagram.md](./architecture/er-diagram.md) — entity-relationship diagram (Mermaid).
+- [data-dictionary.md](./architecture/data-dictionary.md) — field-level data definitions.
+- [database-setup.md](./architecture/database-setup.md) — local PostgreSQL setup with Docker.
+- [database-monorepo-integration.md](./architecture/database-monorepo-integration.md) — how the database package plugs into the API.
+- [document-ocr.md](./architecture/document-ocr.md) — receipt and statement OCR: engine comparison, design and task list.
 
-### Applications (`apps/`)
+## operations/ — deploying and publishing
 
-The project contains two Next.js applications:
+- [deployment.md](./operations/deployment.md) — API, OCR and web deployment (Dokploy, GitHub Actions, Vercel), database copies and rollback.
+- [ios-release.md](./operations/ios-release.md) — publishing the iOS app with EAS: TestFlight, testers, App Store review, failed build logs.
 
-#### `apps/web/`
-- **Port**: 3000
-- **Purpose**: Main web application
-- **Features**:
-  - Next.js 15 with Turbopack
-  - React 19
-  - TypeScript
-  - ESLint configuration
-  - Shared UI components
+## testing/ — on-device test plans
 
-#### `apps/docs/`
-- **Port**: 3001
-- **Purpose**: Documentation site
-- **Features**:
-  - Next.js 15 with Turbopack
-  - React 19
-  - TypeScript
-  - ESLint configuration
-  - Shared UI components
+- [app-test-checklist.md](./testing/app-test-checklist.md) — what to test in the mobile app after the latest changes.
+- [offline-test-plan.md](./testing/offline-test-plan.md) — on-device checklist for the offline mode.
 
-### Shared Packages (`packages/`)
+## reviews/ — pull request reviews
 
-#### `packages/ui/`
-- **Name**: `@repo/ui`
-- **Purpose**: Shared React components library
-- **Features**:
-  - Reusable UI components
-  - TypeScript support
-  - ESLint configuration
-  - Component generation utilities
-
-#### `packages/eslint-config/`
-- **Purpose**: Shared ESLint configuration
-- **Configurations**:
-  - `base.js`: Base ESLint rules
-  - `next.js`: Next.js specific rules
-  - `react-internal.js`: React internal rules
-
-#### `packages/typescript-config/`
-- **Purpose**: Shared TypeScript configuration
-- **Configurations**:
-  - `base.json`: Base TypeScript configuration
-  - `nextjs.json`: Next.js specific configuration
-  - `react-library.json`: React library configuration
-
-## Database Integration
-
-- [Database Monorepo Integration Guide](./database-monorepo-integration.md)
-
-## Development Workflow
-
-### Prerequisites
-- Node.js >= 18
-- Yarn package manager
-
-### Available Scripts
-
-#### Root Level
-- `yarn build`: Build all applications and packages
-- `yarn dev`: Start development servers for all applications
-- `yarn lint`: Run linting across all packages
-- `yarn format`: Format code using Prettier
-- `yarn check-types`: Run TypeScript type checking
-
-#### Application Level
-- `yarn dev`: Start development server with Turbopack
-- `yarn build`: Build for production
-- `yarn start`: Start production server
-- `yarn lint`: Run ESLint
-- `yarn check-types`: Run TypeScript type checking
-
-### Turborepo Features
-
-#### Caching
-- Build outputs are cached for faster subsequent builds
-- Cache is stored in `.next` directories (excluding cache files)
-
-#### Task Dependencies
-- `build`: Depends on `^build` (builds dependencies first)
-- `lint`: Depends on `^lint` (lints dependencies first)
-- `check-types`: Depends on `^check-types` (type checks dependencies first)
-- `dev`: No caching, persistent mode for development servers
-
-#### Workspace Management
-- Yarn workspaces for dependency management
-- Shared packages are referenced using `@repo/*` naming convention
-- Automatic dependency resolution between packages
-
-## Architecture Decisions
-
-### Monorepo Benefits
-- **Code Sharing**: Shared UI components and configurations
-- **Consistency**: Unified tooling and standards across applications
-- **Efficiency**: Turborepo caching and parallel execution
-- **Maintainability**: Centralized dependency management
-
-### Technology Stack
-- **Build Tool**: Turborepo for monorepo management
-- **Framework**: Next.js 15 with App Router
-- **Language**: TypeScript for type safety
-- **Package Manager**: Yarn with workspaces
-- **Linting**: ESLint with shared configurations
-- **Formatting**: Prettier for consistent code style
-
-## Getting Started
-
-1. Clone the repository
-2. Install dependencies: `yarn install`
-3. Start development: `yarn dev`
-4. Access applications:
-   - Web app: http://localhost:3000
-   - Docs: http://localhost:3001
-
-## Contributing
-
-Please refer to the development plan in `docs/development-plan.md` for current priorities and roadmap.
+- [pr-41-review.md](./reviews/pr-41-review.md) — offline sync (PR #41): findings by commit and severity, and how each was resolved.

@@ -33,7 +33,7 @@ import { useLocalizer } from '@/lib/i18n/client';
 import { SwitchField } from '@/components/finance/switch-field';
 import { DebtCard } from './debt-card';
 import { DebtDialog } from './debt-dialog';
-import { PaymentDialog } from './payment-dialog';
+import { PaymentDialog } from './payment-dialog/payment-dialog';
 
 /**
  * Debt cards with their actions (pay, edit, delete) and the dialogs those

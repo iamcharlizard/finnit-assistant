@@ -66,7 +66,7 @@ const RETRY_DELAY_MS = 500;
 
 /**
  * HTTP client of the internal `ocr` service (RapidOCR, see
- * docs/document-ocr.md). It runs only on the private network; every call
+ * docs/architecture/document-ocr.md). It runs only on the private network; every call
  * carries the shared token.
  *
  * Env: OCR_SERVICE_URL (e.g. http://finnit-ocr:8090), OCR_SERVICE_TOKEN.

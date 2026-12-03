@@ -24,7 +24,8 @@ export type PageTitleKey =
   | 'adminUsers'
   | 'adminWaitlist'
   | 'adminAi'
-  | 'adminBanks';
+  | 'adminBanks'
+  | 'adminSupport';
 
 export const PAGE_TITLES: ReadonlyArray<
   [pattern: string, title: PageTitleKey]
@@ -52,6 +53,7 @@ export const PAGE_TITLES: ReadonlyArray<
   ['/admin/waitlist', 'adminWaitlist'],
   ['/admin/settings/ai', 'adminAi'],
   ['/admin/settings/banks', 'adminBanks'],
+  ['/admin/support', 'adminSupport'],
   ['/admin', 'admin'],
   ['/admin/[...rest]', 'admin'],
 ];

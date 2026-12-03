@@ -28,6 +28,7 @@ describe('AuthResolver', () => {
     isMaster: false,
     hasPassword: true,
     hasGoogle: false,
+    hasApple: false,
     avatar: null,
     locale: 'es',
     createdAt: new Date('2024-01-01'),

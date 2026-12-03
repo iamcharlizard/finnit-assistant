@@ -36,6 +36,7 @@
       "analytics": "Análisis",
       "calendar": "Calendario",
       "users": "Usuarios",
+      "support": "Soporte",
       "system": "Configuración global"
     },
     "items": {
@@ -55,6 +56,7 @@
       "waitlist": "Lista de espera",
       "adminAi": "Inteligencia artificial",
       "adminBanks": "Bancos",
+      "adminSupport": "Soporte",
       "payments": "Pagos"
     },
     "short": {
@@ -67,7 +69,8 @@
       "adminUsers": "Usuarios",
       "waitlist": "Espera",
       "adminAi": "IA",
-      "adminBanks": "Bancos"
+      "adminBanks": "Bancos",
+      "adminSupport": "Soporte"
     },
     "collapse": "Contraer menú",
     "expand": "Expandir menú",
@@ -101,6 +104,7 @@
     "adminWaitlist": "Lista de espera",
     "calendar": "Calendario de pagos",
     "adminBanks": "Sincronización bancaria",
+    "adminSupport": "Solicitudes de soporte",
     "payments": "Pagos"
   },
   "newEntry": {
@@ -305,8 +309,17 @@
       "google_no_access": "Tu cuenta de Google no tiene acceso a Finnit. Pide acceso al administrador.",
       "google_failed": "No pudimos iniciar sesión con Google. Intenta de nuevo.",
       "google_unavailable": "El inicio de sesión con Google no está disponible.",
-      "tooManyAttempts": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
-    }
+      "tooManyAttempts": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
+      "apple_no_access": "Tu Apple ID no tiene acceso a Finnit. Pide acceso al administrador.",
+      "apple_not_linked": "Este Apple ID no está vinculado a una cuenta de Finnit. Entra con tu correo o con Google y vincúlalo en Ajustes → Cuenta.",
+      "apple_failed": "No pudimos iniciar sesión con Apple. Intenta de nuevo.",
+      "apple_unavailable": "El inicio de sesión con Apple no está disponible en este dispositivo."
+    },
+    "deletionCancelled": {
+      "title": "Recuperaste tu cuenta",
+      "message": "Tenías pendiente eliminar tu cuenta. Como volviste a iniciar sesión, la cancelamos y tus datos siguen aquí."
+    },
+    "accountDeleted": "Tu cuenta se eliminará el {date}. Si cambias de opinión, inicia sesión antes."
   },
   "finance": {
     "uncategorized": "Sin categoría",
@@ -2509,7 +2522,67 @@
     "compactTransfers": "Modo compacto en transferencias",
     "compactTransfersDescription": "Las transferencias no muestran de qué cuenta sale y a cuál entra",
     "showSyncMode": "Mostrar modo de sincronización",
-    "showSyncModeDescription": "Las cuentas muestran “Manual” o cuándo se sincronizaron"
+    "showSyncModeDescription": "Las cuentas muestran “Manual” o cuándo se sincronizaron",
+    "push": {
+      "section": "Notificaciones",
+      "cards": "Tarjetas",
+      "cardsDescription": "Fecha de corte, fecha límite de pago y pagos vencidos",
+      "payments": "Pagos",
+      "paymentsDescription": "Pagos recurrentes, deudas y presupuestos",
+      "banks": "Bancos",
+      "banksDescription": "Actualizaciones de tus bancos, saldos que no cuadran y movimientos cancelados",
+      "movements": "Movimientos",
+      "movementsDescription": "Movimientos por clasificar, archivos listos y resúmenes",
+      "support": "Soporte",
+      "supportDescription": "Nuevas solicitudes desde la página de soporte",
+      "denied": "Las notificaciones están desactivadas",
+      "deniedDescription": "Actívalas en la configuración de tu teléfono para recibir los avisos de Finnit.",
+      "openSettings": "Abrir configuración",
+      "off": "Activa las notificaciones",
+      "offDescription": "Te avisamos de tus pagos, tarjetas y bancos aunque no tengas Finnit abierta.",
+      "enable": "Activar",
+      "offline": "Sin conexión: podrás cambiarlas cuando vuelvas a estar en línea.",
+      "loadError": "No pudimos cargar tus notificaciones.",
+      "saveError": "No pudimos guardar el cambio. Intenta de nuevo."
+    },
+    "account": {
+      "section": "Cuenta",
+      "apple": {
+        "label": "Iniciar sesión con Apple",
+        "linked": "Vinculado: puedes entrar con tu Apple ID.",
+        "notLinked": "Vincúlalo para entrar con tu Apple ID, aunque ocultes tu correo.",
+        "unlinkTitle": "¿Desvincular Apple?",
+        "unlinkMessage": "Ya no podrás entrar con tu Apple ID hasta que lo vincules de nuevo.",
+        "unlink": "Desvincular",
+        "linked_toast": "Apple ID vinculado",
+        "unlinked_toast": "Apple ID desvinculado",
+        "errors": {
+          "failed": "No pudimos completar la operación con Apple. Intenta de nuevo.",
+          "unavailable": "El inicio de sesión con Apple no está disponible en este dispositivo.",
+          "linkedElsewhere": "Ese Apple ID ya está vinculado a otra cuenta de Finnit.",
+          "onlyWay": "Apple es tu única forma de entrar: vincula Google o pide una contraseña antes de quitarlo."
+        }
+      },
+      "privacyPolicy": {
+        "label": "Aviso de privacidad",
+        "description": "Qué datos tratamos y cómo ejercer tus derechos."
+      },
+      "support": {
+        "label": "Ayuda y soporte",
+        "description": "Preguntas frecuentes y cómo escribirnos."
+      },
+      "delete": {
+        "label": "Eliminar mi cuenta",
+        "description": "Borra tu cuenta y todos tus datos. Tienes {days} días para arrepentirte.",
+        "confirmTitle": "¿Eliminar tu cuenta?",
+        "confirmMessage": "Se cerrará tu sesión en todos tus dispositivos y se detendrá la sincronización con tus bancos. En {days} días borraremos para siempre tu cuenta, tus movimientos, tus archivos y tus conexiones bancarias. Si cambias de opinión, inicia sesión antes de esa fecha.",
+        "confirm": "Eliminar cuenta",
+        "doneTitle": "Tu cuenta se eliminará",
+        "doneMessage": "Borraremos tu cuenta y tus datos el {date}. Si cambias de opinión, inicia sesión antes de esa fecha.",
+        "error": "No pudimos eliminar tu cuenta. Revisa tu conexión e intenta de nuevo.",
+        "deleting": "Eliminando…"
+      }
+    }
   },
   "banks": {
     "title": "Bancos conectados",
@@ -2616,6 +2689,8 @@
       "allStatuses": "Todos los estados",
       "activePlural": "Activos",
       "disabledPlural": "Desactivados",
+      "pendingDeletionPlural": "Borrado pendiente",
+      "pendingDeletion": "Borrado pendiente · {date}",
       "role": "Rol",
       "allRoles": "Todos los roles",
       "adminsPlural": "Administradores",
@@ -2661,7 +2736,8 @@
         "makeAdmin": "Hacer administrador",
         "removeAdmin": "Quitar administrador",
         "enable": "Reactivar",
-        "disable": "Desactivar"
+        "disable": "Desactivar",
+        "cancelDeletion": "Cancelar borrado"
       },
       "confirm": {
         "removePassword": {
@@ -2687,6 +2763,10 @@
         "removeAdmin": {
           "title": "¿Quitar administrador a {name}?",
           "description": "Seguirá usando Finnit, pero sin acceso a Administración."
+        },
+        "cancelDeletion": {
+          "title": "¿Cancelar el borrado de la cuenta de {name}?",
+          "description": "Su cuenta y sus datos se conservan. Sus sesiones siguen cerradas: tendrá que volver a iniciar sesión."
         }
       },
       "create": {
@@ -2814,6 +2894,44 @@
         "source": "Origen",
         "locale": "Idioma",
         "joinedAt": "Fecha"
+      }
+    },
+    "support": {
+      "count": "{count, plural, =0 {Ninguna solicitud.} one {# solicitud} other {# solicitudes}}",
+      "empty": "Cuando alguien escriba desde la página de soporte, aparecerá aquí.",
+      "noMatch": "Ninguna solicitud con estos filtros.",
+      "open": "Ver",
+      "openFrom": "Ver la solicitud de {name}",
+      "filters": {
+        "status": "Estado",
+        "topic": "Tema",
+        "allStatuses": "Todos los estados",
+        "allTopics": "Todos los temas"
+      },
+      "statuses": {
+        "new": "Nueva",
+        "in_progress": "En curso",
+        "resolved": "Resuelta"
+      },
+      "columns": {
+        "received": "Recibida",
+        "from": "De",
+        "topic": "Tema",
+        "status": "Estado"
+      },
+      "detail": {
+        "received": "Recibida el {date}",
+        "contact": "Contacto",
+        "message": "Mensaje",
+        "replySubject": "Re: tu mensaje a Finnit",
+        "isUser": "Tiene cuenta en Finnit",
+        "notUser": "Sin cuenta en Finnit",
+        "language": "Idioma: {locale}",
+        "status": "Estado",
+        "note": "Nota interna",
+        "noteHint": "Solo la ven los administradores. Responde por correo con el enlace de arriba.",
+        "save": "Guardar",
+        "saving": "Guardando…"
       }
     },
     "banks": {
@@ -3454,7 +3572,8 @@
       "card_unpaid": "Pago de tarjeta vencido",
       "movement_cancelled": "Movimiento cancelado",
       "bank_sync": "Actualización del banco",
-      "import_ready": "Archivo listo"
+      "import_ready": "Archivo listo",
+      "support_request": "Soporte"
     }
   },
   "statements": {
@@ -4497,7 +4616,84 @@
       "tagline": "Finanzas personales con IA. Hecho en México.",
       "haveInvite": "¿Ya tienes invitación?",
       "signIn": "Inicia sesión",
-      "rights": "© {year} Finnit"
+      "rights": "© {year} Finnit",
+      "privacy": "Aviso de privacidad",
+      "support": "Soporte"
+    }
+  },
+  "support": {
+    "title": "Ayuda y soporte",
+    "description": "Respuestas a las preguntas más comunes sobre Finnit y un formulario para escribirnos.",
+    "intro": "Aquí están las respuestas a lo que más nos preguntan. Si no encuentras la tuya, escríbenos y te contestamos por correo.",
+    "faq": {
+      "title": "Preguntas frecuentes",
+      "access": {
+        "question": "¿Cómo consigo acceso a Finnit?",
+        "answer": "Por ahora Finnit funciona solo por invitación: un administrador crea tu cuenta con tu correo y después entras con tu contraseña, Google o Apple. Si te invitaron y no puedes entrar, escríbenos con el tema «Acceso a mi cuenta»."
+      },
+      "delete": {
+        "question": "¿Cómo elimino mi cuenta?",
+        "answer": "Desde Ajustes → Cuenta → «Eliminar mi cuenta», en la app o en la web. Tienes 30 días para arrepentirte; después borramos tu cuenta y todos tus datos. Los detalles están en el <deleteLink>aviso de privacidad</deleteLink>."
+      },
+      "banks": {
+        "question": "¿Cómo se conectan mis bancos?",
+        "answer": "Las conexiones bancarias pasan por Syncfy, un agregador financiero. Tus credenciales del banco van directo a Syncfy, nunca a Finnit, y solo leemos tus movimientos y saldos: no podemos mover tu dinero. Puedes pausar o quitar una conexión cuando quieras desde Ajustes → Bancos conectados."
+      },
+      "privacy": {
+        "question": "¿Qué hacen con mis datos?",
+        "answer": "Usamos tus datos solo para darte el servicio: no los vendemos ni los usamos para publicidad, y viajan cifrados. Lee el <privacyLink>aviso de privacidad</privacyLink> para saber qué tratamos y cómo ejercer tus derechos."
+      },
+      "bug": {
+        "question": "Encontré una falla, ¿cómo la reporto?",
+        "answer": "Usa el <formLink>formulario de abajo</formLink> con el tema «Falla en la app». Cuéntanos qué hacías, qué esperabas que pasara y qué pasó, y en qué dispositivo y versión de la app (o navegador) estabas."
+      }
+    },
+    "form": {
+      "title": "Escríbenos",
+      "description": "Te respondemos al correo que nos dejes.",
+      "name": "Nombre",
+      "email": "Correo",
+      "topic": "Tema",
+      "topicPlaceholder": "Elige un tema",
+      "message": "Mensaje",
+      "messageHint": "{count} de {max} caracteres",
+      "submit": "Enviar mensaje",
+      "submitting": "Enviando…",
+      "note": "Nunca te pediremos tu contraseña ni las claves de tu banco.",
+      "successTitle": "¡Recibimos tu mensaje!",
+      "successDescription": "Te responderemos por correo lo antes posible.",
+      "sendAnother": "Enviar otro mensaje",
+      "errors": {
+        "name": {
+          "required": "Escribe tu nombre.",
+          "invalid": "Escribe tu nombre.",
+          "tooLong": "Tu nombre es demasiado largo."
+        },
+        "email": {
+          "required": "Escribe tu correo.",
+          "invalid": "Escribe un correo válido.",
+          "tooLong": "Escribe un correo válido."
+        },
+        "topic": {
+          "required": "Elige un tema.",
+          "invalid": "Elige un tema.",
+          "tooLong": "Elige un tema."
+        },
+        "message": {
+          "required": "Escribe tu mensaje.",
+          "invalid": "Escribe tu mensaje.",
+          "tooLong": "Tu mensaje pasa de 4,000 caracteres."
+        },
+        "tooMany": "Enviaste varios mensajes seguidos. Espera unos minutos e intenta de nuevo.",
+        "failed": "No pudimos enviar tu mensaje. Intenta de nuevo en un momento."
+      }
+    },
+    "topics": {
+      "account_access": "Acceso a mi cuenta",
+      "banks": "Conexión con bancos",
+      "app_bug": "Falla en la app",
+      "privacy": "Privacidad y datos",
+      "other": "Otro"
     }
   },
   "calendar": {

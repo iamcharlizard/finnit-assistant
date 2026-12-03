@@ -16,11 +16,10 @@ import {
   DialogTitle,
 } from '@finnit/ui/components/ui/dialog';
 import { Input } from '@finnit/ui/components/ui/input';
-import { Label } from '@finnit/ui/components/ui/label';
-import { Switch } from '@finnit/ui/components/ui/switch';
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
-import { cn } from '@finnit/ui/lib/utils';
 
+import { CategoryIconPicker } from '@/components/categories/category-icon-picker';
+import { ExcludeFromTotalsField } from '@/components/categories/exclude-from-totals-field';
 import { SelectField } from '@/components/recurring/select-field';
 import {
   categoryErrorMessage,
@@ -34,21 +33,17 @@ import {
   CATEGORY_NAME_MAX,
   type SettingsCategory,
 } from '@finnit/core/categories/types';
-import { parentOptions } from '@finnit/core/categories/view';
 import {
-  ICON_COLORS,
-  PICKABLE_ICON_KEYS,
-  iconKeyForName,
-  isIconKey,
-} from '@finnit/core/finance/categories';
-import { CATEGORY_ICONS } from '@/lib/finance/category-icons';
+  NO_PARENT,
+  initialCategoryForm,
+  shownCategoryIcon,
+} from '@finnit/core/categories/form';
+import { parentOptions } from '@finnit/core/categories/view';
 import { useLocalizer } from '@/lib/i18n/client';
 import {
   isConflictReloaded,
   useConflictGuard,
 } from '@/hooks/use-conflict-guard';
-
-const NO_PARENT = '';
 
 /**
  * Create or edit one of the user's categories: name (any language, it is
@@ -74,22 +69,7 @@ export function CategoryDialog({
   const { t } = useLocalizer();
   const tf = useTranslations('categories.form');
   const [form, setForm] = React.useState<CategoryForm>(() =>
-    category
-      ? {
-          name: category.name,
-          kind: category.kind,
-          parentId: category.parentId ?? NO_PARENT,
-          icon: category.icon ?? '',
-          excludeFromTotals: category.excludeFromTotals,
-        }
-      : {
-          name: '',
-          kind: 'expense',
-          parentId: NO_PARENT,
-          icon: '',
-          excludeFromTotals: false,
-          ...defaults,
-        },
+    initialCategoryForm(category, defaults),
   );
   const [error, setError] = React.useState<CategoryFormError | null>(null);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
@@ -111,13 +91,7 @@ export function CategoryDialog({
       })),
     [categories, kind, category?.id],
   );
-  const shownIcon = isIconKey(form.icon)
-    ? form.icon
-    : iconKeyForName(form.name) !== 'other'
-      ? iconKeyForName(form.name)
-      : isIconKey(parent?.icon)
-        ? parent.icon
-        : 'other';
+  const shownIcon = shownCategoryIcon(form.icon, form.name, parent?.icon);
 
   function update(patch: Partial<CategoryForm>) {
     setForm((current) => ({ ...current, ...patch }));
@@ -229,54 +203,17 @@ export function CategoryDialog({
               </div>
             )}
 
-            <div className="flex items-start justify-between gap-4 rounded-2xl border border-outline px-4 py-3">
-              <div className="flex min-w-0 flex-col gap-1">
-                <Label htmlFor="category-exclude-from-totals">
-                  {tf('excludeFromTotals')}
-                </Label>
-                <p className="text-xs text-on-surface-variant">
-                  {inheritedExclusion
-                    ? tf('excludeFromTotalsInherited')
-                    : tf('excludeFromTotalsHint')}
-                </p>
-              </div>
-              <Switch
-                id="category-exclude-from-totals"
-                checked={inheritedExclusion || form.excludeFromTotals}
-                disabled={inheritedExclusion}
-                onCheckedChange={(checked) =>
-                  update({ excludeFromTotals: checked })
-                }
-              />
-            </div>
+            <ExcludeFromTotalsField
+              checked={form.excludeFromTotals}
+              inherited={inheritedExclusion}
+              onChange={(checked) => update({ excludeFromTotals: checked })}
+            />
 
-            <fieldset className="flex flex-col gap-2">
-              <Label asChild className="px-1">
-                <legend>{tf('icon')}</legend>
-              </Label>
-              <div
-                role="radiogroup"
-                aria-label={tf('icon')}
-                className="grid grid-cols-6 gap-2 sm:grid-cols-9"
-              >
-                <IconChoice
-                  label={tf('iconAuto')}
-                  iconKey={shownIcon}
-                  selected={!form.icon}
-                  muted
-                  onSelect={() => update({ icon: '' })}
-                />
-                {PICKABLE_ICON_KEYS.map((key) => (
-                  <IconChoice
-                    key={key}
-                    label={tf(`icons.${key}`)}
-                    iconKey={key}
-                    selected={form.icon === key}
-                    onSelect={() => update({ icon: key })}
-                  />
-                ))}
-              </div>
-            </fieldset>
+            <CategoryIconPicker
+              value={form.icon}
+              autoIcon={shownIcon}
+              onChange={(icon) => update({ icon })}
+            />
 
             {submitError ? (
               <p role="alert" className="text-sm text-expense">
@@ -298,48 +235,5 @@ export function CategoryDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function IconChoice({
-  label,
-  iconKey,
-  selected,
-  muted = false,
-  onSelect,
-}: {
-  label: string;
-  iconKey: keyof typeof CATEGORY_ICONS;
-  selected: boolean;
-  /** "Automático": the icon it would get, faded. */
-  muted?: boolean;
-  onSelect: () => void;
-}) {
-  const Icon = CATEGORY_ICONS[iconKey];
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      aria-label={label}
-      title={label}
-      onClick={onSelect}
-      className={cn(
-        'flex aspect-square items-center justify-center rounded-xl border outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        selected
-          ? 'border-primary bg-primary/15'
-          : 'border-outline hover:bg-accent',
-      )}
-    >
-      <span
-        className={cn(
-          'flex size-8 items-center justify-center rounded-full text-white',
-          muted && 'opacity-60',
-        )}
-        style={{ backgroundColor: ICON_COLORS[iconKey] }}
-      >
-        <Icon aria-hidden className="size-4" />
-      </span>
-    </button>
   );
 }

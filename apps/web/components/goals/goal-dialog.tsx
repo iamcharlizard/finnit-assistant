@@ -1,10 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 
 import { Button } from '@finnit/ui/components/ui/button';
-import { DatePicker } from '@finnit/ui/components/ui/date-picker';
 import {
   Dialog,
   DialogBody,
@@ -43,6 +42,7 @@ import {
   useConflictGuard,
 } from '@/hooks/use-conflict-guard';
 import { CURRENCIES } from '@finnit/core/recurring/types';
+import { GoalDueDateField } from './goal-due-date-field';
 
 export type GoalDialogSubject =
   | { mode: 'create' }
@@ -72,7 +72,6 @@ export function GoalDialog({
   const exit = useDialogExit();
   const { t } = useLocalizer();
   const tf = useTranslations('goals.form');
-  const locale = useLocale();
   const [{ initial, target }] = React.useState<{
     initial: GoalForm;
     target: GoalSaveTarget;
@@ -196,30 +195,12 @@ export function GoalDialog({
               />
             </div>
 
-            <div className="flex flex-col gap-1">
-              <DatePicker
-                label={tf('dueDate')}
-                value={form.dueDate || undefined}
-                onChange={(day) => update({ dueDate: day ?? '' })}
-                min={today}
-                locale={locale}
-                placeholder={tf('dueDatePlaceholder')}
-                error={errorText(errors.dueDate)}
-              />
-              {form.dueDate ? (
-                <button
-                  type="button"
-                  onClick={() => update({ dueDate: '' })}
-                  className="self-start px-1 text-xs font-medium text-income hover:underline"
-                >
-                  {tf('clearDueDate')}
-                </button>
-              ) : (
-                <p className="px-1 text-xs text-on-surface-variant">
-                  {tf('dueDateHint')}
-                </p>
-              )}
-            </div>
+            <GoalDueDateField
+              value={form.dueDate}
+              min={today}
+              error={errorText(errors.dueDate)}
+              onChange={(dueDate) => update({ dueDate })}
+            />
 
             {!editing ? (
               <div className="flex flex-col gap-1">

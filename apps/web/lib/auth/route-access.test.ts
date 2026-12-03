@@ -24,6 +24,7 @@ describe('routeDecision', () => {
       '/admin',
       '/admin/users',
       '/admin/waitlist',
+      '/admin/support',
       '/something-new',
     ]) {
       assert.equal(anonymous(path).kind, 'login', path);
@@ -53,6 +54,8 @@ describe('routeDecision', () => {
       '/',
       '/login',
       '/robots.txt',
+      '/privacy',
+      '/support',
       '/sitemap.xml',
       '/opengraph-image',
       '/api/auth/google',
@@ -63,7 +66,12 @@ describe('routeDecision', () => {
   });
 
   it('does not treat look-alike paths as public', () => {
-    for (const path of ['/login/x', '/robots.txt/x', '/api/auth/google/x']) {
+    for (const path of [
+      '/login/x',
+      '/robots.txt/x',
+      '/support/x',
+      '/api/auth/google/x',
+    ]) {
       assert.notEqual(anonymous(path).kind, 'next', path);
     }
   });

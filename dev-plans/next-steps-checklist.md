@@ -1,129 +1,129 @@
-# 📋 Checklist de Próximos Pasos - Finnit Assistant
+# 📋 Next Steps Checklist - Finnit Assistant
 
-> **Reemplazado el 1 de diciembre de 2026 por [docs/screens.md](../docs/screens.md)** (tablero por pantalla y pendientes generales). Este archivo ya no se actualiza.
+> **Replaced on December 1, 2026 by [docs/product/screens.md](../docs/product/screens.md)** (board per screen and general pending items). This file is no longer updated.
 
-**Creado:** 23 de Agosto, 2025
-**Última actualización:** 12 de Octubre, 2026
-**Prioridad:** Alta
+**Created:** August 23, 2025
+**Last updated:** October 12, 2026
+**Priority:** High
 
-## 🎯 Objetivo
-Llevar la app móvil de "UI con datos mock" a "app funcional conectada a la API", y dejar la API probada y desplegable.
+## 🎯 Goal
+Take the mobile app from "UI with mock data" to "working app connected to the API", and leave the API tested and deployable.
 
-## ✅ Estado Actual
-- [x] API backend completa (11 módulos GraphQL)
-- [x] Base de datos PostgreSQL + Prisma con migraciones aplicadas
-- [x] Autenticación JWT implementada en la API
-- [x] App móvil Expo con navegación, pantallas y componentes de finanzas (NativeWind v5)
-- [x] Login móvil conectado a la API (urql + SecureStore)
-- [x] Unit tests para 6 servicios de la API
-- [x] Web app (Next.js) + librería `@finnit/ui` + Storybook, con datos mock
-- [x] API desplegada (Hetzner + Dokploy) en production y testing
-- [x] Inventario de funcionalidades verificado: `docs/features.md`
+## ✅ Current Status
+- [x] Complete backend API (11 GraphQL modules)
+- [x] PostgreSQL + Prisma database with migrations applied
+- [x] JWT authentication implemented in the API
+- [x] Expo mobile app with navigation, screens and finance components (NativeWind v5)
+- [x] Mobile login connected to the API (urql + SecureStore)
+- [x] Unit tests for 6 API services
+- [x] Web app (Next.js) + `@finnit/ui` library + Storybook, with mock data
+- [x] API deployed (Hetzner + Dokploy) in production and testing
+- [x] Verified feature inventory: `docs/product/features.md`
 
-## 🚀 Próximas Tareas Prioritarias
+## 🚀 Next Priority Tasks
 
-### 🔥 CRÍTICO
+### 🔥 CRITICAL
 
-#### 0. **Gastos recurrentes y estados de cuenta (API primero)**
-- [ ] Quitar la restricción única `[userId, accountId, txnDate]` de `Transaction`
-- [ ] Gastos recurrentes: tipos, frecuencias, modo de seguimiento (automático/manual/recordatorio), ocurrencias y recordatorios
-- [ ] Subida de estados de cuenta PDF a S3, parser Banamex + respaldo con Claude
-- [ ] Conciliación de movimientos con transacciones y gastos recurrentes; resumen del mes de la tarjeta
-- [ ] Belvo en sandbox
-- [ ] UI móvil y web de estas secciones
+#### 0. **Recurring expenses and statements (API first)**
+- [ ] Remove the unique constraint `[userId, accountId, txnDate]` from `Transaction`
+- [ ] Recurring expenses: types, frequencies, tracking mode (automatic/manual/reminder), occurrences and reminders
+- [ ] PDF statement upload to S3, Banamex parser + Claude fallback
+- [ ] Reconciling movements with transactions and recurring expenses; the card's monthly summary
+- [ ] Belvo in sandbox
+- [ ] Mobile and web UI for these sections
 
-#### 1. **Conectar pantallas móviles a la API**
-- [ ] Crear `lib/graphql/queries/` con las queries necesarias (urql, no React Query)
-- [ ] Dashboard: resumen financiero (módulo reports) + transacciones recientes
-- [ ] History: transacciones con paginación por cursor y filtros
-- [ ] Cards: cuentas y límite de crédito (módulo accounts)
-- [ ] Calendar: pagos programados y proyecciones
-- [ ] Analytics: distribución mensual y salud financiera (módulo reports)
-- [ ] Estados de carga, vacío y error en cada pantalla
-- [ ] Eliminar los datos mock (`MOCK_FINANCIAL_DATA`, `RECENT_TRANSACTIONS`, `CARDS`, etc.)
+#### 1. **Connect mobile screens to the API**
+- [ ] Create `lib/graphql/queries/` with the needed queries (urql, not React Query)
+- [ ] Dashboard: financial summary (reports module) + recent transactions
+- [ ] History: transactions with cursor pagination and filters
+- [ ] Cards: accounts and credit limit (accounts module)
+- [ ] Calendar: scheduled payments and projections
+- [ ] Analytics: monthly breakdown and financial health (reports module)
+- [ ] Loading, empty and error states on every screen
+- [ ] Remove the mock data (`MOCK_FINANCIAL_DATA`, `RECENT_TRANSACTIONS`, `CARDS`, etc.)
 
-#### 2. **Completar autenticación móvil**
-- [ ] Pantalla de Signup (mutación `signUp`)
-- [ ] Refresh automático del access token (mutación `refreshToken`)
-- [ ] Guard de rutas: redirigir a `/dashboard` si hay sesión y a `/login` si no
-- [ ] Flujo de recuperación de contraseña (opcional para MVP)
+#### 2. **Finish mobile authentication**
+- [ ] Signup screen (`signUp` mutation)
+- [ ] Automatic access token refresh (`refreshToken` mutation)
+- [ ] Route guard: redirect to `/dashboard` with a session and to `/login` without one
+- [ ] Password recovery flow (optional for the MVP)
 
-#### 3. **Tests de la API**
-- [ ] Unit tests para categories, transfers, notifications, reports, users
+#### 3. **API tests**
+- [ ] Unit tests for categories, transfers, notifications, reports, users
 - [ ] E2E: register → login → create transaction
-- [ ] Probar manejo de errores tipados
+- [ ] Test typed error handling
 
-### 🔶 IMPORTANTE
+### 🔶 IMPORTANT
 
-#### 4. **Formularios de creación en móvil**
-- [ ] Crear transacción (ingreso/gasto) con categoría y cuenta
-- [ ] Crear transferencia entre cuentas
-- [ ] Pantalla de deudas: listado, agregar deuda, registrar pago
-- [ ] Crear presupuesto y meta
+#### 4. **Mobile create forms**
+- [ ] Create a transaction (income/expense) with category and account
+- [ ] Create a transfer between accounts
+- [ ] Debts screen: list, add a debt, record a payment
+- [ ] Create a budget and a goal
 
-#### 5. **CI/CD y Deploy**
+#### 5. **CI/CD and Deploy**
 - [ ] GitHub Actions: `pnpm lint`, `pnpm check-types`, `pnpm turbo run test`
-- [x] Deploy API (Hetzner + Dokploy, production y testing)
-- [ ] Respaldos diarios de las bases en Dokploy
-- [ ] Validar flujos completos en producción
+- [x] Deploy API (Hetzner + Dokploy, production and testing)
+- [ ] Daily database backups in Dokploy
+- [ ] Validate complete flows in production
 
 #### 6. **File Upload**
-- [ ] Confirmar/implementar signed URLs de S3 en la API
-- [ ] Selección de archivos en móvil y subida a S3
-- [ ] Mostrar adjuntos en transacciones
+- [ ] Confirm/implement S3 signed URLs in the API
+- [ ] File picking on mobile and upload to S3
+- [ ] Show attachments on transactions
 
 ### 🔵 NICE TO HAVE
 
 #### 7. **Web App (Next.js)**
-- [x] Scaffold `apps/web` con Next.js 16 y `@finnit/ui` (shadcn + Radix)
-- [x] Storybook con todos los componentes
-- [x] Pantallas con datos mock
-- [ ] Cliente GraphQL (compartir operaciones con mobile)
-- [ ] Autenticación real
-- [ ] Formularios para transacciones y deudas
-- [ ] Deploy en Vercel
+- [x] Scaffold `apps/web` with Next.js 16 and `@finnit/ui` (shadcn + Radix)
+- [x] Storybook with every component
+- [x] Screens with mock data
+- [ ] GraphQL client (share operations with mobile)
+- [ ] Real authentication
+- [ ] Forms for transactions and debts
+- [ ] Deploy on Vercel
 
-#### 8. **Features Avanzadas**
-- [ ] Notificaciones push para pagos de deudas
-- [ ] Export de datos (CSV/PDF)
-- [ ] Búsqueda de transacciones
-- [ ] Integración bancaria (Belvo/Paybook)
+#### 8. **Advanced Features**
+- [ ] Push notifications for debt payments
+- [ ] Data export (CSV/PDF)
+- [ ] Transaction search
+- [ ] Bank integration (Belvo/Paybook)
 
-#### 9. **Monitoreo y Analytics**
-- [ ] Logging de errores
-- [ ] Métricas de performance
-- [ ] Analytics de uso
+#### 9. **Monitoring and Analytics**
+- [ ] Error logging
+- [ ] Performance metrics
+- [ ] Usage analytics
 
-## 🛠️ Recursos Necesarios
+## 🛠️ Resources Needed
 
-### Herramientas
-- [ ] Expo account para builds (EAS)
-- [ ] Vercel account para web deploy
-- [ ] AWS S3 bucket configurado
+### Tools
+- [ ] Expo account for builds (EAS)
+- [ ] Vercel account for web deploy
+- [ ] AWS S3 bucket configured
 
-### Documentación
+### Documentation
 - [ ] API documentation (GraphQL schema)
-- [ ] Setup guides para desarrolladores
+- [ ] Setup guides for developers
 - [ ] Deployment procedures
 
-## 🚨 Riesgos Identificados
+## 🚨 Identified Risks
 
-### Alto Riesgo
-- **Mocks vs. contrato real:** los tipos de las pantallas se diseñaron sobre datos mock; pueden no coincidir con el schema GraphQL.
-- **Integración con AWS S3:** no verificada en el código.
+### High Risk
+- **Mocks vs. the real contract:** the screens' types were designed on mock data; they may not match the GraphQL schema.
+- **AWS S3 integration:** not verified in the code.
 
-### Medio Riesgo
-- **Expiración de tokens:** sin refresh, la sesión móvil fallará al expirar el access token.
-- **Cobertura de tests:** el PRD declara >90%, pero solo 6 de 11 módulos tienen tests.
+### Medium Risk
+- **Token expiry:** without refresh, the mobile session fails when the access token expires.
+- **Test coverage:** the PRD states >90%, but only 6 of 11 modules have tests.
 
-### Bajo Riesgo
-- **UI/UX:** puede requerir iteraciones.
+### Low Risk
+- **UI/UX:** may need iterations.
 
-## 🔗 Documentación
-- [Plan de desarrollo](./development-plan.md)
-- [Resolución de errores API](./api-error-resolution.md)
-- [Progreso actual](./progress.md)
+## 🔗 Documentation
+- [Development plan](./development-plan.md)
+- [API error resolution](./api-error-resolution.md)
+- [Current progress](./progress.md)
 
 ---
 
-**Nota:** Esta checklist debe actualizarse con el progreso real y ajustarse según las prioridades del negocio.
+**Note:** This checklist should be updated with real progress and adjusted to business priorities.

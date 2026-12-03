@@ -598,6 +598,10 @@ describe('RecurringExpensesService', () => {
       const result = await service.runDailyMaintenance();
 
       expect(result).toEqual({ generated: 2, missed: 2, notified: 1 });
+      // Users with a pending account deletion are left out.
+      expect(prisma.recurringExpense.findMany).toHaveBeenCalledWith({
+        where: { active: true, user: { deletionRequestedAt: null } },
+      });
       expect(prisma.recurringOccurrence.updateMany).toHaveBeenCalledWith({
         where: {
           status: OccurrenceStatus.upcoming,

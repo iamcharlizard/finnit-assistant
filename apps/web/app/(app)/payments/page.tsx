@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
-import { PaymentsScreen } from '@/components/screens/payments-screen';
+import { PaymentsScreen } from '@/components/screens/payments/payments-screen';
 import { todayKey } from '@finnit/core/finance/dates';
 import { parseExpenseFilters } from '@finnit/core/recurring/filters';
 import { parsePaymentFilters } from '@finnit/core/recurring/payment-filters';

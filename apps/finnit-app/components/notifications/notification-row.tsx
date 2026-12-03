@@ -6,6 +6,7 @@ import {
   ChevronRight,
   CreditCard,
   Landmark,
+  LifeBuoy,
   PiggyBank,
   RefreshCw,
   Scale,
@@ -35,6 +36,7 @@ const ICONS: Record<string, LucideIcon> = {
   movement_cancelled: Ban,
   bank_sync: RefreshCw,
   import_ready: FileCheck,
+  support_request: LifeBuoy,
 };
 
 /** A notification; unread ones are highlighted. A tap marks it read and opens what it's about. */

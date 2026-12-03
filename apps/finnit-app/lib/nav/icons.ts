@@ -9,6 +9,7 @@ import {
   History,
   House,
   Landmark,
+  LifeBuoy,
   Mail,
   RefreshCw,
   PiggyBank,
@@ -38,6 +39,7 @@ export const NAV_ITEM_ICONS: Record<NavItemKey, LucideIcon> = {
   waitlist: Mail,
   adminAi: Sparkles,
   adminBanks: RefreshCw,
+  adminSupport: LifeBuoy,
 };
 
 export const NAV_GROUP_ICONS: Partial<Record<NavSectionKey, LucideIcon>> = {

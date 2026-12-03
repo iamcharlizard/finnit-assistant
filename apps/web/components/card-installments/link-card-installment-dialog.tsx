@@ -4,7 +4,6 @@ import * as React from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, Unlink } from 'lucide-react';
 
-import { Badge } from '@finnit/ui/components/ui/badge';
 import { Button } from '@finnit/ui/components/ui/button';
 import {
   Dialog,
@@ -18,7 +17,6 @@ import {
 } from '@finnit/ui/components/ui/dialog';
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
 
-import { ChoiceOption } from '@/components/loan-links/choice-option';
 import {
   choiceKey,
   initialCardInstallmentChoice,
@@ -34,6 +32,7 @@ import { formatMoney } from '@finnit/core/finance/money';
 import { transactionErrorMessage } from '@finnit/core/transaction-detail/api';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
+import { CardInstallmentPlanOptions } from './card-installment-plan-options';
 
 type State =
   | { status: 'loading' }
@@ -186,47 +185,13 @@ export function LinkCardInstallmentDialog({
               <p className="text-sm text-on-surface-variant">{t('empty')}</p>
             ) : null}
 
-            {view && !view.linked
-              ? view.plans.map((plan) => (
-                  <section key={plan.debtId} className="flex flex-col gap-2">
-                    <div className="px-1">
-                      <h3 className="text-sm font-semibold text-on-background">
-                        {plan.name}
-                      </h3>
-                      <p className="text-xs text-on-surface-variant">
-                        {plan.detail}
-                      </p>
-                    </div>
-                    {plan.note ? (
-                      <p className="px-1 text-xs text-on-surface-variant">
-                        {plan.note}
-                      </p>
-                    ) : null}
-                    {plan.rows.length > 0 ? (
-                      <div
-                        role="radiogroup"
-                        aria-label={plan.name}
-                        className="flex flex-col gap-2"
-                      >
-                        {plan.rows.map((row) => (
-                          <ChoiceOption
-                            key={row.key}
-                            selected={pickedKey === row.key}
-                            title={row.title}
-                            meta={row.meta}
-                            badges={
-                              row.proposed ? (
-                                <Badge variant="brand">{t('proposed')}</Badge>
-                              ) : null
-                            }
-                            onSelect={() => setPicked(row.choice)}
-                          />
-                        ))}
-                      </div>
-                    ) : null}
-                  </section>
-                ))
-              : null}
+            {view && !view.linked ? (
+              <CardInstallmentPlanOptions
+                plans={view.plans}
+                pickedKey={pickedKey}
+                onPick={setPicked}
+              />
+            ) : null}
 
             {options && !linked ? (
               <Button

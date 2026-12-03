@@ -6,6 +6,7 @@ import { BellOff, CheckCheck } from 'lucide-react-native';
 import { todayKey } from '@finnit/core/finance/dates';
 import type { Connection } from '@finnit/core/finance/types';
 import { requestErrorMessage } from '@finnit/core/graphql/request';
+import { isAdminHref } from '@finnit/core/nav/sections';
 import {
   MARK_ALL_READ_MUTATION,
   MARK_READ_MUTATION,
@@ -66,7 +67,8 @@ export function NotificationsScreen() {
         toast.error(requestErrorMessage(e, l.t));
       }
     }
-    if (item.href) router.push(appHref(item.href));
+    // Admin panel links (support requests) only open on the web.
+    if (item.href && !isAdminHref(item.href.split('?')[0] ?? '')) router.push(appHref(item.href));
   }
 
   async function markAll() {

@@ -9,5 +9,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly',
       priority: 1,
     },
+    {
+      url: new URL('/privacy', siteUrl()).toString(),
+      changeFrequency: 'yearly',
+      priority: 0.3,
+    },
+    {
+      url: new URL('/support', siteUrl()).toString(),
+      changeFrequency: 'monthly',
+      priority: 0.4,
+    },
   ];
 }

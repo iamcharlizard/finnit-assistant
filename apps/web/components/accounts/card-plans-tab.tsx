@@ -7,7 +7,7 @@ import { CalendarClock, Plus } from 'lucide-react';
 import { Button } from '@finnit/ui/components/ui/button';
 
 import { DebtList } from '@/components/debts/debt-list';
-import { NewDebtDialog } from '@/components/debts/new-debt-dialog';
+import { NewDebtDialog } from '@/components/debts/new-debt-dialog/new-debt-dialog';
 import { EmptyState } from '@/components/finance/empty-state';
 import {
   CARD_PLANS_QUERY,

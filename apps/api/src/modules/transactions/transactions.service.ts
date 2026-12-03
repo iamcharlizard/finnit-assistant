@@ -61,7 +61,12 @@ import {
 } from '../../common/exceptions/graphql-error.exception';
 import { PaginationUtil, pageSize } from '../../common/utils/pagination.util';
 import { addDays, toLocalDateOnly } from '../../common/utils/local-date.util';
-import { TransactionSource, TransactionType } from '@finnit/database';
+import {
+  CategorySource,
+  Prisma,
+  TransactionSource,
+  TransactionType,
+} from '@finnit/database';
 import {
   appliedEffect,
   defaultEffect,
@@ -70,7 +75,6 @@ import {
   withAmount,
   notCounted,
 } from '../../common/utils/balance-effect.util';
-import { Prisma } from '@finnit/database';
 import { loadCategoryI18n } from '../categories/category-names';
 import type { AppLocale } from '../translation/locale';
 import { TransactionSpending } from './dto/transaction-spending.dto';
@@ -79,14 +83,15 @@ import {
   Transaction,
   TransactionConnection,
 } from '../../common/types/models/transaction.model';
-import { CategorySource } from '@finnit/database';
 import { MerchantAliasesService } from '../categorization/merchant-aliases.service';
 import {
   MerchantRulesService,
   ruleText,
 } from '../categorization/merchant-rules.service';
-import { TransactionAliasInput } from '../categorization/dto/merchant-alias.dto';
-import { MAX_ALIAS_NAME_LENGTH } from '../categorization/dto/merchant-alias.dto';
+import {
+  MAX_ALIAS_NAME_LENGTH,
+  TransactionAliasInput,
+} from '../categorization/dto/merchant-alias.dto';
 import {
   TRANSACTION_PRESENTATION_INCLUDE,
   mapAttachment,

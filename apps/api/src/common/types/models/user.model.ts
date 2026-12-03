@@ -52,6 +52,9 @@ export class User {
   @Field({ description: 'A Google account is linked' })
   hasGoogle: boolean;
 
+  @Field({ description: 'An Apple account is linked (Sign in with Apple)' })
+  hasApple: boolean;
+
   @Field({ description: "Preferred language: 'es' or 'en'" })
   locale: string;
 
@@ -74,6 +77,7 @@ export interface UserRecord {
   isMaster: boolean;
   passwordHash: string | null;
   googleSubject: string | null;
+  appleSubject?: string | null;
   locale: string;
   googlePictureUrl?: string | null;
   avatarKey?: string | null;
@@ -101,7 +105,7 @@ export function toUserAvatar(user: UserRecord): UserAvatar | null {
   return null;
 }
 
-/** Never exposes the password hash or the Google account id. */
+/** Never exposes the password hash or the Google/Apple account ids. */
 export function toUserModel(user: UserRecord): User {
   return {
     id: user.id,
@@ -111,6 +115,7 @@ export function toUserModel(user: UserRecord): User {
     isMaster: user.isMaster,
     hasPassword: Boolean(user.passwordHash),
     hasGoogle: Boolean(user.googleSubject),
+    hasApple: Boolean(user.appleSubject),
     locale: user.locale,
     avatar: toUserAvatar(user),
     createdAt: user.createdAt,

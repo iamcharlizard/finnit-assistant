@@ -1,0 +1,107 @@
+# Screen board
+
+Progress tracking per screen: what's built, what you reviewed and what's missing. The per-feature detail (API, mobile and web) is in [features.md](./features.md); what to test after the latest changes, in [app-test-checklist.md](../testing/app-test-checklist.md).
+
+Screen and tab names are the app's own labels (in Spanish).
+
+**How to use it**
+
+- **Built** — Claude marks it when a screen is finished. ✅ = uses real data and has the essentials · 🟡 = exists but is missing something from "Pending" · ⏳ = doesn't exist.
+- **Reviewed** — **you** mark it, with the date (`✅ 2026-12-05`), when you test it on the device or the browser and you're happy with it. Claude doesn't touch it. If a screen changes a lot after being reviewed, Claude adds "review again" to its pending items.
+- **Pending** — what's missing or the bugs you find on that screen, separated by `·`. What isn't about a single screen goes in [General pending items](#general-pending-items).
+
+Last updated: December 3, 2026 (push notifications, account deletion on the web, pending deletions in the admin panel, help and support page with its admin screen).
+
+## Mobile app (`apps/finnit-app`)
+
+| Screen | Built | Reviewed | Pending |
+|---|---|---|---|
+| Login (password, Google, Apple, "Mantener sesión iniciada") | ✅ | ⏳ | Google and Apple untested on a device · Password recovery (no emails are sent) |
+| Welcome and guided tour | ✅ | ⏳ | Untested on a device |
+| Inicio (balance, analytics, accounts, Próximos pagos with Lista / Calendario, debts) | ✅ | ⏳ | — |
+| Historial (search, filters, by day, Por clasificar) | ✅ | ⏳ | — |
+| Movement detail (edit, also its account; convert, duplicate, cancel, delete, delete transfer) | ✅ | ⏳ | Attachments · Create an automatic name from the editor |
+| New movement (expense, income, transfer, card payment, "Es el pago de…", "¿Es el pago de…?") | ✅ | ⏳ | Attach a receipt when creating · Transfer: propose movements already recorded |
+| Scan receipt | ✅ | ⏳ | Pending receipts · "¿Es este?" with the receipt's matches |
+| Import bank screenshot | 🟡 | ⏳ | Check status (features.md marks it pending, but the screen and the offline queue already exist) |
+| Cuentas y tarjetas | 🟡 | ⏳ | Card design when adding it · Edit · Archive · "Actualizar saldo" · Daily balance chart |
+| Account detail ("Ver movimientos"; credit card with fixed tabs Resumen, Periodos and Pagos a meses; Resumen with figures in two columns) | 🟡 | ⏳ | Same as Cuentas y tarjetas |
+| A card period's movements (from "Movimientos del periodo": summary, "Pagos a este periodo" and its charges) | ✅ | ⏳ | — |
+| Connect bank | 🟡 | ⏳ | Old screen, not migrated to `@finnit/ui-native` |
+| Pagos (Pagos with calendar and filters, Recurrentes, Sugeridos, Resumen) | 🟡 | ⏳ | Calendar only in month view · Sugeridos: adjust a suggestion before adding it and save it as a loan · "Coincidencia por confirmar" untested |
+| Recurring payment detail (data, charged per month, upcoming payments, edit with original currency) | ✅ | ⏳ | — |
+| Análisis (with the recurring payments section) | ✅ | ⏳ | — |
+| Presupuestos | ✅ | ⏳ | — |
+| Deudas | 🟡 | ⏳ | Payment plan · Delete loans |
+| Debt detail | 🟡 | ⏳ | Bank movement candidates · Untested on a device with data |
+| New debt | ✅ | ⏳ | — |
+| Goals and goal detail | ✅ | ⏳ | Projection with an editable contribution |
+| Simulator | 🟡 | ⏳ | Monthly expenses and one-off movements in the scenario |
+| Statements and detail | 🟡 | ⏳ | Reconcile lines (link, ignore, create) and confirm |
+| Notifications | ✅ | ⏳ | — |
+| Settings (language, appearance, PIN, display options, Notificaciones: push permission and a switch per group (Soporte only for admins), Cuenta: Apple, privacy notice, help and support, delete account; sign out) | ✅ | ⏳ | Edit profile and photo · Cuenta untested on a device · Notificaciones and push (prompt after the tour, tapping a push) need a new native build; untested on a device |
+| Profile (avatar sheet: theme, sign out) | ✅ | ⏳ | — |
+| Categories | 🟡 | ⏳ | Create, edit and delete own categories |
+| Automatic names | 🟡 | ⏳ | Create and edit with preview and AI suggestion |
+| Privacy PIN (unlock) | ✅ | ⏳ | — |
+| Offline use (crossed-out cloud, pending changes, conflicts) | 🟡 | ⏳ | Follow [offline-test-plan.md](../testing/offline-test-plan.md) on a device |
+| iOS widget "Calendario y pagos" | 🟡 | ⏳ | Untested on a device · Card payment dates without amount · Android has none |
+
+## Web (`apps/web`)
+
+| Screen | Built | Reviewed | Pending |
+|---|---|---|---|
+| Public landing and waitlist (`/`) | ✅ | ⏳ | — |
+| Privacy notice (`/privacy`) | ✅ | ⏳ | The controller's full address, if it's decided to publish it |
+| Help and support (`/support`) | ✅ | ⏳ | Untested in the browser against the API · Attachments (screenshots) aren't accepted · No confirmation email (no email service) |
+| Login | ✅ | ⏳ | Password recovery (no emails are sent) |
+| Inicio (with Próximos pagos in Lista / Calendario) | ✅ | ⏳ | — |
+| Historial and Por clasificar | ✅ | ⏳ | — |
+| Movement detail (drawer / modal; edit, also its account) | ✅ | ⏳ | — |
+| New movement (with "Es el pago de…") | ✅ | ⏳ | — |
+| Cuentas y tarjetas | ✅ | ⏳ | — |
+| Account detail | ✅ | ⏳ | — |
+| Pagos (Pagos, Recurrentes, Sugeridos, Resumen) | ✅ | ⏳ | "Coincidencia por confirmar" untested |
+| Análisis | ✅ | ⏳ | — |
+| Presupuestos | ✅ | ⏳ | — |
+| Debts and detail | ✅ | ⏳ | — |
+| Loans and detail (`/planning/loans`) | ✅ | ⏳ | Check whether it's still used or Deudas already covers it |
+| Goals | ✅ | ⏳ | — |
+| Simulator | ✅ | ⏳ | — |
+| Statements and detail | ✅ | ⏳ | — |
+| Notifications | ✅ | ⏳ | — |
+| Settings (profile, appearance, PIN, display options, Cuenta: privacy notice, help and support, delete account) | ✅ | ⏳ | Delete account and the "cuenta restaurada" toast untested in the browser |
+| Reset privacy PIN | ✅ | ⏳ | — |
+| Categories | ✅ | ⏳ | — |
+| Automatic names | ✅ | ⏳ | — |
+| Banks and connect bank | ✅ | ⏳ | — |
+| Admin: Usuarios (pending deletions: badge, status filter, "Cancelar borrado") | ✅ | ⏳ | Pending deletions untested in the browser |
+| Admin: Lista de espera | ✅ | ⏳ | — |
+| Admin: Soporte (`/admin/support`: list, filters, detail with status and internal note) | ✅ | ⏳ | Untested in the browser · Replies are sent by hand from the admin's email client |
+| Admin: Configuración global (Inteligencia artificial, Bancos) | ✅ | ⏳ | — |
+
+## General pending items
+
+**Data and environments**
+- [ ] Record in production the two expenses left only in testing: "Innecesario" $500 (Nov 28) and HBO Max $119.50 (Dec 1), from Mi Cuenta •8912.
+- [ ] Mi Cuenta •8912 (production) has an open "Diferencia con el banco" adjustment of +$2,202.52 (Nov 26). Decide whether it stays or is corrected by hand.
+- [ ] Bank sync has been off in production since Nov 27. When turning it on, test that it no longer corrects the balance with an old bank balance (#45).
+- [ ] Deploy the API with #43 and #45 to production (migration `20261205090000_recurring_reconciliation`).
+
+**Testing**
+- [ ] Test on the iPhone: [app-test-checklist.md](../testing/app-test-checklist.md) and [offline-test-plan.md](../testing/offline-test-plan.md).
+- [ ] Test the Release build (`pnpm prebuild` + `pnpm app:install` → Release).
+- [ ] Test on Android (`pnpm app:install` → Android): never tested.
+- [ ] Missing API tests: categories, transfers, notifications, reports, users. No E2E.
+
+**Quality**
+- [ ] CI only builds and deploys the API: it doesn't run lint or tests.
+- [ ] About ~777 ESLint errors in the API.
+- [ ] The API doesn't validate inputs (no `ValidationPipe`): it accepts negative amounts, rates > 100, etc.
+- [ ] Lint error `react-hooks/refs` in `apps/finnit-app/contexts/AuthContext.tsx` (`clientRef.current = client`).
+- [ ] Import cycle in the app: `graphql/client` → `offline/exchange` → `sync-service` → `file-queue` → `files/upload` → `graphql/client` (only a Metro warning).
+
+**Product**
+- [ ] Emails (password recovery, notices): only the console transport exists.
+- [ ] Paid plans: in iOS a digital subscription must be sold with In-App Purchase (guideline 3.1.1; Stripe only on the web or where Apple allows external links). Likely RevenueCat to share the plan state between iOS, Android and Stripe; Apple's Small Business Program (15%). Update the App Privacy label (Purchases → Purchase History; Payment Info only if the app itself takes card data) and the privacy notice's providers.
+- [ ] Crash reporting / diagnostics in the app (Sentry or EAS Observe; optionally product analytics). Update the App Privacy label (Diagnostics → Crash Data, Performance Data; Usage Data if analytics) and the privacy notice's providers.

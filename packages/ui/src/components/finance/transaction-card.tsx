@@ -1,30 +1,22 @@
 'use client';
 
 import * as React from 'react';
-import { Loader2, Lock, Pencil, type LucideIcon } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
 import { Checkbox } from '../ui/checkbox';
-
-type CardVariant = 'income' | 'expense' | 'pending' | 'failed';
-type CardStatusVariant =
-  | 'completado'
-  | 'info'
-  | 'pendiente'
-  | 'fallida'
-  | 'cancelada';
-
-interface TransactionCardRename {
-  /** Saves the new name; rejecting keeps the field open. */
-  onSave: (name: string) => Promise<void>;
-  /** The text the field starts with (defaults to the shown name). */
-  value?: string;
-  /** Accessible name of the pencil button. */
-  editLabel: string;
-  /** Accessible name of the field. */
-  inputLabel: string;
-  maxLength?: number;
-}
+import { CardName } from './transaction-card/card-name';
+import {
+  AMOUNT_COLOR,
+  CARD_BG,
+  ICON_BG,
+  STATUS_COLOR,
+  type CardStatusVariant,
+  type CardTone,
+  type CardVariant,
+  type TransactionCardRename,
+} from './transaction-card/types';
+import { useInlineRename } from './transaction-card/use-inline-rename';
 
 interface TransactionCardProps {
   merchant: string;
@@ -63,36 +55,6 @@ interface TransactionCardProps {
   className?: string;
 }
 
-type CardTone = 'income' | 'expense' | 'transfer';
-
-const CARD_BG: Record<CardTone, string> = {
-  income: 'bg-tone-income',
-  expense: 'bg-tone-expense',
-  transfer: 'bg-tone-transfer',
-};
-
-const ICON_BG: Record<CardVariant, string> = {
-  income: 'bg-income/10 dark:bg-income/20',
-  pending: 'bg-track',
-  expense: 'bg-expense/8 dark:bg-expense/15',
-  failed: 'bg-expense/8 dark:bg-expense/15',
-};
-
-const AMOUNT_COLOR: Record<CardVariant, string> = {
-  income: 'text-income',
-  pending: 'text-on-surface-variant',
-  expense: 'text-expense',
-  failed: 'text-expense',
-};
-
-const STATUS_COLOR: Record<CardStatusVariant, string> = {
-  completado: 'text-income',
-  info: 'text-on-surface-variant',
-  pendiente: 'text-on-surface-variant',
-  fallida: 'text-expense',
-  cancelada: 'text-on-surface-variant',
-};
-
 /**
  * A movement as a card: icon, name, category and time, amount (and status).
  * The whole card opens the movement (a stretched button under the content),
@@ -123,58 +85,7 @@ function TransactionCard({
   tone,
   className,
 }: TransactionCardProps) {
-  const [editing, setEditing] = React.useState(false);
-  const [draft, setDraft] = React.useState('');
-  const [saving, setSaving] = React.useState(false);
-  const [failed, setFailed] = React.useState(false);
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  const pencilRef = React.useRef<HTMLButtonElement>(null);
-  // Escape cancels; the blur that follows must not save.
-  const cancelled = React.useRef(false);
-
-  React.useEffect(() => {
-    if (editing) inputRef.current?.select();
-  }, [editing]);
-
-  // Asked from outside: open the field (the menu that asked closes first).
-  const [handledRequest, setHandledRequest] = React.useState(renameRequest);
-  if (renameRequest !== handledRequest) {
-    setHandledRequest(renameRequest);
-    if (renameRequest > 0 && rename && !editing) {
-      cancelled.current = false;
-      setDraft(rename.value ?? merchant);
-      setFailed(false);
-      setEditing(true);
-    }
-  }
-
-  function startEditing() {
-    if (!rename) return;
-    cancelled.current = false;
-    setDraft(rename.value ?? merchant);
-    setFailed(false);
-    setEditing(true);
-  }
-
-  async function commit() {
-    if (!rename || saving || cancelled.current) return;
-    const next = draft.trim();
-    if (next === (rename.value ?? merchant).trim()) {
-      setEditing(false);
-      return;
-    }
-    setSaving(true);
-    try {
-      await rename.onSave(next);
-      setEditing(false);
-      requestAnimationFrame(() => pencilRef.current?.focus());
-    } catch {
-      setFailed(true);
-      requestAnimationFrame(() => inputRef.current?.focus());
-    } finally {
-      setSaving(false);
-    }
-  }
+  const nameState = useInlineRename(rename, merchant, renameRequest);
 
   return (
     <div
@@ -225,67 +136,13 @@ function TransactionCard({
           <Icon aria-hidden className="size-[22px] text-on-surface-variant" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          {editing && rename ? (
-            <span className="pointer-events-auto flex items-center gap-2">
-              <input
-                ref={inputRef}
-                value={draft}
-                maxLength={rename.maxLength}
-                aria-label={rename.inputLabel}
-                aria-invalid={failed || undefined}
-                disabled={saving}
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                  setFailed(false);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    void commit();
-                  } else if (event.key === 'Escape') {
-                    event.preventDefault();
-                    cancelled.current = true;
-                    setEditing(false);
-                    requestAnimationFrame(() => pencilRef.current?.focus());
-                  }
-                }}
-                onBlur={() => void commit()}
-                className={cn(
-                  'min-w-0 flex-1 rounded-lg border bg-background px-2 py-1 text-sm font-medium text-on-background outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                  failed ? 'border-expense' : 'border-outline',
-                )}
-              />
-              {saving ? (
-                <Loader2
-                  aria-hidden
-                  className="size-4 shrink-0 animate-spin text-on-surface-variant"
-                />
-              ) : null}
-            </span>
-          ) : (
-            <span className="group/name flex min-w-0 items-center gap-1 text-sm font-medium text-on-background">
-              {isPrivate ? (
-                <Lock
-                  role="img"
-                  aria-label={privateLabel}
-                  className="size-3.5 shrink-0 text-on-surface-variant"
-                />
-              ) : null}
-              <span className="truncate">{merchant}</span>
-              {rename ? (
-                <button
-                  ref={pencilRef}
-                  type="button"
-                  onClick={startEditing}
-                  aria-label={rename.editLabel}
-                  title={rename.editLabel}
-                  className="pointer-events-auto flex size-7 shrink-0 items-center justify-center rounded-full text-on-surface-variant opacity-0 outline-none transition-opacity hover:bg-track hover:text-on-background focus-visible:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50 group-hover/name:opacity-100 [@media(hover:none)]:opacity-100"
-                >
-                  <Pencil aria-hidden className="size-3.5" />
-                </button>
-              ) : null}
-            </span>
-          )}
+          <CardName
+            merchant={merchant}
+            isPrivate={isPrivate}
+            privateLabel={privateLabel}
+            rename={rename}
+            state={nameState}
+          />
           <span className="mt-0.5 block truncate text-xs text-on-surface-variant">
             {category} · {time}
           </span>

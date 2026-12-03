@@ -18,10 +18,13 @@ import type { GoogleLoginError } from '@/lib/auth/google';
 export function LoginForm({
   next,
   error,
+  notice,
 }: {
   next?: string;
   /** A failed Google sign-in (`/login?error=`). */
   error?: GoogleLoginError;
+  /** Information above the form (e.g. when a deleted account goes away). */
+  notice?: string;
 }) {
   const t = useTranslations('login');
   const [state, formAction, isSubmitting] = React.useActionState<
@@ -52,6 +55,14 @@ export function LoginForm({
       </div>
 
       <GlassCard className="rounded-[28px] p-8 shadow-[0_8px_32px_rgba(0,0,0,0.06)] dark:shadow-[0_8px_40px_rgba(0,0,0,0.5)]">
+        {notice ? (
+          <p
+            role="status"
+            className="mb-5 rounded-xl bg-track px-4 py-3 text-sm text-on-background"
+          >
+            {notice}
+          </p>
+        ) : null}
         <form action={formAction} noValidate className="flex flex-col gap-5">
           {next ? <input type="hidden" name="next" value={next} /> : null}
           <InputWithIcon

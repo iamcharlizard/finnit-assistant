@@ -12,7 +12,7 @@ import {
   SelectValue,
 } from '@finnit/ui/components/ui/select';
 
-import type { UserRole, UserStatus } from '@/lib/admin/users';
+import type { UserRole, UserStatusFilter } from '@/lib/admin/users';
 
 const ALL = 'all';
 
@@ -27,8 +27,8 @@ export function UsersToolbar({
 }: {
   search: string;
   onSearchChange: (value: string) => void;
-  status?: UserStatus;
-  onStatusChange: (value?: UserStatus) => void;
+  status?: UserStatusFilter;
+  onStatusChange: (value?: UserStatusFilter) => void;
   role?: UserRole;
   onRoleChange: (value?: UserRole) => void;
 }) {
@@ -49,16 +49,19 @@ export function UsersToolbar({
         <Select
           value={status ?? ALL}
           onValueChange={(v) =>
-            onStatusChange(v === ALL ? undefined : (v as UserStatus))
+            onStatusChange(v === ALL ? undefined : (v as UserStatusFilter))
           }
         >
-          <SelectTrigger aria-label={t('status')} className="min-h-12 sm:w-40">
+          <SelectTrigger aria-label={t('status')} className="min-h-12 sm:w-48">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>{t('allStatuses')}</SelectItem>
             <SelectItem value="active">{t('activePlural')}</SelectItem>
             <SelectItem value="disabled">{t('disabledPlural')}</SelectItem>
+            <SelectItem value="pendingDeletion">
+              {t('pendingDeletionPlural')}
+            </SelectItem>
           </SelectContent>
         </Select>
         <Select

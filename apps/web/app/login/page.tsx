@@ -1,9 +1,12 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Moon, Sun } from 'lucide-react';
 
 import { LoginForm } from '@/components/login-form';
 import { ThemeSwitch } from '@/components/theme-switch';
+import { fullDate } from '@finnit/core/finance/dates';
+import type { Locale } from '@finnit/core/i18n/locales';
+import { deletedDay } from '@/lib/auth/account-deletion';
 import { loginErrorCode } from '@/lib/auth/google';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,10 +20,19 @@ export default async function LoginPage({
   searchParams: Promise<{
     next?: string | string[];
     error?: string | string[];
+    deleted?: string | string[];
   }>;
 }) {
-  const { next, error } = await searchParams;
+  const { next, error, deleted } = await searchParams;
   const t = await getTranslations('settings');
+  const tl = await getTranslations('login');
+  // Just asked to delete their account (Ajustes → Eliminar mi cuenta).
+  const deletionDay = deletedDay(deleted);
+  const notice = deletionDay
+    ? tl('accountDeleted', {
+        date: fullDate(deletionDay, (await getLocale()) as Locale),
+      })
+    : undefined;
   return (
     <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-14">
       <div
@@ -39,6 +51,7 @@ export default async function LoginPage({
       <LoginForm
         next={typeof next === 'string' ? next : undefined}
         error={loginErrorCode(error) ?? undefined}
+        notice={notice}
       />
     </div>
   );

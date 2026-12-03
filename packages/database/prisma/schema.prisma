@@ -50,6 +50,7 @@ enum NotificationType {
   movement_cancelled // a bank sync reported a recorded movement deleted: it was marked cancelled
   bank_sync // the result of a scheduled bank sync: updated (new movements) or why it couldn't be
   import_ready // a file uploaded from the app's offline queue was read: ready to review, or it couldn't be read
+  support_request // admins only: someone sent the public support form (/support)
 }
 
 // Why a movement looks like a transfer between the user's own accounts.
@@ -306,7 +307,15 @@ model User {
   role                     UserRole  @default(user)
   isMaster                 Boolean   @default(false) // at most one (partial unique index in SQL)
   googleSubject            String?   @unique // Google account id ("sub"), linked on first Google sign-in
+  appleSubject             String?   @unique // Apple account id ("sub"), linked on first Sign in with Apple or from settings
   disabledAt               DateTime?
+  deletionRequestedAt      DateTime? // the user asked to delete the account: sessions closed, no bank sync; signing in cancels it
+  deleteAfter              DateTime? // when the purge job erases the account (30 days after the request)
+  pushCards                Boolean   @default(true) // push for card reminders (card_statement, card_due, card_unpaid)
+  pushPayments             Boolean   @default(true) // push for payments (debt_due, recurring, budget)
+  pushBanks                Boolean   @default(true) // push for banks (bank_sync, balance_mismatch, movement_cancelled)
+  pushMovements            Boolean   @default(true) // push for movements (uncategorized, import_ready, summary)
+  pushSupport              Boolean   @default(true) // push for new support requests (admins only: support_request)
   lastLoginAt              DateTime?
   tokenVersion             Int       @default(0) // bumped to revoke every open session
   locale                   String    @default("es") @db.VarChar(5) // UI / data language: 'es' | 'en'
@@ -359,8 +368,11 @@ model User {
   syncTxid        BigInt          @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
   clientUpdatedAt DateTime?
   syncOperations  SyncOperation[]
+  pushDevices     PushDevice[]
+  supportRequests SupportRequest[]
 
   @@index([syncTxid])
+  @@index([deleteAfter])
 }
 
 model Account {
@@ -507,6 +519,46 @@ model WaitlistEntry {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// A message sent from the public support page (/support). Anyone can send
+// one; admins answer by email by hand and track it in the admin panel.
+model SupportRequest {
+  id           String               @id @default(uuid())
+  name         String               @db.VarChar(120)
+  /// Lowercased and trimmed.
+  email        String               @db.VarChar(254)
+  topic        SupportTopic
+  message      String               @db.VarChar(4000)
+  status       SupportRequestStatus @default(new)
+  /// Admins' own note (never shown to the sender).
+  internalNote String?              @db.VarChar(4000)
+  /// The user with that email, when there is one (kept if they delete their account: SetNull).
+  userId       String?
+  /// Language the page was shown in ('es' | 'en').
+  locale       String?              @db.VarChar(5)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([userId])
+}
+
+enum SupportTopic {
+  account_access
+  banks
+  app_bug
+  privacy
+  other
+}
+
+enum SupportRequestStatus {
+  new
+  in_progress
+  resolved
 }
 
 /// A global category a user hid from their pickers (pivot).
@@ -1751,4 +1803,39 @@ model SyncRetention {
   id             Int      @id
   tombstoneFloor BigInt   @default(0)
   updatedAt      DateTime @default(now())
+}
+
+// A phone that receives push notifications (Expo push token). One token
+// belongs to one user at a time: registering it again moves it.
+model PushDevice {
+  id         String   @id @default(uuid())
+  userId     String
+  token      String   @unique // ExponentPushToken[…]
+  platform   String   @db.VarChar(10) // 'ios' | 'android'
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Whether a notification went out as a push (kept apart from Notification,
+// which is synced to devices: touching it would bump its version).
+model PushDelivery {
+  id                String             @id @default(uuid())
+  notificationId    String             @unique
+  status            PushDeliveryStatus
+  /// Expo push ticket ids, checked later for receipts (DeviceNotRegistered…).
+  ticketIds         String[]
+  receiptsCheckedAt DateTime?
+  createdAt         DateTime           @default(now())
+
+  @@index([status, createdAt])
+}
+
+enum PushDeliveryStatus {
+  sent // handed to Expo
+  skipped // the user turned this group off, has no device, or it was created before push existed
+  failed // Expo refused it (logged)
 }

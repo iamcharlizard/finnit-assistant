@@ -8,7 +8,7 @@ import { ReceiptsController } from './receipts.controller';
 import { ReceiptsResolver } from './receipts.resolver';
 import { ReceiptsService } from './receipts.service';
 
-/** Receipt photos → draft transactions (feature 14, docs/document-ocr.md). */
+/** Receipt photos → draft transactions (feature 14, docs/architecture/document-ocr.md). */
 @Module({
   imports: [
     AiModule,

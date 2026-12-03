@@ -8,10 +8,21 @@ import { cn } from '@finnit/ui/lib/utils';
 import type { NavSection } from '@/lib/nav/sections';
 import { TAB, TAB_ICON, TAB_LABEL } from './app-bottom-nav';
 
-type AdminTabKey = 'adminUsers' | 'waitlist' | 'adminAi' | 'adminBanks';
+type AdminTabKey =
+  | 'adminUsers'
+  | 'waitlist'
+  | 'adminSupport'
+  | 'adminAi'
+  | 'adminBanks';
 
 function isAdminTabKey(key: string): key is AdminTabKey {
-  return ['adminUsers', 'waitlist', 'adminAi', 'adminBanks'].includes(key);
+  return [
+    'adminUsers',
+    'waitlist',
+    'adminSupport',
+    'adminAi',
+    'adminBanks',
+  ].includes(key);
 }
 
 /**

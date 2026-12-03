@@ -3,7 +3,7 @@ import { ReceiptConfidence, ReceiptRoute } from '@finnit/database';
 /**
  * Local extraction of a receipt photo's OCR text: CFDI QR, total, date,
  * merchant tax ID (RFC), merchant name and last 4 card digits. Pure
- * functions, no I/O (see docs/document-ocr.md, "Fotos de tickets").
+ * functions, no I/O (see docs/architecture/document-ocr.md, "Receipt photos").
  */
 
 /** Fields of the SAT verification QR printed on a CFDI. */

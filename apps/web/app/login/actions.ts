@@ -7,9 +7,15 @@ import {
   ApiRequestError,
   ApiUnavailableError,
   TOO_MANY_REQUESTS,
+  apiRequestAccountDeletion,
   apiSignIn,
+  type SignInResult,
 } from '@/lib/api/finnit-api';
-import { clearSession, writeSession } from '@/lib/auth/cookies';
+import {
+  deletedLoginPath,
+  markAccountRestored,
+} from '@/lib/auth/account-deletion';
+import { ACCESS_COOKIE, clearSession, writeSession } from '@/lib/auth/cookies';
 import { safeNextPath } from '@/lib/auth/redirect';
 
 /** Why sign-in failed; the form shows `login.errors.<error>`. */
@@ -34,7 +40,7 @@ export async function signIn(
     return { error: 'missingFields', email };
   }
 
-  let session: Awaited<ReturnType<typeof apiSignIn>>;
+  let session: SignInResult | null;
   try {
     session = await apiSignIn(email, password);
   } catch (error) {
@@ -51,11 +57,33 @@ export async function signIn(
     return { error: 'invalidCredentials', email };
   }
 
-  writeSession(await cookies(), session, remember);
+  const store = await cookies();
+  writeSession(store, session, remember);
+  markAccountRestored(store, session.accountDeletionCancelled);
   redirect(safeNextPath(formData.get('next')));
 }
 
 export async function signOut(): Promise<void> {
   clearSession(await cookies());
   redirect('/login');
+}
+
+export type DeleteAccountResult = { error: 'failed' };
+
+/**
+ * "Eliminar mi cuenta": the API schedules the deletion (30 days) and ends
+ * every session; this browser's
+ * cookies go too (like signing out) and /login says when it will happen.
+ * Signing in before then cancels it.
+ */
+export async function deleteAccount(): Promise<DeleteAccountResult> {
+  const store = await cookies();
+  const accessToken = store.get(ACCESS_COOKIE)?.value;
+  if (!accessToken) redirect('/login');
+  const deletion = await apiRequestAccountDeletion(accessToken).catch(
+    () => null,
+  );
+  if (!deletion) return { error: 'failed' };
+  clearSession(store);
+  redirect(deletedLoginPath(deletion.deleteAfter));
 }

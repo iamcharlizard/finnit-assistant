@@ -6,17 +6,18 @@ import { useTranslations } from 'next-intl';
 import {
   ADMIN_USERS_QUERY,
   USERS_PAGE_SIZE,
+  statusFilterArgs,
   type AdminUser,
   type AdminUsersPage,
   type UserRole,
-  type UserStatus,
+  type UserStatusFilter,
 } from '@/lib/admin/users';
 import { adminErrorMessage } from '@/lib/admin/errors';
 import { gql } from '@/lib/graphql/client';
 
 export interface AdminUsersFilters {
   search: string;
-  status?: UserStatus;
+  status?: UserStatusFilter;
   role?: UserRole;
 }
 
@@ -43,7 +44,7 @@ export function useAdminUsers(filters: AdminUsersFilters) {
         first: USERS_PAGE_SIZE,
         after,
         search: search.trim() || null,
-        status: status ?? null,
+        ...statusFilterArgs(status),
         role: role ?? null,
       }),
     [search, status, role],

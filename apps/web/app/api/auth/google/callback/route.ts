@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { ApiRequestError, apiSignInWithGoogle } from '@/lib/api/finnit-api';
+import { markAccountRestored } from '@/lib/auth/account-deletion';
 import { writeSession } from '@/lib/auth/cookies';
 import {
   GOOGLE_CALLBACK_PATH,
@@ -91,5 +92,6 @@ export async function GET(request: NextRequest) {
   // forwards the checkbox (remember=1), so an unchecked box keeps the
   // session only until the browser closes, like a password sign-in.
   writeSession(response.cookies, session, oauth.remember);
+  markAccountRestored(response.cookies, session.accountDeletionCancelled);
   return response;
 }

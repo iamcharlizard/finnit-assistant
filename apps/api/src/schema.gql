@@ -198,6 +198,14 @@ type AccountConnection {
   totalCount: Int!
 }
 
+type AccountDeletion {
+  """When the account and its data are erased"""
+  deleteAfter: DateTime!
+
+  """Days the user has to cancel by signing in again"""
+  graceDays: Int!
+}
+
 """The user's look for an account (card colors)"""
 type AccountDesign {
   """Hex color, #RRGGBB"""
@@ -345,6 +353,14 @@ input AdjustBalanceInput {
 """A user as seen from the admin panel"""
 type AdminUser {
   createdAt: DateTime!
+
+  """
+  When their account is deleted, unless they sign in or an admin cancels it
+  """
+  deleteAfter: DateTime
+
+  """When they asked to delete their account (pending)"""
+  deletionRequestedAt: DateTime
   disabledAt: DateTime
   email: String!
 
@@ -509,6 +525,14 @@ type AliasSpending {
   total: Float!
 }
 
+input AppleIdentityTokenInput {
+  """Identity token returned by Sign in with Apple"""
+  identityToken: String!
+
+  """Nonce sent to Apple; when given it must match the token"""
+  nonce: String
+}
+
 type Attachment {
   """
   API path to download the file (authenticated, owner only); null for legacy external links
@@ -536,6 +560,11 @@ type Attachment {
 
 type AuthPayload {
   accessToken: String!
+
+  """
+  True when this sign-in cancelled a pending account deletion (clients tell the user)
+  """
+  accountDeletionCancelled: Boolean
   refreshToken: String!
   user: User!
 }
@@ -1197,6 +1226,21 @@ input CreateRecurringExpenseInput {
   """First due date; later dates keep its day of month"""
   startDate: DateTime!
   trackingMode: RecurringTrackingMode!
+}
+
+input CreateSupportRequestInput {
+  email: String!
+
+  """Language the page was in: 'es' or 'en'"""
+  locale: String
+  message: String!
+  name: String!
+  topic: SupportTopic!
+}
+
+type CreateSupportRequestResult {
+  """True once the request is stored."""
+  ok: Boolean!
 }
 
 input CreateTransactionInput {
@@ -2280,6 +2324,11 @@ type Mutation {
   autoCategorizeTransactions(mode: AutoCategorizeMode = history): AutoCategorizeResult!
 
   """
+  Admin only. Cancels a pending account deletion; their sessions stay ended.
+  """
+  cancelAccountDeletion(id: ID!): AdminUser!
+
+  """
   "Marcar como cancelado": a credit card movement the bank cancelled stays in the history but stops counting (balance, card cycles, totals)
   """
   cancelTransaction(id: ID!): Transaction!
@@ -2350,6 +2399,11 @@ type Mutation {
   """Creates an alias and applies it to existing movements"""
   createMerchantAlias(input: MerchantAliasInput!): MerchantAlias!
   createRecurringExpense(input: CreateRecurringExpenseInput!): RecurringExpense!
+
+  """
+  Public (no sign-in): sends a message to Finnit support. Rate-limited per IP and per email.
+  """
+  createSupportRequest(input: CreateSupportRequestInput!): CreateSupportRequestResult!
   createTransaction(input: CreateTransactionInput!): Transaction!
   createTransfer(input: CreateTransferInput!): Transfer!
 
@@ -2447,6 +2501,11 @@ type Mutation {
   joinWaitlist(input: JoinWaitlistInput!): JoinWaitlistResult!
 
   """
+  Links an Apple account to the signed-in user, so Sign in with Apple works even with a hidden email
+  """
+  linkApple(input: AppleIdentityTokenInput!): User!
+
+  """
   Links a bank account to a Finnit account (or creates one) and imports its last 90 days
   """
   linkBankAccount(input: LinkBankAccountInput!, linkedAccountId: ID!): BankSyncResult!
@@ -2496,6 +2555,11 @@ type Mutation {
   refreshToken(input: RefreshTokenInput!): AuthPayload!
   registerBankConnection(idCredential: String!): BankSyncResult!
 
+  """
+  Keeps this phone's Expo push token for the signed-in user (a token of another user moves to this one)
+  """
+  registerPushDevice(input: RegisterPushDeviceInput!): Boolean!
+
   """Discards the pending suggestions; returns how many"""
   rejectCategorySuggestions(ids: [ID!]!): Int!
   removeCreditCardTerms(accountId: ID!): Account!
@@ -2521,6 +2585,11 @@ type Mutation {
   Extracts the PDF again, optionally with a specific parser: "banamex_v1", "ai" (AI catalog) or "ai:<AI model id>"
   """
   reprocessStatementImport(id: ID!, parser: String): StatementImport!
+
+  """
+  Deletes the signed-in user's account: every session ends now and everything is erased after the grace days; signing in before then cancels it
+  """
+  requestAccountDeletion: AccountDeletion!
   requestPasswordReset(input: RequestPasswordResetInput!): Boolean!
 
   """Emails a link to choose a new privacy PIN"""
@@ -2588,6 +2657,11 @@ type Mutation {
   signIn(input: SignInInput!): AuthPayload!
 
   """
+  Signs in with a Sign in with Apple identity token. Gets in when the Apple account is linked, or on first use when the email Apple shares matches a user an admin added; it never creates accounts.
+  """
+  signInWithApple(input: AppleIdentityTokenInput!): AuthPayload!
+
+  """
   Signs in with a Google ID token. Only users an admin already added (same email) get in; it never creates accounts.
   """
   signInWithGoogle(input: SignInWithGoogleInput!): AuthPayload!
@@ -2620,6 +2694,9 @@ type Mutation {
 
   """Gives the movements of a converted transfer their type back"""
   undoTransferConversion(transferId: ID!): Boolean!
+
+  """Unlinks the Apple account"""
+  unlinkApple: User!
   unlinkBankAccount(linkedAccountId: ID!): BankConnection!
 
   """Takes the charge off a purchase in installments"""
@@ -2641,6 +2718,9 @@ type Mutation {
   Checks the privacy PIN; the token unlocks protected automatic names for a few minutes
   """
   unlockPrivacy(pin: String!): PrivacyUnlock!
+
+  """Forgets one of the signed-in user's phones (signing out)"""
+  unregisterPushDevice(token: String!): Boolean!
   updateAccount(
     """The version the client saw; refused with STALE_VERSION when it changed"""
     expectedVersion: Int
@@ -2728,6 +2808,9 @@ type Mutation {
 
   """Updates the signed-in user's own profile (name)."""
   updateMyProfile(input: UpdateMyProfileInput!): User!
+
+  """Turns push groups on or off (only the ones given)"""
+  updatePushPreferences(input: UpdatePushPreferencesInput!): PushPreferences!
   updateReceiptImport(id: ID!, input: UpdateReceiptImportInput!): ReceiptImport!
   updateRecurringExpense(
     """The version the client saw; refused with STALE_VERSION when it changed"""
@@ -2737,6 +2820,9 @@ type Mutation {
   ): RecurringExpense!
   updateScreenshotLine(input: UpdateScreenshotLineInput!, lineId: ID!): ScreenshotImport!
   updateStatementLine(id: ID!, input: UpdateStatementLineInput!): StatementLine!
+
+  """Admin only"""
+  updateSupportRequest(id: ID!, input: UpdateSupportRequestInput!): SupportRequest!
   updateTransaction(expectedVersion: Int, id: String!, input: UpdateTransactionInput!): Transaction!
 
   """Admin only"""
@@ -2789,6 +2875,7 @@ enum NotificationType {
   movement_cancelled
   recurring
   summary
+  support_request
   uncategorized
 }
 
@@ -2835,6 +2922,24 @@ type PrivacyUnlock {
   token: String!
 }
 
+"""Which groups of notifications reach the phone as push"""
+type PushPreferences {
+  """Banks: sync results, balance differences, cancelled movements"""
+  banks: Boolean!
+
+  """Credit card reminders (cut-off, due, unpaid)"""
+  cards: Boolean!
+
+  """Movements: to categorize, imports read, summaries"""
+  movements: Boolean!
+
+  """Payments: debts, recurring payments, budgets"""
+  payments: Boolean!
+
+  """Support: new requests from the support page (admins only)"""
+  support: Boolean!
+}
+
 type Query {
   account(id: String!): Account!
 
@@ -2872,6 +2977,9 @@ type Query {
   adminUsers(
     after: String
     first: Int = 50
+
+    """true: only users whose account deletion is pending"""
+    pendingDeletion: Boolean
     role: UserRole
 
     """Matches name or email"""
@@ -3071,6 +3179,9 @@ type Query {
   ): AliasPreview!
   privacyStatus: PrivacyStatus!
 
+  """Which groups of notifications reach the phone as push"""
+  pushPreferences: PushPreferences!
+
   """Poll it after uploading (POST /receipts) to follow the status"""
   receiptImport(id: ID!): ReceiptImport!
 
@@ -3157,6 +3268,9 @@ type Query {
   statementImport(id: ID!): StatementImport!
   statementImports(accountId: String, after: String, first: Int = 20): StatementImportConnection!
   suggestCategoryForMerchant(input: SuggestCategoryInput!): Category
+
+  """Admin only. Newest first."""
+  supportRequests(after: String, first: Int = 50, status: SupportRequestStatus, topic: SupportTopic): SupportRequestConnection!
 
   """
   What changed since the cursor (none: everything the user has), as rows and deletions, page by page
@@ -3566,6 +3680,14 @@ input RefreshTokenInput {
   refreshToken: String!
 }
 
+input RegisterPushDeviceInput {
+  """'ios' or 'android'"""
+  platform: String!
+
+  """Expo push token (ExponentPushToken[…])"""
+  token: String!
+}
+
 """
 Keep doing it: an automatic name for movements whose bank text contains `pattern`
 """
@@ -3870,6 +3992,49 @@ input SuggestAliasPatternInput {
 
 input SuggestCategoryInput {
   merchantName: String!
+}
+
+type SupportRequest {
+  createdAt: DateTime!
+  email: String!
+  id: ID!
+  internalNote: String
+  locale: String
+  message: String!
+  name: String!
+  status: SupportRequestStatus!
+  topic: SupportTopic!
+  updatedAt: DateTime!
+
+  """The Finnit user with that email, if any."""
+  userId: ID
+}
+
+type SupportRequestConnection {
+  edges: [SupportRequestEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type SupportRequestEdge {
+  cursor: String!
+  node: SupportRequest!
+}
+
+"""How admins are handling a support request"""
+enum SupportRequestStatus {
+  in_progress
+  new
+  resolved
+}
+
+"""What a support request is about"""
+enum SupportTopic {
+  account_access
+  app_bug
+  banks
+  other
+  privacy
 }
 
 type SyncDeletion {
@@ -4528,6 +4693,14 @@ input UpdateMyProfileInput {
   name: String
 }
 
+input UpdatePushPreferencesInput {
+  banks: Boolean
+  cards: Boolean
+  movements: Boolean
+  payments: Boolean
+  support: Boolean
+}
+
 """Corrections while reviewing; null clears a field"""
 input UpdateReceiptImportInput {
   accountId: ID
@@ -4594,6 +4767,12 @@ input UpdateStatementLineInput {
   status: StatementLineStatus
 }
 
+input UpdateSupportRequestInput {
+  """Admins only; an empty text clears it."""
+  internalNote: String
+  status: SupportRequestStatus
+}
+
 input UpdateTransactionInput {
   """
   Moves a manual expense or income to another of the user's accounts (it takes that account's currency)
@@ -4624,6 +4803,9 @@ type User {
   avatar: UserAvatar
   createdAt: DateTime!
   email: String!
+
+  """An Apple account is linked (Sign in with Apple)"""
+  hasApple: Boolean!
 
   """A Google account is linked"""
   hasGoogle: Boolean!

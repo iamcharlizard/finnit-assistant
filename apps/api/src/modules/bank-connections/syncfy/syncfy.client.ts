@@ -116,6 +116,21 @@ export class SyncfyClient {
     });
   }
 
+  /**
+   * Deletes a Syncfy user with every bank login and data Syncfy keeps for
+   * them (account deletion). A user Syncfy no longer has counts as deleted.
+   */
+  async deleteUser(idUser: string): Promise<void> {
+    try {
+      await this.request('DELETE', `/users/${encodeURIComponent(idUser)}`, {
+        apiKey: true,
+      });
+    } catch (error) {
+      if (error instanceof SyncfyError && error.status === 404) return;
+      throw error;
+    }
+  }
+
   /** Session token for one Syncfy user. Never store it. */
   async createSession(idUser: string): Promise<string> {
     const { token } = await this.request<{ token: string }>(

@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
-import { Check } from 'lucide-react';
 
 import { Button } from '@finnit/ui/components/ui/button';
 import { Combobox } from '@finnit/ui/components/ui/combobox';
@@ -17,32 +16,25 @@ import {
   DialogTitle,
 } from '@finnit/ui/components/ui/dialog';
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
-import { Input } from '@finnit/ui/components/ui/input';
-
-import { SwitchField } from '@/components/finance/switch-field';
-import { cn } from '@finnit/ui/lib/utils';
 
 import { accountLabel } from '@finnit/core/finance/accounts';
-import { dayKeyOf, shortDate } from '@finnit/core/finance/dates';
 import { formatMoney } from '@finnit/core/finance/money';
-import { transactionTitle } from '@finnit/core/finance/transactions';
 import { gql, requestErrorMessage } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
-import type { EntryAccount } from '@finnit/core/new-entry/graphql';
 import { accountOptions } from '@finnit/core/new-entry/options';
 import {
-  CONVERT_DATA_QUERY,
   CONVERT_TO_TRANSFER_MUTATION,
   candidatesIn,
   convertDirection,
   convertInput,
-  convertTargets,
-  initialConvertChoice,
   proposedCandidate,
-  type ConvertData,
   type ConvertMode,
   type ConvertSource,
 } from '@finnit/core/transfers/convert';
+import { RESOLVE_TRANSFER_SUGGESTION_MUTATION } from '@finnit/core/transfers/suggestions';
+import { ConvertCounterpartField } from './convert-counterpart-field';
+import { RememberField } from './remember-field';
+import { useConvertData, type FromSuggestion } from './use-convert-data';
 
 /** The keys of transfers.convert that transfers.cardPayment words its own way. */
 const CARD_PAYMENT_COPY: ReadonlySet<string> = new Set([
@@ -55,16 +47,6 @@ const CARD_PAYMENT_COPY: ReadonlySet<string> = new Set([
   'submit',
   'saving',
 ]);
-import type { ApiTransaction } from '@finnit/core/finance/types';
-import { RESOLVE_TRANSFER_SUGGESTION_MUTATION } from '@finnit/core/transfers/suggestions';
-
-/** Converting from a suggestion: it is resolved, and can be remembered. */
-export interface FromSuggestion {
-  id: string;
-  pattern: string;
-  accountId: string | null;
-  counterpartTransactionId: string | null;
-}
 
 /**
  * "Convertir en transferencia": the movement was money moved between the
@@ -95,65 +77,19 @@ export function ConvertTransferDialog({
       values,
     );
   const { t, locale } = useLocalizer();
-  const [data, setData] = React.useState<{
-    targets: EntryAccount[];
-    candidates: ApiTransaction[];
-  } | null>(null);
-  const [loadError, setLoadError] = React.useState<string | null>(null);
-  const [accountId, setAccountId] = React.useState<string | null>(null);
-  const [candidateId, setCandidateId] = React.useState<string | null>(null);
+  const {
+    data,
+    loadError,
+    accountId,
+    setAccountId,
+    candidateId,
+    setCandidateId,
+  } = useConvertData(source, mode, suggestion);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [remember, setRemember] = React.useState(false);
   const [pattern, setPattern] = React.useState(suggestion?.pattern ?? '');
   const direction = convertDirection(source);
-
-  React.useEffect(() => {
-    let alive = true;
-    gql<ConvertData>(CONVERT_DATA_QUERY, { id: source.id })
-      .then((result) => {
-        if (!alive) return;
-        const targets = convertTargets(
-          result.accounts.edges.map((edge) => edge.node),
-          source,
-          mode,
-        );
-        setData({ targets, candidates: result.transferCandidates });
-        const start = initialConvertChoice(
-          result.transferCandidates,
-          targets,
-          source,
-        );
-        // The suggestion's account (and movement) wins when still valid.
-        const suggested =
-          suggestion?.accountId &&
-          targets.some((a) => a.id === suggestion.accountId)
-            ? suggestion.accountId
-            : null;
-        if (suggested) {
-          const inSuggested = candidatesIn(
-            result.transferCandidates,
-            suggested,
-          );
-          setAccountId(suggested);
-          setCandidateId(
-            inSuggested.find(
-              (c) => c.id === suggestion?.counterpartTransactionId,
-            )?.id ??
-              proposedCandidate(result.transferCandidates, suggested, source),
-          );
-        } else {
-          setAccountId(start.accountId);
-          setCandidateId(start.candidateId);
-        }
-      })
-      .catch((e: unknown) => {
-        if (alive) setLoadError(requestErrorMessage(e, t));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [source, suggestion, mode, t]);
 
   const options = React.useMemo(
     () => (data ? accountOptions(data.targets) : []),
@@ -249,40 +185,15 @@ export function ConvertTransferDialog({
                   emptyText={tc('noResults')}
                 />
                 {account ? (
-                  inAccount.length > 0 ? (
-                    <fieldset className="flex flex-col gap-2">
-                      <legend className="mb-2 px-1 text-sm text-on-surface-variant">
-                        {tc('found', { account: accountLabel(account) })}
-                      </legend>
-                      <div role="radiogroup" className="flex flex-col gap-2">
-                        {inAccount.map((candidate) => (
-                          <CandidateOption
-                            key={candidate.id}
-                            selected={candidateId === candidate.id}
-                            title={transactionTitle(candidate, t)}
-                            meta={`${shortDate(dayKeyOf(candidate.txnDate), locale)} · ${formatMoney(candidate.amount, candidate.currency, locale)}`}
-                            onSelect={() => setCandidateId(candidate.id)}
-                          />
-                        ))}
-                        <CandidateOption
-                          selected={candidateId === null}
-                          title={tc('createInstead')}
-                          meta={tc('createInsteadHint')}
-                          onSelect={() => setCandidateId(null)}
-                        />
-                      </div>
-                    </fieldset>
-                  ) : (
-                    <p className="px-1 text-sm text-on-surface-variant">
-                      {tc(
-                        direction === 'out' ? 'willCreateIn' : 'willCreateOut',
-                        {
-                          account: accountLabel(account),
-                          amount,
-                        },
-                      )}
-                    </p>
-                  )
+                  <ConvertCounterpartField
+                    account={account}
+                    candidates={inAccount}
+                    candidateId={candidateId}
+                    onCandidate={setCandidateId}
+                    direction={direction}
+                    amount={amount}
+                    tc={tc}
+                  />
                 ) : null}
               </>
             )}
@@ -324,84 +235,5 @@ export function ConvertTransferDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-export function CandidateOption({
-  selected,
-  title,
-  meta,
-  onSelect,
-}: {
-  selected: boolean;
-  title: string;
-  meta: string;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
-      className={cn(
-        'flex min-h-11 items-center gap-3 rounded-xl border p-3 text-left transition-colors',
-        selected ? 'border-brand bg-brand/5' : 'border-outline hover:bg-track',
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          'flex size-5 shrink-0 items-center justify-center rounded-full border',
-          selected
-            ? 'border-brand bg-brand text-brand-foreground'
-            : 'border-outline',
-        )}
-      >
-        {selected ? <Check className="size-3.5" /> : null}
-      </span>
-      <span className="flex min-w-0 flex-col">
-        <span className="truncate text-sm font-medium text-on-background">
-          {title}
-        </span>
-        <span className="text-xs text-on-surface-variant">{meta}</span>
-      </span>
-    </button>
-  );
-}
-
-/** "Recordar": the text future bank movements are recognized by. */
-export function RememberField({
-  remember,
-  pattern,
-  hint,
-  onRemember,
-  onPattern,
-}: {
-  remember: boolean;
-  pattern: string;
-  hint: string;
-  onRemember: (remember: boolean) => void;
-  onPattern: (pattern: string) => void;
-}) {
-  const tc = useTranslations('transfers.convert');
-  return (
-    <div className="flex flex-col gap-2">
-      <SwitchField
-        label={tc('remember')}
-        hint={hint}
-        checked={remember}
-        onCheckedChange={onRemember}
-      />
-      {remember ? (
-        <Input
-          label={tc('pattern')}
-          value={pattern}
-          maxLength={200}
-          autoComplete="off"
-          onChange={(e) => onPattern(e.target.value)}
-        />
-      ) : null}
-    </div>
   );
 }

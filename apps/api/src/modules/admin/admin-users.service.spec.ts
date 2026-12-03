@@ -21,7 +21,15 @@ const userRow = (overrides: Partial<UserRow> = {}): UserRow => ({
   role: UserRole.user,
   isMaster: false,
   googleSubject: null,
+  appleSubject: null,
+  deletionRequestedAt: null,
+  deleteAfter: null,
   disabledAt: null,
+  pushCards: true,
+  pushPayments: true,
+  pushBanks: true,
+  pushMovements: true,
+  pushSupport: true,
   lastLoginAt: null,
   tokenVersion: 0,
   googlePictureUrl: null,
@@ -95,6 +103,36 @@ describe('AdminUsersService', () => {
       expect(prisma.user.count).toHaveBeenCalledWith({ where });
     });
 
+    it('filters users whose deletion is pending', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+
+      await service.list({ pendingDeletion: true });
+
+      expect(prisma.user.count).toHaveBeenCalledWith({
+        where: { deleteAfter: { not: null } },
+      });
+    });
+
+    it('pendingDeletion false does not filter', async () => {
+      prisma.user.findMany.mockResolvedValue([]);
+
+      await service.list({ pendingDeletion: false });
+
+      expect(prisma.user.count).toHaveBeenCalledWith({ where: {} });
+    });
+
+    it('maps a pending deletion', async () => {
+      const deletionRequestedAt = new Date('2026-11-01');
+      const deleteAfter = new Date('2026-12-01');
+      prisma.user.findMany.mockResolvedValue([
+        withInviter(userRow({ deletionRequestedAt, deleteAfter })),
+      ] as never);
+
+      const { edges } = await service.list({});
+
+      expect(edges[0].node).toMatchObject({ deletionRequestedAt, deleteAfter });
+    });
+
     it('filters active users', async () => {
       prisma.user.findMany.mockResolvedValue([]);
 
@@ -163,6 +201,8 @@ describe('AdminUsersService', () => {
         hasGoogle: true,
         lastLoginAt: undefined,
         disabledAt: new Date('2026-10-05'),
+        deletionRequestedAt: undefined,
+        deleteAfter: undefined,
         invitedByName: 'Admin',
         createdAt: new Date('2026-10-01'),
       });
@@ -583,6 +623,57 @@ describe('AdminUsersService', () => {
         expect.objectContaining({ data: { disabledAt: null } }),
       );
       expect(result.status).toBe(UserStatus.active);
+    });
+  });
+
+  describe('cancelDeletion', () => {
+    const pending = {
+      deletionRequestedAt: new Date('2026-11-01'),
+      deleteAfter: new Date('2026-12-01'),
+    };
+
+    it('clears the pending deletion without touching sessions', async () => {
+      prisma.user.findUnique.mockResolvedValue(userRow(pending));
+
+      const result = await service.cancelDeletion(admin, 'user-1');
+
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'user-1' },
+          data: { deletionRequestedAt: null, deleteAfter: null },
+        }),
+      );
+      expect(result.deleteAfter).toBeUndefined();
+    });
+
+    it('is a validation error when nothing is pending', async () => {
+      prisma.user.findUnique.mockResolvedValue(userRow());
+
+      await expect(service.cancelDeletion(admin, 'user-1')).rejects.toThrow(
+        ValidationError,
+      );
+      expect(prisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it("only the master cancels another admin's deletion", async () => {
+      prisma.user.findUnique.mockResolvedValue(
+        userRow({ id: 'admin-2', role: UserRole.admin, ...pending }),
+      );
+
+      await expect(service.cancelDeletion(admin, 'admin-2')).rejects.toThrow(
+        ForbiddenError,
+      );
+      await expect(
+        service.cancelDeletion(master, 'admin-2'),
+      ).resolves.toBeDefined();
+    });
+
+    it('throws NotFoundError for an unknown user', async () => {
+      prisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.cancelDeletion(admin, 'nope')).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 });

@@ -7,7 +7,7 @@ import { ScreenshotsController } from './screenshots.controller';
 import { ScreenshotsResolver } from './screenshots.resolver';
 import { ScreenshotsService } from './screenshots.service';
 
-/** Screenshots of a bank app's movement list → movements (docs/document-ocr.md). */
+/** Screenshots of a bank app's movement list → movements (docs/architecture/document-ocr.md). */
 @Module({
   imports: [AiModule, OcrModule, StatementsModule, StorageModule],
   controllers: [ScreenshotsController],

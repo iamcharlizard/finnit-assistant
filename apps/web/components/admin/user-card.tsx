@@ -11,7 +11,7 @@ import {
 import { UserAccessMethods } from './user-access-methods';
 import { UserActionsMenu } from './user-actions-menu';
 import { UserRoleBadge } from './user-role-badge';
-import { UserStatusBadge } from './user-status-badge';
+import { PendingDeletionBadge, UserStatusBadge } from './user-status-badge';
 
 /** Narrow screens: one card per user. */
 export function UserCard({
@@ -39,6 +39,7 @@ export function UserCard({
       <div className="flex flex-wrap items-center gap-2">
         <UserRoleBadge user={user} />
         <UserStatusBadge status={user.status} />
+        <PendingDeletionBadge user={user} />
         <UserAccessMethods user={user} />
       </div>
       <p className="text-[13px] text-on-surface-variant">

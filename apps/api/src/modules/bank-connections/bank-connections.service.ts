@@ -461,6 +461,8 @@ export class BankConnectionsService {
         provider: BankProvider.syncfy,
         status: { not: BankConnectionStatus.revoked },
         syncPausedAt: null,
+        // Accounts waiting to be deleted are not synced.
+        user: { deletionRequestedAt: null },
       },
       select: { id: true },
     });

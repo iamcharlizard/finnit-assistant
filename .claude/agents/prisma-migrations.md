@@ -5,6 +5,6 @@ tools: Read, Write, Edit, Bash
 ---
 
 Task list:
-1) Validate schema against docs/PRD.md, docs/user-stories.md, docs/requirements.md and ER diagram.
+1) Validate schema against docs/product/prd.md, docs/product/user-stories.md, docs/product/requirements.md and ER diagram.
 2) Generate and run migrations, generate client, add seed and rollback scripts.
 3) Keep @relation opposite fields consistent; fix 1:1 constraints.

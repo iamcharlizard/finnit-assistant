@@ -1,0 +1,136 @@
+# Mobile app test checklist
+
+What to test in the app since commit `75ff451` (#42), with what arrived in:
+- **#43**: Pagos screen, record/link/mark paid, reconciliation and the calendar on Inicio;
+- **#45**: install scripts, fixes and menus;
+- **#46**: resetting local data on install.
+
+What depends on offline mode has its own plan: [offline-test-plan.md](./offline-test-plan.md) (blocks 19–23).
+
+## Before starting
+
+- Debug talks to the API in `.env.local` (**testing** today). Testing must have #43 deployed, with migration `20261205090000_recurring_reconciliation`.
+- Install with `pnpm app:install` → iOS → Debug → Device and answer **"Yes, start clean"** (it tests #46 and starts with clean data). Then `pnpm start` and open the app from its development screen.
+- Full install steps: [apps/finnit-app/README.md](../../apps/finnit-app/README.md).
+
+## 1. Install and launch (#45, #46)
+
+- [ ] `pnpm app:install` asks: operating system → build → where. With Debug it does **not** ask for the environment and says which API `.env.local` points to. At the end it asks whether to reset local data.
+- [ ] With "Yes, start clean": on opening, it asks for login and downloads everything again.
+- [ ] Closing and opening the app again doesn't ask for login again.
+- [ ] `pnpm start` asks whether Debug is installed. If you answer "No", it gives you the command to install it and doesn't start.
+- [ ] The terminal no longer shows the web version's errors (`wa-sqlite.wasm`, `react-dom-server`, `@expo/ui`) nor `forward() must only be called once`.
+- [ ] Release:
+  - run `LANG=en_US.UTF-8 pnpm prebuild` and then `pnpm app:install` → Release → production;
+  - the app opens from its icon, without `pnpm start`;
+  - it shows production data.
+
+## 2. Inicio (#43)
+
+- [ ] After recording an expense or income, Inicio's balance changes without pulling to refresh.
+- [ ] "Próximos pagos" has the **Lista / Calendario** switch, and the app remembers the choice when reopened.
+- [ ] In Calendario:
+  - tapping a day shows its payments;
+  - "Mostrar el mes" goes back to the month view;
+  - the arrows change the month.
+- [ ] Tapping a payment in the calendar opens that day in **Pagos**.
+
+## 3. Pull to refresh (#43, #45)
+
+- [ ] When it finishes, on any screen, a notice shows: "Actualizado", "Sin conexión", "sigue en segundo plano" or an error.
+- [ ] In **Cuentas y tarjetas**, the logo goes away when done and doesn't stay over the cards.
+- [ ] In **Historial**, the logo never lasts more than ~12 s even if loading takes longer.
+- [ ] In airplane mode the offline notice shows.
+
+## 4. Pagos screen (#43)
+
+- [ ] The menu says **Pagos**. Old links to Recurrentes and Calendario lead here.
+- [ ] It has the tabs **Pagos · Recurrentes · Sugeridos · Resumen**.
+- [ ] **Pagos**:
+  - [ ] the month's calendar folds;
+  - [ ] by default it shows only pending ones, sorted by date;
+  - [ ] "Mostrar pagados" adds the paid ones;
+  - [ ] search and the type and account filters work.
+- [ ] **Recurrentes**:
+  - [ ] each recurring expense has ⋮ with edit, pause, delete and view detail;
+  - [ ] a new one can be created.
+- [ ] **Editing a recurring expense**: name, frequency, amount, account, category and the **original amount and currency** (for example, USD) can be changed.
+- [ ] **Recurring expense detail**: shows its data, the chart of what was charged per month and the upcoming payments.
+- [ ] **Sugeridos** works as before.
+- [ ] **Resumen** shows its charts, with account and type filters.
+- [ ] At the end of **Análisis** the recurring payments section shows (essentials and by category).
+
+## 5. Mark paid (#43)
+
+- [ ] "Marcar pagado" opens three options.
+- [ ] **Record the expense**:
+  - [ ] opens the form with the "Pago de Netflix · fecha" band and the data prefilled;
+  - [ ] on saving, the expense shows in Historial and the payment is paid and linked.
+- [ ] **Link to an existing expense**: shows the search with candidates. On picking one, the payment is paid with that expense.
+- [ ] **Only mark**: asks for confirmation with the warning that no expense will be recorded. The payment stays as "paid without expense".
+- [ ] A loan payment doesn't offer "Solo marcar".
+- [ ] General expense form → "Avanzado" → **"Es el pago de…"**:
+  - [ ] lists recurring and loan payments;
+  - [ ] picking one fills the empty fields;
+  - [ ] on saving, the payment is paid (for a loan, as a payment of the debt).
+- [ ] Repeat the three options in airplane mode. When the connection comes back, they upload without errors.
+
+## 6. Pending reconciliation (#43)
+
+- [ ] A payment paid without an expense shows **Sin gasto ligado** and the link action.
+- [ ] An overdue payment on a manual account (no bank) shows **Por registrar**.
+- [ ] **Coincidencia por confirmar** shows after a bank sync with a doubtful charge. While sync is turned off in production it doesn't show.
+  - [ ] Confirming links the charge.
+  - [ ] Dismissing removes the suggestion.
+- [ ] Saving by hand an expense that looks like a pending payment asks **"¿Es el pago de…?"** before closing the form. Also in airplane mode.
+
+## 7. History and movements (#45)
+
+- [ ] Movement and transfer cards **have no ⋮**.
+- [ ] Tapping a card opens the detail with all its actions.
+- [ ] In a transfer, tapping a side opens its detail. In compact mode, tapping the card opens the outgoing side.
+- [ ] A transfer side's detail has **"Eliminar transferencia"**. It asks for confirmation, closes the detail and reloads the history.
+- [ ] "Eliminar" (for the movement) still works separately.
+
+## 8. Account detail (#45)
+
+- [ ] A debit or cash account no longer shows the movement list.
+- [ ] The **"Ver movimientos"** button (under Saldo and Balance previsto) opens Historial filtered by that account.
+- [ ] Credit cards keep their Movimientos tab.
+- [ ] Recording an expense on an account changes its balance on the phone.
+
+## 9. Switching environments (#45, #46)
+
+- [ ] Install Release with production and sign in. Then install Debug (`.env.local`, testing) **without** resetting the data:
+  - [ ] it downloads its own copy, with testing's balances;
+  - [ ] an expense recorded there moves the balance on the phone and only shows in testing.
+- [ ] Installing Release again, it has production's data and the testing expense doesn't show.
+
+## 10. Changing a movement's account (branch `fix/edit-movement-account`)
+
+- [ ] On an expense or income recorded by hand, "Editar" shows **Cuenta**. Picking another account warns that it leaves one and enters the other.
+- [ ] On saving, the old account's balance goes up (or down, for an income), the new one's changes the other way, and the movement shows in the new account.
+- [ ] With an account in another currency, it warns that the movement will be in that currency with the same amount, and the Monto field shows that currency.
+- [ ] A bank movement, a transfer or an adjustment do **not** show Cuenta.
+- [ ] A card installment purchase, when moved to another account, shows the error "pertenece a su tarjeta".
+- [ ] A linked recurring or loan payment moves and stays linked.
+- [ ] The same in airplane mode: shows right away and uploads when the connection comes back.
+- [ ] On the web, the movement's "Editar" dialog does the same.
+
+## 11. Credit card and Efectivo (branch `feat/card-periods-cash-neutral`)
+
+- [ ] The **Efectivo** card shows in a neutral tone (the theme's gray) in light and dark and in each palette, never purple. On the web, editing it doesn't show "Diseño".
+- [ ] In a credit card's detail, scrolling up, the card and its subtitle go away and the tabs stay fixed under the header; releasing near the top, the screen settles with the whole card or without it.
+- [ ] Summary: Límite de crédito next to Balance previsto, and Fecha de corte next to Fecha de pago; the amounts fit (they shrink if needed).
+- [ ] The tab is called **Periodos**: period chips and their summary, without the "Por periodo / Por mes" switch.
+- [ ] "Movimientos del periodo" opens a new screen with the period's summary, its figures and its movements.
+- [ ] In a closed period (e.g. Oct 17 – Nov 16) **"Pagos a este periodo"** shows the payments made after the cut-off up to the payment date (e.g. the one on Dec 1), and their total equals the summary's "Pagado".
+- [ ] In the current period those payments no longer show; a note says payments up to the previous payment date pay the previous period.
+
+## 12. Widget (#43)
+
+- [ ] Tapping the "Calendario y pagos" widget opens **Pagos** (not the old calendar route).
+
+## What isn't visible in the app
+
+- The API no longer corrects a connected account's balance with an old bank balance (#45). It can be tested when bank sync is turned on again in production.

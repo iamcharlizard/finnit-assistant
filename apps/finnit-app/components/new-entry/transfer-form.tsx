@@ -24,20 +24,16 @@ import { Input } from '@finnit/ui-native/components/ui/input';
 import { Select } from '@finnit/ui-native/components/ui/select';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
-import { toMergeSide } from '@finnit/core/duplicates/view';
-import type { ApiTransaction } from '@finnit/core/finance/types';
 import {
-  NEW_LEG,
   TRANSFER_LEG_CANDIDATES_QUERY,
   legCandidatesArgs,
-  legChoice,
   type TransferLegCandidates,
 } from '@finnit/core/transfers/legs';
 
-import { ChoiceRow } from '@/components/loan-links/choice-row';
 import { useGql } from '@/lib/graphql/runner';
-import { useLocale, useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useLocale } from '@/lib/i18n/i18n-provider';
 import { AmountField } from './amount-field';
+import { LegField } from './leg-field';
 
 /** The user's pick for each side: a movement's id, NEW_LEG, or none yet. */
 export type LegPicks = { from?: string; to?: string };
@@ -245,53 +241,6 @@ export function TransferForm({
           {submitError}
         </Text>
       ) : null}
-    </TwView>
-  );
-}
-
-/** "Ya existe en Mi Cuenta" (the web's LegField): use a recorded movement as that side. */
-function LegField({
-  account,
-  candidates,
-  picked,
-  onPick,
-}: {
-  account: string;
-  candidates: ApiTransaction[];
-  picked: string | undefined;
-  onPick: (id: string) => void;
-}) {
-  const t = useTranslations('newEntry.transferLegs');
-  const l = useLocalizer();
-  const chosen = legChoice(candidates, picked) ?? NEW_LEG;
-  return (
-    <TwView
-      accessibilityRole="radiogroup"
-      accessibilityLabel={t('existing', { account })}
-      className="gap-2 rounded-xl border border-glass-border p-3"
-    >
-      <Text weight="medium" className="text-sm">
-        {t('existing', { account })}
-      </Text>
-      <Text className="text-xs text-on-surface-variant">{t('hint')}</Text>
-      {candidates.map((candidate) => {
-        const side = toMergeSide(candidate, l);
-        return (
-          <ChoiceRow
-            key={candidate.id}
-            selected={chosen === candidate.id}
-            title={`${t('use')}: ${side.title}`}
-            meta={[side.date, side.origin].join(' · ')}
-            amount={side.amount}
-            onPress={() => onPick(candidate.id)}
-          />
-        );
-      })}
-      <ChoiceRow
-        selected={chosen === NEW_LEG}
-        title={t('new')}
-        onPress={() => onPick(NEW_LEG)}
-      />
     </TwView>
   );
 }

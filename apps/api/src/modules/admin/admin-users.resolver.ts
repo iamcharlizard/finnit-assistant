@@ -90,4 +90,15 @@ export class AdminUsersResolver {
   ): Promise<AdminUser> {
     return this.users.enable(actor, id);
   }
+
+  @Mutation(() => AdminUser, {
+    description:
+      'Admin only. Cancels a pending account deletion; their sessions stay ended.',
+  })
+  async cancelAccountDeletion(
+    @CurrentUser() actor: Actor,
+    @Args('id', { type: () => ID }) id: string,
+  ): Promise<AdminUser> {
+    return this.users.cancelDeletion(actor, id);
+  }
 }

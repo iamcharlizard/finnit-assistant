@@ -13,6 +13,7 @@ import {
   HeaderChromeContext,
   type HeaderChrome,
 } from '@/components/header-chrome';
+import { AccountRestoredNotice } from '@/components/account-restored-notice';
 import { AdminBottomNav } from '@/components/navigation/admin-bottom-nav';
 import { AppBottomNav } from '@/components/navigation/app-bottom-nav';
 import { AppSideNav } from '@/components/navigation/app-side-nav';
@@ -22,7 +23,7 @@ import { useSidebarState } from '@/components/navigation/use-sidebar-state';
 import type {
   NewEntryAction,
   NewEntryPrefill,
-} from '@/components/new-entry/new-entry-flow';
+} from '@/components/new-entry/new-entry-flow/types';
 import { NewEntryProvider } from '@/components/new-entry/new-entry-context';
 import { NewEntrySheet } from '@/components/new-entry/new-entry-sheet';
 import { NotificationsSheet } from '@/components/notifications/notifications-sheet';
@@ -191,6 +192,7 @@ export function AppShell({
             position={wide ? 'bottom-right' : 'top-center'}
             closeButton={false}
           />
+          <AccountRestoredNotice />
         </div>
       </TransactionDrawerProvider>
     </ConflictProvider>

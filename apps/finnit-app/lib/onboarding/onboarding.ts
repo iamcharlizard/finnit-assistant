@@ -7,9 +7,25 @@ import {
 
 import { readItem, writeItem } from '@/lib/session/storage';
 
+const seenListeners = new Set<() => void>();
+
 /** The welcome slides were left (finished or skipped): don't show them again here. */
-export function markOnboardingSeen(): Promise<void> {
-  return writeItem('onboarding', ONBOARDING_VERSION);
+export async function markOnboardingSeen(): Promise<void> {
+  await writeItem('onboarding', ONBOARDING_VERSION);
+  seenListeners.forEach((listener) => listener());
+}
+
+/** Whether this device already saw the welcome slides (what's shown after them can wait for this). */
+export function onboardingSeen(): boolean {
+  return onboardingDecision({ stored: readItem('onboarding') }) !== 'show';
+}
+
+/** Called once the welcome slides are left (the push permission is asked after them). */
+export function onOnboardingSeen(listener: () => void): () => void {
+  seenListeners.add(listener);
+  return () => {
+    seenListeners.delete(listener);
+  };
 }
 
 /**

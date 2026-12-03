@@ -39,6 +39,10 @@ const KEYS = {
   cachedMe: 'cachedMe',
   /** The last local-data reset run (`EXPO_PUBLIC_RESET_LOCAL_DATA` of the build that asked for it). */
   resetLocalData: 'resetLocalData',
+  /** The Expo push token this device registered for the signed-in user (unregistered on sign-out). */
+  pushToken: 'pushToken',
+  /** '1': the app already asked for notifications once on its own (Configuración can still ask). */
+  pushPrompted: 'pushPrompted',
 } as const;
 
 type Key = keyof typeof KEYS;
@@ -101,7 +105,7 @@ export async function writeItemOrThrow(key: Key, value: string): Promise<void> {
   await SecureStore.setItemAsync(KEYS[key], value, BACKGROUND[key]);
 }
 
-export type AuthProviderKind = 'password' | 'google';
+export type AuthProviderKind = 'password' | 'google' | 'apple';
 
 export async function saveTokens(
   tokens: { accessToken: string; refreshToken: string },

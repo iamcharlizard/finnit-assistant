@@ -13,7 +13,7 @@ import { CategorizeList } from '@/components/categorize/categorize-list';
 import { DuplicateSuggestionsPanel } from '@/components/duplicates/duplicate-suggestions-panel';
 import { EmptyState } from '@/components/finance/empty-state';
 import { AccountBalanceCard } from '@/components/history/account-balance-card';
-import { HistoryFilters } from '@/components/history/history-filters';
+import { HistoryFilters } from '@/components/history/history-filters/history-filters';
 import { HistoryList } from '@/components/history/history-list';
 import { HistoryMonth } from '@/components/history/history-month';
 import { TopCategoriesCard } from '@/components/history/top-categories-card';

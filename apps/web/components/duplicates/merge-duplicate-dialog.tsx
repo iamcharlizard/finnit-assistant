@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowRight } from 'lucide-react';
 
 import { Button } from '@finnit/ui/components/ui/button';
 import {
@@ -16,9 +15,7 @@ import {
   DialogTitle,
 } from '@finnit/ui/components/ui/dialog';
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
-import { cn } from '@finnit/ui/lib/utils';
 
-import { CandidateOption } from '@/components/transfers/convert-transfer-dialog';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
 import {
@@ -26,13 +23,11 @@ import {
   mergeTransactions,
   type MergeNameFrom,
 } from '@finnit/core/duplicates/request';
-import {
-  mergePlan,
-  toMergeSide,
-  type MergeSide,
-} from '@finnit/core/duplicates/view';
+import { mergePlan } from '@finnit/core/duplicates/view';
 import type { ApiTransaction } from '@finnit/core/finance/types';
 import { transactionErrorMessage } from '@finnit/core/transaction-detail/api';
+import { MergePickStep } from './merge-pick-step';
+import { MergePlanView } from './merge-plan-view';
 
 /** Days apart two records of the same money may be (the API's window). */
 const DAYS = 3;
@@ -133,90 +128,18 @@ export function MergeDuplicateDialog({
           </DialogHeader>
           <DialogBody className="flex flex-col gap-4">
             {!picked ? (
-              candidates === null && !error ? (
-                <p className="text-sm text-on-surface-variant">
-                  {l.t('common.loading')}
-                </p>
-              ) : candidates && candidates.length > 0 ? (
-                <div
-                  role="radiogroup"
-                  aria-label={td('pick')}
-                  className="flex flex-col gap-2"
-                >
-                  <p className="text-sm font-medium text-on-background">
-                    {td('pick')}
-                  </p>
-                  {candidates.map((candidate) => {
-                    const side = toMergeSide(candidate, l);
-                    return (
-                      <CandidateOption
-                        key={candidate.id}
-                        selected={candidate.id === otherId}
-                        title={side.title}
-                        meta={[
-                          side.amount,
-                          side.date,
-                          side.origin,
-                          side.category,
-                        ].join(' · ')}
-                        onSelect={() => setOtherId(candidate.id)}
-                      />
-                    );
-                  })}
-                </div>
-              ) : candidates ? (
-                <p className="text-sm text-on-surface-variant">{td('none')}</p>
-              ) : null
+              <MergePickStep
+                candidates={candidates}
+                otherId={otherId}
+                onPick={setOtherId}
+                failed={Boolean(error)}
+              />
             ) : plan ? (
-              <>
-                <div className="grid items-stretch gap-2 sm:grid-cols-[1fr_auto_1fr]">
-                  <SideCard side={plan.drop} label={td('drop')} tone="drop" />
-                  <ArrowRight
-                    aria-hidden
-                    className="hidden size-5 self-center text-on-surface-variant sm:block"
-                  />
-                  <SideCard side={plan.keep} label={td('keep')} tone="keep" />
-                </div>
-                {plan.blocked ? (
-                  <p role="alert" className="text-sm text-expense">
-                    {td('bothBank')}
-                  </p>
-                ) : (
-                  <>
-                    {plan.names.length > 1 ? (
-                      <div
-                        role="radiogroup"
-                        aria-label={td('name')}
-                        className="flex flex-col gap-2"
-                      >
-                        <p className="text-sm font-medium text-on-background">
-                          {td('name')}
-                        </p>
-                        {plan.names.map((name) => (
-                          <CandidateOption
-                            key={name.value}
-                            selected={chosenName === name.value}
-                            title={name.label}
-                            meta={
-                              name.value === 'keep'
-                                ? plan.keep.origin
-                                : plan.drop.origin
-                            }
-                            onSelect={() => setNameFrom(name.value)}
-                          />
-                        ))}
-                      </div>
-                    ) : null}
-                    <p className="text-sm text-on-surface-variant">
-                      {td('outcome', {
-                        name: plan.drop.title,
-                        amount: plan.drop.amount,
-                        account: plan.drop.account,
-                      })}
-                    </p>
-                  </>
-                )}
-              </>
+              <MergePlanView
+                plan={plan}
+                chosenName={chosenName}
+                onName={setNameFrom}
+              />
             ) : null}
             {error ? (
               <p role="alert" className="text-sm text-expense">
@@ -251,44 +174,5 @@ export function MergeDuplicateDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function SideCard({
-  side,
-  label,
-  tone,
-}: {
-  side: MergeSide;
-  label: string;
-  tone: 'keep' | 'drop';
-}) {
-  return (
-    <div
-      className={cn(
-        'flex min-w-0 flex-col gap-1 rounded-xl border p-3',
-        tone === 'keep'
-          ? 'border-income/40 bg-income/5'
-          : 'border-outline bg-track/60',
-      )}
-    >
-      <span
-        className={cn(
-          'text-[11px] font-semibold tracking-widest uppercase',
-          tone === 'keep' ? 'text-income' : 'text-on-surface-variant',
-        )}
-      >
-        {label}
-      </span>
-      <span className="truncate text-sm font-medium text-on-background">
-        {side.title}
-      </span>
-      <span className="text-sm font-semibold text-on-background tabular-nums">
-        {side.amount}
-      </span>
-      <span className="truncate text-xs text-on-surface-variant">
-        {[side.date, side.origin, side.category].join(' · ')}
-      </span>
-    </div>
   );
 }

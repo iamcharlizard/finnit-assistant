@@ -1803,6 +1803,8 @@ model SyncRetention {
   id             Int      @id
   tombstoneFloor BigInt   @default(0)
   updatedAt      DateTime @default(now())
+  /// Which database sync cursors belong to; a restored copy gets a new one.
+  databaseId     String   @default(dbgenerated("gen_random_uuid()")) @db.Uuid
 }
 
 // A phone that receives push notifications (Expo push token). One token

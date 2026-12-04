@@ -413,12 +413,39 @@ What it does:
 - If testing has migrations production doesn't, it stops: production's code would run on a newer schema. Ideally deploy `main` with those migrations first; `--allow-newer-schema` allows it anyway. Migrations only production has are applied when its API restarts.
 - Backs up production on the Mac: `packages/database/backups/production/production-before-promote-<fecha>.dump` (ignored by git; it's real data).
 - Restores testing into a new database inside production's container (`<base>_incoming_<fecha>`), with production running. If it fails, it drops it and production stays intact. If both databases are on the same SSH server, the copy goes container to container without passing through the Mac.
-- Checks the copy (migrations and users equal to testing) and swaps it by name: production becomes `<base>_before_<fecha>`, which stays on the server, and the copy takes its name. Connections to production close for a moment.
+- Checks the copy (migrations and users equal to testing), gives it a new offline-sync database id (`SyncRetention.databaseId`, nothing else in it changes) and swaps it by name: production becomes `<base>_before_<fecha>`, which stays on the server, and the copy takes its name. Connections to production close for a moment.
 - Turns off IPv6 while talking to the server, like `db:pull` (`--keep-ipv6` leaves it).
 
 Production ends up with testing's users, passwords, bank connections and files. Files live in each environment's S3 bucket, so the copied rows may point to keys production's bucket doesn't have. If the JWT secrets differ, users sign in again.
 
 To go back: `pnpm db:promote --list` shows the databases kept next to production and `pnpm db:promote --rollback <base>_before_<fecha>` brings one back. The production of that moment is kept as `<base>_rolledback_<fecha>`. Kept databases aren't deleted on their own: when they're no longer needed, `DROP DATABASE "<nombre>";` inside production's container.
+
+Phones: with the new database id, every phone that syncs with production downloads everything again (its pending changes are kept and sent after). A phone still holding a cursor from before the database id existed (it hasn't synced since this API version) isn't reset by the id alone. The copied rows keep testing's transaction ids (`syncTxid`), so if testing's ids are ahead of production's, a few rows may reach phones only once production's counter passes them.
+
+## Copying production to testing
+
+`pnpm db:refresh-testing` replaces testing's database with a cleaned copy of production's, so the testing API (Finnit Dev / Beta) has the real data. The phone keeps one offline copy per API host, so testing's and production's copies never mix. It uses the same `packages/database/.env.remote` as `db:pull` and `db:promote` (they share `packages/database/scripts/lib/remote-db.sh`).
+
+1. Compare without copying anything: `pnpm db:refresh-testing --check`.
+2. Copy: `pnpm db:refresh-testing`. It asks you to type `testing` to confirm.
+3. Restart testing's API in Dokploy (it applies testing's migrations to the copy), then sign in again in Finnit Dev / Beta.
+
+What it does:
+
+- If production has migrations testing doesn't, it stops: testing's code would run on a newer schema. Deploy them to testing first; `--allow-newer-schema` allows it anyway. Migrations only testing has are applied when its API restarts.
+- Backs up testing on the Mac: `packages/database/backups/testing/testing-before-refresh-<fecha>.dump` (ignored by git).
+- Restores production into `<base>_incoming_<fecha>` inside testing's container, with testing running; if anything fails, it drops it and testing stays intact.
+- Checks the copy (migrations and users equal to production) and cleans it before it goes live (`packages/database/scripts/lib/refresh-testing-sanitize.sql`, one transaction, triggers off):
+  - deletes every `PushDevice`: testing never pushes to real phones (they register again when they open Finnit Dev / Beta);
+  - turns bank sync off (`GlobalSettings.bankSyncEnabled = false`): testing uses Syncfy's production key and the copy has production's credentials, so a sync would log in to the real banks. Keep it off;
+  - deletes every `BankProviderUser`: deleting an account in testing purges its Syncfy user, which with the production key is production's. Without these rows testing knows none. Bank connections stay visible but can't sync, and connecting a new bank in testing won't work for users of the copy;
+  - bumps every user's `tokenVersion`: every session ends;
+  - offline sync: every row's and deletion's `syncTxid` goes to 0, `SyncRetention.tombstoneFloor` to the oldest transaction running in testing's Postgres, and a new `databaseId`. Every phone that syncs with testing gets `reset` (by the id, or by the floor for cursors without an id) and downloads everything again; its pending changes are kept and sent after, against production's data (some may be refused or turn into conflicts).
+- Swaps it by name: testing becomes `<base>_before_<fecha>` (kept on the server) and the copy takes its name.
+
+Files: each environment has its own S3 bucket, so attachments, statements, receipts and avatars of the copied rows point at keys testing's bucket doesn't have: they don't open in testing. New uploads in testing work.
+
+To go back: `pnpm db:refresh-testing --list` and `pnpm db:refresh-testing --rollback <base>_before_<fecha>` (testing of that moment is kept as `<base>_rolledback_<fecha>`), then restart testing's API. Phones reset again (the old database has its own id). Kept databases hold real users' data: drop them when no longer needed, `DROP DATABASE "<nombre>";` inside testing's container.
 
 ## Offline sync (mobile app)
 
@@ -427,6 +454,7 @@ The app keeps a copy of the user's data and syncs it with `syncChanges` (downloa
 - **Migrations `20261130090000_offline_sync` and `20261202090000_sync_maintenance`.** They add columns, indexes and triggers to about 37 tables in a single transaction. While they run, those tables are locked (`ACCESS EXCLUSIVE`): apply them at a low-traffic time. If the old container keeps serving during `migrate deploy`, its writes wait until the migration finishes. Both have rollbacks in `packages/database/scripts/rollbacks/` (`sync_maintenance`'s first).
 - **Long transactions.** Each device's download advances up to the oldest transaction still open on the whole Postgres server (`pg_snapshot_xmin`). So a transaction open for minutes (a huge bank sync, a forgotten session with `BEGIN` in psql) stops every device's download while it lasts. Nothing is lost, but nothing new arrives. The API closes its own sessions that sit idle in a transaction (`idle_in_transaction_session_timeout` = 60 s in `PrismaService`); for yours, close the session or `ROLLBACK`. `pg_dump` and `pnpm db:pull` don't hold it back, because they only read.
 - **Retention.** Every day at 4:15 (Mexico City), `SyncRetentionService` deletes deletions (`SyncTombstone`) and received changes (`SyncOperation`) older than 90 days, and stores how far it deleted in `SyncRetention.tombstoneFloor`. A device that didn't sync in that time gets `reset` and downloads everything again; its pending changes are kept.
+- **Database id.** Sync cursors carry `SyncRetention.databaseId` (migration `20261209090000_sync_database_id`); a cursor with another id gets `reset`. Transaction ids only mean something in the database that gave them, so a copy restored in place (`db:refresh-testing`, `db:promote`) gets a new id. Cursors without an id (from before) are accepted. The API reads the id on every page (no cache), so a database swapped under a running API is noticed on the next page.
 - **Old app versions.** They don't send versions, so their last change wins, as before.
 
 

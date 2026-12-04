@@ -14,10 +14,17 @@ import {
  * running when the window opened, so nothing below it can still appear and
  * no change is ever skipped (timestamps can't promise that). The first pull
  * starts at lo = 0: every row, since existing rows have id 0 or more.
+ *
+ * Transaction ids only mean something in the database that gave them: `d`
+ * is that database's id (`SyncRetention.databaseId`). A copy restored in
+ * its place (db:refresh-testing, db:promote) has another id, so a cursor
+ * from before answers `reset`. Cursors without `d` (handed out before it
+ * existed) are accepted.
  */
 interface Cursor {
   lo: string;
   hi?: string;
+  d?: string;
   /** Inside the window: the table index, then the last (txid, id) sent. */
   e?: number;
   t?: string;
@@ -72,7 +79,8 @@ function decode(value: string | null | undefined): Cursor {
       throw new Error();
     if (
       (cursor.t !== undefined && typeof cursor.t !== 'string') ||
-      (cursor.i !== undefined && typeof cursor.i !== 'string')
+      (cursor.i !== undefined && typeof cursor.i !== 'string') ||
+      (cursor.d !== undefined && typeof cursor.d !== 'string')
     )
       throw new Error();
     return cursor;
@@ -92,11 +100,15 @@ export class SyncChangesService {
   ): Promise<SyncChangesPage> {
     const limit = Math.min(Math.max(limitArg ?? 500, 1), MAX_LIMIT);
     const cursor = decode(cursorText);
+    const retention = await this.retention();
     // Deletions older than the cursor were cleaned up: what the device has
-    // may hide rows deleted since, so it starts over.
+    // may hide rows deleted since, so it starts over. So does a cursor from
+    // another database (a copy restored in this one's place).
     if (
-      cursor.lo !== '0' &&
-      BigInt(cursor.lo) <= (await this.tombstoneFloor())
+      (cursor.d !== undefined &&
+        retention.databaseId !== null &&
+        cursor.d !== retention.databaseId) ||
+      (cursor.lo !== '0' && BigInt(cursor.lo) <= retention.floor)
     ) {
       return {
         rows: [],
@@ -164,13 +176,16 @@ export class SyncChangesService {
     }
 
     const windowDone = e > TOMBSTONES;
+    const database =
+      retention.databaseId !== null ? { d: retention.databaseId } : {};
     const next: Cursor = windowDone
-      ? { lo: cursor.hi }
+      ? { lo: cursor.hi, ...database }
       : {
           lo: cursor.lo,
           hi: cursor.hi,
           e,
           ...(afterTxid !== null && { t: afterTxid, i: afterId! }),
+          ...database,
         };
     return {
       rows,
@@ -253,12 +268,26 @@ export class SyncChangesService {
     return this.dates;
   }
 
-  /** The highest transaction id whose deletions were cleaned up (0: none). */
-  private async tombstoneFloor(): Promise<bigint> {
-    const rows = await this.prisma.$queryRawUnsafe<{ floor: string }[]>(
-      `SELECT "tombstoneFloor"::text AS floor FROM "SyncRetention" WHERE "id" = 1`,
+  /**
+   * The highest transaction id whose deletions were cleaned up (0: none)
+   * and the database's id. Read on every page, not cached: one primary-key
+   * read, and a database swapped by rename under a running API is noticed
+   * on the very next page.
+   */
+  private async retention(): Promise<{
+    floor: bigint;
+    databaseId: string | null;
+  }> {
+    const rows = await this.prisma.$queryRawUnsafe<
+      { floor: string; databaseId: string | null }[]
+    >(
+      `SELECT "tombstoneFloor"::text AS floor, "databaseId"::text AS "databaseId"
+       FROM "SyncRetention" WHERE "id" = 1`,
     );
-    return BigInt(rows[0]?.floor ?? '0');
+    return {
+      floor: BigInt(rows[0]?.floor ?? '0'),
+      databaseId: rows[0]?.databaseId ?? null,
+    };
   }
 
   private ownerFilter(config: SyncTableConfig): string {

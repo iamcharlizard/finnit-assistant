@@ -1,0 +1,234 @@
+# App Store screenshots of "Finnit Dev" (APP_VARIANT=development) signed in as
+# the demo user from packages/database/scripts/demo-seed.ts.
+#
+# Before running:
+#   1. finnit_demo seeded and the API running against it (port 3005), and the
+#      app built with EXPO_PUBLIC_GRAPHQL_URL pointing at it (a Release build,
+#      so no dev-client launcher or Metro is involved): set that URL in
+#      .env.development (scripts/app.mjs takes the file's value over the
+#      shell's), then
+#        pnpm app:install --os ios --release --simulator --variant development --env local
+#   2. The ids the seed wrote to e2e/demo.env, passed as Maestro variables:
+#        cd apps/finnit-app
+#        ~/.maestro/bin/maestro test $(sed 's/^/-e /' e2e/demo.env) \
+#          --test-output-dir e2e/screenshots e2e/screenshots.yaml
+#
+# Screens are opened with deep links (finnitapp-dev://<route>, the same paths
+# as the expo-router routes) and each screenshot waits for content that only
+# exists once the screen's data has loaded.
+appId: com.karlhub.finnitapp.dev
+name: App Store screenshots
+env:
+  DEMO_EMAIL: demo@finnit.app
+  DEMO_PASSWORD: Finnit2026!
+---
+# The session tokens and the "onboarding seen" mark live in the iOS keychain,
+# which survives clearState: clear it too so every run starts signed out.
+- clearKeychain
+- launchApp:
+    clearState: true
+    permissions:
+      # Answered up front, so the app's push prompt (2.5 s after the slides)
+      # never shows over a screenshot.
+      notifications: deny
+
+# --- Sign in -----------------------------------------------------------------
+- extendedWaitUntil:
+    visible: "Iniciar sesión"
+    timeout: 30000
+# The login form is in the hierarchy under the launch splash while it plays
+# (a still logo, so waitForAnimationToEnd returns early): taps would land on
+# the splash. Wait a few seconds for it to go (Maestro has no plain sleep).
+- extendedWaitUntil:
+    visible: "__splash_gone__"
+    timeout: 6000
+    optional: true
+- tapOn: "nombre@ejemplo.com"
+- extendedWaitUntil:   # pause: the keyboard must be up before typing
+    visible: "__pause__"
+    timeout: 1500
+    optional: true
+- inputText: ${DEMO_EMAIL}
+- tapOn: "••••••••"
+- extendedWaitUntil:   # pause: the keyboard must be up before typing
+    visible: "__pause__"
+    timeout: 1500
+    optional: true
+- inputText: ${DEMO_PASSWORD}
+# hideKeyboard fails on this form: tap the heading to close the keyboard.
+- tapOn: "Bienvenido de nuevo"
+- tapOn: "Iniciar sesión"
+
+# --- iOS "Save password?" sheet -------------------------------------------------
+- extendedWaitUntil:
+    visible: ".*(Guardar contraseña|Save Password).*"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible: ".*(Guardar contraseña|Save Password).*"
+    commands:
+      - tapOn: "(Ahora no|Not Now)"
+
+# --- Welcome slides (once per device) and push prompt -------------------------
+- extendedWaitUntil:
+    visible: "Saltar"
+    timeout: 30000
+    optional: true
+- tapOn:
+    text: "Saltar"
+    optional: true
+# In case the permission wasn't pre-answered (a real device): dismiss it.
+- runFlow:
+    when:
+      visible: "(Don’t Allow|Don't Allow|No permitir)"
+    commands:
+      - tapOn: "(Don’t Allow|Don't Allow|No permitir)"
+
+# --- 1. Inicio ----------------------------------------------------------------
+- extendedWaitUntil:
+    visible: "Hola, Ana"
+    timeout: 30000
+# The first sync downloads the user's copy: let the cards settle.
+- extendedWaitUntil:
+    visible: ".*Nu Cuenta.*"
+    timeout: 30000
+# Scroll a little so the accounts sit above the floating bar.
+- swipe:
+    start: "50%, 72%"
+    end: "50%, 50%"
+    duration: 1500
+- waitForAnimationToEnd:
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 01-inicio
+
+# --- 2. Pagos (month with the calendar open) ----------------------------------
+- openLink: finnitapp-dev://payments?date=2026-12-03
+- runFlow:
+    when:
+      visible: "(Open|Abrir)"
+    commands:
+      - tapOn: "(Open|Abrir)"
+- extendedWaitUntil:
+    visible: ".*Límite de pago de Banamex Oro.*"
+    timeout: 20000
+# Scroll so the list under the calendar sits above the floating bar.
+- swipe:
+    start: "50%, 80%"
+    end: "50%, 42%"
+    duration: 1500
+- waitForAnimationToEnd:
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 02-pagos
+
+# --- 3. New expense from a receipt already read --------------------------------
+- openLink: finnitapp-dev://new-entry?receipt=${RECEIPT_ID}
+- runFlow:
+    when:
+      visible: "(Open|Abrir)"
+    commands:
+      - tapOn: "(Open|Abrir)"
+# The receipt was read by the AI with low confidence, so the form marks the
+# fields it filled ("Revisa los campos marcados…") and nothing is focused. If
+# the amount does get focus, its calculator keypad (a modal that hides the
+# form) shows instead: close it, the keyboard it hands over to, and the
+# first-time iOS slide-to-type tip.
+- extendedWaitUntil:
+    visible: ".*(1,284.5|Revisa los campos marcados).*"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Listo"
+    commands:
+      - tapOn: "Listo"
+      - extendedWaitUntil:
+          visible: "__pause__"
+          timeout: 1500
+          optional: true
+      - tapOn:
+          text: "(Continue|Continuar)"
+          optional: true
+      - hideKeyboard
+- extendedWaitUntil:
+    visible: ".*Registrar gasto.*"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 03-ticket-ia
+# Close the sheet without saving (swipe it down; the receipt stays unconfirmed).
+- swipe:
+    direction: DOWN
+    duration: 400
+- waitForAnimationToEnd:
+    timeout: 3000
+
+# --- 4. Credit card detail -----------------------------------------------------
+- openLink: finnitapp-dev://accounts/${CARD_ID}
+- runFlow:
+    when:
+      visible: "(Open|Abrir)"
+    commands:
+      - tapOn: "(Open|Abrir)"
+- extendedWaitUntil:
+    visible: ".*Banamex Oro.*"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*iPhone 16.*"
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 04-tarjeta
+
+# --- 5. Loan detail --------------------------------------------------------------
+- openLink: finnitapp-dev://planning/debts/${LOAN_ID}
+- runFlow:
+    when:
+      visible: "(Open|Abrir)"
+    commands:
+      - tapOn: "(Open|Abrir)"
+- extendedWaitUntil:
+    visible: ".*Préstamo BBVA.*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 05-prestamo
+
+# --- 6. Historial ----------------------------------------------------------------
+- openLink: finnitapp-dev://history
+- runFlow:
+    when:
+      visible: "(Open|Abrir)"
+    commands:
+      - tapOn: "(Open|Abrir)"
+- extendedWaitUntil:
+    visible: "Historial"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: ".*(Uber|Starbucks|Walmart|Netflix).*"
+    timeout: 20000
+# Not scrolled: the list scrolls under a sticky toolbar and sticky day
+# headings, so any scroll hides today's first movements; at the top, today's
+# and yesterday's groups already sit above the floating bar.
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 06-historial
+
+# --- 7. Análisis -----------------------------------------------------------------
+# November: the last full month (December has only three days of data).
+- openLink: finnitapp-dev://analytics?month=2026-11
+- runFlow:
+    when:
+      visible: "(Open|Abrir)"
+    commands:
+      - tapOn: "(Open|Abrir)"
+- extendedWaitUntil:
+    visible: ".*Tasa de ahorro.*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 07-analisis

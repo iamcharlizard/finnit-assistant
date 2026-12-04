@@ -29,6 +29,7 @@ Mark each item when it's done. Steps marked _(Claude)_ are code work in the repo
 - [ ] Merge the release pipeline (`apps/finnit-app/.eas/workflows/`) to `main`: `testers.yml` finds no `testflight` build for the fingerprint, so it makes the first one on the `testflight` channel and submits it to TestFlight (see "11. Release pipeline"). Testers move to it: from then on they get code only from `main`.
 - [ ] Merge a JavaScript-only change to `main`: `testers.yml` publishes it to the `testflight` channel. Check it arrives on the testflight build (up to two cold starts, or the "Reiniciar" banner), then run `release.yml` (or `pnpm update:promote`) and check the production build.
 - [ ] Send yourself a push from the app (e.g. a card reminder) and check it arrives on the TestFlight build.
+- [ ] Version bump after store releases ("11. Release pipeline" → "Versioning"): create the fine-grained GitHub token, store it as `GITHUB_DISPATCH_TOKEN` in EAS's `production` environment, and check that Actions can push to `testing`. Merge `.github/workflows/bump-app-version.yml` to `main` (repository_dispatch only runs workflows on the default branch).
 
 **TestFlight**
 
@@ -220,7 +221,7 @@ node -e "process.stdout.write(require('zlib').brotliDecompressSync(require('fs')
 
 - **Native change** (a library with native code, `app.json`, `plugins/`, the SDK): merging it to `main` makes a new `testflight` build (`testers.yml`); running `release.yml` on the same commit makes the `production` one. Two builds per native change. By hand: `eas build -p ios --profile testflight --auto-submit` and `--profile production`. The build number goes up on its own.
 - **JavaScript, styles or assets only:** no build; publish an OTA update (next section).
-- **New visible version** (for example `1.0.1`): bump `version` in `app.json`.
+- **New visible version:** automatic after each store binary (`release.yml` → `bump_version`, see "11. Release pipeline" → "Versioning"); by hand, GitHub → Actions → **Bump app version**.
 - **Variables:** if they changed, `eas env:push` before building.
 
 ## 10. Over-the-air updates (EAS Update)
@@ -285,3 +286,31 @@ So a native change costs two builds (testflight, then production), and an OTA up
 **First run.** The first merge to `main` with this pipeline finds no `testflight` build (the profile is new), so it builds one and submits it: testers move to the `testflight` channel by installing that build. Updates published to the old `preview` channel no longer reach anyone new; the `preview` channel and branch can be deleted in the Expo dashboard once no tester uses an old preview build. The same merge redeploys the API (the Dockerfile and `deploy-api.yml` changed), so `/health` reports `commit` from then on; until it does, `wait_api` keeps waiting.
 
 **Names.** EAS's `preview` **environment** is Finnit Beta's (its local Release builds and the `beta` profile); no build profile or channel is called `preview` anymore.
+
+### Versioning
+
+iOS has two numbers: the **version** (`expo.version` in `apps/finnit-app/app.json`, what the App Store shows, e.g. `1.1.0`) and the **build number** (EAS keeps it remotely and bumps it on every build: `cli.appVersionSource: "remote"`). Once a version is released, App Store Connect rejects new builds with it, TestFlight builds included. So the version moves on right after each store binary:
+
+- **Who bumps, when:** `release.yml`, only when it took the native path (new `production` build submitted to the App Store). Its last job, `bump_version`, sends a `repository_dispatch` (`app-store-release`, payload `{ bump, version_released }`) to GitHub, and `.github/workflows/bump-app-version.yml` bumps `app.json` on **`testing`** and pushes `chore(mobile): bump app version to X.Y.Z` there. Promoting an OTA update bumps nothing (no new binary).
+- **Why `testing`:** `main` is reset to testing's commit on every release, so a commit made only on `main` would be lost. The bump reaches `main` with the next release merge.
+- **Which part:** minor by default (`1.0.0` → `1.1.0`). For another one: `eas workflow:run .eas/workflows/release.yml --ref main -F bump=patch` (or `major`). It's only used when a new binary is submitted.
+- **Twice for one release:** when `app.json` is already past the released version, the GitHub workflow does nothing. When it is behind it, it bumps from the released version.
+- **The released version** is `app.json`'s version at the commit `release.yml` built.
+- **The version is not part of the runtime fingerprint.** `@expo/fingerprint`'s default (`balanced`) preset leaves `version`, `ios.buildNumber` and `android.versionCode` out, and a check with only `version` changed gives the same hash. So the next push to `main` after a bump still sends an **OTA update** to the testers' existing build (which keeps showing the old version in Ajustes), and `release.yml` promotes it to the store without a new binary. The new version appears on the next native change: its `testflight` build and the next `production` build carry it. A store binary with only a new version (no native change) isn't something `release.yml` does; build it by hand (`eas build -p ios --profile production --auto-submit`).
+- **If the review rejects a binary** and a new one is needed, it is built with the already-bumped version: change the version of the App Store Connect version record to match before submitting it for review.
+- **Where to see it:** the app's Ajustes footer shows the binary's version and build (`1.1.0 (12)`) and the bundle it runs: "Actualización 3f2a1c · 5 dic" (a downloaded update, plus its channel when it isn't `production`), "Actualización incluida en la app" (the build's own bundle), or the local build / development for Finnit Beta and Finnit Dev.
+
+**Setup (once):**
+
+1. GitHub → Settings → Developer settings → Fine-grained personal access tokens → Generate new token: resource owner your account, **Only select repositories** → `finnit-assistant`, Repository permissions → **Contents: Read and write** (what `POST /repos/{owner}/{repo}/dispatches` requires; Metadata: read is added automatically). Pick an expiration and put a reminder to renew it.
+2. Store it in EAS's `production` environment as a secret (in `apps/finnit-app`):
+
+   ```bash
+   eas env:set --environment production --name GITHUB_DISPATCH_TOKEN --value <token> --visibility secret
+   ```
+
+3. Let the workflow push to `testing`: Settings → Actions → General → Workflow permissions can stay read-only (the workflow asks for `contents: write` itself), but if `testing` has a branch protection rule or ruleset that blocks direct pushes, add **GitHub Actions** (the `github-actions[bot]` app) to its bypass list.
+4. Merge `.github/workflows/bump-app-version.yml` to `main`: GitHub only runs `repository_dispatch` workflows from the default branch.
+
+**If the bump fails or the token is missing:** the store submission already happened; only `bump_version` fails, and its log says what to do. Bump by hand: GitHub → Actions → **Bump app version** → Run workflow, choose the part and type the released version (optional; with it, a bump that already happened isn't repeated). The same script runs locally: `node .github/scripts/bump-app-version.mjs minor 1.0.0` (`APP_JSON=<path>` for another file).
+

@@ -1,18 +1,36 @@
 #!/usr/bin/env node
-// Runs the app against an environment's API.
+// Builds, installs and serves the app (each app with its own env file).
 //
 //   pnpm app:install                   # installs the app: asks the OS, Debug or Release,
-//                                      # where and (Release only) the environment
+//                                      # where and whether to reset local data
 //   pnpm start                         # the dev server for a Debug build already installed
+//   pnpm prebuild                      # generates ios/ and android/ again (expo prebuild --clean)
 //
 // A Release build carries its JavaScript inside and never opens the dev
 // server; `pnpm start` needs the Debug build on the simulator or phone
 // (`pnpm app:install` → Debug), and asks before starting.
 //
-// Debug builds and `pnpm start` always use .env.local: in development Expo
-// bundles a module (expo/virtual/env) that reads the .env files themselves,
-// so .env.local would override any environment chosen here anyway. To point
-// a Debug build at another API, edit EXPO_PUBLIC_GRAPHQL_URL in .env.local.
+// Three apps live side by side on one phone (APP_VARIANT for app.config.ts,
+// each with its own bundle id, icon band, App Group and URL scheme):
+//   Finnit       production   the TestFlight / App Store app (EAS builds)
+//   Finnit Beta  beta         Release builds installed from this Mac
+//   Finnit Dev   development  Debug builds, served by `pnpm start`
+// So Debug installs and `pnpm start` are Finnit Dev, Release installs are
+// Finnit Beta, and `--variant` picks another one (`--variant production`
+// for the rare local build of the real app). When ios/ or android/ was
+// generated for another variant (or not at all), install runs
+// `expo prebuild --clean` first (asking, when there's a terminal).
+//
+// Each app has its own env file, the same variables in each (.env.example),
+// named after the EAS environment with the same values:
+//   .env.development   Finnit Dev    (Debug builds, `pnpm start`)
+//   .env.preview       Finnit Beta   (Release builds)
+//   .env.production    Finnit        (--variant production)
+// This script loads the build's file and turns off Expo's own .env loading
+// (scripts/app-env.mjs explains why). Every build talks to its file's
+// EXPO_PUBLIC_GRAPHQL_URL: to use another API, edit it there, then install
+// the Release again, or for Debug restart with `pnpm start --clear` (Metro's
+// development bundle reads .env.development itself, expo/virtual/env).
 //
 // Options (whatever is missing is asked; without a terminal they default to
 // iOS, Debug and the simulator, and a Release build fails):
@@ -22,35 +40,55 @@
 //                                      app itself; a device (the Debug build installed,
 //                                      on the same Wi-Fi) connects to the dev server
 //                                      over the local network
-//   --env local|testing|production     Release only: local = .env.local only (as Expo
-//                                      loads it); testing / production = .env.testing /
-//                                      .env.production, over .env.local
 //   --onboarding                       Debug only: the welcome slides and tour show
 //                                      on every launch (EXPO_PUBLIC_RESET_ONBOARDING=1)
 //   --reset-data | --keep-data         install only: whether the app deletes its local
 //                                      data (offline copies, queued files) and signs out
 //                                      the first time it opens after this install
+//   --variant development|beta|production
+//                                      the app: development ("Finnit Dev", the default
+//                                      for Debug, start and prebuild), beta ("Finnit
+//                                      Beta", the default for Release) or production
+//                                      ("Finnit", the App Store app's identity).
+//                                      start: the variant of the Debug build installed.
+//                                      prebuild: also APP_VARIANT from the shell.
+//                                      Its env file: development .env.development,
+//                                      beta .env.preview, production .env.production
 //   --clear                            start only: clears Metro's cache (after changing
 //                                      metro.config.js or CSS imported from packages)
 //   --yes                              start only: don't ask whether the Debug build
 //                                      is installed
 //
-//   pnpm app:install --os ios --release --device --env production
+//   pnpm app:install --os ios --release --device
 //   pnpm app:install --os ios --debug --device --onboarding
 //   pnpm start --os ios --device
+//   pnpm app:install --os ios --release --device --variant production
+//   pnpm prebuild --variant beta --os ios
 
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { emitKeypressEvents } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { parseEnv } from 'node:util';
+
+import { buildEnv, OLD_FILES, resolveAppEnv } from './app-env.mjs';
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
-const ENVS = ['local', 'testing', 'production'];
 const OSES = ['ios', 'android'];
-const COMMANDS = ['start', 'install'];
+const COMMANDS = ['start', 'install', 'prebuild'];
+const VARIANTS = ['development', 'beta', 'production'];
+// The app's identifier per variant (app.config.ts decides them; these only
+// recognize which one a generated native project belongs to).
+const BUNDLE_IDS = {
+  development: 'com.karlhub.finnitapp.dev',
+  beta: 'com.karlhub.finnitapp.beta',
+  production: 'com.karlhub.finnitapp',
+};
+// The name on the phone per variant.
+const APP_NAMES = { development: 'Finnit Dev', beta: 'Finnit Beta', production: 'Finnit' };
+/** "Finnit Beta (beta, com.karlhub.finnitapp.beta)". */
+const describe = (name) => `${APP_NAMES[name]} (${name}, ${BUNDLE_IDS[name]})`;
 
 function fail(message) {
   console.error(`\x1b[31m✗ ${message}\x1b[0m`);
@@ -60,7 +98,6 @@ function fail(message) {
 const [command, ...args] = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) {
   // The comment at the top of this file.
-  const { readFileSync } = await import('node:fs');
   const lines = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n');
   console.log(lines.slice(1, lines.findIndex((l) => l.startsWith('import'))).map((l) => l.replace(/^\/\/ ?/, '')).join('\n').trim());
   process.exit(0);
@@ -68,22 +105,25 @@ if (args.includes('--help') || args.includes('-h')) {
 if (!COMMANDS.includes(command)) {
   fail(
     `Usage: app.mjs <${COMMANDS.join('|')}> [--os ios|android] [--debug|--release] [--device|--simulator] ` +
-      '[--env local|testing|production] [--onboarding] [--clear] [--yes]',
+      '[--variant development|beta|production] [--onboarding] [--clear] [--yes]',
   );
 }
 
 let os = null;
 let build = null;
-let env = null;
 let target = null;
 let onboarding = false;
 let clear = false;
 let yes = false;
 let resetData = null;
+// null: decided by the build (Debug → development, Release → beta).
+let variant = null;
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
-  if (arg === '--env') env = args[++i];
-  else if (arg.startsWith('--env=')) env = arg.slice('--env='.length);
+  if (arg === '--env' || arg.startsWith('--env=')) {
+    fail("--env is gone: every build talks to its own env file's EXPO_PUBLIC_GRAPHQL_URL; edit it there (.env.development, .env.preview or .env.production)");
+  } else if (arg === '--variant') variant = args[++i];
+  else if (arg.startsWith('--variant=')) variant = arg.slice('--variant='.length);
   else if (arg === '--os') os = args[++i];
   else if (arg.startsWith('--os=')) os = arg.slice('--os='.length);
   else if (arg === '--debug') build = 'debug';
@@ -97,13 +137,16 @@ for (let i = 0; i < args.length; i++) {
   else if (arg === '--keep-data') resetData = false;
   else fail(`Unknown option: ${arg}`);
 }
-if (env !== null && !ENVS.includes(env)) fail(`--env must be one of: ${ENVS.join(', ')}`);
 if (os !== null && !OSES.includes(os)) fail(`--os must be one of: ${OSES.join(', ')}`);
+if (variant !== null && !VARIANTS.includes(variant)) fail(`--variant must be one of: ${VARIANTS.join(', ')}`);
 if (command === 'start' && build) fail('--debug / --release are for install (start always runs the Debug build)');
 if (command !== 'start' && clear) fail('--clear is for start only');
 if (command !== 'start' && yes) fail('--yes is for start only');
 if (command === 'start' && resetData !== null) fail('--reset-data / --keep-data are for install only');
 if (build === 'release' && onboarding) fail('--onboarding is for Debug builds only');
+if (command === 'prebuild' && (build || target || onboarding || resetData !== null)) {
+  fail('prebuild takes only --variant and --os');
+}
 
 /**
  * A list to pick from with the arrow keys (or j/k, or the option's number)
@@ -162,10 +205,65 @@ const OS_NAMES = { ios: 'iOS', android: 'Android' };
 const PHONES = { ios: 'iPhone', android: 'Android phone' };
 const SIMULATORS = { ios: 'Simulator', android: 'Emulator' };
 
+/** Runs the Expo CLI with this run's environment; resolves with its exit code. */
+const expoCli = createRequire(join(APP_DIR, 'package.json')).resolve('expo/bin/cli');
+function expo(expoArgs, env) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [expoCli, ...expoArgs], { cwd: APP_DIR, env, stdio: 'inherit' });
+    child.on('exit', (code, signal) => resolve(signal ? 1 : (code ?? 0)));
+  });
+}
+
+/** resolveAppEnv, failing with its message. */
+function appEnv(options) {
+  try {
+    return resolveAppEnv({ appDir: APP_DIR, ...options });
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
+}
+
+/** The Expo CLI's environment with these variables (and a warning for shell values they replace). */
+function expoEnv(vars, file) {
+  const { env, overridden } = buildEnv(process.env, vars);
+  if (overridden.length) console.warn(`\x1b[33m!\x1b[0m ${file} replaces ${overridden.join(', ')} from your shell`);
+  return env;
+}
+
+/** Files of the old scheme still in the folder: nothing reads them now. */
+const leftovers = OLD_FILES.filter((name) => existsSync(join(APP_DIR, name)));
+if (leftovers.length) {
+  console.warn(`\x1b[33m! ${leftovers.join(', ')} ${leftovers.length > 1 ? 'are' : 'is'} no longer read\x1b[0m (one file per app now: .env.development, .env.preview, .env.production); delete ${leftovers.length > 1 ? 'them' : 'it'}.`);
+}
+
+/** `expo prebuild --clean` for a variant (one platform, or both); pod install needs a UTF-8 LANG. */
+function prebuild(name, platform, baseEnv) {
+  const env = { ...baseEnv, APP_VARIANT: name };
+  if (!/utf-?8/i.test(env.LANG ?? '')) env.LANG = 'en_US.UTF-8';
+  const platformArgs = platform ? ['--platform', platform] : [];
+  console.log(`\n▸ expo prebuild --clean${platform ? ` --platform ${platform}` : ''} · ${describe(name)}\n`);
+  return expo(['prebuild', '--clean', ...platformArgs], env);
+}
+
+// `pnpm prebuild`: no questions; Finnit Dev unless told otherwise.
+if (command === 'prebuild') {
+  const fromShell = process.env.APP_VARIANT;
+  if (variant === null && fromShell) {
+    if (!VARIANTS.includes(fromShell)) fail(`APP_VARIANT must be one of: ${VARIANTS.join(', ')}`);
+    variant = fromShell;
+  }
+  variant ??= 'development';
+  // The Google Sign-In plugin's URL scheme comes from the variant's file.
+  const { file, vars } = appEnv({ variant });
+  console.log(`\n▸ ${describe(variant)} · ${file}`);
+  process.exit(await prebuild(variant, os, expoEnv(vars, file)));
+}
+
 console.log(
   command === 'install'
-    ? '\n\x1b[1mInstall Finnit\x1b[0m: builds the app and installs it on a simulator or a device.'
-    : '\n\x1b[1mFinnit dev server\x1b[0m: serves the JavaScript to the Debug build installed on a simulator or a device.',
+    ? '\n\x1b[1mInstall Finnit\x1b[0m: builds the app and installs it on a simulator or a device ' +
+        '(Debug → Finnit Dev, Release → Finnit Beta).'
+    : '\n\x1b[1mFinnit dev server\x1b[0m: serves the JavaScript to the Debug build (Finnit Dev) installed on a simulator or a device.',
 );
 
 // Without a terminal (e.g. turbo) every question takes its first option.
@@ -182,12 +280,13 @@ if (command === 'install' && !build) {
   ]);
 }
 if (build === 'release' && onboarding) fail('--onboarding is for Debug builds only');
-// Debug (and the dev server, which serves it) always takes .env.local.
+// Debug (and the dev server, which serves it) always takes .env.development.
 const debug = command === 'start' || build === 'debug';
-if (debug && env !== null) {
-  fail('--env is for Release builds only: Debug builds and `pnpm start` always use .env.local');
-}
-if (debug) env = 'local';
+// Debug is Finnit Dev, Release is Finnit Beta, unless --variant says otherwise.
+variant ??= debug ? 'development' : 'beta';
+console.log(`\n\x1b[1m▸ ${describe(variant)}\x1b[0m`);
+// Fail early (missing file or URL, files Metro would read over .env.development).
+const resolved = appEnv({ variant, debug, requireUrl: !debug });
 if (!target) {
   const places = [
     { value: 'simulator', label: SIMULATORS[os] },
@@ -196,16 +295,6 @@ if (!target) {
   // A release build usually goes to the phone.
   if (build === 'release') places.reverse();
   target = await choose('Where?', places);
-}
-if (!env) {
-  const options = [
-    { value: 'local', label: 'local (.env.local)' },
-    { value: 'testing', label: 'testing (.env.testing)' },
-    { value: 'production', label: 'production (.env.production)' },
-  ];
-  // A release build usually goes to a real environment.
-  if (build === 'release') options.push(options.shift());
-  env = await choose('Which environment?', options);
 }
 
 if (command === 'install' && resetData === null) {
@@ -217,51 +306,88 @@ if (command === 'install' && resetData === null) {
 
 const place = target === 'device' ? `the ${PHONES[os]}` : `the ${OS_NAMES[os]} ${SIMULATORS[os].toLowerCase()}`;
 if (command === 'start' && !yes && process.stdin.isTTY) {
-  const installed = await choose(`Is the Debug build of Finnit installed on ${place}?`, [
+  const installed = await choose(`Is the Debug build of ${APP_NAMES[variant]} installed on ${place}?`, [
     { value: true, label: 'Yes' },
     { value: false, label: 'No / not sure (a Release build never opens the dev server)' },
   ]);
   if (!installed) {
-    const flags = `--os ${os} --debug --${target}`;
+    const variantFlag = variant === 'development' ? '' : ` --variant ${variant}`;
     console.log(
-      `\nInstall it first, choosing Debug:\n\n  pnpm app:install ${flags}\n\n` +
-        `Then run \`pnpm start\` again (pnpm start --os ${os} --${target}).\n`,
+      `\nInstall it first, choosing Debug:\n\n  pnpm app:install --os ${os} --debug --${target}${variantFlag}\n\n` +
+        `Then run \`pnpm start\` again (pnpm start --os ${os} --${target}${variantFlag}).\n`,
     );
     process.exit(0);
   }
 }
 
 if (debug) {
-  const file = join(APP_DIR, '.env.local');
-  const { readFileSync } = await import('node:fs');
-  const url = existsSync(file) ? parseEnv(readFileSync(file, 'utf8')).EXPO_PUBLIC_GRAPHQL_URL : undefined;
   console.log(
-    `\n\x1b[33m! Debug uses .env.local\x1b[0m: the app will talk to ${url ?? '(no EXPO_PUBLIC_GRAPHQL_URL in .env.local: lib/api/config.ts default)'}.\n` +
-      '  To use another API in Debug, change EXPO_PUBLIC_GRAPHQL_URL in .env.local and restart with `pnpm start --clear`.',
+    `\n\x1b[33m! Debug uses .env.development\x1b[0m: the app will talk to ${resolved.url ?? '(no EXPO_PUBLIC_GRAPHQL_URL in .env.development: lib/api/config.ts default)'}.\n` +
+      '  To use another API in Debug, change EXPO_PUBLIC_GRAPHQL_URL in .env.development and restart with `pnpm start --clear`.',
+  );
+  if (variant !== 'development') {
+    console.log(`  ${APP_NAMES[variant]} in Debug still gets .env.development's values (Google's iOS client is Finnit Dev's).`);
+  }
+} else {
+  console.log(
+    `\n▸ Variables from ${resolved.file}: the app will talk to ${resolved.url}.\n` +
+      `  To use another API, change EXPO_PUBLIC_GRAPHQL_URL in ${resolved.file} and install again.`,
   );
 }
 
-const childEnv = { ...process.env };
-if (env !== 'local') {
-  const file = join(APP_DIR, `.env.${env}`);
-  if (!existsSync(file)) fail(`Missing ${file} (copy .env.example)`);
-  // Loaded before Expo: Expo never overwrites a variable already set, so
-  // these win over .env.local, which still fills in anything not here.
-  const before = process.env.EXPO_PUBLIC_GRAPHQL_URL;
-  delete process.env.EXPO_PUBLIC_GRAPHQL_URL;
-  process.loadEnvFile(file);
-  // Without its own URL the build would quietly take .env.local's API.
-  if (!process.env.EXPO_PUBLIC_GRAPHQL_URL) {
-    fail(`${file} has no EXPO_PUBLIC_GRAPHQL_URL (the app reads only that one)`);
-  }
-  if (before && before !== process.env.EXPO_PUBLIC_GRAPHQL_URL) {
-    console.warn(`! EXPO_PUBLIC_GRAPHQL_URL from your shell is replaced by ${file}'s`);
-  }
-  Object.assign(childEnv, process.env);
-}
+const childEnv = expoEnv(resolved.vars, resolved.file);
+childEnv.APP_VARIANT = variant;
 if (onboarding) childEnv.EXPO_PUBLIC_RESET_ONBOARDING = '1';
 // A new mark per install: the app resets once when it sees a mark it hasn't run.
 if (resetData) childEnv.EXPO_PUBLIC_RESET_LOCAL_DATA = new Date().toISOString();
+
+/**
+ * The variant the generated native project (ios/ or android/) belongs to,
+ * by its app identifier; null when it isn't there or isn't recognized.
+ */
+function nativeVariant() {
+  let id = null;
+  if (os === 'ios') {
+    const dir = join(APP_DIR, 'ios');
+    const project = existsSync(dir) ? readdirSync(dir).find((name) => name.endsWith('.xcodeproj')) : undefined;
+    const file = project && join(dir, project, 'project.pbxproj');
+    if (file && existsSync(file)) {
+      // The app's own identifier, not its widget extension's.
+      const ids = [...readFileSync(file, 'utf8').matchAll(/PRODUCT_BUNDLE_IDENTIFIER = "?([^";\s]+)"?;/g)]
+        .map((m) => m[1])
+        .filter((value) => !value.endsWith('.ExpoWidgetsTarget'));
+      id = ids[0] ?? null;
+    }
+  } else {
+    const file = join(APP_DIR, 'android', 'app', 'build.gradle');
+    if (existsSync(file)) id = /applicationId\s+['"]([^'"]+)['"]/.exec(readFileSync(file, 'utf8'))?.[1] ?? null;
+  }
+  return VARIANTS.find((name) => BUNDLE_IDS[name] === id) ?? null;
+}
+
+// ios/ and android/ are generated for one variant: installing another one
+// over them would build the wrong app, so they're generated again first.
+if (command === 'install') {
+  const current = nativeVariant();
+  const folder = os === 'ios' ? 'ios/' : 'android/';
+  if (current !== variant) {
+    const why =
+      current === null
+        ? `${folder} is missing or wasn't generated by prebuild`
+        : `${folder} was generated for ${describe(current)}`;
+    console.log(`\n\x1b[33m! ${why}\x1b[0m: it needs \`expo prebuild --clean\` for ${describe(variant)} before building.`);
+    // Without a terminal (e.g. turbo) it just runs.
+    const run =
+      !process.stdin.isTTY ||
+      (await choose(`Run prebuild for ${APP_NAMES[variant]} now?`, [
+        { value: true, label: `Yes (expo prebuild --clean --platform ${os})` },
+        { value: false, label: 'No, cancel' },
+      ]));
+    if (!run) fail(`Cancelled: run \`pnpm prebuild --variant ${variant} --os ${os}\` yourself`);
+    const code = await prebuild(variant, os, childEnv);
+    if (code !== 0) process.exit(code);
+  }
+}
 
 const expoArgs =
   command === 'start'
@@ -283,20 +409,14 @@ const expoArgs =
           ...(build === 'release' ? ['--variant', 'release'] : []),
         ];
 
-const api = debug ? '.env.local' : (childEnv.EXPO_PUBLIC_GRAPHQL_URL ?? '(lib/api/config.ts default)');
-console.log(`\n▸ expo ${expoArgs.join(' ')} · ${env} · API ${api}${onboarding ? ' · onboarding reset' : ''}${resetData ? ' · local data reset on first open' : ''}\n`);
+const api = resolved.url ?? '(lib/api/config.ts default)';
+console.log(`\n▸ expo ${expoArgs.join(' ')} · ${APP_NAMES[variant]} · ${resolved.file} · API ${api}${onboarding ? ' · onboarding reset' : ''}${resetData ? ' · local data reset on first open' : ''}\n`);
 if (command === 'start' && target === 'device') {
   console.log(
-    `  Open Finnit on the ${PHONES[os]} (the Debug build, on the same Wi-Fi as this Mac) and pick\n` +
+    `  Open ${APP_NAMES[variant]} on the ${PHONES[os]} (the Debug build, on the same Wi-Fi as this Mac) and pick\n` +
       "  this server in its development screen, or scan the QR code from there (the camera\n" +
       "  would open it in the browser).\n",
   );
 }
 
-const expoCli = createRequire(join(APP_DIR, 'package.json')).resolve('expo/bin/cli');
-const child = spawn(process.execPath, [expoCli, ...expoArgs], {
-  cwd: APP_DIR,
-  env: childEnv,
-  stdio: 'inherit',
-});
-child.on('exit', (code, signal) => process.exit(signal ? 1 : (code ?? 0)));
+process.exit(await expo(expoArgs, childEnv));

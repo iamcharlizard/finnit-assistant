@@ -191,6 +191,27 @@ describe('offline engine (review fixes)', () => {
     assert.equal((await store.get('Goal', 'g2'))?.name, 'B');
   });
 
+  it('starts a first download cut short over when the server resets it (another database), dropping what it had brought', async () => {
+    const store = new MemoryStore();
+    const api = server();
+    const c = clock();
+    let calls = 0;
+    const transport: SyncTransport = {
+      ...api.transport,
+      async pull(cursor) {
+        calls += 1;
+        if (calls === 1) return { rows: [row('Goal', 'old-db', { name: 'Old' })], tombstones: [], cursor: 'mid', hasMore: true, entityIndex: 0, entityCount: 2 };
+        if (calls === 2) throw new Error('cut');
+        if (cursor === 'mid') return { rows: [], tombstones: [], cursor: '', hasMore: false, entityIndex: 0, entityCount: 2, reset: true };
+        return { rows: [row('Goal', 'new-db', { name: 'New' })], tombstones: [], cursor: 'end', hasMore: false, entityIndex: 2, entityCount: 2 };
+      },
+    };
+    await assert.rejects(pullChanges(store, transport, c));
+    await pullChanges(store, transport, c);
+    assert.equal(await store.get('Goal', 'old-db'), null);
+    assert.equal((await store.get('Goal', 'new-db'))?.name, 'New');
+  });
+
   it('keeps showing an edit of something deleted on the server until the user decides, and restores it with a new id', async () => {
     const store = new MemoryStore();
     const api = server([row('Goal', 'g1', { name: 'A', targetAmount: 10 })]);

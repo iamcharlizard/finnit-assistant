@@ -1031,6 +1031,27 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
     expect(page.reset).toBe(true);
   });
 
+  it('makes a device download everything again when another database took this one’s place', async () => {
+    const first = await pullAll(null);
+    const [{ id: before }] = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT "databaseId"::text AS id FROM "SyncRetention" WHERE "id" = 1`;
+    try {
+      // What db:refresh-testing / db:promote do to the copy they swap in.
+      await prisma.$executeRaw`
+        UPDATE "SyncRetention" SET "databaseId" = gen_random_uuid() WHERE "id" = 1`;
+      const page = await changes.changes(userId, first.cursor, 50);
+      expect(page.reset).toBe(true);
+      const again = await pullAll(null);
+      expect(again.rows.some((r) => r.id === accountId)).toBe(true);
+      expect((await changes.changes(userId, again.cursor, 50)).reset).toBe(
+        false,
+      );
+    } finally {
+      await prisma.$executeRaw`
+        UPDATE "SyncRetention" SET "databaseId" = ${before}::uuid WHERE "id" = 1`;
+    }
+  });
+
   it('applies any number of offline edits of one row from one device without asking', async () => {
     const goal = await prisma.goal.create({
       data: {

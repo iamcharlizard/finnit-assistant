@@ -9,29 +9,31 @@ Mark each item when it's done. Steps marked _(Claude)_ are code work in the repo
 **EAS and the app's configuration**
 
 - [x] Renew the Apple Developer membership (team `DBLC2KXWY6`).
-- [x] Create the app in App Store Connect (Apple ID `6842092786`, in `eas.json` → `submit.testflight.ios.ascAppId`).
+- [x] Create the app in App Store Connect (Apple ID `6842092786`, in `eas.json` → `submit.production.ios.ascAppId` and `submit.testflight.ios.ascAppId`).
 - [x] `eas login` with your own Expo account and `eas init` (owner `karlhub`).
 - [x] `eas env:push --environment production --path .env.production` (with `EXPO_PUBLIC_PRIVACY_URL`).
-- [ ] `eas env:push` again once `EXPO_PUBLIC_SUPPORT_URL` is in `.env.production`.
+- [x] `eas env:push` again once `EXPO_PUBLIC_SUPPORT_URL` is in `.env.production`.
 - [x] Privacy notice: address shown as "Jalisco, México".
-- [ ] Optional: Expo access token with "Enhanced push security" → `EXPO_ACCESS_TOKEN` in the API's environment in Dokploy (testing and production).
+- [x] Optional: Expo access token with "Enhanced push security" → `EXPO_ACCESS_TOKEN` in the API's environment in Dokploy (testing and production).
 
 **Code and deploy**
 
-- [ ] _(Claude)_ Commit, push and open the PR for `feat/app-store-readiness`.
-- [ ] Merge to `testing`, test, then to `main`.
-- [ ] Deploy the API (the container applies the migrations: account deletion + Apple, push notifications, support requests).
-- [ ] Deploy the web, so `https://finnit.app/privacy` and `https://finnit.app/support` exist.
+- [x] _(Claude)_ Commit, push and open the PR for `feat/app-store-readiness`.
+- [x] Merge to `testing`, test, then to `main`.
+- [x] Deploy the API (the container applies the migrations: account deletion + Apple, push notifications, support requests).
+- [x] Deploy the web, so `https://finnit.app/privacy` and `https://finnit.app/support` exist.
 
 **Build**
 
-- [ ] `eas build -p ios --profile testflight --auto-submit`; answer **Yes** to "Push Notifications" and accept "Sign in with Apple".
+- [ ] `eas build -p ios --profile production --auto-submit`; answer **Yes** to "Push Notifications" and accept "Sign in with Apple". It's the first build with `expo-updates` on the `production` channel: OTA updates only reach builds made after it (see "10. Over-the-air updates").
+- [ ] Merge the release pipeline (`apps/finnit-app/.eas/workflows/`) to `main`: `testers.yml` finds no `testflight` build for the fingerprint, so it makes the first one on the `testflight` channel and submits it to TestFlight (see "11. Release pipeline"). Testers move to it: from then on they get code only from `main`.
+- [ ] Merge a JavaScript-only change to `main`: `testers.yml` publishes it to the `testflight` channel. Check it arrives on the testflight build (up to two cold starts, or the "Reiniciar" banner), then run `release.yml` (or `pnpm update:promote`) and check the production build.
 - [ ] Send yourself a push from the app (e.g. a card reminder) and check it arrives on the TestFlight build.
 
 **TestFlight**
 
 - [x] TestFlight installed on your iPhone.
-- [ ] Internal testers: each one added in Users and Access (role Customer Support, access only to Finnit), added to the internal group, with a Finnit account created in `/admin` with the same email.
+- [ ] Internal testers: each one added in Users and Access (role Marketing — internal testers must be Admin, App Manager, Developer or Marketing — access only to Finnit), added to the internal group, with a Finnit account created in `/admin` with the same email.
 - [ ] TestFlight → Test Information: beta description, feedback email, marketing URL `https://finnit.app`, privacy policy URL `https://finnit.app/privacy`, sign-in information, contact information, review notes.
 - [ ] Demo account for Apple's review in production `/admin` (email + password, no 2FA, sample data).
 - [ ] "What to Test" on each build.
@@ -46,6 +48,16 @@ Mark each item when it's done. Steps marked _(Claude)_ are code work in the repo
 - [ ] Support URL `https://finnit.app/support`.
 - [ ] Screenshots and description for the store (before App Store review).
 - [ ] Request **Unlisted App Distribution** (Apple's form, before submitting to App Store review): access is by invitation, so the app must not be offered publicly in search; it installs only from its direct link. Revisit when sign-up opens to everyone.
+
+**Finnit Beta and Finnit Dev setup (local builds next to the App Store app)**
+
+Finnit Beta (`com.karlhub.finnitapp.beta`, local Release builds) and Finnit Dev (`com.karlhub.finnitapp.dev`, local Debug builds) are separate apps for Apple, Google and Expo. Steps outside the repo:
+
+- [ ] Dokploy, **every** API environment (testing and production): `APPLE_CLIENT_IDS=com.karlhub.finnitapp,com.karlhub.finnitapp.dev,com.karlhub.finnitapp.beta`, so Sign in with Apple works in all three apps (the identity token's audience is the bundle id). Redeploy the API. A local API reads it from `apps/api/.env`.
+- [ ] Google Cloud → Credentials: one **iOS** OAuth client for bundle id `com.karlhub.finnitapp.dev` and another for `com.karlhub.finnitapp.beta` (an iOS client belongs to one bundle id). Put each client id and its reversed id (`com.googleusercontent.apps.…`) as `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` / `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME` in that app's env file: `apps/finnit-app/.env.development` (Finnit Dev) and `apps/finnit-app/.env.preview` (Finnit Beta), each a full copy of `.env.example` with that app's values (`.env.local` and `.env.testing` are no longer read). The API's `GOOGLE_CLIENT_IDS` needs no change: the app asks Google for a token whose audience is the **web** client. Then prebuild and install again.
+- [ ] Back up both files to EAS: `eas env:push --environment development --path .env.development` and `eas env:push --environment preview --path .env.preview`. EAS's **`preview` environment is Finnit Beta's** (the `beta` build profile uses it); no build profile is called `preview` anymore (Finnit's TestFlight builds use the `testflight` profile, with the `production` environment).
+- [ ] Push for each local app: `APP_VARIANT=development eas credentials -p ios` and `APP_VARIANT=beta eas credentials -p ios` (pick the `development` / `beta` build profile when asked; both exist in `eas.json` for this) → Push Notifications → use the existing APNs key (one key serves every bundle id of the team) for that bundle id. Xcode's automatic signing on a local build already enables the Push capability on the App ID and signs with `aps-environment` (development), so the phone gets a token; but Expo's push service can only deliver to a bundle id that has an APNs key in EAS, so this step is still needed for pushes to arrive.
+- [ ] Apple identifiers and App Groups: nothing to do by hand. `pnpm app:install --device` builds with `-allowProvisioningUpdates` and Xcode's automatic signing registers `com.karlhub.finnitapp.beta`, its widget `com.karlhub.finnitapp.beta.ExpoWidgetsTarget`, the App Group `group.com.karlhub.finnitapp.beta` and the Sign in with Apple / Push capabilities on the first device build (as it did for Finnit Dev). If signing fails on an App Group, create it in the Apple Developer portal → Identifiers → App Groups and build again.
 
 **Later**
 
@@ -70,29 +82,35 @@ eas init             # only if app.json has no projectId/owner yet
 eas env:push --environment production --path .env.production
 ```
 
-- **Variables:** EAS doesn't upload the `.env`\* files because they're in `.gitignore`; the variables live in EAS's `production` environment. They are:
+- **Variables:** EAS doesn't upload the `.env` files because they're in `.gitignore`; the variables live in EAS's `production` environment. They are:
   - `EXPO_PUBLIC_GRAPHQL_URL`: the production API.
   - `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`: Google Sign-In. `app.config.ts` adds Google's plugin only when the URL scheme is set.
   - `EXPO_PUBLIC_PRIVACY_URL`: `https://<web domain>/privacy`. Without it, "Ajustes → Cuenta" doesn't show the privacy notice.
   - `EXPO_PUBLIC_SUPPORT_URL`: `https://<web domain>/support`. Without it, "Ajustes → Cuenta" doesn't show "Ayuda y soporte".
 
-  If `.env.production` changes, run `eas env:push` again. They're all public: never put secrets in `EXPO_PUBLIC_*`.
+  If `.env.production` changes, run `eas env:push` again. They're all public: never put secrets in `EXPO_PUBLIC_*`. Each app has its own file and EAS environment with the same variable names: `.env.development` → `development` (Finnit Dev), `.env.preview` → `preview` (Finnit Beta), `.env.production` → `production` (Finnit). Locally, `scripts/app.mjs` loads the build's file itself (`apps/finnit-app/README.md` → "Environments"); each file holds its app's API (Beta and Dev usually production), switched by editing `EXPO_PUBLIC_GRAPHQL_URL` there.
 
-- `eas.json` has two profiles:
-  - `testflight`: `distribution: store`, `production` environment, `autoIncrement`.
-  - `development`: dev client, internal distribution.
+- `eas.json` has four profiles:
+  - `production`: `distribution: store`, `production` environment, `APP_VARIANT=production`, `autoIncrement`, update channel `production`. The build that goes to App Store review.
+  - `testflight`: extends `production` with update channel `testflight`. A store build too (same App Store Connect app), for TestFlight testers: they get every change from `main` before the store does. Built and submitted by the `testers.yml` workflow.
+  - `development`: dev client, internal distribution, `development` environment, `APP_VARIANT=development` (Finnit Dev).
+  - `beta`: internal distribution, `preview` environment, `APP_VARIANT=beta` (Finnit Beta).
+
+  `development` and `beta` exist so `eas credentials` can pick those bundle ids. Mind the names: the `preview` **environment** is Finnit Beta's; no build profile is called `preview` (it was renamed `testflight`).
 
   With `cli.appVersionSource: "remote"`, EAS keeps the build number and bumps it on every build.
 
 - `app.json` declares `ios.infoPlist.ITSAppUsesNonExemptEncryption: false`. The app only uses standard encryption (HTTPS and SQLCipher for the user's own data). Without that key, every build sits in "Missing Compliance".
-- **Pending:** set `"ascAppId": "<numeric Apple ID>"` in `submit.testflight.ios` of `eas.json`. Until then, `eas submit` asks for it.
+- **Pending:** set `"ascAppId": "<numeric Apple ID>"` in `submit.production.ios` and `submit.testflight.ios` of `eas.json`. Until then, `eas submit` asks for it.
 
 ## 3. Build and upload
 
 ```bash
 cd apps/finnit-app
-eas build -p ios --profile testflight --auto-submit
+eas build -p ios --profile production --auto-submit   # or --profile testflight (channel testflight)
 ```
+
+Normally the workflows in "11. Release pipeline" run these builds; by hand is for the first setup or when the workflows can't.
 
 The first time is interactive:
 
@@ -102,7 +120,7 @@ The first time is interactive:
 - **When it asks whether to set up Push Notifications, answer Yes.** EAS then creates the APNs key in your Apple account. Without it, push notifications don't arrive.
 - For the upload, EAS creates an App Store Connect API key.
 
-When it finishes, the build shows in App Store Connect → TestFlight as "Processing" for 5 to 30 minutes. It can also be uploaded separately with `eas submit -p ios --profile testflight --latest`.
+When it finishes, the build shows in App Store Connect → TestFlight as "Processing" for 5 to 30 minutes. It can also be uploaded separately with `eas submit -p ios --profile production --latest`.
 
 ## 4. Before building a version that uses new API features
 
@@ -113,7 +131,7 @@ When it finishes, the build shows in App Store Connect → TestFlight as "Proces
 
 ## 5. New native modules
 
-Adding a library with native code (for example `expo-apple-authentication` or `expo-notifications`), or changing `app.json`/`plugins/`, **requires a new store build**; reloading JavaScript isn't enough.
+Adding a library with native code (for example `expo-apple-authentication` or `expo-notifications`), or changing `app.json`/`plugins/`, **requires a new store build**; reloading JavaScript isn't enough, and neither is an OTA update: the native fingerprint changes, so updates published afterwards only reach the new builds (see "10. Over-the-air updates").
 
 - **EAS** generates the native projects on every build.
 - **Local builds:** run `LANG=en_US.UTF-8 pnpm prebuild` first and install the app again (see `apps/finnit-app/README.md`).
@@ -135,7 +153,15 @@ Adding a library with native code (for example `expo-apple-authentication` or `e
 
 Then create the external group, add the build and invite by email or with a **public link**.
 
-The TestFlight build uses the same bundle id as Debug and Release: on an iPhone, installing one replaces the other.
+The TestFlight build is the **production** variant (`APP_VARIANT=production` in `eas.json`, bundle id `com.karlhub.finnitapp`). Local installs are two other apps, so all three live on the same iPhone:
+
+| App | Variant | Built by | Env file / EAS environment | Bundle id | App Group | Scheme | Icon |
+|---|---|---|---|---|---|---|---|
+| Finnit | `production` | EAS (`production` / `testflight` profiles) | `.env.production` / `production` | `com.karlhub.finnitapp` | `group.com.karlhub.finnitapp` | `finnitapp` | brand |
+| Finnit Beta | `beta` | `pnpm app:install` → Release | `.env.preview` / `preview` | `com.karlhub.finnitapp.beta` | `group.com.karlhub.finnitapp.beta` | `finnitapp-beta` | pink BETA band |
+| Finnit Dev | `development` | `pnpm app:install` → Debug, `pnpm start` | `.env.development` / `development` | `com.karlhub.finnitapp.dev` | `group.com.karlhub.finnitapp.dev` | `finnitapp-dev` | amber DEV band |
+
+Finnit Beta and Finnit Dev need their own Sign in with Apple audience, Google iOS client and push credentials ("Finnit Beta and Finnit Dev setup" above). Variants: `apps/finnit-app/README.md` → "Variants".
 
 ## 7. Ready for App Store review
 
@@ -192,6 +218,70 @@ node -e "process.stdout.write(require('zlib').brotliDecompressSync(require('fs')
 
 ## 9. Later builds
 
-- **Every change:** `eas build -p ios --profile testflight --auto-submit`. The build number goes up on its own.
+- **Native change** (a library with native code, `app.json`, `plugins/`, the SDK): merging it to `main` makes a new `testflight` build (`testers.yml`); running `release.yml` on the same commit makes the `production` one. Two builds per native change. By hand: `eas build -p ios --profile testflight --auto-submit` and `--profile production`. The build number goes up on its own.
+- **JavaScript, styles or assets only:** no build; publish an OTA update (next section).
 - **New visible version** (for example `1.0.1`): bump `version` in `app.json`.
 - **Variables:** if they changed, `eas env:push` before building.
+
+## 10. Over-the-air updates (EAS Update)
+
+The production variant ships with `expo-updates` (`app.config.ts` → `updates`, `runtimeVersion`). Finnit Beta (`APP_VARIANT=beta`, local Release installs) and Finnit Dev (`APP_VARIANT=development`, local Debug installs) have updates turned off: Beta runs its embedded bundle, Dev runs from Metro.
+
+**How it behaves.** On launch the app checks for an update and downloads it in the background (`checkAutomatically: ON_LOAD`, `fallbackToCacheTimeout: 0`, so launching never waits for the network). The update applies on the next cold start. If it finishes downloading while the app is open, a banner offers "Actualización lista · Reiniciar" (`components/shell/update-banner.tsx`); the app never reloads by itself.
+
+**What an update can carry.** JavaScript, styles and bundled assets. Anything native needs a new build. The runtime version uses the **fingerprint** policy: a hash of the native side (native dependencies, `app.json`/`app.config.ts`, `plugins/`). An update only reaches builds with the same fingerprint, so after a native change, updates published from the new code only reach the new builds, and older builds keep the last update made for them. `expo-updates` itself is native: builds made before it was added never receive updates.
+
+**Channels.** Each store build carries its channel, fixed at build time: the `testflight` profile → channel `testflight`, `production` → channel `production`. Each channel points to the EAS branch of the same name.
+
+**Testers on the testflight build.** Both profiles upload to the same App Store Connect app, so TestFlight shows both builds. Keep internal testers on testflight builds (add builds to their group by hand instead of automatic distribution, or install the testflight build number) and choose the production build for App Store review. Build both from the same commit, so they share the fingerprint and an update promoted from testflight fits production (`release.yml` run with `--ref` on that commit does it).
+
+**Publishing.** Normally `testers.yml` publishes every change merged to `main` to the `testflight` channel and `release.yml` promotes it ("11. Release pipeline"). By hand (in `apps/finnit-app`; the scripts set `APP_VARIANT=production` and `--environment production` so the bundle gets the same variables and fingerprint as the store builds; iOS only for now):
+
+```bash
+pnpm update:testflight --message "Fix the payments calendar"   # 1. publish to the testflight branch
+# 2. testers fully close and reopen the app (up to two cold starts) or tap "Reiniciar", and check
+pnpm update:promote                                            # 3. republish that same update to production
+```
+
+`update:promote` runs `eas update:republish --channel testflight --destination-channel production`: it asks which update of the testflight branch to promote and republishes that same bundle (no new export), so production gets exactly what testers checked. `pnpm update:production --message "…"` publishes straight to production (an urgent fix); prefer the testflight route. Without `--message`, EAS asks for one. Publishing by hand skips the wait for the API: only do it when the production API already has what the update needs.
+
+**Rolling back:** `eas update:republish --branch production` and pick the previous good update (or publish a fix). Updates and their adoption show in the Expo dashboard → Updates.
+
+**Debugging an update that doesn't arrive:** check that the update and the build share the platform and runtime version (Expo dashboard → the build and the update show the fingerprint), that the build has the expected channel (`eas build:list`), the channel→branch mapping (`eas channel:view production`), and close the app completely twice.
+
+## 11. Release pipeline (EAS Workflows)
+
+Four apps, one flow. Testers get code only from `main`, after the production API deployed it; pushes to `testing` start nothing for the app.
+
+| App | Variant | Build profile | Built | OTA channel | EAS environment | API |
+|---|---|---|---|---|---|---|
+| Finnit (App Store) | `production` | `production` | EAS, released by hand (`release.yml`) | `production` | `production` | production |
+| Finnit (TestFlight testers, "staging") | `production` | `testflight` | EAS, automatic from `main` (`testers.yml`) | `testflight` | `production` | production |
+| Finnit Beta | `beta` | `beta` | local Release (`pnpm app:install`) | — | `preview` | production by default |
+| Finnit Dev | `development` | `development` | local Debug + Metro | — | `development` | `.env.development` |
+
+The workflows live in `apps/finnit-app/.eas/workflows/` and run on Expo's servers (the GitHub repository is connected in expo.dev with base directory `apps/finnit-app`). Check one after editing it with `npx eas-cli workflow:validate .eas/workflows/<file>.yml`.
+
+**`testers.yml`** runs on every push to `main` that touches `apps/finnit-app/`, `packages/core/`, `packages/ui-native/`, `packages/rules/`, `packages/bank-connect/` or `pnpm-lock.yaml`:
+
+1. `wait_api`: finds the last commit up to the pushed one that touched the API (the paths `.github/workflows/deploy-api.yml` deploys on) and polls the production API's `GET /health` every 30 s until its `commit` is that one (or a later one that contains it). The API's address comes from `EXPO_PUBLIC_GRAPHQL_URL` in EAS's `production` environment; `/health` reports the image's `GIT_SHA`, which `deploy-api.yml` passes as a build argument. It fails after 30 minutes: check the Deploy API run on GitHub, then re-run the workflow from the Expo dashboard.
+2. `fingerprint` (iOS, `production` environment) → `get_build`: a `testflight` build with that fingerprint.
+3. None (native code changed): `build` with the `testflight` profile, then `submit` with the `testflight` submit profile (TestFlight). Otherwise: `update` on channel `testflight` (`production` environment).
+
+**`release.yml`** publishes what the testers approved. It only runs by hand:
+
+```bash
+cd apps/finnit-app
+eas workflow:run .eas/workflows/release.yml --ref main   # or --ref <the commit the testers have>
+```
+
+`--ref` runs it on that branch, tag or commit as it is in GitHub (without it, EAS uploads the local folder). It computes the fingerprint and looks for a `production` build with it:
+
+- None (native code changed since the last store build): `build` with the `production` profile and `submit` to App Store Connect. Send it to review there by hand ("7. Ready for App Store review"). Run it on the commit the testers' build came from, so the store build has exactly their native code.
+- One exists: it republishes the latest `testflight` update for that runtime to channel `production` (`eas update:republish --group <id> --destination-channel production`): the same bundle testers have, no new export. With no `testflight` update for that runtime, there is nothing to promote and it ends. `pnpm update:promote` does the same by hand and lets you pick the update.
+
+So a native change costs two builds (testflight, then production), and an OTA update goes to testers first and reaches the store unchanged.
+
+**First run.** The first merge to `main` with this pipeline finds no `testflight` build (the profile is new), so it builds one and submits it: testers move to the `testflight` channel by installing that build. Updates published to the old `preview` channel no longer reach anyone new; the `preview` channel and branch can be deleted in the Expo dashboard once no tester uses an old preview build. The same merge redeploys the API (the Dockerfile and `deploy-api.yml` changed), so `/health` reports `commit` from then on; until it does, `wait_api` keeps waiting.
+
+**Names.** EAS's `preview` **environment** is Finnit Beta's (its local Release builds and the `beta` profile); no build profile or channel is called `preview` anymore.

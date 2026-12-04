@@ -27,6 +27,7 @@ import { MoneyFormatProvider } from '@finnit/ui-native/components/ui/money-input
 import { Toaster } from '@finnit/ui-native/components/ui/toaster';
 
 import { AnimatedSplash } from '@/components/shell/animated-splash';
+import { UpdateBanner } from '@/components/shell/update-banner';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { I18nProvider } from '@/lib/i18n/i18n-provider';
@@ -69,6 +70,8 @@ function ThemedApp() {
         {/* Legacy isDark context for the screens not migrated yet. */}
         <ThemeProvider>
           <Navigation />
+          {/* An OTA update downloaded meanwhile: "Reiniciar" (never automatic). */}
+          <UpdateBanner />
           <Toaster />
         </ThemeProvider>
       </MoneyFormatProvider>

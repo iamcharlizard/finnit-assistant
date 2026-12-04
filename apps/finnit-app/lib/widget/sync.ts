@@ -19,11 +19,13 @@ import {
   buildWidgetTimeline,
   glassGradient,
   signedOutWidgetProps,
+  widgetUrl,
   type PaymentsWidgetProps,
   type WidgetColors,
 } from '@finnit/core/widget/view';
 import { THEMES } from '@finnit/ui-native/theme/tokens';
 
+import { APP_VARIANT } from '@/lib/app-variant';
 import { initialLocale } from '@/lib/i18n/i18n-provider';
 import { readItem } from '@/lib/session/storage';
 import { APP_THEME } from '@/lib/theme/app-theme';
@@ -50,6 +52,9 @@ function paymentsWidget(): PaymentsWidget | null {
 }
 
 const MESSAGES = { es, en } as const;
+
+/** A tap opens this app, not the other variant installed next to it. */
+const WIDGET_URL = widgetUrl(APP_VARIANT.scheme);
 
 /** The app's texts outside React (the background task has no providers). */
 function localizer(): Localizer {
@@ -107,7 +112,7 @@ function widgetColors(): PaymentsWidgetProps['colors'] {
 export function clearWidget() {
   try {
     paymentsWidget()?.updateSnapshot(
-      signedOutWidgetProps(widgetColors(), localizer()),
+      signedOutWidgetProps(widgetColors(), localizer(), WIDGET_URL),
     );
   } catch {
     // The widget is optional: never break signing out.
@@ -140,6 +145,7 @@ export async function syncWidget(client: Client): Promise<boolean> {
       today,
       hideAmounts: parseHideAmounts(readItem('hideAmounts')),
       colors: widgetColors(),
+      url: WIDGET_URL,
     },
     localizer(),
   );

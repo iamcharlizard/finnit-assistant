@@ -9,13 +9,13 @@ What depends on offline mode has its own plan: [offline-test-plan.md](./offline-
 
 ## Before starting
 
-- Debug talks to the API in `.env.local` (**testing** today). Testing must have #43 deployed, with migration `20261205090000_recurring_reconciliation`.
+- Debug talks to the API in `.env.development` (**testing** today). Testing must have #43 deployed, with migration `20261205090000_recurring_reconciliation`.
 - Install with `pnpm app:install` → iOS → Debug → Device and answer **"Yes, start clean"** (it tests #46 and starts with clean data). Then `pnpm start` and open the app from its development screen.
 - Full install steps: [apps/finnit-app/README.md](../../apps/finnit-app/README.md).
 
 ## 1. Install and launch (#45, #46)
 
-- [ ] `pnpm app:install` asks: operating system → build → where. With Debug it does **not** ask for the environment and says which API `.env.local` points to. At the end it asks whether to reset local data.
+- [ ] `pnpm app:install` asks: operating system → build → where. With Debug it does **not** ask for the environment and says which API `.env.development` points to. At the end it asks whether to reset local data.
 - [ ] With "Yes, start clean": on opening, it asks for login and downloads everything again.
 - [ ] Closing and opening the app again doesn't ask for login again.
 - [ ] `pnpm start` asks whether Debug is installed. If you answer "No", it gives you the command to install it and doesn't start.
@@ -101,10 +101,10 @@ What depends on offline mode has its own plan: [offline-test-plan.md](./offline-
 
 ## 9. Switching environments (#45, #46)
 
-- [ ] Install Release with production and sign in. Then install Debug (`.env.local`, testing) **without** resetting the data:
+- [ ] Install Finnit Beta (Release) with `.env.preview` pointing at production and sign in. Then point `.env.preview` at testing and install it again **without** resetting the data:
   - [ ] it downloads its own copy, with testing's balances;
   - [ ] an expense recorded there moves the balance on the phone and only shows in testing.
-- [ ] Installing Release again, it has production's data and the testing expense doesn't show.
+- [ ] Pointing `.env.preview` back at production and installing again, it has production's data and the testing expense doesn't show.
 
 ## 10. Changing a movement's account (branch `fix/edit-movement-account`)
 

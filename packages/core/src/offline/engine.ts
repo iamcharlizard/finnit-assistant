@@ -368,7 +368,7 @@ export async function pullChanges(
   let full = state.cursor === null;
   // Only a first download goes on from a cut: a full one that replaces a
   // copy starts over (it needs every row it brings to know what's gone).
-  const resuming = full && !state.bootstrapped && Boolean(state.pullCursor);
+  let resuming = full && !state.bootstrapped && Boolean(state.pullCursor);
   let cursor = resuming ? (state.pullCursor ?? null) : state.cursor;
   const touched: { entity: Entity; id: string }[] = [];
   const gone: { entity: Entity; id: string }[] = [];
@@ -377,9 +377,12 @@ export async function pullChanges(
     const page = await transport.pull(cursor, PULL_LIMIT);
     if (page.reset) {
       // The server cleaned up deletions older than this copy: start over.
+      // A first download cut short starts over too (its rows may come from
+      // a database restored over since): what this one doesn't bring goes.
       await store.setState({ cursor: null, pullCursor: null });
       cursor = null;
       full = true;
+      resuming = false;
       seen.clear();
       continue;
     }

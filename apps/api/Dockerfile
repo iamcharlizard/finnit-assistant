@@ -54,6 +54,11 @@ COPY --from=builder --chown=node:node /repo/packages/database/prisma.config.ts .
 COPY --from=builder --chown=node:node /repo/packages/rules/dist ./packages/rules/dist
 COPY --from=builder --chown=node:node /repo/apps/api/dist ./apps/api/dist
 COPY --chown=node:node apps/api/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+# The commit this image was built from (deploy-api.yml passes `github.sha`);
+# GET /health reports it as `commit`. Declared after the copies so a new
+# commit doesn't invalidate the layers above.
+ARG GIT_SHA=unknown
+ENV GIT_SHA=${GIT_SHA}
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \

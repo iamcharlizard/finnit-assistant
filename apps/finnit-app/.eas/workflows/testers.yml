@@ -1,0 +1,133 @@
+# TestFlight testers ("staging"): every push to main that touches the app ships
+# it to the testers, once the production API runs the same commit's API.
+#   native code unchanged (a testflight build with this fingerprint exists)
+#     → OTA update on channel `testflight`
+#   native code changed → new `testflight` build, submitted to TestFlight
+# The store gets it later, unchanged, through release.yml.
+# Details: docs/operations/ios-release.md → "Release pipeline".
+name: TestFlight testers
+
+on:
+  push:
+    branches: ['main']
+    # Paths from the repository root (the project's base directory is
+    # apps/finnit-app). Everything the app's bundle or native code is built from.
+    paths:
+      - apps/finnit-app/**
+      - packages/core/**
+      - packages/ui-native/**
+      - packages/rules/**
+      - packages/bank-connect/**
+      - pnpm-lock.yaml
+
+# One run at a time; a newer push waits (and replaces an older waiting one).
+concurrency:
+  group: testers-${{ github.ref_name }}
+
+jobs:
+  # The app talks to the production API: wait until it runs this commit's API
+  # (deploy-api.yml deploys main; GET /health reports the deployed commit).
+  wait_api:
+    name: Wait for the production API
+    environment: production
+    env:
+      PUSHED_SHA: ${{ github.sha }}
+    steps:
+      - uses: eas/checkout
+      - name: Wait until /health reports this commit's API
+        run: |
+          set -euo pipefail
+          cd "$(git rev-parse --show-toplevel)"
+          # eas/checkout is shallow (--depth 1); the API's last commit needs history.
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then
+            git fetch --quiet --unshallow origin
+          fi
+          sha="${PUSHED_SHA:-$(git rev-parse HEAD)}"
+          # Same paths as the `on.push.paths` of .github/workflows/deploy-api.yml.
+          target=$(git log -1 --format=%H "$sha" -- \
+            apps/api packages/database packages/rules packages/typescript-config \
+            pnpm-lock.yaml .dockerignore .github/workflows/deploy-api.yml)
+          if [ -z "$target" ]; then
+            echo "No API commit up to $sha: nothing to wait for."
+            exit 0
+          fi
+          # The production API's base URL, from EAS's `production` environment.
+          graphql="${EXPO_PUBLIC_GRAPHQL_URL:?EXPO_PUBLIC_GRAPHQL_URL is not set in the production environment}"
+          api="${graphql%/}"
+          api="${api%/graphql}"
+          echo "Waiting for $api/health to report $target (the last API commit up to $sha)."
+          deadline=$((SECONDS + 1800))
+          while true; do
+            body=$(curl -fsS --max-time 10 "$api/health" 2>/dev/null || true)
+            deployed=$(printf '%s' "$body" | sed -nE 's/.*"commit":"([^"]*)".*/\1/p')
+            if [ "$deployed" = "$target" ]; then
+              echo "Production runs $deployed."
+              exit 0
+            fi
+            # A newer deploy that already contains the target is good too.
+            if [ -n "$deployed" ] && [ "$deployed" != "unknown" ]; then
+              git cat-file -e "$deployed^{commit}" 2>/dev/null \
+                || git fetch --quiet origin "$deployed" 2>/dev/null || true
+              if git merge-base --is-ancestor "$target" "$deployed" 2>/dev/null; then
+                echo "Production runs $deployed, which includes $target."
+                exit 0
+              fi
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "Production still reports '${deployed:-no answer}' after 30 minutes; expected $target."
+              echo "Check the Deploy API workflow on GitHub, then re-run this workflow."
+              exit 1
+            fi
+            echo "Production reports '${deployed:-no answer}'; checking again in 30 s."
+            sleep 30
+          done
+
+  fingerprint:
+    name: Fingerprint
+    needs: [wait_api]
+    type: fingerprint
+    # Same environment and variant as the `testflight` build profile.
+    environment: production
+    env:
+      APP_VARIANT: production
+
+  get_build:
+    name: Find a testflight build with this fingerprint
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      profile: testflight
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  # Native code changed: a new build for the testers.
+  build:
+    name: Build (testflight)
+    needs: [get_build]
+    if: ${{ !needs.get_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: testflight
+
+  submit:
+    name: Submit to TestFlight
+    needs: [build]
+    type: submit
+    params:
+      build_id: ${{ needs.build.outputs.build_id }}
+      profile: testflight
+
+  # Same native code: an OTA update on the testers' channel.
+  update:
+    name: Update (channel testflight)
+    needs: [get_build]
+    if: ${{ needs.get_build.outputs.build_id }}
+    type: update
+    environment: production
+    env:
+      APP_VARIANT: production
+    params:
+      channel: testflight
+      platform: ios

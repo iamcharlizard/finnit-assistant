@@ -259,7 +259,11 @@ const PaymentsCalendar = (
   );
 };
 
-/** Before the app first syncs (also the widget gallery's preview). */
+/**
+ * Before the app first syncs (also the widget gallery's preview). The widget
+ * bundle can't read the app's config, so this is the production scheme; the
+ * app's first sync replaces it with its own variant's (lib/widget/sync.ts).
+ */
 const PLACEHOLDER: PaymentsWidgetProps = {
   status: 'signedOut',
   monthLabel: '',

@@ -1,0 +1,83 @@
+# App Store release: publishes what the TestFlight testers approved.
+#   eas workflow:run .eas/workflows/release.yml --ref main
+# (in apps/finnit-app; --ref runs it on that branch, tag or commit as it is in
+# GitHub; without it, the local folder is uploaded instead).
+#   no production build with this fingerprint → new `production` build,
+#     submitted to App Store Connect (send it to review there by hand)
+#   otherwise → the latest `testflight` update for this runtime is republished
+#     to channel `production` (the same bundle testers have, no new export)
+# Run it on the commit the testers' build or update came from, so a new store
+# build has exactly their native code. Details: docs/operations/ios-release.md.
+name: App Store release
+
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: app-store-release
+
+jobs:
+  fingerprint:
+    name: Fingerprint
+    type: fingerprint
+    # Same environment and variant as the `production` build profile.
+    environment: production
+    env:
+      APP_VARIANT: production
+
+  get_build:
+    name: Find a production build with this fingerprint
+    needs: [fingerprint]
+    type: get-build
+    params:
+      platform: ios
+      profile: production
+      fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+      wait_for_in_progress: true
+
+  # Native code changed: a new store build.
+  build:
+    name: Build (production)
+    needs: [get_build]
+    if: ${{ !needs.get_build.outputs.build_id }}
+    type: build
+    params:
+      platform: ios
+      profile: production
+
+  submit:
+    name: Submit to App Store Connect
+    needs: [build]
+    type: submit
+    params:
+      build_id: ${{ needs.build.outputs.build_id }}
+      profile: production
+
+  # Same native code: promote the testers' update to the store channel.
+  promote:
+    name: Promote the testflight update to production
+    needs: [get_build]
+    if: ${{ needs.get_build.outputs.build_id }}
+    environment: production
+    env:
+      APP_VARIANT: production
+      RUNTIME_VERSION: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Republish the latest testflight update to production
+        run: |
+          set -euo pipefail
+          # update:republish only takes --group without a prompt: find the
+          # latest iOS update group on the testflight branch for this runtime.
+          group=$(npx --yes eas-cli@latest update:list --branch testflight --platform ios \
+              --runtime-version "$RUNTIME_VERSION" --limit 1 --json --non-interactive \
+            | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>{const g=JSON.parse(s).currentPage?.[0]?.group;process.stdout.write(g??"")})')
+          if [ -z "$group" ]; then
+            echo "No testflight update for runtime $RUNTIME_VERSION: the store build already has the testers' code."
+            exit 0
+          fi
+          echo "Republishing update group $group to channel production."
+          npx --yes eas-cli@latest update:republish --group "$group" \
+            --destination-channel production --platform ios \
+            --message "Promoted from testflight ($group)" --non-interactive

@@ -16,6 +16,11 @@
       "offline": "Offline: showing what's saved on the phone",
       "failed": "Couldn't refresh. Try again",
       "slow": "Still refreshing in the background"
+    },
+    "appUpdate": {
+      "ready": "Update ready",
+      "restart": "Restart",
+      "later": "Later"
     }
   },
   "metadata": {
@@ -300,6 +305,8 @@
     "submit": "Sign in",
     "orContinueWith": "Or continue with",
     "google": "Google",
+    "continueWithGoogle": "Continue with Google",
+    "continueWithApple": "Continue with Apple",
     "invitationOnly": "Finnit is invitation-only. Ask the administrator for access.",
     "errors": {
       "missingFields": "Please fill in every field.",

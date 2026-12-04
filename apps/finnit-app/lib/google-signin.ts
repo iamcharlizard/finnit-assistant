@@ -10,6 +10,8 @@ export type GoogleIdTokenResult =
   | { type: 'error' };
 
 const WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+// An iOS client belongs to one bundle id: each app's env file carries its own
+// (.env.development / .env.preview / .env.production).
 const IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 
 let cachedModule: GoogleSigninModule | null | undefined;

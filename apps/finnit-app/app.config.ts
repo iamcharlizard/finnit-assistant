@@ -7,21 +7,32 @@ import es from './locales/es.json';
 /**
  * Dynamic config on top of app.json (Expo passes it in as `config`).
  *
- * Variants (APP_VARIANT): `production` (the default, what app.json says: the
- * App Store / TestFlight app) and `development` ("Finnit Dev": its own bundle
- * id, App Group, URL scheme and badged icon, so the builds installed from
- * this Mac live next to the App Store app on the same phone). `scripts/app.mjs`
- * sets it for local installs and `pnpm start`; eas.json sets it per profile.
+ * Variants (APP_VARIANT), three apps that live side by side on one phone:
+ * - `production` (the default, what app.json says): "Finnit", the App Store /
+ *   TestFlight app.
+ * - `beta`: "Finnit Beta", the local Release builds (`pnpm app:install` →
+ *   Release).
+ * - `development`: "Finnit Dev", the local Debug builds served by Metro
+ *   (`pnpm app:install` → Debug, `pnpm start`).
+ * Beta and Dev have their own bundle id, App Group, URL scheme and badged
+ * icon, and no OTA updates. `scripts/app.mjs` sets the variant for local
+ * installs, `pnpm start` and `pnpm prebuild`; eas.json sets it per profile.
  * Everything that differs between them is decided here and nowhere else; the
  * app reads it back through `lib/app-variant.ts` (expo-constants).
+ *
+ * Each variant has its own env file with the same variable names
+ * (.env.development, .env.preview for Beta, .env.production; see
+ * .env.example), loaded by `scripts/app.mjs` locally and by EAS's
+ * environment of the same name in the cloud, so the values read here are
+ * already this variant's.
  *
  * Google Sign-In needs the reversed iOS client id registered as a URL scheme
  * on iOS. We only add the library's config plugin when
  * EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME is set, so the app still builds (without
- * Google sign-in) when Google is not configured. See .env.example.
+ * Google sign-in) when Google is not configured.
  */
 
-export type AppVariant = 'production' | 'development';
+export type AppVariant = 'production' | 'beta' | 'development';
 
 /** What a variant changes. Production's values are app.json's. */
 interface VariantSettings {
@@ -55,6 +66,23 @@ const DEVELOPMENT: VariantSettings = {
   adaptiveIcon: './assets/images/brand/dev/finnit-adaptive-icon-dev-1024.png',
 };
 
+const BETA: VariantSettings = {
+  variant: 'beta',
+  displayName: 'Finnit Beta',
+  bundleIdentifier: 'com.karlhub.finnitapp.beta',
+  scheme: 'finnitapp-beta',
+  appGroup: 'group.com.karlhub.finnitapp.beta',
+  // Drawn by scripts/dev-icon.mjs from the brand icons (committed).
+  icon: './assets/images/brand/beta/finnit-icon-beta-1024.png',
+  adaptiveIcon: './assets/images/brand/beta/finnit-adaptive-icon-beta-1024.png',
+};
+
+const VARIANTS: Record<AppVariant, VariantSettings> = {
+  production: PRODUCTION,
+  beta: BETA,
+  development: DEVELOPMENT,
+};
+
 /** EAS project (app.json `extra.eas.projectId`); EAS Update serves from it. */
 const EAS_PROJECT_ID = '856b39c9-6141-4028-b31d-ada51a3acb76';
 
@@ -63,10 +91,11 @@ const WIDGETS_TARGET = 'ExpoWidgetsTarget';
 
 function appVariant(): VariantSettings {
   const value = process.env.APP_VARIANT ?? 'production';
-  if (value === 'production') return PRODUCTION;
-  if (value === 'development') return DEVELOPMENT;
+  const names = Object.keys(VARIANTS) as AppVariant[];
+  const name = names.find((n) => n === value);
+  if (name) return VARIANTS[name];
   throw new Error(
-    `APP_VARIANT must be "production" or "development" (got "${value}")`,
+    `APP_VARIANT must be one of ${names.join(', ')} (got "${value}")`,
   );
 }
 
@@ -93,7 +122,7 @@ const LOCALE_STRINGS: Record<string, { ios?: Record<string, unknown> }> = {
 
 /**
  * The locales with this variant's home screen name: their CFBundleDisplayName
- * wins over Info.plist's, so the dev variant passes them as objects.
+ * wins over Info.plist's, so Beta and Dev pass them as objects.
  */
 function locales(
   config: Partial<ExpoConfig>,
@@ -121,7 +150,7 @@ function locales(
 
 /**
  * Android's launcher label is `name` (also the iOS project's folder name, so
- * that stays): the dev variant only renames the label.
+ * that stays): Beta and Dev only rename the label.
  */
 function withAndroidLabel(config: ExpoConfig, label: string): ExpoConfig {
   return withStringsXml(config, (cfg) => {
@@ -139,9 +168,10 @@ function withAndroidLabel(config: ExpoConfig, label: string): ExpoConfig {
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => {
-  const iosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
   const v = appVariant();
-  const dev = v.variant === 'development';
+  const iosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME || undefined;
+  // Beta and Dev: the apps installed from this Mac.
+  const local = v.variant !== 'production';
   const widgetBundleId = `${v.bundleIdentifier}.${WIDGETS_TARGET}`;
 
   const extra = config.extra ?? {};
@@ -171,7 +201,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ios: {
       ...config.ios,
       bundleIdentifier: v.bundleIdentifier,
-      ...(dev
+      ...(local
         ? {
             infoPlist: {
               ...config.ios?.infoPlist,
@@ -190,10 +220,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     },
     // Over-the-air updates (EAS Update): only the production variant (the
     // TestFlight / App Store builds, channel `preview` or `production` set
-    // per profile in eas.json). Finnit Dev runs from Metro or its embedded
-    // bundle. An update reaches only builds whose native fingerprint matches.
+    // per profile in eas.json). Finnit Beta runs its embedded bundle and
+    // Finnit Dev runs from Metro. An update reaches only builds whose native
+    // fingerprint matches.
     runtimeVersion: { policy: 'fingerprint' },
-    updates: dev
+    updates: local
       ? { enabled: false }
       : {
           enabled: true,
@@ -206,7 +237,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     plugins: [
       ...(config.plugins ?? []).map((plugin) => widgetsPlugin(plugin, v)),
       // A build started from Xcode keeps this variant's config.
-      ...(dev
+      ...(local
         ? [
             ['./plugins/with-xcode-app-variant', { variant: v.variant }] as [
               string,
@@ -243,5 +274,5 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
     },
   };
-  return dev ? withAndroidLabel(result, v.displayName) : result;
+  return local ? withAndroidLabel(result, v.displayName) : result;
 };

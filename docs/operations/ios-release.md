@@ -49,11 +49,15 @@ Mark each item when it's done. Steps marked _(Claude)_ are code work in the repo
 - [ ] Screenshots and description for the store (before App Store review).
 - [ ] Request **Unlisted App Distribution** (Apple's form, before submitting to App Store review): access is by invitation, so the app must not be offered publicly in search; it installs only from its direct link. Revisit when sign-up opens to everyone.
 
-**Finnit Dev (local builds next to the App Store app)**
+**Finnit Beta and Finnit Dev setup (local builds next to the App Store app)**
 
-- [ ] Dokploy (testing and production API): add `com.karlhub.finnitapp.dev` to `APPLE_CLIENT_IDS`, comma-separated with the production one (`com.karlhub.finnitapp,com.karlhub.finnitapp.dev`), so Sign in with Apple works in Finnit Dev.
-- [ ] Google Cloud → Credentials: create an **iOS** OAuth client for bundle id `com.karlhub.finnitapp.dev`; put its client id and reversed id in `apps/finnit-app/.env.local` (`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID`, `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`; today they hold the production client, which doesn't match the dev bundle) and add the client id to the API's `GOOGLE_CLIENT_IDS` in Dokploy. Then prebuild and install again.
-- [ ] Optional, for push notifications in Finnit Dev: `eas credentials -p ios` → set up push for bundle id `com.karlhub.finnitapp.dev` (with `APP_VARIANT=development` in the shell so EAS reads the dev identifiers).
+Finnit Beta (`com.karlhub.finnitapp.beta`, local Release builds) and Finnit Dev (`com.karlhub.finnitapp.dev`, local Debug builds) are separate apps for Apple, Google and Expo. Steps outside the repo:
+
+- [ ] Dokploy, **every** API environment (testing and production): `APPLE_CLIENT_IDS=com.karlhub.finnitapp,com.karlhub.finnitapp.dev,com.karlhub.finnitapp.beta`, so Sign in with Apple works in all three apps (the identity token's audience is the bundle id). Redeploy the API. A local API reads it from `apps/api/.env`.
+- [ ] Google Cloud → Credentials: one **iOS** OAuth client for bundle id `com.karlhub.finnitapp.dev` and another for `com.karlhub.finnitapp.beta` (an iOS client belongs to one bundle id). Put each client id and its reversed id (`com.googleusercontent.apps.…`) as `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` / `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME` in that app's env file: `apps/finnit-app/.env.development` (Finnit Dev) and `apps/finnit-app/.env.preview` (Finnit Beta), each a full copy of `.env.example` with that app's values (`.env.local` and `.env.testing` are no longer read). The API's `GOOGLE_CLIENT_IDS` needs no change: the app asks Google for a token whose audience is the **web** client. Then prebuild and install again.
+- [ ] Back up both files to EAS: `eas env:push --environment development --path .env.development` and `eas env:push --environment preview --path .env.preview`. EAS's **`preview` environment is Finnit Beta's** (the `beta` build profile uses it); the `preview` **build profile** builds Finnit with the `production` environment.
+- [ ] Push for each local app: `APP_VARIANT=development eas credentials -p ios` and `APP_VARIANT=beta eas credentials -p ios` (pick the `development` / `beta` build profile when asked; both exist in `eas.json` for this) → Push Notifications → use the existing APNs key (one key serves every bundle id of the team) for that bundle id. Xcode's automatic signing on a local build already enables the Push capability on the App ID and signs with `aps-environment` (development), so the phone gets a token; but Expo's push service can only deliver to a bundle id that has an APNs key in EAS, so this step is still needed for pushes to arrive.
+- [ ] Apple identifiers and App Groups: nothing to do by hand. `pnpm app:install --device` builds with `-allowProvisioningUpdates` and Xcode's automatic signing registers `com.karlhub.finnitapp.beta`, its widget `com.karlhub.finnitapp.beta.ExpoWidgetsTarget`, the App Group `group.com.karlhub.finnitapp.beta` and the Sign in with Apple / Push capabilities on the first device build (as it did for Finnit Dev). If signing fails on an App Group, create it in the Apple Developer portal → Identifiers → App Groups and build again.
 
 **Later**
 
@@ -84,12 +88,15 @@ eas env:push --environment production --path .env.production
   - `EXPO_PUBLIC_PRIVACY_URL`: `https://<web domain>/privacy`. Without it, "Ajustes → Cuenta" doesn't show the privacy notice.
   - `EXPO_PUBLIC_SUPPORT_URL`: `https://<web domain>/support`. Without it, "Ajustes → Cuenta" doesn't show "Ayuda y soporte".
 
-  If `.env.production` changes, run `eas env:push` again. They're all public: never put secrets in `EXPO_PUBLIC_*`.
+  If `.env.production` changes, run `eas env:push` again. They're all public: never put secrets in `EXPO_PUBLIC_*`. Each app has its own file and EAS environment with the same variable names: `.env.development` → `development` (Finnit Dev), `.env.preview` → `preview` (Finnit Beta), `.env.production` → `production` (Finnit). Locally, `scripts/app.mjs` loads the build's file itself (`apps/finnit-app/README.md` → "Environments").
 
-- `eas.json` has three profiles:
+- `eas.json` has four profiles:
   - `production`: `distribution: store`, `production` environment, `APP_VARIANT=production`, `autoIncrement`, update channel `production`. The build that goes to App Store review.
   - `preview`: extends `production` with update channel `preview`. A store build too (same App Store Connect app), for TestFlight testers to try updates before they reach production.
-  - `development`: dev client, internal distribution.
+  - `development`: dev client, internal distribution, `development` environment, `APP_VARIANT=development` (Finnit Dev).
+  - `beta`: internal distribution, `preview` environment, `APP_VARIANT=beta` (Finnit Beta).
+
+  `development` and `beta` exist so `eas credentials` can pick those bundle ids. Mind the names: the `preview` **profile** builds Finnit with the `production` environment; the `preview` **environment** is Finnit Beta's.
 
   With `cli.appVersionSource: "remote"`, EAS keeps the build number and bumps it on every build.
 
@@ -144,7 +151,15 @@ Adding a library with native code (for example `expo-apple-authentication` or `e
 
 Then create the external group, add the build and invite by email or with a **public link**.
 
-The TestFlight build is the **production** variant (`APP_VARIANT=production` in `eas.json`, bundle id `com.karlhub.finnitapp`). Local installs (`pnpm app:install`, Debug and Release) are **Finnit Dev** (`com.karlhub.finnitapp.dev`, its own App Group `group.com.karlhub.finnitapp.dev`, scheme `finnitapp-dev`, icon with a DEV band), so both live on the same iPhone. Finnit Dev needs its own Sign in with Apple audience, Google iOS client and push credentials (checklist above). Variants: `apps/finnit-app/README.md` → "Variants".
+The TestFlight build is the **production** variant (`APP_VARIANT=production` in `eas.json`, bundle id `com.karlhub.finnitapp`). Local installs are two other apps, so all three live on the same iPhone:
+
+| App | Variant | Built by | Env file / EAS environment | Bundle id | App Group | Scheme | Icon |
+|---|---|---|---|---|---|---|---|
+| Finnit | `production` | EAS (`production` / `preview` profiles) | `.env.production` / `production` | `com.karlhub.finnitapp` | `group.com.karlhub.finnitapp` | `finnitapp` | brand |
+| Finnit Beta | `beta` | `pnpm app:install` → Release | `.env.preview` / `preview` | `com.karlhub.finnitapp.beta` | `group.com.karlhub.finnitapp.beta` | `finnitapp-beta` | pink BETA band |
+| Finnit Dev | `development` | `pnpm app:install` → Debug, `pnpm start` | `.env.development` / `development` | `com.karlhub.finnitapp.dev` | `group.com.karlhub.finnitapp.dev` | `finnitapp-dev` | amber DEV band |
+
+Finnit Beta and Finnit Dev need their own Sign in with Apple audience, Google iOS client and push credentials ("Finnit Beta and Finnit Dev setup" above). Variants: `apps/finnit-app/README.md` → "Variants".
 
 ## 7. Ready for App Store review
 
@@ -208,7 +223,7 @@ node -e "process.stdout.write(require('zlib').brotliDecompressSync(require('fs')
 
 ## 10. Over-the-air updates (EAS Update)
 
-The production variant ships with `expo-updates` (`app.config.ts` → `updates`, `runtimeVersion`). Finnit Dev (`APP_VARIANT=development`, the local installs) has updates turned off: it runs from Metro or its embedded bundle.
+The production variant ships with `expo-updates` (`app.config.ts` → `updates`, `runtimeVersion`). Finnit Beta (`APP_VARIANT=beta`, local Release installs) and Finnit Dev (`APP_VARIANT=development`, local Debug installs) have updates turned off: Beta runs its embedded bundle, Dev runs from Metro.
 
 **How it behaves.** On launch the app checks for an update and downloads it in the background (`checkAutomatically: ON_LOAD`, `fallbackToCacheTimeout: 0`, so launching never waits for the network). The update applies on the next cold start. If it finishes downloading while the app is open, a banner offers "Actualización lista · Reiniciar" (`components/shell/update-banner.tsx`); the app never reloads by itself.
 

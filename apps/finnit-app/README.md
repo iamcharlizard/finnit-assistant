@@ -6,42 +6,48 @@ Run every command inside `apps/finnit-app`. The questions they ask can be skippe
 
 | Command | What it does |
 |---|---|
-| `pnpm app:install` | Builds the app and installs it on a simulator or a device. Asks the operating system, **Debug** or **Release**, where, and the environment. |
-| `pnpm start` | Starts the development server for a **Debug** build already installed. |
-| `pnpm prebuild` | Generates the native `ios/` and `android/` projects again (`expo prebuild --clean`), for Finnit Dev unless `APP_VARIANT=production`. |
+| `pnpm app:install` | Builds the app and installs it on a simulator or a device. Asks the operating system, **Debug** (Finnit Dev) or **Release** (Finnit Beta), where, and (Release) the API. |
+| `pnpm start` | Starts the development server for the **Debug** build (Finnit Dev) already installed. |
+| `pnpm prebuild` | Generates the native `ios/` and `android/` projects again (`expo prebuild --clean`), for Finnit Dev unless `--variant beta\|production` (or `APP_VARIANT`) says otherwise; `--os ios` for one platform. |
 
 ## Variants
 
-The app comes in two variants, chosen by `APP_VARIANT` in `app.config.ts` (everything that differs is decided there):
+The app comes in three variants, chosen by `APP_VARIANT` in `app.config.ts` (everything that differs is decided there). They are three different apps, so all three live on the same iPhone, each with its own data, widget and deep links:
 
-| | `production` (default) | `development` |
-|---|---|---|
-| Name on the phone | Finnit | Finnit Dev |
-| Bundle id / Android package | `com.karlhub.finnitapp` | `com.karlhub.finnitapp.dev` |
-| Widget extension | `com.karlhub.finnitapp.ExpoWidgetsTarget` | `com.karlhub.finnitapp.dev.ExpoWidgetsTarget` |
-| App Group | `group.com.karlhub.finnitapp` | `group.com.karlhub.finnitapp.dev` |
-| URL scheme | `finnitapp` | `finnitapp-dev` |
-| Icon | the brand icon | the same with a "DEV" band |
+| | `production` (default) | `beta` | `development` |
+|---|---|---|---|
+| Name on the phone | Finnit | Finnit Beta | Finnit Dev |
+| Used for | TestFlight / App Store (EAS) | local **Release** builds | local **Debug** builds (Metro) |
+| Bundle id / Android package | `com.karlhub.finnitapp` | `com.karlhub.finnitapp.beta` | `com.karlhub.finnitapp.dev` |
+| Widget extension | `com.karlhub.finnitapp.ExpoWidgetsTarget` | `com.karlhub.finnitapp.beta.ExpoWidgetsTarget` | `com.karlhub.finnitapp.dev.ExpoWidgetsTarget` |
+| App Group | `group.com.karlhub.finnitapp` | `group.com.karlhub.finnitapp.beta` | `group.com.karlhub.finnitapp.dev` |
+| URL scheme | `finnitapp` | `finnitapp-beta` | `finnitapp-dev` |
+| Icon | the brand icon | a pink "BETA" band | an amber "DEV" band |
+| OTA updates | on | off | off |
 
-- **TestFlight / App Store** (`eas build --profile production` or `--profile preview`) is `production`; the EAS `development` profile is `development`. Both are set in `eas.json`; `expo config` without the variable is production.
-- **`pnpm app:install` (Debug and Release) and `pnpm start` are Finnit Dev**, so the builds from this Mac sit next to the TestFlight app on the iPhone, each with its own data, widget and deep links. For the rare local install of the real app: `--variant production` (and `pnpm start --variant production` to serve it).
-- `ios/` and `android/` are generated for one variant. `pnpm app:install` reads the bundle id of the generated project and, if it belongs to the other variant (or is missing), runs `expo prebuild --clean` for the right one first (it asks when there's a terminal). Switching variants means a new prebuild and a new install.
+- **TestFlight / App Store** (`eas build --profile production` or `--profile preview`) is `production`, set in `eas.json`; `expo config` without the variable is production. `eas.json` also has a `development` and a `beta` profile (internal distribution, no submit, EAS environments `development` and `preview`): they exist so `eas credentials` can pick those bundle ids.
+- **`pnpm app:install` → Debug and `pnpm start` are Finnit Dev; `pnpm app:install` → Release is Finnit Beta.** `--variant development|beta|production` overrides it (e.g. `--variant production` for the rare local build of the real app; `pnpm start --variant …` serves a Debug build of another variant).
+- `ios/` and `android/` are generated for one variant. `pnpm app:install` reads the bundle id of the generated project and, if it belongs to another variant (or is missing), runs `expo prebuild --clean` for the right one first (it asks when there's a terminal). Since Debug and Release are now different apps, **switching between installing a Debug and a Release means a new prebuild** (the script does it); the app already on the phone stays.
 - The app reads its variant through `lib/app-variant.ts` (`extra.appVariant`: scheme and App Group); never hardcode them. expo-widgets reads the App Group natively from Info.plist.
-- The dev icons are committed in `assets/images/brand/dev/`, drawn from the brand icons by `node scripts/dev-icon.mjs` (no dependencies). Run it again if the brand icons change.
-- Finnit Dev is another app for Apple and Google: Sign in with Apple, Google Sign-In and push need it registered separately (the "Finnit Dev" checklist in [`docs/operations/ios-release.md`](../../docs/operations/ios-release.md)). Xcode's automatic signing registers the dev bundle ids and App Group on the first device build.
+- The DEV and BETA icons are committed in `assets/images/brand/dev/` and `assets/images/brand/beta/`, drawn from the brand icons by `node scripts/dev-icon.mjs` (no dependencies). Run it again if the brand icons change.
+- Finnit Beta and Finnit Dev are separate apps for Apple and Google: Sign in with Apple, Google Sign-In and push need each registered (the "Finnit Beta and Finnit Dev" checklist in [`docs/operations/ios-release.md`](../../docs/operations/ios-release.md)). Xcode's automatic signing registers their bundle ids, App Groups and capabilities on the first device build. Each app's Google iOS client goes in its own env file (below).
 
 ## Environments
 
-Each environment has its own file with its own `EXPO_PUBLIC_GRAPHQL_URL` (the API the app talks to):
+Each app has its own env file, with the same variables in each (copy `.env.example`; the files are git-ignored):
 
-- `local`: `.env.local`
-- `testing`: `.env.testing`
-- `production`: `.env.production`
+| File | App | API by default | EAS environment |
+|---|---|---|---|
+| `.env.development` | Finnit Dev (Debug, `pnpm start`) | local | `development` |
+| `.env.preview` | Finnit Beta (Release installs) | testing | `preview` |
+| `.env.production` | Finnit (TestFlight / App Store; `--variant production` locally) | production | `production` |
 
-To create one, copy `.env.example`.
+Each file has its own `EXPO_PUBLIC_GRAPHQL_URL`, its app's Google iOS client (`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` / `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`, an iOS client belongs to one bundle id) and the values common to all (web client, privacy and support URLs). Back each one up with `eas env:push --environment <name> --path .env.<name>`.
 
-- **Debug and `pnpm start` always use `.env.local`** (the script says so and doesn't ask for the environment). In development Expo bundles a module that reads the `.env` files directly, so `.env.local` would win over any other environment. To point Debug at another API, change `EXPO_PUBLIC_GRAPHQL_URL` in `.env.local` and start with `pnpm start --clear`.
-- **Release asks for the environment.** The URL is baked into the app at build time: to change it, install the Release again.
+- `scripts/app.mjs` loads the build's file and turns off Expo's own `.env` loading (`EXPO_NO_DOTENV=1`), so a Finnit Beta build never picks up `.env.production` (which Expo would read for any Release) or another file. `pnpm prebuild` uses the variant's file too (Google's URL scheme goes into the native project).
+- **Debug and `pnpm start` always use `.env.development`** (the script says so and doesn't ask for the API). In development Metro's bundle reads `.env`, `.env.development`, `.env.local` and `.env.development.local` from disk over everything else, so the script refuses to run while `.env`, `.env.local` or `.env.development.local` exist. To point Debug at another API, change `EXPO_PUBLIC_GRAPHQL_URL` in `.env.development` and start with `pnpm start --clear`.
+- **Release asks for the API**: testing (`.env.preview`'s own URL) by default, or `local` / `production`, which take **only** `EXPO_PUBLIC_GRAPHQL_URL` from `.env.development` / `.env.production`; everything else stays Finnit Beta's. The URL is baked into the app at build time: to change it, install the Release again.
+- `.env.local` and `.env.testing` belong to the old scheme: nothing reads them (the script warns while they exist).
 
 ## Resetting local data
 
@@ -58,8 +64,11 @@ Use it when you switch environments or when the phone's data doesn't match the s
 - `app.json` or something in `plugins/` changed.
 
 ```bash
-LANG=en_US.UTF-8 pnpm prebuild   # pod install needs a UTF-8 LANG
+pnpm prebuild                         # Finnit Dev (sets a UTF-8 LANG for pod install itself)
+pnpm prebuild --variant beta --os ios # Finnit Beta, iOS only
 ```
+
+`pnpm app:install` runs it by itself when `ios/` belongs to another variant.
 
 A JavaScript- or TypeScript-only change doesn't need prebuild: with Debug, Metro reloading is enough.
 
@@ -68,7 +77,7 @@ A JavaScript- or TypeScript-only change doesn't need prebuild: with Debug, Metro
 The Debug build doesn't carry the JavaScript inside. It asks the development server (`pnpm start`) for it, so it has live reload and developer tools.
 
 1. If prebuild is due (see above), run it.
-2. Install the Debug build (once; again only after a prebuild or if you installed a Release over it):
+2. Install the Debug build, **Finnit Dev** (once; again only after a native change. Installing a Release, Finnit Beta, doesn't touch it: `pnpm start` keeps working with the Finnit Dev already on the phone):
 
    ```bash
    pnpm app:install --os ios --debug --device      # or --simulator
@@ -77,14 +86,14 @@ The Debug build doesn't carry the JavaScript inside. It asks the development ser
 3. Start the server:
 
    ```bash
-   pnpm start --os ios --device                   # uses the API in .env.local
+   pnpm start --os ios --device                   # uses the API in .env.development
    ```
 
    Before starting it asks whether the Debug build is installed. If not, it tells you what to install.
 
 4. Open the app:
    - **Simulator:** `pnpm start` opens it.
-   - **iPhone:** on the same Wi-Fi as the Mac, open Finnit and pick the server on its development screen, or scan the QR **from that screen**. The iPhone's camera would open the link in Safari, not in the app.
+   - **iPhone:** on the same Wi-Fi as the Mac, open Finnit Dev and pick the server on its development screen, or scan the QR **from that screen**. The iPhone's camera would open the link in Safari, not in the app.
 
 After changing `metro.config.js` or the CSS imported from the packages, start with `pnpm start --clear`.
 
@@ -97,18 +106,20 @@ The Release build carries the JavaScript inside: it works on its own, without `p
 1. Run prebuild if it's the first time, if a library changed or if `app.json` changed (see above):
 
    ```bash
-   LANG=en_US.UTF-8 pnpm prebuild
+   pnpm prebuild --variant beta --os ios
    ```
 
-2. Install the Release build with the environment it should talk to:
+2. Install the Release build with the API it should talk to:
 
    ```bash
-   pnpm app:install --os ios --release --device --env production   # or --env testing
+   pnpm app:install --os ios --release --device --env testing   # .env.preview as is; or --env production / local for that API's URL
    ```
 
-3. Open Finnit from its icon.
+   It installs **Finnit Beta** (the pink BETA icon). If `ios/` was generated for Finnit Dev (your last install was a Debug), the script runs prebuild for Finnit Beta first.
 
-Debug and Release use the same identifier (Finnit Dev's), so one replaces the other on the device; the TestFlight app is left alone. To develop again after installing a Release, install the Debug again (Debug step 2).
+3. Open Finnit Beta from its icon.
+
+Finnit Beta, Finnit Dev and the TestFlight app are three different apps: installing one never replaces the others, and each has its own data, sign-in and widget. After installing a Release you can go on developing with `pnpm start`: Finnit Dev is still on the phone. Only a new Debug install (after a native change) makes the script regenerate `ios/` for Finnit Dev first.
 
 ## Publishing to TestFlight (EAS)
 
@@ -135,11 +146,11 @@ eas build -p ios --profile production --auto-submit   # or --profile preview
 
 The first time it asks for your Apple ID and creates the distribution certificate and the app's and widget's profiles, and for the upload an App Store Connect API key. Once done, the build takes 5 to 30 minutes to process in App Store Connect → TestFlight; internal testers get it automatically, external ones after Apple's review (first build of each version). To change the visible version, bump `version` in `app.json`. If you change a variable in `.env.production`, run `eas env:push` again.
 
-The TestFlight build is the production variant (`com.karlhub.finnitapp`): it doesn't replace Finnit Dev, the local builds (see "Variants").
+The TestFlight build is the production variant (`com.karlhub.finnitapp`): it doesn't replace Finnit Beta or Finnit Dev, the local builds (see "Variants").
 
 ## Updates (OTA)
 
-The store builds (production variant) receive over-the-air updates with EAS Update (`expo-updates`): JavaScript, styles and assets, without a new build. Finnit Dev (the local installs) has them turned off.
+The store builds (production variant) receive over-the-air updates with EAS Update (`expo-updates`): JavaScript, styles and assets, without a new build. Finnit Beta and Finnit Dev (the local installs) have them turned off.
 
 - **Behaviour:** on launch the app checks and downloads in the background; the update applies on the next cold start. If it finishes while the app is open, a banner offers "Reiniciar" (`components/shell/update-banner.tsx`). The app never reloads by itself.
 - **Channels:** the `preview` profile builds on channel `preview` (testers in TestFlight), `production` on channel `production` (App Store).

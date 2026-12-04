@@ -17,6 +17,14 @@
         "APP_VARIANT": "development"
       }
     },
+    "beta": {
+      "extends": "base",
+      "distribution": "internal",
+      "environment": "preview",
+      "env": {
+        "APP_VARIANT": "beta"
+      }
+    },
     "production": {
       "extends": "base",
       "distribution": "store",

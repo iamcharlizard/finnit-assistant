@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-// Draws the "Finnit Dev" icons: the brand icons with a "DEV" band, so the
-// development variant (APP_VARIANT=development, see app.config.ts) is easy
-// to tell apart from the App Store app on the same phone.
+// Draws the "Finnit Dev" and "Finnit Beta" icons: the brand icons with a
+// "DEV" (amber) or "BETA" (pink) band, so the development and beta variants
+// (APP_VARIANT, see app.config.ts) are easy to tell apart from each other and
+// from the App Store app on the same phone.
 //
 //   node scripts/dev-icon.mjs
 //
 // Reads assets/images/brand/finnit-icon-1024.png (RGB, no alpha: what the
 // App Store asks for) and finnit-adaptive-icon-1024.png (Android's adaptive
-// foreground, RGBA) and writes their dev copies to assets/images/brand/dev/.
+// foreground, RGBA) and writes each variant's copies to
+// assets/images/brand/dev/ and assets/images/brand/beta/.
 // The results are committed (EAS builds them too); run it again only when the
 // brand icons change. No dependencies: PNGs are read and written with zlib and
 // the letters are drawn from strokes.
@@ -19,12 +21,17 @@ import { fileURLToPath } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
 
 const BRAND = join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'images', 'brand');
-const OUT = join(BRAND, 'dev');
 
-// The band's colors: amber, the usual "not production" color, and the
-// icon's own dark background for the letters.
-const BAND = [255, 176, 32];
+// The letters take the icon's own dark background color.
 const INK = [18, 19, 26];
+
+// One band per variant: amber (the usual "not production" color) for Dev,
+// pink for Beta (far from the logo's cyan and violet), so the two local
+// apps don't look alike either.
+const BADGES = [
+  { folder: 'dev', text: 'DEV', band: [255, 176, 32] },
+  { folder: 'beta', text: 'BETA', band: [244, 114, 182] },
+];
 
 /* ---------- PNG (8-bit RGB / RGBA, not interlaced) ---------- */
 
@@ -163,11 +170,32 @@ function roundedRect(image, { x0, y0, x1, y1, radius }, color) {
 }
 
 /*
- * "DEV" in strokes on a 100-unit cap height, stroke 20 (round ends): each
- * stroke is a segment or the D's half ring.
+ * "DEV" and "BETA" in strokes on a 100-unit cap height, stroke 20 (round
+ * ends): each stroke is a segment or a right half ring (D's and B's bowls).
  */
 const STROKE = 20;
 const GLYPHS = {
+  A: {
+    width: 80,
+    segments: [
+      [10, 90, 40, 10],
+      [40, 10, 70, 90],
+      [21, 62, 59, 62],
+    ],
+  },
+  B: {
+    width: 74,
+    segments: [
+      [10, 10, 10, 90],
+      [10, 10, 40, 10],
+      [10, 50, 44, 50],
+      [10, 90, 44, 90],
+    ],
+    arcs: [
+      { cx: 40, cy: 30, r: 20 },
+      { cx: 44, cy: 70, r: 20 },
+    ],
+  },
   D: {
     width: 80,
     segments: [
@@ -175,7 +203,7 @@ const GLYPHS = {
       [10, 10, 30, 10],
       [10, 90, 30, 90],
     ],
-    arc: { cx: 30, cy: 50, r: 40 },
+    arcs: [{ cx: 30, cy: 50, r: 40 }],
   },
   E: {
     width: 70,
@@ -184,6 +212,13 @@ const GLYPHS = {
       [10, 10, 60, 10],
       [10, 50, 52, 50],
       [10, 90, 60, 90],
+    ],
+  },
+  T: {
+    width: 80,
+    segments: [
+      [10, 10, 70, 10],
+      [40, 10, 40, 90],
     ],
   },
   V: {
@@ -195,8 +230,7 @@ const GLYPHS = {
   },
 };
 const GAP = 16;
-const TEXT = 'DEV';
-const TEXT_WIDTH = [...TEXT].reduce((sum, ch) => sum + GLYPHS[ch].width, 0) + GAP * (TEXT.length - 1);
+const textWidth = (word) => [...word].reduce((sum, ch) => sum + GLYPHS[ch].width, 0) + GAP * (word.length - 1);
 
 function segmentDistance(px, py, [ax, ay, bx, by]) {
   const vx = bx - ax;
@@ -210,55 +244,59 @@ function arcDistance(px, py, { cx, cy, r }) {
   return Math.min(Math.hypot(px - cx, py - (cy - r)), Math.hypot(px - cx, py - (cy + r)));
 }
 
-/** Writes "DEV" with its cap height `size`, centered on (cx, cy). */
-function text(image, { cx, cy, size }, color) {
+/** Writes `word` with its cap height `size`, centered on (cx, cy). */
+function text(image, word, { cx, cy, size }, color) {
   const scale = size / 100;
-  const x0 = cx - (TEXT_WIDTH * scale) / 2;
+  const width = textWidth(word);
+  const x0 = cx - (width * scale) / 2;
   const y0 = cy - size / 2;
   let left = 0;
-  const placed = [...TEXT].map((ch) => {
+  const placed = [...word].map((ch) => {
     const glyph = { ...GLYPHS[ch], left };
     left += GLYPHS[ch].width + GAP;
     return glyph;
   });
-  fill(image, { x0, y0, x1: x0 + TEXT_WIDTH * scale, y1: y0 + size }, color, (x, y) => {
+  fill(image, { x0, y0, x1: x0 + width * scale, y1: y0 + size }, color, (x, y) => {
     const u = (x - x0) / scale;
     const v = (y - y0) / scale;
     return placed.some((glyph) => {
       const gx = u - glyph.left;
       if (gx < -STROKE || gx > glyph.width + STROKE) return false;
       if (glyph.segments.some((s) => segmentDistance(gx, v, s) <= STROKE / 2)) return true;
-      return glyph.arc ? arcDistance(gx, v, glyph.arc) <= STROKE / 2 : false;
+      return (glyph.arcs ?? []).some((arc) => arcDistance(gx, v, arc) <= STROKE / 2);
     });
   });
 }
 
 /* ---------- the icons ---------- */
 
-mkdirSync(OUT, { recursive: true });
+for (const { folder, text: word, band } of BADGES) {
+  const out = join(BRAND, folder);
+  mkdirSync(out, { recursive: true });
 
-// iOS (and Android's legacy icon): a band across the bottom, below the
-// logo, inside the rounded corners' reach only at its ends.
-{
-  const icon = readPng(join(BRAND, 'finnit-icon-1024.png'));
-  const top = Math.round(icon.height * 0.82);
-  roundedRect(icon, { x0: 0, y0: top, x1: icon.width, y1: icon.height, radius: 0 }, BAND);
-  text(icon, { cx: icon.width / 2, cy: (top + icon.height) / 2 - 8, size: 96 }, INK);
-  if (icon.channels !== 3) throw new Error('finnit-icon-1024.png must have no alpha channel');
-  writePng(join(OUT, 'finnit-icon-dev-1024.png'), icon);
+  // iOS (and Android's legacy icon): a band across the bottom, below the
+  // logo, inside the rounded corners' reach only at its ends.
+  {
+    const icon = readPng(join(BRAND, 'finnit-icon-1024.png'));
+    const top = Math.round(icon.height * 0.82);
+    roundedRect(icon, { x0: 0, y0: top, x1: icon.width, y1: icon.height, radius: 0 }, band);
+    text(icon, word, { cx: icon.width / 2, cy: (top + icon.height) / 2 - 8, size: 96 }, INK);
+    if (icon.channels !== 3) throw new Error('finnit-icon-1024.png must have no alpha channel');
+    writePng(join(out, `finnit-icon-${folder}-1024.png`), icon);
+  }
+
+  // Android's adaptive foreground: launchers crop it to a shape inside the
+  // central 66%, so a pill with the word sits under the logo, within that zone.
+  {
+    const icon = readPng(join(BRAND, 'finnit-adaptive-icon-1024.png'));
+    const size = 44;
+    const width = (textWidth(word) * size) / 100 + 72;
+    const cx = icon.width / 2;
+    const box = { x0: cx - width / 2, y0: 722, x1: cx + width / 2, y1: 800 };
+    roundedRect(icon, { ...box, radius: (box.y1 - box.y0) / 2 }, band);
+    text(icon, word, { cx, cy: (box.y0 + box.y1) / 2, size }, INK);
+    writePng(join(out, `finnit-adaptive-icon-${folder}-1024.png`), icon);
+  }
+
+  console.log(`Wrote ${out}/finnit-icon-${folder}-1024.png and finnit-adaptive-icon-${folder}-1024.png`);
 }
-
-// Android's adaptive foreground: launchers crop it to a shape inside the
-// central 66%, so a "DEV" pill sits under the logo, within that zone.
-{
-  const icon = readPng(join(BRAND, 'finnit-adaptive-icon-1024.png'));
-  const size = 44;
-  const width = (TEXT_WIDTH * size) / 100 + 72;
-  const cx = icon.width / 2;
-  const box = { x0: cx - width / 2, y0: 722, x1: cx + width / 2, y1: 800 };
-  roundedRect(icon, { ...box, radius: (box.y1 - box.y0) / 2 }, BAND);
-  text(icon, { cx, cy: (box.y0 + box.y1) / 2, size }, INK);
-  writePng(join(OUT, 'finnit-adaptive-icon-dev-1024.png'), icon);
-}
-
-console.log(`Wrote ${OUT}/finnit-icon-dev-1024.png and finnit-adaptive-icon-dev-1024.png`);

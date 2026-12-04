@@ -1,0 +1,70 @@
+name: Release app to the App Store
+
+# Starts the app's EAS workflow apps/finnit-app/.eas/workflows/release.yml on
+# `main`: what the TestFlight testers approved goes to the store.
+#   native code changed → production build + submit to App Store Connect
+#     (attach the build to the version and send it to review by hand), then
+#     the version on `testing` is bumped (bump-app-version.yml)
+#   JavaScript only → the testers' update is republished to `production`
+# Needs the EXPO_TOKEN secret (an Expo robot user's token, role Developer) in
+# the `production` GitHub environment. Details: docs/operations/ios-release.md
+# → "Release pipeline".
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump for the next cycle (only when a new binary is released)
+        type: choice
+        options: [minor, patch, major]
+        default: minor
+
+concurrency:
+  group: release-app
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Start release.yml on EAS
+    runs-on: ubuntu-24.04
+    environment: production
+    defaults:
+      run:
+        working-directory: apps/finnit-app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # eas-cli reads the project's app config (app.config.ts imports expo).
+      - name: Install the app's dependencies
+        run: pnpm install --frozen-lockfile --filter finnit-app...
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Run release.yml on main
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -o pipefail
+          eas workflow:run .eas/workflows/release.yml --ref main -F "bump=$BUMP" --non-interactive | tee run.log
+          url=$(grep -Eo 'https://expo\.dev/[^ ]+/workflows/[^ ]+' run.log | tail -1 || true)
+          {
+            echo "Started **release.yml** on \`main\` (bump: \`$BUMP\`)."
+            if [ -n "$url" ]; then echo "Follow it on EAS: $url"; fi
+            echo
+            echo "If it builds a new binary: in App Store Connect attach that build (the highest build number, uploaded by release.yml) to the version and send it to review."
+          } >> "$GITHUB_STEP_SUMMARY"

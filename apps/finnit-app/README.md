@@ -138,7 +138,7 @@ eas init                                     # links the project (writes project
 eas env:push --environment production --path .env.production
 ```
 
-Builds and updates normally come from the EAS workflows in `.eas/workflows/`: every push to `main` that touches the app reaches the TestFlight testers (`testers.yml`: a new `testflight` build when native code changed, otherwise an OTA update on channel `testflight`, after the production API runs the same commit), and `eas workflow:run .eas/workflows/release.yml --ref main` publishes what they tested to the App Store (a `production` build, or the same update republished to `production`). Details: `docs/operations/ios-release.md` → "Release pipeline".
+Builds and updates normally come from the EAS workflows in `.eas/workflows/`: every push to `main` that touches the app reaches the TestFlight testers (`testers.yml`: a new `testflight` build when native code changed, otherwise an OTA update on channel `testflight`, after the production API runs the same commit), and `release.yml` (GitHub → Actions → "Release app to the App Store", or `eas workflow:run .eas/workflows/release.yml --ref main`) publishes what they tested to the App Store (a `production` build, or the same update republished to `production`). Details: `docs/operations/ios-release.md` → "Release pipeline".
 
 A build by hand:
 

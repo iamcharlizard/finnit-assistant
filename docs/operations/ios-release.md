@@ -269,7 +269,7 @@ The workflows live in `apps/finnit-app/.eas/workflows/` and run on Expo's server
 2. `fingerprint` (iOS, `production` environment) → `get_build`: a `testflight` build with that fingerprint.
 3. None (native code changed): `build` with the `testflight` profile, then `submit` with the `testflight` submit profile (TestFlight). Otherwise: `update` on channel `testflight` (`production` environment).
 
-**`release.yml`** publishes what the testers approved. It only runs by hand:
+**`release.yml`** publishes what the testers approved. It only runs by hand, usually from GitHub: **Actions → Release app to the App Store → Run workflow** (`.github/workflows/release-app.yml`: pick the version bump; it runs `release.yml` on `main` and links the EAS run in the summary). It needs the GitHub secret `EXPO_TOKEN` in the `production` environment: in expo.dev → karlhub → Access tokens → Robot users, create one (e.g. `github-actions`, role **Developer**) and its token; keep it apart from the API's push `EXPO_ACCESS_TOKEN`, so revoking one never breaks the other. From a terminal:
 
 ```bash
 cd apps/finnit-app

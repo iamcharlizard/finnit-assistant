@@ -2517,6 +2517,13 @@
     "weeklySummaryDescription": "Email",
     "signOut": "Sign out",
     "version": "Finnit v1.0.0 • Built for the future",
+    "about": {
+      "version": "Finnit {version}",
+      "update": "Update {id}",
+      "embedded": "Update built into the app",
+      "localBuild": "{name} · local build",
+      "development": "{name} · development"
+    },
     "movements": "Transactions",
     "aliases": "Automatic names",
     "aliasesDescription": "One general name for similar movements; you can protect it with a PIN",

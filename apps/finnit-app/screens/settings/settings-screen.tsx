@@ -5,7 +5,6 @@ import { LogOut } from 'lucide-react-native';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { ProfileCard } from '@finnit/ui-native/components/settings/profile-card';
 import { Button } from '@finnit/ui-native/components/ui/button';
-import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { PushNotificationsSection } from '@/components/settings/push-notifications-section';
 import { Screen } from '@/components/shell/screen';
@@ -13,13 +12,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { confirmSignOut } from '@/lib/offline/confirm-sign-out';
 import { avatarSource } from '@/lib/profile/avatar';
 
+import { AboutFooter } from './sections/about-footer';
 import { AccountSection } from './sections/account-section';
 import { AppearanceSection } from './sections/appearance-section';
 import { MovementsSection } from './sections/movements-section';
 import { SecuritySection } from './sections/security-section';
 import { TutorialSection } from './sections/tutorial-section';
 
-/** Configuración: banks, categories and names, security, account, language and appearance, sign out. */
+/** Configuración: banks, categories and names, security, account, language and appearance, sign out, and the app's version. */
 export function SettingsScreen() {
   const t = useTranslations('settings');
   const tpm = useTranslations('profileMenu');
@@ -52,7 +52,7 @@ export function SettingsScreen() {
             await logout();
           }}
         />
-        <Text className="text-center text-[10px] uppercase tracking-[0.2em] text-on-surface-variant">{t('version')}</Text>
+        <AboutFooter />
       </TwView>
     </Screen>
   );

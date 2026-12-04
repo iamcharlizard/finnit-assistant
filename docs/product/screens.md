@@ -39,7 +39,7 @@ Last updated: December 3, 2026 (push notifications, account deletion on the web,
 | Simulator | 🟡 | ⏳ | Monthly expenses and one-off movements in the scenario |
 | Statements and detail | 🟡 | ⏳ | Reconcile lines (link, ignore, create) and confirm |
 | Notifications | ✅ | ⏳ | — |
-| Settings (language, appearance, PIN, display options, Notificaciones: push permission and a switch per group (Soporte only for admins), Cuenta: Apple, privacy notice, help and support, delete account; sign out) | ✅ | ⏳ | Edit profile and photo · Cuenta untested on a device · Notificaciones and push (prompt after the tour, tapping a push) need a new native build; untested on a device |
+| Settings (language, appearance, PIN, display options, Notificaciones: push permission and a switch per group (Soporte only for admins), Cuenta: Apple, privacy notice, help and support, delete account; sign out; footer with the version, build and running update) | ✅ | ⏳ | Edit profile and photo · Cuenta untested on a device · Notificaciones and push (prompt after the tour, tapping a push) need a new native build; untested on a device · Version footer untested on a store build running an OTA update |
 | Profile (avatar sheet: theme, sign out) | ✅ | ⏳ | — |
 | Categories | 🟡 | ⏳ | Create, edit and delete own categories |
 | Automatic names | 🟡 | ⏳ | Create and edit with preview and AI suggestion |

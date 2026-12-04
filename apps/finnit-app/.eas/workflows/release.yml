@@ -7,11 +7,25 @@
 #   otherwise → the latest `testflight` update for this runtime is republished
 #     to channel `production` (the same bundle testers have, no new export)
 # Run it on the commit the testers' build or update came from, so a new store
-# build has exactly their native code. Details: docs/operations/ios-release.md.
+# build has exactly their native code.
+# After a new store binary, `bump_version` asks GitHub to bump app.json's
+# version on `testing` for the next cycle (minor by default:
+#   eas workflow:run .eas/workflows/release.yml --ref main -F bump=patch).
+# Promoting an update bumps nothing. Details: docs/operations/ios-release.md.
 name: App Store release
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      bump:
+        type: choice
+        description: Version bump on `testing` after a new store binary
+        options:
+          - minor
+          - major
+          - patch
+        default: minor
+        required: false
 
 concurrency:
   group: app-store-release
@@ -52,6 +66,49 @@ jobs:
     params:
       build_id: ${{ needs.build.outputs.build_id }}
       profile: production
+
+  # After a new store binary: App Store Connect rejects later builds with this
+  # version, so .github/workflows/bump-app-version.yml bumps it on `testing`
+  # (where the version lives; main is reset to testing's commit). A job of its
+  # own: if it fails, the submission above already happened and only the bump
+  # is left (run it by hand: GitHub → Actions → Bump app version).
+  bump_version:
+    name: Bump the app version on testing (GitHub)
+    needs: [submit]
+    environment: production
+    env:
+      BUMP: ${{ inputs.bump || 'minor' }}
+      GITHUB_REPO: ${{ github.repository || 'iamcharlizard/finnit-assistant' }}
+    steps:
+      - uses: eas/checkout
+      - name: Dispatch app-store-release to GitHub
+        run: |
+          set -euo pipefail
+          # The version of the binary just submitted: app.json at this ref.
+          released=$(node -p "require('./app.json').expo.version")
+          if [ -z "${GITHUB_DISPATCH_TOKEN:-}" ]; then
+            echo "GITHUB_DISPATCH_TOKEN is not set in EAS's production environment."
+            echo "The store submission went through; only the version bump is missing."
+            echo "1. Create a fine-grained GitHub token for $GITHUB_REPO with Contents: read and write."
+            echo "2. eas env:set --environment production --name GITHUB_DISPATCH_TOKEN --value <token> --visibility secret"
+            echo "3. Bump now by hand: GitHub → Actions → Bump app version → Run workflow (bump $BUMP, released $released)."
+            exit 1
+          fi
+          echo "Released $released; asking GitHub for a $BUMP bump on testing."
+          payload=$(node -e 'process.stdout.write(JSON.stringify({event_type:"app-store-release",client_payload:{bump:process.argv[1],version_released:process.argv[2]}}))' "$BUMP" "$released")
+          status=$(curl -sS -o /tmp/dispatch.out -w '%{http_code}' -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GITHUB_DISPATCH_TOKEN" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/$GITHUB_REPO/dispatches" \
+            -d "$payload")
+          if [ "$status" != "204" ]; then
+            echo "GitHub answered $status:"; cat /tmp/dispatch.out; echo
+            echo "Check the token (Contents: read and write on $GITHUB_REPO, not expired), then bump by hand:"
+            echo "GitHub → Actions → Bump app version → Run workflow (bump $BUMP, released $released)."
+            exit 1
+          fi
+          echo "Dispatched. Follow it in GitHub → Actions → Bump app version."
 
   # Same native code: promote the testers' update to the store channel.
   promote:

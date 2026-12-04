@@ -1,0 +1,99 @@
+# Bumps the mobile app's marketing version (`expo.version` in
+# apps/finnit-app/app.json) on `testing` after a store binary goes to the App
+# Store: App Store Connect rejects new builds (TestFlight too) with a version
+# that was already released. The version lives on `testing` because `main` is
+# reset to testing's commit on every release; a commit only on main is lost.
+#
+# Started by apps/finnit-app/.eas/workflows/release.yml (its `bump_version`
+# job, only when it built and submitted a new binary) through
+# repository_dispatch, or by hand: GitHub → Actions → Bump app version → Run
+# workflow. Details: docs/operations/ios-release.md → "Versioning".
+#
+# repository_dispatch only runs workflows from the default branch (`main`):
+# this file must be on main for release.yml's dispatch to start it.
+name: Bump app version
+
+on:
+  repository_dispatch:
+    # client_payload: { "bump": "major|minor|patch", "version_released": "1.0.0" }
+    types: [app-store-release]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to bump
+        type: choice
+        options: [minor, major, patch]
+        default: minor
+      version_released:
+        description: >-
+          The version just released to the App Store (e.g. 1.0.0). Optional:
+          when app.json is already past it, nothing is bumped.
+        type: string
+        required: false
+
+# One bump at a time; a second dispatch for the same release then finds the
+# version already past it and does nothing.
+concurrency:
+  group: bump-app-version
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    name: Bump app.json's version on testing
+    runs-on: ubuntu-24.04
+    env:
+      BUMP: ${{ github.event.client_payload.bump || inputs.bump || 'minor' }}
+      RELEASED: ${{ github.event.client_payload.version_released || inputs.version_released || '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: testing
+
+      - name: Bump the version
+        id: bump
+        run: node .github/scripts/bump-app-version.mjs "$BUMP" "$RELEASED"
+
+      - name: Commit and push to testing
+        if: steps.bump.outputs.changed == 'true'
+        env:
+          PREVIOUS: ${{ steps.bump.outputs.previous }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add apps/finnit-app/app.json
+          if [ -n "$RELEASED" ]; then
+            reason="Version $RELEASED was released to the App Store"
+          else
+            reason="Bumped by hand from $PREVIOUS"
+          fi
+          git commit \
+            -m "chore(mobile): bump app version to $VERSION" \
+            -m "$reason; App Store Connect rejects new builds with a released version, so the next store or TestFlight binary is $VERSION ($BUMP bump). Run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID."
+          # Someone may push to testing meanwhile: rebase on it and retry.
+          for attempt in 1 2 3; do
+            if git push origin HEAD:testing; then
+              echo "Pushed $VERSION to testing."
+              exit 0
+            fi
+            echo "Push rejected (attempt $attempt); rebasing on origin/testing."
+            git pull --rebase origin testing
+          done
+          echo "::error::Could not push the version bump to testing."
+          exit 1
+
+      - name: Summary
+        env:
+          CHANGED: ${{ steps.bump.outputs.changed }}
+          PREVIOUS: ${{ steps.bump.outputs.previous }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          if [ "$CHANGED" = "true" ]; then
+            echo "App version on testing: $PREVIOUS → **$VERSION** ($BUMP)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "App version on testing is already $VERSION, past the released ${RELEASED}: nothing to do." >> "$GITHUB_STEP_SUMMARY"
+          fi

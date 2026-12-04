@@ -2517,6 +2517,13 @@
     "weeklySummaryDescription": "Correo",
     "signOut": "Cerrar sesión",
     "version": "Finnit v1.0.0 • Hecho para el futuro",
+    "about": {
+      "version": "Finnit {version}",
+      "update": "Actualización {id}",
+      "embedded": "Actualización incluida en la app",
+      "localBuild": "{name} · compilación local",
+      "development": "{name} · desarrollo"
+    },
     "movements": "Movimientos",
     "aliases": "Nombres automáticos",
     "aliasesDescription": "Un nombre general para los movimientos que se parecen; puedes protegerlo con PIN",

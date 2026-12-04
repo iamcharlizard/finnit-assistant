@@ -221,7 +221,7 @@ export function LoginScreen() {
 
               <TwPressable
                 accessibilityRole="button"
-                accessibilityLabel={t('google')}
+                accessibilityLabel={t('continueWithGoogle')}
                 accessibilityState={{ busy: busy === 'google', disabled: busy !== null }}
                 disabled={busy !== null}
                 onPress={google}
@@ -232,7 +232,7 @@ export function LoginScreen() {
               >
                 {busy === 'google' ? <ActivityIndicator size="small" color={muted} /> : <GoogleIcon />}
                 <Text weight="medium" className="text-sm text-on-background">
-                  {t('google')}
+                  {t('continueWithGoogle')}
                 </Text>
               </TwPressable>
 

@@ -1,25 +1,247 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
+import { AndroidConfig, withStringsXml } from 'expo/config-plugins';
+
+import en from './locales/en.json';
+import es from './locales/es.json';
 
 /**
  * Dynamic config on top of app.json (Expo passes it in as `config`).
+ *
+ * Variants (APP_VARIANT): `production` (the default, what app.json says: the
+ * App Store / TestFlight app) and `development` ("Finnit Dev": its own bundle
+ * id, App Group, URL scheme and badged icon, so the builds installed from
+ * this Mac live next to the App Store app on the same phone). `scripts/app.mjs`
+ * sets it for local installs and `pnpm start`; eas.json sets it per profile.
+ * Everything that differs between them is decided here and nowhere else; the
+ * app reads it back through `lib/app-variant.ts` (expo-constants).
  *
  * Google Sign-In needs the reversed iOS client id registered as a URL scheme
  * on iOS. We only add the library's config plugin when
  * EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME is set, so the app still builds (without
  * Google sign-in) when Google is not configured. See .env.example.
  */
+
+export type AppVariant = 'production' | 'development';
+
+/** What a variant changes. Production's values are app.json's. */
+interface VariantSettings {
+  variant: AppVariant;
+  displayName: string;
+  bundleIdentifier: string;
+  scheme: string;
+  appGroup: string;
+  icon: string;
+  adaptiveIcon: string;
+}
+
+const PRODUCTION: VariantSettings = {
+  variant: 'production',
+  displayName: 'Finnit',
+  bundleIdentifier: 'com.karlhub.finnitapp',
+  scheme: 'finnitapp',
+  appGroup: 'group.com.karlhub.finnitapp',
+  icon: './assets/images/brand/finnit-icon-1024.png',
+  adaptiveIcon: './assets/images/brand/finnit-adaptive-icon-1024.png',
+};
+
+const DEVELOPMENT: VariantSettings = {
+  variant: 'development',
+  displayName: 'Finnit Dev',
+  bundleIdentifier: 'com.karlhub.finnitapp.dev',
+  scheme: 'finnitapp-dev',
+  appGroup: 'group.com.karlhub.finnitapp.dev',
+  // Drawn by scripts/dev-icon.mjs from the brand icons (committed).
+  icon: './assets/images/brand/dev/finnit-icon-dev-1024.png',
+  adaptiveIcon: './assets/images/brand/dev/finnit-adaptive-icon-dev-1024.png',
+};
+
+/** EAS project (app.json `extra.eas.projectId`); EAS Update serves from it. */
+const EAS_PROJECT_ID = '856b39c9-6141-4028-b31d-ada51a3acb76';
+
+const WIDGETS_PLUGIN = 'expo-widgets';
+const WIDGETS_TARGET = 'ExpoWidgetsTarget';
+
+function appVariant(): VariantSettings {
+  const value = process.env.APP_VARIANT ?? 'production';
+  if (value === 'production') return PRODUCTION;
+  if (value === 'development') return DEVELOPMENT;
+  throw new Error(
+    `APP_VARIANT must be "production" or "development" (got "${value}")`,
+  );
+}
+
+type PluginEntry = NonNullable<ExpoConfig['plugins']>[number];
+
+/** expo-widgets' options with this variant's widget bundle id and App Group. */
+function widgetsPlugin(plugin: PluginEntry, v: VariantSettings): PluginEntry {
+  if (!Array.isArray(plugin) || plugin[0] !== WIDGETS_PLUGIN) return plugin;
+  return [
+    WIDGETS_PLUGIN,
+    {
+      ...(plugin[1] as Record<string, unknown>),
+      bundleIdentifier: `${v.bundleIdentifier}.${WIDGETS_TARGET}`,
+      groupIdentifier: v.appGroup,
+    },
+  ];
+}
+
+/** The native strings app.json points to (locales/*.json). */
+const LOCALE_STRINGS: Record<string, { ios?: Record<string, unknown> }> = {
+  es,
+  en,
+};
+
+/**
+ * The locales with this variant's home screen name: their CFBundleDisplayName
+ * wins over Info.plist's, so the dev variant passes them as objects.
+ */
+function locales(
+  config: Partial<ExpoConfig>,
+  v: VariantSettings,
+): ExpoConfig['locales'] {
+  if (v.variant === 'production' || !config.locales) return config.locales;
+  return Object.fromEntries(
+    Object.entries(config.locales).map(([lang, source]) => {
+      const strings =
+        typeof source === 'string' ? LOCALE_STRINGS[lang] : source;
+      if (!strings)
+        throw new Error(
+          `app.config.ts: add locales/${lang}.json to LOCALE_STRINGS`,
+        );
+      return [
+        lang,
+        {
+          ...strings,
+          ios: { ...strings.ios, CFBundleDisplayName: v.displayName },
+        },
+      ];
+    }),
+  );
+}
+
+/**
+ * Android's launcher label is `name` (also the iOS project's folder name, so
+ * that stays): the dev variant only renames the label.
+ */
+function withAndroidLabel(config: ExpoConfig, label: string): ExpoConfig {
+  return withStringsXml(config, (cfg) => {
+    cfg.modResults = AndroidConfig.Strings.setStringItem(
+      [
+        AndroidConfig.Resources.buildResourceItem({
+          name: 'app_name',
+          value: label,
+        }),
+      ],
+      cfg.modResults,
+    );
+    return cfg;
+  });
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const iosUrlScheme = process.env.EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME;
+  const v = appVariant();
+  const dev = v.variant === 'development';
+  const widgetBundleId = `${v.bundleIdentifier}.${WIDGETS_TARGET}`;
 
-  return {
+  const extra = config.extra ?? {};
+  const appExtensions = (
+    (extra.eas?.build?.experimental?.ios?.appExtensions ?? []) as {
+      targetName: string;
+    }[]
+  ).map((ext) =>
+    ext.targetName === WIDGETS_TARGET
+      ? {
+          ...ext,
+          bundleIdentifier: widgetBundleId,
+          entitlements: {
+            'com.apple.security.application-groups': [v.appGroup],
+          },
+        }
+      : ext,
+  );
+
+  const result: ExpoConfig = {
     ...config,
     name: config.name ?? 'finnit-app',
     slug: config.slug ?? 'finnit-app',
+    scheme: v.scheme,
+    icon: v.icon,
+    locales: locales(config, v),
+    ios: {
+      ...config.ios,
+      bundleIdentifier: v.bundleIdentifier,
+      ...(dev
+        ? {
+            infoPlist: {
+              ...config.ios?.infoPlist,
+              CFBundleDisplayName: v.displayName,
+            },
+          }
+        : {}),
+    },
+    android: {
+      ...config.android,
+      package: v.bundleIdentifier,
+      adaptiveIcon: {
+        ...config.android?.adaptiveIcon,
+        foregroundImage: v.adaptiveIcon,
+      },
+    },
+    // Over-the-air updates (EAS Update): only the production variant (the
+    // TestFlight / App Store builds, channel `preview` or `production` set
+    // per profile in eas.json). Finnit Dev runs from Metro or its embedded
+    // bundle. An update reaches only builds whose native fingerprint matches.
+    runtimeVersion: { policy: 'fingerprint' },
+    updates: dev
+      ? { enabled: false }
+      : {
+          enabled: true,
+          url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+          // Check on launch, download in the background, apply on the next
+          // cold start (or from the in-app "Reiniciar" banner).
+          checkAutomatically: 'ON_LOAD',
+          fallbackToCacheTimeout: 0,
+        },
     plugins: [
-      ...(config.plugins ?? []),
+      ...(config.plugins ?? []).map((plugin) => widgetsPlugin(plugin, v)),
+      // A build started from Xcode keeps this variant's config.
+      ...(dev
+        ? [
+            ['./plugins/with-xcode-app-variant', { variant: v.variant }] as [
+              string,
+              unknown,
+            ],
+          ]
+        : []),
       ...(iosUrlScheme
-        ? [['@react-native-google-signin/google-signin', { iosUrlScheme }] as [string, unknown]]
+        ? [
+            ['@react-native-google-signin/google-signin', { iosUrlScheme }] as [
+              string,
+              unknown,
+            ],
+          ]
         : []),
     ],
+    extra: {
+      ...extra,
+      // Read by the app (lib/app-variant.ts).
+      appVariant: {
+        variant: v.variant,
+        appGroup: v.appGroup,
+        scheme: v.scheme,
+      },
+      eas: {
+        ...extra.eas,
+        build: {
+          ...extra.eas?.build,
+          experimental: {
+            ...extra.eas?.build?.experimental,
+            ios: { ...extra.eas?.build?.experimental?.ios, appExtensions },
+          },
+        },
+      },
+    },
   };
+  return dev ? withAndroidLabel(result, v.displayName) : result;
 };

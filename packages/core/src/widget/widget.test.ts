@@ -19,6 +19,7 @@ import {
   midnightOf,
   glassGradient,
   signedOutWidgetProps,
+  widgetUrl,
   type WidgetColors,
 } from '@finnit/core/widget/view';
 
@@ -216,6 +217,25 @@ describe('buildWidgetTimeline', () => {
     );
     // Nov 12 (now) + Nov 13…30 (18) + Dec 1…7 (7).
     assert.equal(entries.length, 26);
+  });
+
+  it("opens the app variant's own scheme", () => {
+    const dev = buildWidgetTimeline(
+      data,
+      {
+        now,
+        today: TODAY,
+        hideAmounts: false,
+        colors,
+        url: widgetUrl('finnitapp-dev'),
+      },
+      es,
+    );
+    assert.ok(dev.every((e) => e.props.url === 'finnitapp-dev:///payments'));
+    assert.equal(
+      signedOutWidgetProps(colors, es, widgetUrl('finnitapp-dev')).url,
+      'finnitapp-dev:///payments',
+    );
   });
 
   it('turns the month by itself', () => {

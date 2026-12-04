@@ -133,8 +133,15 @@ export function glassGradient(
 export const WIDGET_MAX_ROWS = 4;
 /** Masked amounts ("Ocultar montos"). */
 export const HIDDEN_AMOUNT = '••••';
-/** Deep link opened on tap (Expo Router path in the app). */
-export const WIDGET_URL = 'finnitapp:///payments';
+/**
+ * Deep link opened on tap (Expo Router path in the app) for a URL scheme:
+ * each app variant has its own (`finnitapp`, `finnitapp-dev`).
+ */
+export function widgetUrl(scheme: string): string {
+  return `${scheme}:///payments`;
+}
+/** The production app's deep link. */
+export const WIDGET_URL = widgetUrl('finnitapp');
 
 const MARK_RANK: Record<WidgetDayMark, number> = {
   none: 0,
@@ -156,10 +163,13 @@ export function buildWidgetProps(
     today,
     hideAmounts,
     colors,
+    url = WIDGET_URL,
   }: {
     today: DayKey;
     hideAmounts: boolean;
     colors: PaymentsWidgetProps['colors'];
+    /** The tap's deep link (`widgetUrl(scheme)`). */
+    url?: string;
   },
   l: Localizer,
 ): PaymentsWidgetProps {
@@ -257,7 +267,7 @@ export function buildWidgetProps(
         : '',
     emptyLabel: t('widget.empty'),
     message: '',
-    url: WIDGET_URL,
+    url,
     colors,
   };
 }
@@ -266,6 +276,7 @@ export function buildWidgetProps(
 export function signedOutWidgetProps(
   colors: PaymentsWidgetProps['colors'],
   { t }: Localizer,
+  url: string = WIDGET_URL,
 ): PaymentsWidgetProps {
   return {
     status: 'signedOut',
@@ -277,7 +288,7 @@ export function signedOutWidgetProps(
     moreLabel: '',
     emptyLabel: '',
     message: t('widget.signedOut'),
-    url: WIDGET_URL,
+    url,
     colors,
   };
 }
@@ -304,11 +315,14 @@ export function buildWidgetTimeline(
     today,
     hideAmounts,
     colors,
+    url,
   }: {
     now: Date;
     today: DayKey;
     hideAmounts: boolean;
     colors: PaymentsWidgetProps['colors'];
+    /** The tap's deep link (`widgetUrl(scheme)`); the production app's by default. */
+    url?: string;
   },
   l: Localizer,
 ): { date: Date; props: PaymentsWidgetProps }[] {
@@ -319,13 +333,17 @@ export function buildWidgetTimeline(
   const entries = [
     {
       date: now,
-      props: buildWidgetProps(data, { today, hideAmounts, colors }, l),
+      props: buildWidgetProps(data, { today, hideAmounts, colors, url }, l),
     },
   ];
   for (let day = addDays(today, 1); day <= end; day = addDays(day, 1)) {
     entries.push({
       date: midnightOf(day),
-      props: buildWidgetProps(data, { today: day, hideAmounts, colors }, l),
+      props: buildWidgetProps(
+        data,
+        { today: day, hideAmounts, colors, url },
+        l,
+      ),
     });
   }
   return entries;

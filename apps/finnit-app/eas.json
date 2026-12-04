@@ -12,20 +12,37 @@
       "extends": "base",
       "developmentClient": true,
       "distribution": "internal",
-      "environment": "development"
+      "environment": "development",
+      "env": {
+        "APP_VARIANT": "development"
+      }
     },
-    "testflight": {
+    "production": {
       "extends": "base",
       "distribution": "store",
       "environment": "production",
+      "env": {
+        "APP_VARIANT": "production"
+      },
       "autoIncrement": true,
       "ios": {
         "image": "latest"
-      }
+      },
+      "channel": "production"
+    },
+    "preview": {
+      "extends": "production",
+      "channel": "preview"
     }
   },
   "submit": {
-    "testflight": {
+    "production": {
+      "ios": {
+        "ascAppId": "6842092786",
+        "appleTeamId": "DBLC2KXWY6"
+      }
+    },
+    "preview": {
       "ios": {
         "ascAppId": "6842092786",
         "appleTeamId": "DBLC2KXWY6"

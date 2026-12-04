@@ -16,6 +16,11 @@
       "offline": "Sin conexión: mostrando lo guardado en el teléfono",
       "failed": "No se pudo actualizar. Intenta de nuevo",
       "slow": "Sigue actualizándose en segundo plano"
+    },
+    "appUpdate": {
+      "ready": "Actualización lista",
+      "restart": "Reiniciar",
+      "later": "Después"
     }
   },
   "metadata": {
@@ -300,6 +305,8 @@
     "submit": "Iniciar sesión",
     "orContinueWith": "O continuar con",
     "google": "Google",
+    "continueWithGoogle": "Continuar con Google",
+    "continueWithApple": "Continuar con Apple",
     "invitationOnly": "El acceso a Finnit es por invitación. Pide acceso al administrador.",
     "errors": {
       "missingFields": "Por favor completa todos los campos.",

@@ -28,16 +28,6 @@ export const ENV_FILES = {
   production: '.env.production',
 };
 
-/** A Release build's API choice (`--env`) → the file whose EXPO_PUBLIC_GRAPHQL_URL it takes. */
-export const API_FILES = {
-  local: '.env.development',
-  testing: '.env.preview',
-  production: '.env.production',
-};
-
-/** The API each variant talks to unless told otherwise. */
-export const OWN_API = { development: 'local', beta: 'testing', production: 'production' };
-
 /** Files Metro's development bundle reads over .env.development (expo/virtual/env). */
 export const DEV_OVERRIDE_FILES = ['.env', '.env.local', '.env.development.local'];
 
@@ -56,12 +46,12 @@ function readEnvFile(appDir, name) {
 
 /**
  * The variables a build gets. Throws an Error (with a message for the user)
- * when a file or the API URL it needs is missing.
+ * when its file, or the API URL it needs, is missing.
  *
  * - `debug` (Debug installs and `pnpm start`): .env.development, whatever the
  *   variant, because Metro serves that file's values anyway.
- * - Otherwise the variant's file. `api` (Release only) takes just
- *   EXPO_PUBLIC_GRAPHQL_URL from another app's file; null = the variant's own.
+ * - Otherwise the variant's own file. Every build talks to its file's
+ *   EXPO_PUBLIC_GRAPHQL_URL; to use another API, edit it there.
  * - `requireUrl`: fail without an EXPO_PUBLIC_GRAPHQL_URL (a Release build
  *   would quietly use lib/api/config.ts's default).
  *
@@ -69,37 +59,26 @@ function readEnvFile(appDir, name) {
  *   appDir: string;
  *   variant: 'development' | 'beta' | 'production';
  *   debug?: boolean;
- *   api?: 'local' | 'testing' | 'production' | null;
  *   requireUrl?: boolean;
  * }} options
- * @returns {{ file: string; vars: Record<string, string>; api: string; urlFile: string; url: string | undefined }}
+ * @returns {{ file: string; vars: Record<string, string>; url: string | undefined }}
  */
-export function resolveAppEnv({ appDir, variant, debug = false, api = null, requireUrl = false }) {
+export function resolveAppEnv({ appDir, variant, debug = false, requireUrl = false }) {
   if (!ENV_FILES[variant]) throw new Error(`Unknown variant: ${variant}`);
-  if (debug && api !== null && api !== 'local') {
-    throw new Error('Debug builds and `pnpm start` always use .env.development (--env is for Release builds)');
-  }
   if (debug) {
     const stray = DEV_OVERRIDE_FILES.filter((name) => existsSync(join(appDir, name)));
     if (stray.length) {
       throw new Error(
         `${stray.join(', ')} would override .env.development in the Debug bundle ` +
-          '(Metro reads them over it): move what you need into .env.development and delete ' + (stray.length > 1 ? 'them' : 'it'),
+          '(Metro reads them over it): move what you need into .env.development and delete ' +
+          (stray.length > 1 ? 'them' : 'it'),
       );
     }
   }
   const file = debug ? '.env.development' : ENV_FILES[variant];
-  const vars = { ...readEnvFile(appDir, file) };
-  const chosen = debug ? 'local' : (api ?? OWN_API[variant]);
-  if (!API_FILES[chosen]) throw new Error(`Unknown API environment: ${chosen}`);
-  const urlFile = API_FILES[chosen];
-  if (urlFile !== file) {
-    const url = readEnvFile(appDir, urlFile)[URL_KEY];
-    if (!url) throw new Error(`${urlFile} has no ${URL_KEY} (the ${chosen} API)`);
-    vars[URL_KEY] = url;
-  }
-  if (requireUrl && !vars[URL_KEY]) throw new Error(`${urlFile} has no ${URL_KEY}`);
-  return { file, vars, api: chosen, urlFile, url: vars[URL_KEY] || undefined };
+  const vars = readEnvFile(appDir, file);
+  if (requireUrl && !vars[URL_KEY]) throw new Error(`${file} has no ${URL_KEY} (the API this build talks to)`);
+  return { file, vars, url: vars[URL_KEY] || undefined };
 }
 
 /**

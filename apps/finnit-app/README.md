@@ -25,7 +25,7 @@ The app comes in three variants, chosen by `APP_VARIANT` in `app.config.ts` (eve
 | Icon | the brand icon | a pink "BETA" band | an amber "DEV" band |
 | OTA updates | on | off | off |
 
-- **TestFlight / App Store** (`eas build --profile production` or `--profile preview`) is `production`, set in `eas.json`; `expo config` without the variable is production. `eas.json` also has a `development` and a `beta` profile (internal distribution, no submit, EAS environments `development` and `preview`): they exist so `eas credentials` can pick those bundle ids.
+- **TestFlight / App Store** (`eas build --profile production` or `--profile testflight`) is `production`, set in `eas.json`; `expo config` without the variable is production. `eas.json` also has a `development` and a `beta` profile (internal distribution, no submit, EAS environments `development` and `preview`): they exist so `eas credentials` can pick those bundle ids.
 - **`pnpm app:install` → Debug and `pnpm start` are Finnit Dev; `pnpm app:install` → Release is Finnit Beta.** `--variant development|beta|production` overrides it (e.g. `--variant production` for the rare local build of the real app; `pnpm start --variant …` serves a Debug build of another variant).
 - `ios/` and `android/` are generated for one variant. `pnpm app:install` reads the bundle id of the generated project and, if it belongs to another variant (or is missing), runs `expo prebuild --clean` for the right one first (it asks when there's a terminal). Since Debug and Release are now different apps, **switching between installing a Debug and a Release means a new prebuild** (the script does it); the app already on the phone stays.
 - The app reads its variant through `lib/app-variant.ts` (`extra.appVariant`: scheme and App Group); never hardcode them. expo-widgets reads the App Group natively from Info.plist.
@@ -36,17 +36,18 @@ The app comes in three variants, chosen by `APP_VARIANT` in `app.config.ts` (eve
 
 Each app has its own env file, with the same variables in each (copy `.env.example`; the files are git-ignored):
 
-| File | App | API by default | EAS environment |
-|---|---|---|---|
-| `.env.development` | Finnit Dev (Debug, `pnpm start`) | local | `development` |
-| `.env.preview` | Finnit Beta (Release installs) | testing | `preview` |
-| `.env.production` | Finnit (TestFlight / App Store; `--variant production` locally) | production | `production` |
+| File | App | EAS environment |
+|---|---|---|
+| `.env.development` | Finnit Dev (Debug, `pnpm start`) | `development` |
+| `.env.preview` | Finnit Beta (Release installs) | `preview` |
+| `.env.production` | Finnit (TestFlight / App Store; `--variant production` locally) | `production` |
 
-Each file has its own `EXPO_PUBLIC_GRAPHQL_URL`, its app's Google iOS client (`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` / `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`, an iOS client belongs to one bundle id) and the values common to all (web client, privacy and support URLs). Back each one up with `eas env:push --environment <name> --path .env.<name>`.
+Each file has its own `EXPO_PUBLIC_GRAPHQL_URL` (the API that app talks to; Beta and Dev usually production), its app's Google iOS client (`EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` / `EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME`, an iOS client belongs to one bundle id) and the values common to all (web client, privacy and support URLs). Back each one up with `eas env:push --environment <name> --path .env.<name>`.
 
 - `scripts/app.mjs` loads the build's file and turns off Expo's own `.env` loading (`EXPO_NO_DOTENV=1`), so a Finnit Beta build never picks up `.env.production` (which Expo would read for any Release) or another file. `pnpm prebuild` uses the variant's file too (Google's URL scheme goes into the native project).
-- **Debug and `pnpm start` always use `.env.development`** (the script says so and doesn't ask for the API). In development Metro's bundle reads `.env`, `.env.development`, `.env.local` and `.env.development.local` from disk over everything else, so the script refuses to run while `.env`, `.env.local` or `.env.development.local` exist. To point Debug at another API, change `EXPO_PUBLIC_GRAPHQL_URL` in `.env.development` and start with `pnpm start --clear`.
-- **Release asks for the API**: testing (`.env.preview`'s own URL) by default, or `local` / `production`, which take **only** `EXPO_PUBLIC_GRAPHQL_URL` from `.env.development` / `.env.production`; everything else stays Finnit Beta's. The URL is baked into the app at build time: to change it, install the Release again.
+- **Every build talks to its own file's `EXPO_PUBLIC_GRAPHQL_URL`**; there is no question or flag for the API. To use another one (e.g. testing), edit the URL in that app's file.
+- **Debug and `pnpm start` always use `.env.development`** (the script says which API it points to). In development Metro's bundle reads `.env`, `.env.development`, `.env.local` and `.env.development.local` from disk over everything else, so the script refuses to run while `.env`, `.env.local` or `.env.development.local` exist. To point Debug at another API, change `EXPO_PUBLIC_GRAPHQL_URL` in `.env.development` and start with `pnpm start --clear`.
+- **Release (Finnit Beta) uses `.env.preview`**, and fails if it has no `EXPO_PUBLIC_GRAPHQL_URL`. The URL is baked into the app at build time: after editing it, install the Release again.
 - `.env.local` and `.env.testing` belong to the old scheme: nothing reads them (the script warns while they exist).
 
 ## Resetting local data
@@ -109,10 +110,10 @@ The Release build carries the JavaScript inside: it works on its own, without `p
    pnpm prebuild --variant beta --os ios
    ```
 
-2. Install the Release build with the API it should talk to:
+2. Install the Release build (it talks to the API in `.env.preview`):
 
    ```bash
-   pnpm app:install --os ios --release --device --env testing   # .env.preview as is; or --env production / local for that API's URL
+   pnpm app:install --os ios --release --device
    ```
 
    It installs **Finnit Beta** (the pink BETA icon). If `ios/` was generated for Finnit Dev (your last install was a Debug), the script runs prebuild for Finnit Beta first.
@@ -125,7 +126,7 @@ Finnit Beta, Finnit Dev and the TestFlight app are three different apps: install
 
 Full guide (prerequisites, testers, Apple review, what to do when a build fails): [`docs/operations/ios-release.md`](../../docs/operations/ios-release.md).
 
-The TestFlight build is compiled in Expo's cloud (EAS Build) with the `production` profile in `eas.json` (the build for App Store review; `preview` is the same build on the `preview` update channel, for testers, see "Updates (OTA)"). It talks to the **production** API and takes its variables from EAS's `production` environment, not from the `.env` files (they aren't uploaded because they're in `.gitignore`). EAS keeps the build number and bumps it on its own.
+The TestFlight build is compiled in Expo's cloud (EAS Build) with the `production` profile in `eas.json` (the build for App Store review; `testflight` is the same build on the `testflight` update channel, for testers, see "Updates (OTA)"). It talks to the **production** API and takes its variables from EAS's `production` environment, not from the `.env` files (they aren't uploaded because they're in `.gitignore`). EAS keeps the build number and bumps it on its own.
 
 Once:
 
@@ -137,11 +138,13 @@ eas init                                     # links the project (writes project
 eas env:push --environment production --path .env.production
 ```
 
-Every build:
+Builds and updates normally come from the EAS workflows in `.eas/workflows/`: every push to `main` that touches the app reaches the TestFlight testers (`testers.yml`: a new `testflight` build when native code changed, otherwise an OTA update on channel `testflight`, after the production API runs the same commit), and `eas workflow:run .eas/workflows/release.yml --ref main` publishes what they tested to the App Store (a `production` build, or the same update republished to `production`). Details: `docs/operations/ios-release.md` → "Release pipeline".
+
+A build by hand:
 
 ```bash
 cd apps/finnit-app
-eas build -p ios --profile production --auto-submit   # or --profile preview
+eas build -p ios --profile production --auto-submit   # or --profile testflight
 ```
 
 The first time it asks for your Apple ID and creates the distribution certificate and the app's and widget's profiles, and for the upload an App Store Connect API key. Once done, the build takes 5 to 30 minutes to process in App Store Connect → TestFlight; internal testers get it automatically, external ones after Apple's review (first build of each version). To change the visible version, bump `version` in `app.json`. If you change a variable in `.env.production`, run `eas env:push` again.
@@ -153,13 +156,13 @@ The TestFlight build is the production variant (`com.karlhub.finnitapp`): it doe
 The store builds (production variant) receive over-the-air updates with EAS Update (`expo-updates`): JavaScript, styles and assets, without a new build. Finnit Beta and Finnit Dev (the local installs) have them turned off.
 
 - **Behaviour:** on launch the app checks and downloads in the background; the update applies on the next cold start. If it finishes while the app is open, a banner offers "Reiniciar" (`components/shell/update-banner.tsx`). The app never reloads by itself.
-- **Channels:** the `preview` profile builds on channel `preview` (testers in TestFlight), `production` on channel `production` (App Store).
-- **Publishing:**
+- **Channels:** the `testflight` profile builds on channel `testflight` (testers in TestFlight), `production` on channel `production` (App Store). `testers.yml` publishes to `testflight` on every push to `main`; `release.yml` promotes to `production`.
+- **Publishing by hand** (the workflows do it; these skip the wait for the production API):
 
   ```bash
-  pnpm update:preview --message "What changed"   # to the preview channel; testers check it
-  pnpm update:promote                            # the same update, republished to production
-  pnpm update:production --message "…"           # straight to production (urgent fixes only)
+  pnpm update:testflight --message "What changed"   # to the testflight channel; testers check it
+  pnpm update:promote                               # the same update, republished to production
+  pnpm update:production --message "…"              # straight to production (urgent fixes only)
   ```
 
   They use `APP_VARIANT=production` and EAS's `production` environment, like the builds, and publish iOS only.

@@ -219,7 +219,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
     },
     // Over-the-air updates (EAS Update): only the production variant (the
-    // TestFlight / App Store builds, channel `preview` or `production` set
+    // TestFlight / App Store builds, channel `testflight` or `production` set
     // per profile in eas.json). Finnit Beta runs its embedded bundle and
     // Finnit Dev runs from Metro. An update reaches only builds whose native
     // fingerprint matches.

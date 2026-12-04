@@ -38,9 +38,9 @@
       },
       "channel": "production"
     },
-    "preview": {
+    "testflight": {
       "extends": "production",
-      "channel": "preview"
+      "channel": "testflight"
     }
   },
   "submit": {
@@ -50,7 +50,7 @@
         "appleTeamId": "DBLC2KXWY6"
       }
     },
-    "preview": {
+    "testflight": {
       "ios": {
         "ascAppId": "6842092786",
         "appleTeamId": "DBLC2KXWY6"

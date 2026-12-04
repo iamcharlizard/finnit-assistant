@@ -101,10 +101,10 @@ What depends on offline mode has its own plan: [offline-test-plan.md](./offline-
 
 ## 9. Switching environments (#45, #46)
 
-- [ ] Install Release with production and sign in. Then install Debug (`.env.development`, testing) **without** resetting the data:
+- [ ] Install Finnit Beta (Release) with `.env.preview` pointing at production and sign in. Then point `.env.preview` at testing and install it again **without** resetting the data:
   - [ ] it downloads its own copy, with testing's balances;
   - [ ] an expense recorded there moves the balance on the phone and only shows in testing.
-- [ ] Installing Release again, it has production's data and the testing expense doesn't show.
+- [ ] Pointing `.env.preview` back at production and installing again, it has production's data and the testing expense doesn't show.
 
 ## 10. Changing a movement's account (branch `fix/edit-movement-account`)
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Runs the app against an environment's API.
+// Builds, installs and serves the app (each app with its own env file).
 //
 //   pnpm app:install                   # installs the app: asks the OS, Debug or Release,
-//                                      # where and (Release only) the environment
+//                                      # where and whether to reset local data
 //   pnpm start                         # the dev server for a Debug build already installed
 //   pnpm prebuild                      # generates ios/ and android/ again (expo prebuild --clean)
 //
@@ -21,17 +21,16 @@
 // generated for another variant (or not at all), install runs
 // `expo prebuild --clean` first (asking, when there's a terminal).
 //
-// Each app has its own env file, the same variables in each (.env.example):
-//   .env.development   Finnit Dev    API local by default
-//   .env.preview       Finnit Beta   API testing by default
-//   .env.production    Finnit        API production by default
-// (named after the EAS environment with the same values). This script loads
-// the build's file and turns off Expo's own .env loading (scripts/app-env.mjs
-// explains why). Debug builds and `pnpm start` always use .env.development:
-// Metro's development bundle reads that file itself (expo/virtual/env), so
-// to point a Debug build at another API, edit EXPO_PUBLIC_GRAPHQL_URL there
-// and restart with `pnpm start --clear`. A Release build can take only the
-// API URL from another app's file (--env); everything else stays its own.
+// Each app has its own env file, the same variables in each (.env.example),
+// named after the EAS environment with the same values:
+//   .env.development   Finnit Dev    (Debug builds, `pnpm start`)
+//   .env.preview       Finnit Beta   (Release builds)
+//   .env.production    Finnit        (--variant production)
+// This script loads the build's file and turns off Expo's own .env loading
+// (scripts/app-env.mjs explains why). Every build talks to its file's
+// EXPO_PUBLIC_GRAPHQL_URL: to use another API, edit it there, then install
+// the Release again, or for Debug restart with `pnpm start --clear` (Metro's
+// development bundle reads .env.development itself, expo/virtual/env).
 //
 // Options (whatever is missing is asked; without a terminal they default to
 // iOS, Debug and the simulator, and a Release build fails):
@@ -41,11 +40,6 @@
 //                                      app itself; a device (the Debug build installed,
 //                                      on the same Wi-Fi) connects to the dev server
 //                                      over the local network
-//   --env local|testing|production     Release only: the API, i.e. whose
-//                                      EXPO_PUBLIC_GRAPHQL_URL the build takes (local =
-//                                      .env.development's, testing = .env.preview's,
-//                                      production = .env.production's); every other
-//                                      variable comes from the variant's own file
 //   --onboarding                       Debug only: the welcome slides and tour show
 //                                      on every launch (EXPO_PUBLIC_RESET_ONBOARDING=1)
 //   --reset-data | --keep-data         install only: whether the app deletes its local
@@ -65,10 +59,10 @@
 //   --yes                              start only: don't ask whether the Debug build
 //                                      is installed
 //
-//   pnpm app:install --os ios --release --device --env production
+//   pnpm app:install --os ios --release --device
 //   pnpm app:install --os ios --debug --device --onboarding
 //   pnpm start --os ios --device
-//   pnpm app:install --os ios --release --device --env production --variant production
+//   pnpm app:install --os ios --release --device --variant production
 //   pnpm prebuild --variant beta --os ios
 
 import { spawn } from 'node:child_process';
@@ -78,10 +72,9 @@ import { dirname, join } from 'node:path';
 import { emitKeypressEvents } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-import { API_FILES, buildEnv, ENV_FILES, OLD_FILES, OWN_API, resolveAppEnv } from './app-env.mjs';
+import { buildEnv, OLD_FILES, resolveAppEnv } from './app-env.mjs';
 
 const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
-const ENVS = ['local', 'testing', 'production'];
 const OSES = ['ios', 'android'];
 const COMMANDS = ['start', 'install', 'prebuild'];
 const VARIANTS = ['development', 'beta', 'production'];
@@ -112,13 +105,12 @@ if (args.includes('--help') || args.includes('-h')) {
 if (!COMMANDS.includes(command)) {
   fail(
     `Usage: app.mjs <${COMMANDS.join('|')}> [--os ios|android] [--debug|--release] [--device|--simulator] ` +
-      '[--env local|testing|production] [--variant development|beta|production] [--onboarding] [--clear] [--yes]',
+      '[--variant development|beta|production] [--onboarding] [--clear] [--yes]',
   );
 }
 
 let os = null;
 let build = null;
-let env = null;
 let target = null;
 let onboarding = false;
 let clear = false;
@@ -128,9 +120,9 @@ let resetData = null;
 let variant = null;
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
-  if (arg === '--env') env = args[++i];
-  else if (arg.startsWith('--env=')) env = arg.slice('--env='.length);
-  else if (arg === '--variant') variant = args[++i];
+  if (arg === '--env' || arg.startsWith('--env=')) {
+    fail("--env is gone: every build talks to its own env file's EXPO_PUBLIC_GRAPHQL_URL; edit it there (.env.development, .env.preview or .env.production)");
+  } else if (arg === '--variant') variant = args[++i];
   else if (arg.startsWith('--variant=')) variant = arg.slice('--variant='.length);
   else if (arg === '--os') os = args[++i];
   else if (arg.startsWith('--os=')) os = arg.slice('--os='.length);
@@ -145,7 +137,6 @@ for (let i = 0; i < args.length; i++) {
   else if (arg === '--keep-data') resetData = false;
   else fail(`Unknown option: ${arg}`);
 }
-if (env !== null && !ENVS.includes(env)) fail(`--env must be one of: ${ENVS.join(', ')}`);
 if (os !== null && !OSES.includes(os)) fail(`--os must be one of: ${OSES.join(', ')}`);
 if (variant !== null && !VARIANTS.includes(variant)) fail(`--variant must be one of: ${VARIANTS.join(', ')}`);
 if (command === 'start' && build) fail('--debug / --release are for install (start always runs the Debug build)');
@@ -153,7 +144,7 @@ if (command !== 'start' && clear) fail('--clear is for start only');
 if (command !== 'start' && yes) fail('--yes is for start only');
 if (command === 'start' && resetData !== null) fail('--reset-data / --keep-data are for install only');
 if (build === 'release' && onboarding) fail('--onboarding is for Debug builds only');
-if (command === 'prebuild' && (build || target || env !== null || onboarding || resetData !== null)) {
+if (command === 'prebuild' && (build || target || onboarding || resetData !== null)) {
   fail('prebuild takes only --variant and --os');
 }
 
@@ -294,13 +285,8 @@ const debug = command === 'start' || build === 'debug';
 // Debug is Finnit Dev, Release is Finnit Beta, unless --variant says otherwise.
 variant ??= debug ? 'development' : 'beta';
 console.log(`\n\x1b[1m▸ ${describe(variant)}\x1b[0m`);
-if (debug && env !== null) {
-  fail('--env is for Release builds only: Debug builds and `pnpm start` always use .env.development');
-}
-if (debug) env = 'local';
-// Fail early (missing file, files Metro would read over .env.development).
-if (debug) appEnv({ variant, debug });
-else appEnv({ variant });
+// Fail early (missing file or URL, files Metro would read over .env.development).
+const resolved = appEnv({ variant, debug, requireUrl: !debug });
 if (!target) {
   const places = [
     { value: 'simulator', label: SIMULATORS[os] },
@@ -309,19 +295,6 @@ if (!target) {
   // A release build usually goes to the phone.
   if (build === 'release') places.reverse();
   target = await choose('Where?', places);
-}
-if (!env) {
-  // The variant's own API first; the others only lend their URL.
-  const own = OWN_API[variant];
-  const options = Object.keys(API_FILES).map((name) => ({
-    value: name,
-    label:
-      name === own
-        ? `${name} (${ENV_FILES[variant]})`
-        : `${name} (only the API URL from ${API_FILES[name]}; the rest from ${ENV_FILES[variant]})`,
-  }));
-  options.sort((a, b) => (b.value === own) - (a.value === own));
-  env = await choose('Which API?', options);
 }
 
 if (command === 'install' && resetData === null) {
@@ -347,7 +320,6 @@ if (command === 'start' && !yes && process.stdin.isTTY) {
   }
 }
 
-const resolved = appEnv({ variant, debug, api: env, requireUrl: !debug });
 if (debug) {
   console.log(
     `\n\x1b[33m! Debug uses .env.development\x1b[0m: the app will talk to ${resolved.url ?? '(no EXPO_PUBLIC_GRAPHQL_URL in .env.development: lib/api/config.ts default)'}.\n` +
@@ -357,8 +329,10 @@ if (debug) {
     console.log(`  ${APP_NAMES[variant]} in Debug still gets .env.development's values (Google's iOS client is Finnit Dev's).`);
   }
 } else {
-  const from = resolved.urlFile === resolved.file ? '' : ` (API URL from ${resolved.urlFile})`;
-  console.log(`\n▸ Variables from ${resolved.file}${from}`);
+  console.log(
+    `\n▸ Variables from ${resolved.file}: the app will talk to ${resolved.url}.\n` +
+      `  To use another API, change EXPO_PUBLIC_GRAPHQL_URL in ${resolved.file} and install again.`,
+  );
 }
 
 const childEnv = expoEnv(resolved.vars, resolved.file);
@@ -436,7 +410,7 @@ const expoArgs =
         ];
 
 const api = resolved.url ?? '(lib/api/config.ts default)';
-console.log(`\n▸ expo ${expoArgs.join(' ')} · ${APP_NAMES[variant]} · ${env} · API ${api}${onboarding ? ' · onboarding reset' : ''}${resetData ? ' · local data reset on first open' : ''}\n`);
+console.log(`\n▸ expo ${expoArgs.join(' ')} · ${APP_NAMES[variant]} · ${resolved.file} · API ${api}${onboarding ? ' · onboarding reset' : ''}${resetData ? ' · local data reset on first open' : ''}\n`);
 if (command === 'start' && target === 'device') {
   console.log(
     `  Open ${APP_NAMES[variant]} on the ${PHONES[os]} (the Debug build, on the same Wi-Fi as this Mac) and pick\n` +

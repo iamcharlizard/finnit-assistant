@@ -7,7 +7,7 @@
 #      so no dev-client launcher or Metro is involved): set that URL in
 #      .env.development (scripts/app.mjs takes the file's value over the
 #      shell's), then
-#        pnpm app:install --os ios --release --simulator --variant development --env local
+#        pnpm app:install --os ios --release --simulator --variant development
 #   2. The ids the seed wrote to e2e/demo.env, passed as Maestro variables:
 #        cd apps/finnit-app
 #        ~/.maestro/bin/maestro test $(sed 's/^/-e /' e2e/demo.env) \

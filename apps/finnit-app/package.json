@@ -7,9 +7,9 @@
     "app:install": "node scripts/app.mjs install",
     "lint": "expo lint",
     "prebuild": "node scripts/app.mjs prebuild",
-    "update:preview": "APP_VARIANT=production eas update --channel preview --environment production --platform ios",
+    "update:testflight": "APP_VARIANT=production eas update --channel testflight --environment production --platform ios",
     "update:production": "APP_VARIANT=production eas update --channel production --environment production --platform ios",
-    "update:promote": "APP_VARIANT=production eas update:republish --channel preview --destination-channel production --platform ios"
+    "update:promote": "APP_VARIANT=production eas update:republish --channel testflight --destination-channel production --platform ios"
   },
   "dependencies": {
     "@expo-google-fonts/ubuntu": "^0.4.1",

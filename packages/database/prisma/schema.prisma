@@ -364,12 +364,14 @@ model User {
   duplicateSuggestions      DuplicateSuggestion[]
 
   // Offline sync: bumped by database triggers on every change.
-  version         Int             @default(1)
-  syncTxid        BigInt          @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
+  version         Int              @default(1)
+  syncTxid        BigInt           @default(dbgenerated("((pg_current_xact_id())::text)::bigint"))
   clientUpdatedAt DateTime?
   syncOperations  SyncOperation[]
   pushDevices     PushDevice[]
   supportRequests SupportRequest[]
+  sessions        UserSession[]
+  apiKeys         ApiKey[]
 
   @@index([syncTxid])
   @@index([deleteAfter])
@@ -1814,8 +1816,59 @@ model PushDevice {
   userId     String
   token      String   @unique // ExponentPushToken[…]
   platform   String   @db.VarChar(10) // 'ios' | 'android'
+  // What the phone says about itself, so a developer can tell them apart.
+  deviceName String?  @db.VarChar(100)
+  model      String?  @db.VarChar(100)
+  osVersion  String?  @db.VarChar(40)
+  appVersion String?  @db.VarChar(40)
+  // The session that registered it: ending that session removes the device.
+  sessionId  String?
   createdAt  DateTime @default(now())
   lastSeenAt DateTime @default(now())
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  session UserSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([sessionId])
+}
+
+// One sign-in (web browser or phone). Its id travels in the tokens (`sid`):
+// revoking it ends that sign-in at once; refreshing slides its expiry.
+model UserSession {
+  id           String    @id @default(uuid())
+  userId       String
+  client       String    @db.VarChar(10) // 'web' | 'ios' | 'android' | 'unknown'
+  deviceName   String?   @db.VarChar(100)
+  userAgent    String?   @db.VarChar(300)
+  ip           String?   @db.VarChar(64)
+  appVersion   String?   @db.VarChar(40)
+  // User.tokenVersion when it started: a bump (disabled, new password) ends it.
+  tokenVersion Int       @default(0)
+  createdAt    DateTime  @default(now())
+  lastSeenAt   DateTime  @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pushDevices PushDevice[]
+
+  @@index([userId, revokedAt])
+}
+
+// A developer API key of one user. Only its sha256 is stored; the secret is
+// shown once when it's created. `scopes` limit what it can call (/v1).
+model ApiKey {
+  id         String    @id @default(uuid())
+  userId     String
+  name       String    @db.VarChar(60)
+  prefix     String    @db.VarChar(20) // the start of the secret, to recognize it
+  keyHash    String    @unique
+  scopes     String[]
+  expiresAt  DateTime?
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

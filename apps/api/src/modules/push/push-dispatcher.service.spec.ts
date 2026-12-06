@@ -3,6 +3,7 @@ import { NotificationType, PushDeliveryStatus } from '@finnit/database';
 import type { ExpoPushMessage } from 'expo-server-sdk';
 import { PrismaService } from '../../services/prisma.service';
 import { PushDispatcherService } from './push-dispatcher.service';
+import { PushSenderService } from './push-sender.service';
 
 const DAYTIME = new Date('2026-12-03T18:00:00Z'); // 12:00 in Mexico City
 const NIGHT = new Date('2026-12-04T05:00:00Z'); // 23:00 in Mexico City
@@ -51,7 +52,11 @@ describe('PushDispatcherService', () => {
       getPushNotificationReceiptsAsync: jest.fn(),
       isExpoPushToken: jest.fn(),
     };
-    service = new PushDispatcherService(prisma, expo);
+    service = new PushDispatcherService(
+      prisma,
+      expo,
+      new PushSenderService(prisma, expo),
+    );
   });
 
   describe('dispatch', () => {

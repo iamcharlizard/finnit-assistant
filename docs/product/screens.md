@@ -14,6 +14,8 @@ Last updated: December 6, 2026 (Desarrolladores on the web: API keys, sessions w
 
 ## Mobile app (`apps/finnit-app`)
 
+Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar tarjeta" and "Editar" at the top of an account, the mobile edit sheet, and the new movement form's order and suggestions.
+
 | Screen | Built | Reviewed | Pending |
 |---|---|---|---|
 | Login (password, Google, Apple, "Mantener sesión iniciada") | ✅ | ⏳ | Google and Apple untested on a device · Password recovery (no emails are sent) |
@@ -21,12 +23,12 @@ Last updated: December 6, 2026 (Desarrolladores on the web: API keys, sessions w
 | Inicio (balance, analytics, accounts, Próximos pagos with Lista / Calendario, debts) | ✅ | ⏳ | — |
 | Historial (search, filters, by day, Por clasificar) | ✅ | ⏳ | — |
 | Movement detail (edit, also its account; convert, duplicate, cancel, delete, delete transfer) | ✅ | ⏳ | Attachments · Create an automatic name from the editor |
-| New movement (expense, income, transfer, card payment, "Es el pago de…", "¿Es el pago de…?") | ✅ | ⏳ | Attach a receipt when creating · Transfer: propose movements already recorded |
+| New movement (expense, income, transfer, card payment, "Es el pago de…", "¿Es el pago de…?"; amount → name → category → account → date → note, with category, account and payment suggested from the name, also offline) | ✅ | ⏳ | Attach a receipt when creating · Transfer: propose movements already recorded · Suggestions untested on a device (online, offline, AI) |
 | Scan receipt | ✅ | ⏳ | Pending receipts · "¿Es este?" with the receipt's matches |
 | Import bank screenshot | 🟡 | ⏳ | Check status (features.md marks it pending, but the screen and the offline queue already exist) |
-| Cuentas y tarjetas | 🟡 | ⏳ | Card design when adding it · Edit · Archive · "Actualizar saldo" · Daily balance chart |
-| Account detail ("Ver movimientos"; credit card with fixed tabs Resumen, Periodos and Pagos a meses; Resumen with figures in two columns) | 🟡 | ⏳ | Same as Cuentas y tarjetas |
-| A card period's movements (from "Movimientos del periodo": summary, "Pagos a este periodo" and its charges) | ✅ | ⏳ | — |
+| Cuentas y tarjetas | 🟡 | ⏳ | Card design when adding it · "Actualizar saldo" · Daily balance chart |
+| Account detail ("Ver movimientos"; "Pagar tarjeta" and "Editar" where the subtitle was, no "Editar" on Efectivo; edit sheet: display name, design (swatches, hex, gradient), credit limit, cut-off and payment days and rate, bank and last digits of manual accounts, Archivar / Desarchivar; credit card with fixed tabs Resumen, Periodos and Pagos a meses; Resumen with figures in two columns) | 🟡 | ⏳ | Same as Cuentas y tarjetas · Edit sheet untested on a device (online and offline) |
+| A card period's detail (from "Ir a detalles del periodo": compact summary with "Pagar este periodo", fixed tabs "Movimientos", "Pagos al periodo", "Pagos a meses") | ✅ | ⏳ | Untested on a device |
 | Connect bank | 🟡 | ⏳ | Old screen, not migrated to `@finnit/ui-native` |
 | Pagos (Pagos with calendar and filters, Recurrentes, Sugeridos, Resumen) | 🟡 | ⏳ | Calendar only in month view · Sugeridos: adjust a suggestion before adding it and save it as a loan · "Coincidencia por confirmar" untested |
 | Recurring payment detail (data, charged per month, upcoming payments, edit with original currency) | ✅ | ⏳ | — |
@@ -58,9 +60,10 @@ Last updated: December 6, 2026 (Desarrolladores on the web: API keys, sessions w
 | Inicio (with Próximos pagos in Lista / Calendario) | ✅ | ⏳ | — |
 | Historial and Por clasificar | ✅ | ⏳ | — |
 | Movement detail (drawer / modal; edit, also its account) | ✅ | ⏳ | — |
-| New movement (with "Es el pago de…") | ✅ | ⏳ | — |
+| New movement (with "Es el pago de…"; amount → name → category → account → date → note → attachment, with category, account and payment suggested from the name) | ✅ | ⏳ | Suggestions untested in the browser |
 | Cuentas y tarjetas | ✅ | ⏳ | — |
-| Account detail | ✅ | ⏳ | — |
+| Account detail ("Pagar tarjeta" and "Editar" in place of the name; no "Editar" on Efectivo, which has its "Incluir en el saldo total" switch in the detail) | ✅ | ⏳ | Untested in the browser |
+| A card period's detail (`/accounts/[accountId]/periods/[statementDate]`: tabs "Movimientos", "Pagos al periodo", "Pagos a meses"; summary with "Pagar este periodo" beside the tabs on wide screens) | ✅ | ⏳ | Untested in the browser |
 | Pagos (Pagos, Recurrentes, Sugeridos, Resumen) | ✅ | ⏳ | "Coincidencia por confirmar" untested |
 | Análisis | ✅ | ⏳ | — |
 | Presupuestos | ✅ | ⏳ | — |

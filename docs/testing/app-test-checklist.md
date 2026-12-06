@@ -145,6 +145,24 @@ The testing API needs migration `20261210090000_sessions_api_keys_push_device_in
 - [ ] Signing out in the app removes its session from the web's list.
 - [ ] `<API>/docs` asks for an email and password; with a user's it shows the index and `/docs/client`; `/docs/internal` only opens for an admin.
 
+## 14. Card detail and new movement form (branch `feat/app-cards-and-entry-form`)
+
+A Metro reload is enough (no new native libraries).
+
+- [ ] A credit card's detail has **"Pagar tarjeta"** and **"Editar"** at the top, instead of the subtitle line. "Pagar tarjeta" opens Nuevo movimiento (transfer to the card) with the closed unpaid period with the nearest due date, else the latest overdue one, else the running period with what it has so far; a card without cut-off and payment days opens a plain transfer to it.
+- [ ] "Efectivo" has no "Editar"; other accounts do.
+- [ ] "Editar" opens one sheet: display name, design (swatches, a hex color, gradient), credit limit (also on a bank-linked card: the available credit then uses it), cut-off and payment days and rate; a manual account also shows bank and last digits. "Archivar" / "Desarchivar" asks first. Saving updates the card, the list and the widget.
+- [ ] The same edit in airplane mode: shows right away and uploads when the connection comes back.
+- [ ] In Periodos, the period card no longer lists the installment purchases nor has "Pagar tarjeta"; **"Ir a detalles del periodo"** opens the period's detail.
+- [ ] The period's detail has a compact summary with "Pagar este periodo" and the tabs "Movimientos", "Pagos al periodo" and "Pagos a meses" (fixed under the header; each purchase opens its loan); in the open period, "Pagos al periodo" says payments made after the cut-off will show there.
+- [ ] On the web, the same: "Pagar tarjeta" and "Editar" at the top of the account ("Editar" no longer in the "…" menu), and `/accounts/<id>/periods/<date>` with the three tabs. "Efectivo" has no "Editar"; its "Incluir en el saldo total" switch is in its detail.
+- [ ] Nuevo movimiento (expense): the name comes right after the amount. Typing "Netflix" fills category ("Sugerida según tus movimientos anteriores."), account ("Sugerida: la que más usas con este comercio.") and, if a Netflix payment is due within ~10 days, shows "Parece el pago de …" under the name; "No es este pago" undoes it.
+- [ ] Changing the account by hand and typing another name doesn't change the account again.
+- [ ] A name with no history, online: after a longer pause, the category comes with "Sugerida por IA: revísala antes de guardar." (only if the categorization AI is on in Configuración global).
+- [ ] In airplane mode, the history suggestions still show; no AI.
+- [ ] Coming from "Marcar pagado" (`?pays=`), a receipt or a screenshot, the prefilled fields are never replaced.
+- [ ] After saving an expense where a payment was proposed or undone, "¿Es el pago de…?" doesn't ask again; with nothing proposed, it still asks when it looks like a pending payment.
+
 ## What isn't visible in the app
 
 - The API no longer corrects a connected account's balance with an old bank balance (#45). It can be tested when bank sync is turned on again in production.

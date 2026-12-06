@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
 import {
@@ -46,7 +46,7 @@ export function CardPeriods({
   accountId: string;
   /** The cycle on screen changed (e.g. to list its movements). */
   onShown?: (period: ApiCardPeriod) => void;
-  /** Its cut-off and payment days and rate (edited here: the app has no account editor). */
+  /** Its cut-off and payment days and rate ("Días de corte y de pago" edits them here too). */
   terms: {
     statementDay: number | null;
     paymentDueDay: number | null;
@@ -56,7 +56,6 @@ export function CardPeriods({
   const t = useTranslations('cards.period');
   const l = useLocalizer();
   const gql = useGql();
-  const router = useRouter();
   const { period: requested } = useLocalSearchParams<{ period?: string }>();
   const [periods, setPeriods] = React.useState<ApiCardPeriod[] | null>(null);
   const [cursor, setCursor] = React.useState<string | null>(null);
@@ -181,15 +180,7 @@ export function CardPeriods({
             ) : null}
           </TwScrollView>
           {shown ? (
-            <CardPeriodSummary
-              period={toCardPeriodView(shown, today, l)}
-              onMovements={() =>
-                router.push({
-                  pathname: '/card-period/[accountId]/[statementDate]',
-                  params: { accountId, statementDate: shown.statementDate.slice(0, 10) },
-                })
-              }
-            />
+            <CardPeriodSummary period={toCardPeriodView(shown, today, l)} />
           ) : null}
         </>
       )}

@@ -15,7 +15,7 @@ import {
 import { historyWindow } from '@finnit/core/accounts/balance-history';
 import { buildAccountDetail, buildAccounts } from '@finnit/core/accounts/view';
 import { buildCreditUsageView } from '@finnit/core/accounts/credit-usage';
-import { CARD_TABS, parseTab, type CardTab } from '@finnit/core/recurring/tabs';
+import { CARD_TABS, parseTab } from '@finnit/core/recurring/tabs';
 import { indexCategories } from '@finnit/core/finance/categories';
 import {
   endOfDayIso,
@@ -30,14 +30,9 @@ import { ArrowRight } from 'lucide-react-native';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
-import { Segmented } from '@finnit/ui-native/components/ui/segmented';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { AccountCardVisual } from '@/components/accounts/account-card-visual';
-import { CardPeriods } from '@/components/accounts/card-periods';
-import { CardPeriodSpending } from '@/components/accounts/card-period-spending';
-import { CardPlansTab } from '@/components/accounts/card-plans-tab';
-import { CreditUsageCard } from '@/components/accounts/credit-usage-card';
 import { AccountStats } from '@/components/accounts/account-stats';
 import {
   AccountStatusBadge,
@@ -45,15 +40,17 @@ import {
 } from '@/components/accounts/account-status-badge';
 import { InTotalSwitch } from '@/components/accounts/in-total-switch';
 import { Screen } from '@/components/shell/screen';
-import { StickyGroup } from '@/components/shell/sticky';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { appHref } from '@/lib/nav/app-href';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
 
+import { AccountActionsRow } from './components/account-actions-row';
+import { CardTabs } from './components/card-tabs';
+
 /**
- * One account (the web's /accounts/<id>): its card and badges; a credit
- * card in tabs (Resumen, Periodos, Pagos a meses, `?tab=`) that stick under
+ * One account (the web's /accounts/<id>): "Pagar tarjeta" and "Editar" at
+ * the top, its card and badges; a credit card in tabs (Resumen, Periodos, Pagos a meses, `?tab=`) that stick under
  * the header while the card scrolls away; any other account with its
  * figures and a link to its movements.
  */
@@ -135,16 +132,6 @@ export function AccountDetailScreen() {
   };
   useOnTransactionsChanged(reload);
 
-  const subtitle = card
-    ? [
-        card.label !== card.name ? card.name : null,
-        card.bankName,
-        card.last4 ? `•${card.last4}` : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : undefined;
-
   return (
     <Screen
       title={card?.label ?? t('title')}
@@ -158,8 +145,8 @@ export function AccountDetailScreen() {
     >
       {card && detail ? (
         <TwView className="gap-4">
-          {/* In the content (not Screen's subtitle) so the tabs' offset counts it. */}
-          {subtitle ? <Text className="px-1 text-sm text-on-surface-variant">{subtitle}</Text> : null}
+          {/* In the content (not the header) so the tabs' offset counts it. */}
+          <AccountActionsRow account={card} holderName={user?.name ?? ''} />
           <TwView
             className="self-center"
             style={{ width: '100%', maxWidth: 360 }}
@@ -181,41 +168,7 @@ export function AccountDetailScreen() {
           ) : null}
           {card.type === 'credit' ? (
             <TwView onLayout={(event) => setSnapTo(event.nativeEvent.layout.y)}>
-              <StickyGroup
-                className="gap-4"
-                heading={
-                  <TwView className="rounded-full bg-popover">
-                    <Segmented
-                      accessibilityLabel={t('cardTabs.summary')}
-                      // Movimientos is now the cycles ("Periodos"); each opens its movements.
-                      options={CARD_TABS.map((value) => ({ value, label: t(value === 'movements' ? 'cardTabs.periods' : `cardTabs.${value}`) }))}
-                      value={tab}
-                      onValueChange={(next: CardTab) => router.setParams({ tab: next === 'summary' ? undefined : next })}
-                    />
-                  </TwView>
-                }
-              >
-                {tab === 'summary' ? (
-                  <>
-                    <AccountStats detail={detail} usage={usage} />
-                    {usage ? <CreditUsageCard usage={usage} /> : null}
-                    <CardPeriodSpending key={`${card.id}:${card.amount}`} accountId={card.id} />
-                    {card.archived ? null : <InTotalSwitch key={String(card.includedInTotal)} accountId={card.id} included={card.includedInTotal} />}
-                  </>
-                ) : tab === 'movements' ? (
-                  <CardPeriods
-                    key={`${card.id}:${card.amount}:${card.statementDay}:${card.paymentDueDay}`}
-                    accountId={card.id}
-                    terms={{
-                      statementDay: card.statementDay,
-                      paymentDueDay: card.paymentDueDay,
-                      interestRateAnnual: card.interestRateAnnual,
-                    }}
-                  />
-                ) : (
-                  <CardPlansTab accountId={card.id} />
-                )}
-              </StickyGroup>
+              <CardTabs card={card} detail={detail} usage={usage} tab={tab} />
             </TwView>
           ) : (
             <>

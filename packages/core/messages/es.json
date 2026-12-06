@@ -601,7 +601,8 @@
       "pay": "Pagar tarjeta",
       "recordInterest": "Registrar intereses",
       "interestName": "Intereses",
-      "movements": "Movimientos del periodo",
+      "details": "Ir a detalles del periodo",
+      "payThis": "Pagar este periodo",
       "loadMore": "Periodos anteriores",
       "empty": "Agrega tus días de corte y de pago (en Editar) para ver tus periodos.",
       "terms": "Días de corte y de pago",
@@ -611,7 +612,6 @@
       "cash": "De contado",
       "installmentsInCycle": "Mensualidades de este corte",
       "installmentBalance": "Saldo a meses",
-      "plans": "Compras a meses del corte",
       "planRow": "{name} · {number} de {total}",
       "planLeft": "Quedan {amount}"
     }
@@ -811,7 +811,9 @@
       "title": "Editar cuenta",
       "description": "Personaliza cómo ves {name}.",
       "originalName": "Nombre en Finnit: {name}",
-      "linkedNote": "Esta cuenta se importa de tu banco: el banco, los dígitos y el límite vienen de ahí y no se pueden cambiar.",
+      "linkedNote": "Esta cuenta se importa de tu banco: el banco y los dígitos vienen de ahí y no se pueden cambiar.",
+      "limitHint": "Si lo escribes, se usa en lugar del que da tu banco.",
+      "saved": "Cuenta guardada",
       "accountData": "Datos de la cuenta",
       "readOnlyBank": "Banco: {bank}",
       "readOnlyLast4": "Terminación: {last4}",
@@ -943,7 +945,15 @@
       "paymentsHint": "Pagos hechos después del corte y hasta el {date}: son lo que suma \"Pagado\".",
       "paymentsEmpty": "Todavía no hay pagos a este periodo.",
       "previousNote": "Los pagos hasta el {date} pagan el periodo anterior: están en sus movimientos.",
-      "notFound": "No encontramos este periodo."
+      "notFound": "No encontramos este periodo.",
+      "tabs": {
+        "movements": "Movimientos",
+        "payments": "Pagos al periodo",
+        "installments": "Pagos a meses"
+      },
+      "paymentsOpen": "El periodo sigue en curso: los pagos que hagas después del corte ({date}) aparecerán aquí.",
+      "installmentsHint": "Mensualidades de compras a meses que cobra este corte.",
+      "installmentsEmpty": "Este corte no cobra mensualidades de compras a meses."
     },
     "cardSummary": {
       "spendingTitle": "Cargos por periodo",

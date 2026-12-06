@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { FileUp, Maximize2, Minimize2, Pencil, RefreshCw } from 'lucide-react';
+import { FileUp, Maximize2, Minimize2, RefreshCw } from 'lucide-react';
 
 import type { AccountAction } from '@/components/accounts/account-actions';
 import { accountsHref } from '@finnit/core/accounts/href';
@@ -9,9 +9,10 @@ import type { AccountSummary } from '@finnit/core/accounts/view';
 import type { DayKey } from '@finnit/core/finance/dates';
 
 /**
- * The selected account's actions: card statement, balance update, edit and
- * its own page (or back to the list from it). A hook so the screen calls
- * it before its early returns.
+ * The selected account's other actions: card statement, balance update and
+ * its own page (or back to the list from it); "Pagar tarjeta" and "Editar"
+ * are buttons at the top (AccountPrimaryActions). A hook so the screen
+ * calls it before its early returns.
  */
 export function useAccountActions({
   account,
@@ -19,7 +20,6 @@ export function useAccountActions({
   focused,
   listHref,
   onUpdateBalance,
-  onEdit,
 }: {
   /** None (all accounts together): no actions. */
   account: AccountSummary | null;
@@ -27,7 +27,6 @@ export function useAccountActions({
   focused: boolean;
   listHref: string;
   onUpdateBalance: () => void;
-  onEdit: () => void;
 }): AccountAction[] {
   const t = useTranslations();
   if (!account) return [];
@@ -52,12 +51,6 @@ export function useAccountActions({
             onSelect: onUpdateBalance,
           },
         ]),
-    {
-      key: 'edit',
-      icon: Pencil,
-      label: t('accounts.edit'),
-      onSelect: onEdit,
-    },
     focused
       ? {
           key: 'collapse',

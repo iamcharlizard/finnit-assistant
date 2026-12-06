@@ -13,6 +13,7 @@ import {
   ExcludedFromTotalBadge,
 } from '@/components/accounts/account-status-badge';
 import { BalanceDayNav } from '@/components/accounts/balance-day';
+import { AccountPrimaryActions } from './account-primary-actions';
 import type { BalanceTimeline } from '@finnit/core/accounts/balance-history';
 import type { AccountSummary } from '@finnit/core/accounts/view';
 import type { DayKey } from '@finnit/core/finance/dates';
@@ -31,55 +32,47 @@ function AccountBadges({ account }: { account: AccountSummary }) {
 }
 
 /**
- * The selected account's title, badges and actions, then the day it shows
- * with the actions as buttons (wide screens).
+ * The selected account's main actions ("Pagar tarjeta", "Editar"), badges
+ * and other actions, then the day it shows with the actions as buttons
+ * (wide screens).
  */
 export function AccountDetailHeading({
   account,
-  subtitle,
   focused,
   timeline,
   actions,
+  onEdit,
   onDay,
 }: {
   account: AccountSummary;
-  subtitle: string;
   focused: boolean;
   timeline: BalanceTimeline | null;
   actions: AccountAction[];
+  /** "Editar" (not for "Efectivo"). */
+  onEdit: () => void;
   onDay: (day: DayKey | null) => void;
 }) {
   const t = useTranslations();
   return (
     <>
-      {/* Phones: the "…" menu beside the title. Wide: the buttons go in
-          the toolbar below (on the account's own page the title is in
-          the top bar, so this row goes away). */}
-      <div
-        className={cn(
-          'flex items-start justify-between gap-3 px-1',
-          focused && '@3xl:hidden',
-        )}
-      >
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2
-              id="account-detail-title"
-              className={cn(
-                'truncate text-xl font-bold text-on-background',
-                // The page title already says it.
-                focused && 'sr-only',
-              )}
-            >
-              {account.label}
-            </h2>
+      {/* "Pagar tarjeta" and "Editar" where the name was (the card above
+          and the page title already say which account it is); the badges
+          and, on phones, the "…" menu beside them. Wide, on the account's
+          own page, the badges go in the toolbar below. */}
+      <div className="flex items-start justify-between gap-3 px-1">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h2 id="account-detail-title" className="sr-only">
+            {account.label}
+          </h2>
+          <AccountPrimaryActions account={account} onEdit={onEdit} />
+          <div
+            className={cn(
+              'flex flex-wrap items-center gap-2',
+              focused && '@3xl:hidden',
+            )}
+          >
             <AccountBadges account={account} />
           </div>
-          {subtitle && !focused ? (
-            <p className="truncate text-sm text-on-surface-variant">
-              {subtitle}
-            </p>
-          ) : null}
         </div>
         <AccountActions
           display="menu"

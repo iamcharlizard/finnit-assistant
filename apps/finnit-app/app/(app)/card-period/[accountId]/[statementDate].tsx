@@ -1,2 +1,2 @@
-import { CardPeriodMovementsScreen } from '@/screens/card-period-movements';
-export default CardPeriodMovementsScreen;
+import { CardPeriodScreen } from '@/screens/card-period/card-period-screen';
+export default CardPeriodScreen;

@@ -201,9 +201,11 @@ export function buildAccounts(
     let credit: AccountSummary['credit'] = null;
     if (isCredit) {
       const owed = creditOwed(account);
-      const limit = bank?.creditLimit ?? account.metadata?.creditLimit ?? null;
+      // The limit the user typed wins over the bank's (as their digits do).
+      const ownLimit = account.metadata?.creditLimit ?? null;
+      const limit = ownLimit ?? bank?.creditLimit ?? null;
       const available =
-        bank?.availableCredit ??
+        (ownLimit === null ? bank?.availableCredit : null) ??
         (limit !== null ? roundCents(Math.max(0, limit - owed)) : null);
       credit = {
         owed,

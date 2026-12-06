@@ -668,6 +668,17 @@ describe('edit account', () => {
     });
   });
 
+  it("edits a linked card's limit", () => {
+    const linked = { ...initial, linked: true };
+    assert.deepEqual(
+      buildMetadataPatch({ ...start, creditLimit: '45000' }, linked),
+      { creditLimit: 45000 },
+    );
+    assert.deepEqual(validateEdit({ ...start, creditLimit: '0' }, linked), {
+      creditLimit: 'positive',
+    });
+  });
+
   it('sets, updates or removes the credit terms', () => {
     assert.deepEqual(
       buildTermsChange({ ...start, interestRate: '39.9' }, initial),

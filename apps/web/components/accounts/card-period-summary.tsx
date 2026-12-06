@@ -26,22 +26,27 @@ const BADGE: Record<
 
 /**
  * A credit card's billing cycle: its status, what to pay and by when, the
- * figures (full view) and the actions: "Pagar tarjeta" (a transfer to the
- * card with what is left) and, for an unpaid card added by hand,
- * "Registrar intereses" (an expense in Intereses, the estimate filled in).
+ * figures (full view) and the actions: for an unpaid card added by hand,
+ * "Registrar intereses" (an expense in Intereses, the estimate filled in);
+ * full, "Ir a detalles del periodo" (its movements, payments and
+ * installments); compact, "Pagar tarjeta" (a transfer to the card with what
+ * is left; the card's own is at the top of its page).
  */
 export function CardPeriodSummary({
   period,
   compact = false,
+  payLabel,
 }: {
   period: CardPeriodView;
-  /** The history's balance card: status, headline, progress and actions. */
+  /** The history's balance card and the cycle's page: status, headline, progress and actions. */
   compact?: boolean;
+  /** The pay button's text (compact; default "Pagar tarjeta"). */
+  payLabel?: string;
 }) {
   const t = useTranslations('cards.period');
   const openNewEntry = useNewEntry();
 
-  const pay = period.pay;
+  const pay = compact ? period.pay : null;
   const interest = period.interest;
   const figures: { label: string; value: string }[] = [
     { label: period.balanceLabel, value: period.balance },
@@ -106,32 +111,6 @@ export function CardPeriodSummary({
               </div>
             ))}
           </dl>
-          {!compact && period.split.plans.length > 0 ? (
-            <details className="group text-xs">
-              <summary className="cursor-pointer font-medium text-brand-ink">
-                {t('plans')}
-              </summary>
-              <ul className="mt-2 flex flex-col gap-1.5">
-                {period.split.plans.map((plan) => (
-                  <li
-                    key={`${plan.debtId}:${plan.label}`}
-                    className="flex items-baseline justify-between gap-2"
-                  >
-                    <Link
-                      href={plan.href}
-                      className="min-w-0 truncate text-on-background hover:underline"
-                    >
-                      {plan.label}
-                    </Link>
-                    <span className="shrink-0 text-right tabular-nums text-on-surface-variant">
-                      {plan.amount}
-                      {plan.left ? ` · ${plan.left}` : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          ) : null}
         </div>
       ) : null}
       {!compact && period.pendingInstallments ? (
@@ -164,7 +143,7 @@ export function CardPeriodSummary({
               }
             >
               <Wallet aria-hidden />
-              {t('pay')}
+              {payLabel ?? t('pay')}
             </Button>
           ) : null}
           {interest ? (
@@ -189,8 +168,8 @@ export function CardPeriodSummary({
           ) : null}
           {!compact ? (
             <Button size="sm" variant="ghost" asChild>
-              <Link href={period.historyHref}>
-                {t('movements')}
+              <Link href={period.detailHref}>
+                {t('details')}
                 <ArrowRight aria-hidden />
               </Link>
             </Button>

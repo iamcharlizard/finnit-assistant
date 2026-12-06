@@ -156,6 +156,8 @@ export interface CardPeriodView {
   fromStatement: boolean;
   /** Movements of the cycle in the history. */
   historyHref: string;
+  /** The cycle's own page: its movements, payments and installments. */
+  detailHref: string;
   pay: CardPaymentDraft | null;
   interest: InterestDraft | null;
 }
@@ -168,6 +170,14 @@ const TONES: Record<CardPeriodStatus, CardPeriodTone> = {
 };
 
 const rawAmount = (n: number) => n.toFixed(2);
+
+/** A cycle's own page (web); the app maps it with `appHref`. */
+export function cardPeriodHref(
+  accountId: string,
+  statementDay: DayKey,
+): string {
+  return `/accounts/${encodeURIComponent(accountId)}/periods/${statementDay}`;
+}
 
 export function toCardPeriodView(
   period: ApiCardPeriod,
@@ -250,6 +260,7 @@ export function toCardPeriodView(
     statementDate: shortDate(cut, locale),
     fromStatement: period.fromStatement,
     historyHref: `/history?account=${encodeURIComponent(period.accountId)}&from=${start}&to=${cut}`,
+    detailHref: cardPeriodHref(period.accountId, cut),
     pay:
       !open && period.remaining > 0
         ? {

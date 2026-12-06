@@ -3036,6 +3036,384 @@
 			]
 		},
 		{
+			"name": "🔑 Sessions & API Keys",
+			"description": "GraphQL operations behind the web's Ajustes → Desarrolladores (JWT, not an API key).",
+			"item": [
+				{
+					"name": "List API Keys",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query ApiKeys {\n  apiKeys {\n    id\n    name\n    prefix\n    scopes\n    createdAt\n    lastUsedAt\n    expiresAt\n  }\n}",
+								"variables": "{}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"graphql"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create API Key",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "mutation CreateApiKey($input: CreateApiKeyInput!) {\n  createApiKey(input: $input) {\n    key {\n      id\n      name\n      prefix\n      scopes\n      expiresAt\n    }\n    secret\n  }\n}",
+								"variables": "{\n  \"input\": {\n    \"name\": \"Postman\",\n    \"scopes\": [\"me:read\", \"push:test\"],\n    \"expiresInDays\": 30\n  }\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"graphql"
+							]
+						},
+						"description": "The secret is returned only once: copy it into the `apiKey` variable."
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"const r = pm.response.json();",
+									"if (r.data && r.data.createApiKey) {",
+									"    pm.collectionVariables.set('apiKey', r.data.createApiKey.secret);",
+									"    pm.collectionVariables.set('apiKeyId', r.data.createApiKey.key.id);",
+									"}"
+								],
+								"type": "text/javascript"
+							}
+						}
+					]
+				},
+				{
+					"name": "Revoke API Key",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "mutation RevokeApiKey($id: ID!) {\n  revokeApiKey(id: $id)\n}",
+								"variables": "{\n  \"id\": \"{{apiKeyId}}\"\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"graphql"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "My Sessions",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "query MySessions {\n  mySessions {\n    id\n    client\n    deviceName\n    userAgent\n    appVersion\n    ip\n    createdAt\n    lastSeenAt\n    expiresAt\n    current\n    devices {\n      id\n      platform\n      deviceName\n      model\n      osVersion\n      appVersion\n      sessionId\n      lastSeenAt\n    }\n  }\n}",
+								"variables": "{}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"graphql"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Revoke Session",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "mutation RevokeSession($id: ID!) {\n  revokeSession(id: $id)\n}",
+								"variables": "{\n  \"id\": \"{{sessionId}}\"\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"graphql"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Sign Out (current session)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "mutation SignOut {\n  signOut\n}",
+								"variables": "{}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"graphql"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Send Test Push",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{access_token}}"
+							}
+						],
+						"body": {
+							"mode": "graphql",
+							"graphql": {
+								"query": "mutation SendTestPush($deviceId: ID, $title: String, $body: String) {\n  sendTestPush(deviceId: $deviceId, title: $title, body: $body) {\n    deviceId\n    status\n    error\n    ticketId\n  }\n}",
+								"variables": "{\n  \"deviceId\": null,\n  \"title\": \"Prueba\",\n  \"body\": \"Hola desde Postman\"\n}"
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/graphql",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"graphql"
+							]
+						},
+						"description": "Without deviceId, every device of the user. Returns [TestPushResult] (same list as REST); [] without devices; NOT_FOUND for another user's device. Title/body optional (defaults: \"Notificación de prueba\")."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "🧑‍💻 Developer API (v1)",
+			"description": "REST API authenticated with a per-user API key (`Authorization: Bearer fk_…`), created in the web's Ajustes → Desarrolladores or with `createApiKey`. Set the `apiKey` collection variable. Errors ({ error, message }): 400 invalid_request, 401 invalid_api_key, 403 insufficient_scope (+ required), 404 not_found, 429 rate_limited (Retry-After). See docs/architecture/developer-api.md.",
+			"item": [
+				{
+					"name": "Get Me",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{apiKey}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/v1/me",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"v1",
+								"me"
+							]
+						},
+						"description": "Scope `me:read`. The user, the key in use, open sessions with their push devices, and devices. Never tokens or hashes."
+					},
+					"response": []
+				},
+				{
+					"name": "Send Test Push (all devices)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{apiKey}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/v1/push/test",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"v1",
+								"push",
+								"test"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Prueba\",\n  \"body\": \"Hola desde la API\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"description": "Scope `push:test`. Ignores quiet hours and push groups; `data.type = 'test'`. Body optional: title ≤100, body ≤300, unknown fields → 400 invalid_request. Returns one result per device ([] without devices)."
+					},
+					"response": []
+				},
+				{
+					"name": "Send Test Push (one device)",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{apiKey}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/v1/push/test/{{deviceId}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"v1",
+								"push",
+								"test",
+								"{{deviceId}}"
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Prueba\",\n  \"body\": \"Hola desde la API\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"description": "Scope `push:test`. 404 not_found if the device isn't the key owner's."
+					},
+					"response": []
+				}
+			]
+		},
+		{
 			"name": "🏠 General",
 			"description": "General app endpoints and health checks",
 			"item": [
@@ -3124,6 +3502,22 @@
 		{
 			"key": "collection_version",
 			"value": "1.0.0"
+		},
+		{
+			"key": "apiKey",
+			"value": ""
+		},
+		{
+			"key": "apiKeyId",
+			"value": ""
+		},
+		{
+			"key": "sessionId",
+			"value": ""
+		},
+		{
+			"key": "deviceId",
+			"value": ""
 		}
 	]
 }

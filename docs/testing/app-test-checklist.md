@@ -131,6 +131,20 @@ What depends on offline mode has its own plan: [offline-test-plan.md](./offline-
 
 - [ ] Tapping the "Calendario y pagos" widget opens **Pagos** (not the old calendar route).
 
+## 13. Sessions and test pushes (branch `feat/dev-api-and-docs`)
+
+The testing API needs migration `20261210090000_sessions_api_keys_push_device_info`. A Metro reload is enough (no new native libraries); pushes need a real iPhone.
+
+- [ ] Already signed in before the update: the app keeps working without asking for login (its next token refresh creates a session).
+- [ ] On the web, Ajustes → "Desarrolladores" lists the phone's session (name, app version, last seen) with the phone under it (name, model, iOS version, app version).
+- [ ] "Enviar prueba" on that phone: the push arrives at once, also between 22:00 and 09:00 and with every group off in Ajustes → "Notificaciones". Tapping it just opens the app.
+- [ ] "Enviar prueba a todos" reaches every signed-in phone.
+- [ ] Create an API key with `me:read` and `push:test`, then `curl -H "Authorization: Bearer fk_test_…" <API>/v1/me` lists the sessions and phones (no tokens); `curl -X POST … <API>/v1/push/test` makes the push arrive.
+- [ ] A key without `push:test` gets `403`; a revoked key gets `401`.
+- [ ] "Cerrar sesión" on the phone's session from the web: the app asks for login on its next request, and that phone no longer gets the test push.
+- [ ] Signing out in the app removes its session from the web's list.
+- [ ] `<API>/docs` asks for an email and password; with a user's it shows the index and `/docs/client`; `/docs/internal` only opens for an admin.
+
 ## What isn't visible in the app
 
 - The API no longer corrects a connected account's balance with an old bank balance (#45). It can be tested when bank sync is turned on again in production.

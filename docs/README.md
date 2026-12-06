@@ -20,6 +20,7 @@ Every document is in English (see the documentation rule in the root `CLAUDE.md`
 - [database-setup.md](./architecture/database-setup.md) — local PostgreSQL setup with Docker.
 - [database-monorepo-integration.md](./architecture/database-monorepo-integration.md) — how the database package plugs into the API.
 - [document-ocr.md](./architecture/document-ocr.md) — receipt and statement OCR: engine comparison, design and task list.
+- [developer-api.md](./architecture/developer-api.md) — the developer REST API (`/v1`): API keys and scopes, sessions, test pushes, errors, rate limits and the online docs (`/docs`).
 
 ## operations/ — deploying and publishing
 
@@ -28,7 +29,7 @@ Every document is in English (see the documentation rule in the root `CLAUDE.md`
 
 ## testing/ — on-device test plans
 
-- [app-test-checklist.md](./testing/app-test-checklist.md) — what to test in the mobile app after the latest changes.
+- [app-test-checklist.md](./testing/app-test-checklist.md) — what to test in the mobile app (and the web, where a change spans both) after the latest changes.
 - [offline-test-plan.md](./testing/offline-test-plan.md) — on-device checklist for the offline mode.
 
 ## reviews/ — pull request reviews

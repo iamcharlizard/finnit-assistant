@@ -13,6 +13,8 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiFileUpload } from '../../common/openapi/api-file-upload.decorator';
 import type { Request, Response } from 'express';
 import { JwtHttpAuthGuard } from '../../common/guards/jwt-http-auth.guard';
 import { toHttpError } from '../../common/exceptions/to-http-error';
@@ -35,12 +37,15 @@ type AuthedRequest = Request & { user: { id: string } };
  *   curl -H "Authorization: Bearer $TOKEN" -o ticket.jpg \
  *        https://api.<domain>/attachments/<id>/file
  */
+@ApiTags('Attachments')
+@ApiBearerAuth('jwt')
 @Controller()
 @UseGuards(JwtHttpAuthGuard)
 export class AttachmentsController {
   constructor(private readonly transactions: TransactionsService) {}
 
   @Post('transactions/:id/attachments')
+  @ApiFileUpload('File to attach to the movement')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_ATTACHMENT_BYTES } }),
   )

@@ -16,6 +16,15 @@ jest.mock('@nestjs/jwt', () => ({
   },
 }));
 
+// Scalar's renderer (the /docs pages) depends on ES-only modules, which Jest
+// (CommonJS) can't load; unit tests don't render the pages.
+jest.mock('@scalar/nestjs-api-reference', () => ({
+  apiReference:
+    () =>
+    (_req: unknown, res: { type: () => { send: (html: string) => void } }) =>
+      res.type().send('<html>api reference</html>'),
+}));
+
 // Global test configuration
 global.console = {
   ...console,

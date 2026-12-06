@@ -14,6 +14,8 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiFileUpload } from '../../common/openapi/api-file-upload.decorator';
 import type { ReceiptStatus } from '@finnit/database';
 import type { Request, Response } from 'express';
 import { JwtHttpAuthGuard } from '../../common/guards/jwt-http-auth.guard';
@@ -36,6 +38,8 @@ type AuthedRequest = Request & { user: { id: string } };
  *   curl -H "Authorization: Bearer $TOKEN" -o ticket.jpg \
  *        https://api.<domain>/receipts/<id>/file
  */
+@ApiTags('Receipts')
+@ApiBearerAuth('jwt')
 @Controller('receipts')
 @UseGuards(JwtHttpAuthGuard)
 export class ReceiptsController {
@@ -43,6 +47,7 @@ export class ReceiptsController {
 
   @Post()
   @HttpCode(202)
+  @ApiFileUpload('Receipt photo')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_RECEIPT_BYTES } }),
   )

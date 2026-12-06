@@ -6,6 +6,7 @@
  */
 import { AccountDeletionModule } from './account-deletion/account-deletion.module';
 import { AccountsModule } from './accounts/accounts.module';
+import { ApiDocsModule } from './api-docs/api-docs.module';
 import { AdminModule } from './admin/admin.module';
 import { AiModule } from './ai/ai.module';
 import { AuthModule } from './auth/auth.module';
@@ -66,6 +67,7 @@ export const FEATURE_MODULES = [
   AccountDeletionModule,
   PushModule,
   SupportModule,
+  ApiDocsModule,
   ApiKeysModule,
   DeveloperApiModule,
 ];

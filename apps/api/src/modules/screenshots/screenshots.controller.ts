@@ -14,6 +14,8 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiFileUpload } from '../../common/openapi/api-file-upload.decorator';
 import type { ReceiptStatus } from '@finnit/database';
 import type { Request, Response } from 'express';
 import { JwtHttpAuthGuard } from '../../common/guards/jwt-http-auth.guard';
@@ -34,6 +36,8 @@ type AuthedRequest = Request & { user: { id: string } };
  *   curl -H "Authorization: Bearer $TOKEN" -F file=@captura.png \
  *        https://api.<domain>/screenshots          → 202 {"id","status"}
  */
+@ApiTags('Screenshots')
+@ApiBearerAuth('jwt')
 @Controller('screenshots')
 @UseGuards(JwtHttpAuthGuard)
 export class ScreenshotsController {
@@ -41,6 +45,7 @@ export class ScreenshotsController {
 
   @Post()
   @HttpCode(202)
+  @ApiFileUpload('Screenshot of a bank app movement list')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_RECEIPT_BYTES } }),
   )

@@ -10,6 +10,8 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiFileUpload } from '../../common/openapi/api-file-upload.decorator';
 import type { Request, Response } from 'express';
 import { JwtHttpAuthGuard } from '../../common/guards/jwt-http-auth.guard';
 import { toHttpError } from '../../common/exceptions/to-http-error';
@@ -25,12 +27,15 @@ type AuthedRequest = Request & { user: { id: string } };
  *   curl -H "Authorization: Bearer $TOKEN" -F file=@me.webp https://api.<domain>/me/avatar
  *   curl -H "Authorization: Bearer $TOKEN" -o me.webp https://api.<domain>/me/avatar
  */
+@ApiTags('Profile picture')
+@ApiBearerAuth('jwt')
 @Controller('me/avatar')
 @UseGuards(JwtHttpAuthGuard)
 export class AvatarController {
   constructor(private readonly avatars: AvatarService) {}
 
   @Post()
+  @ApiFileUpload('Profile picture image')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_AVATAR_BYTES } }),
   )

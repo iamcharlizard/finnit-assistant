@@ -6,7 +6,7 @@ import { todayKey } from '@finnit/core/finance/dates';
 import { validateEntry } from '@finnit/core/new-entry/form';
 import { ReceiptSummary } from '@/components/receipts/receipt-summary';
 import { ScanReceiptButton } from '@/components/receipts/scan-receipt-button';
-import { EntryForm } from '../../entry-form';
+import { EntryForm } from '../../entry-form/entry-form';
 import type { NewEntryPrefill } from '../types';
 import type { FlowState } from '../use-flow-state';
 import type { ReceiptCaptureActions } from '../use-receipt-capture';

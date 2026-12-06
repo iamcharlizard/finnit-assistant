@@ -10,6 +10,7 @@ import type { LocalContext, RootResolver } from '../local-graphql';
 import { LocalNotFoundError } from './debts';
 import { categoryIndex, num, type CategoryNode } from './finance';
 import { LocalRuleError } from './recurring';
+import { localCategoryForName } from './entry-suggestion';
 
 const ALIAS_PREVIEW_SAMPLES = 20;
 const MAX_ALIAS_PATTERN_LENGTH = 200;
@@ -178,18 +179,9 @@ export const catalogQueries: Record<string, RootResolver> = {
 
   async suggestCategoryForMerchant(args, ctx) {
     const merchantName = String((args.input as { merchantName?: string } | undefined)?.merchantName ?? '');
-    if (!merchantName) return null;
-    const first = (merchantName.split(' ')[0] ?? '').toLowerCase();
-    const categories = await categoryIndex(ctx);
-    const similar = (await userMovements(readerOf(ctx), ctx))
-      .filter((t) => t.categoryId && typeof t.merchantName === 'string' && t.merchantName.toLowerCase().includes(first))
-      .sort((a, b) => String(b.txnDate).localeCompare(String(a.txnDate)))
-      .slice(0, 10);
-    const counts = new Map<string, number>();
-    for (const t of similar) counts.set(String(t.categoryId), (counts.get(String(t.categoryId)) ?? 0) + 1);
-    let best: { id: string; count: number } | null = null;
-    for (const [id, count] of counts) if (!best || count > best.count) best = { id, count };
-    return best ? (categories.get(best.id) ?? null) : null;
+    // The same chain as the API (rules, automatic names, history).
+    const found = await localCategoryForName(ctx, merchantName, null);
+    return found ? ((await categoryIndex(ctx)).get(found.categoryId) ?? null) : null;
   },
 
   async contacts(_args, ctx) {

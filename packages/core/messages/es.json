@@ -155,6 +155,8 @@
       "categorySearch": "Buscar categoría",
       "categoryEmpty": "No encontramos categorías.",
       "categorySuggested": "Sugerida según tus movimientos anteriores.",
+      "categorySuggestedAi": "Sugerida por IA: revísala antes de guardar.",
+      "accountSuggested": "Sugerida: la que más usas con este comercio.",
       "attachment": "Comprobante (opcional)",
       "attachmentTitle": "Arrastra una foto o un PDF, o haz clic para elegir",
       "attachmentHint": "Imagen o PDF, hasta 10 MB",
@@ -278,6 +280,8 @@
       "loan": "Préstamo",
       "loanNote": "Se registra como pago del préstamo: el comercio será el del préstamo."
     },
+    "paymentSuggested": "Parece el pago de {payment}",
+    "paymentSuggestedUndo": "No es este pago",
     "matchAsk": {
       "title": "¿Es el pago de {name}?",
       "description": "Tenías pendiente {name} del {date} por {amount}. Si lo ligas, ese pago queda pagado con este gasto.",

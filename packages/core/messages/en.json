@@ -155,6 +155,8 @@
       "categorySearch": "Search categories",
       "categoryEmpty": "No categories found.",
       "categorySuggested": "Suggested from your past transactions.",
+      "categorySuggestedAi": "Suggested by AI: check it before saving.",
+      "accountSuggested": "Suggested: the one you use most with this merchant.",
       "attachment": "Receipt (optional)",
       "attachmentTitle": "Drag a photo or a PDF here, or click to choose",
       "attachmentHint": "Image or PDF, up to 10 MB",
@@ -278,6 +280,8 @@
       "loan": "Loan",
       "loanNote": "Recorded as a loan payment: the merchant will be the loan's."
     },
+    "paymentSuggested": "Looks like the payment of {payment}",
+    "paymentSuggestedUndo": "Not this payment",
     "matchAsk": {
       "title": "Is it the {name} payment?",
       "description": "You had {name} due {date} for {amount}. If you link it, that payment is paid with this expense.",

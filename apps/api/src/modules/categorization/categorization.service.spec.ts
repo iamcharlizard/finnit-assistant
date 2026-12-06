@@ -693,4 +693,45 @@ describe('CategorizationService', () => {
       ).rejects.toThrow(NotFoundError);
     });
   });
+
+  describe('aiCategoryForName', () => {
+    it('asks the categorization feature for a typed name', async () => {
+      ai.extractFromText.mockResolvedValue({
+        model: {} as never,
+        data: { items: [{ ref: 't1', categoryRef: 'c2' }] },
+      });
+      expect(
+        await service.aiCategoryForName(
+          userId,
+          ' Starbucks ',
+          85,
+          TransactionType.expense,
+        ),
+      ).toBe('coffee');
+      const [request, options] = ai.extractFromText.mock.calls[0];
+      expect(options).toEqual({
+        feature: AiFeatureKey.transaction_categorization,
+      });
+      expect(
+        (JSON.parse(request.text) as { movements: unknown[] }).movements[0],
+      ).toMatchObject({ text: 'Starbucks', amount: 85, type: 'expense' });
+    });
+
+    it('answers null when the AI is off or fails', async () => {
+      ai.extractFromText.mockRejectedValueOnce(
+        new AiFeatureDisabledError(AiFeatureKey.transaction_categorization),
+      );
+      ai.extractFromText.mockRejectedValueOnce(new Error('timeout'));
+      for (let i = 0; i < 2; i++) {
+        expect(
+          await service.aiCategoryForName(
+            userId,
+            'Starbucks',
+            0,
+            TransactionType.expense,
+          ),
+        ).toBeNull();
+      }
+    });
+  });
 });

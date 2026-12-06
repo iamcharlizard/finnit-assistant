@@ -1820,6 +1820,43 @@ type DuplicateSuggestionEdge {
   node: DuplicateSuggestion!
 }
 
+"""Where the account suggested for a new movement comes from"""
+enum EntryAccountSource {
+  history
+}
+
+"""Where the category suggested for a new movement comes from"""
+enum EntryCategorySource {
+  ai
+  alias
+  history
+  rule
+}
+
+"""
+What the new expense/income form fills in from a typed name (each part null when nothing points to it)
+"""
+type EntryFieldsSuggestion {
+  accountId: ID
+  accountSource: EntryAccountSource
+  categoryId: ID
+  categorySource: EntryCategorySource
+
+  """Expenses only"""
+  payment: EntryPaymentSuggestion
+}
+
+"""A pending scheduled payment the new expense looks like"""
+type EntryPaymentSuggestion {
+  amount: Float!
+  dueDate: DateTime!
+
+  """Its recurring expense"""
+  expenseId: ID!
+  name: String!
+  occurrenceId: ID!
+}
+
 type EssentialAnswer {
   answer: String!
   question: String!
@@ -3368,6 +3405,11 @@ type Query {
   statementImports(accountId: String, after: String, first: Int = 20): StatementImportConnection!
   suggestCategoryForMerchant(input: SuggestCategoryInput!): Category
 
+  """
+  What the new expense/income form fills in from a typed name: the category (merchant rules, automatic names, the merchant's past movements; the AI with useAi when none), the account used most with that merchant in the last 180 days, and the pending scheduled payment it looks like (expenses). Nothing is saved
+  """
+  suggestEntryFields(input: SuggestEntryFieldsInput!): EntryFieldsSuggestion!
+
   """Admin only. Newest first."""
   supportRequests(after: String, first: Int = 50, status: SupportRequestStatus, topic: SupportTopic): SupportRequestConnection!
 
@@ -4128,6 +4170,27 @@ input SuggestAliasPatternInput {
 
 input SuggestCategoryInput {
   merchantName: String!
+}
+
+"""
+A new expense or income being typed: its name (and amount and date, when known)
+"""
+input SuggestEntryFieldsInput {
+  amount: Float
+
+  """The movement's day ('YYYY-MM-DD'); today by default"""
+  date: String
+
+  """The name or concept typed so far"""
+  name: String!
+
+  """expense or income"""
+  type: TransactionType!
+
+  """
+  Ask the AI for the category when nothing else gives one (respects the AI switch; null when it is off)
+  """
+  useAi: Boolean = false
 }
 
 type SupportRequest {

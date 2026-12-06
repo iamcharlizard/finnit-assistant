@@ -4,10 +4,13 @@ import { notificationHref, type NotificationType } from '@finnit/core/notificati
 
 import { appHref } from '@/lib/nav/app-href';
 
+/** A test push (`sendTestPush`, `POST /v1/push/test`): it only opens the app. */
+export const TEST_PUSH = 'test';
+
 /** What the API puts in every push's `data`. */
 export interface PushData {
   notificationId: string | null;
-  type: NotificationType | null;
+  type: NotificationType | typeof TEST_PUSH | null;
   relatedEntityId: string | null;
   relatedEntityType: string | null;
 }
@@ -18,7 +21,7 @@ export function pushData(data: unknown): PushData {
   const raw = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
   return {
     notificationId: text(raw.notificationId),
-    type: text(raw.type) as NotificationType | null,
+    type: text(raw.type) as PushData['type'],
     relatedEntityId: text(raw.relatedEntityId),
     relatedEntityType: text(raw.relatedEntityType),
   };
@@ -27,9 +30,11 @@ export function pushData(data: unknown): PushData {
 /**
  * Where tapping a push goes: the same screen as tapping that notification
  * in Notificaciones (core's `notificationHref`, mapped to the app's routes);
- * the list itself when the notification has nowhere to go.
+ * the list itself when the notification has nowhere to go. A test push goes
+ * nowhere (null): it just opens the app.
  */
-export function pushHref(data: PushData): Href {
+export function pushHref(data: PushData): Href | null {
+  if (data.type === TEST_PUSH) return null;
   const href = data.type
     ? notificationHref({
         type: data.type,
@@ -41,7 +46,7 @@ export function pushHref(data: PushData): Href {
 }
 
 /** Which open lists a push that arrives in the foreground makes stale. */
-export function pushEffects(type: NotificationType | null): { transactions: boolean; widget: boolean } {
+export function pushEffects(type: PushData['type']): { transactions: boolean; widget: boolean } {
   switch (type) {
     // Movements came in, changed or were read from a file.
     case 'bank_sync':

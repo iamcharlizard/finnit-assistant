@@ -91,6 +91,7 @@ describe('admin accounts', () => {
       '/admin/settings/banks',
       '/settings',
       '/settings/',
+      '/settings/developers',
       '/notifications',
     ]) {
       assert.ok(adminCanVisit(path), path);

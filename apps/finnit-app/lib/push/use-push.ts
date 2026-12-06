@@ -22,7 +22,7 @@ import {
   registerPushDevice,
   type PushPermission,
 } from './push';
-import { pushData, pushEffects, pushHref } from './routing';
+import { pushData, pushEffects, pushHref, TEST_PUSH } from './routing';
 
 type NotificationResponse = NonNullable<ReturnType<NotificationsModule['getLastNotificationResponse']>>;
 
@@ -67,6 +67,8 @@ export function usePushNotifications(enabled: boolean) {
 
     const received = mod.addNotificationReceivedListener((notification) => {
       const { type } = pushData(notification.request.content.data);
+      // A test push is no notification: nothing on screen changed.
+      if (type === TEST_PUSH) return;
       emitNotificationsChanged();
       const effects = pushEffects(type);
       if (effects.transactions) emitTransactionsChanged();
@@ -83,7 +85,8 @@ export function usePushNotifications(enabled: boolean) {
         // Older native code: the response just stays.
       }
       const data = pushData(response.notification.request.content.data);
-      router.push(pushHref(data));
+      const href = pushHref(data);
+      if (href) router.push(href);
       if (data.notificationId) {
         void run(MARK_READ_MUTATION, { id: data.notificationId })
           .then(() => emitNotificationsChanged())

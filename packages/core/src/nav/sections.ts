@@ -112,15 +112,22 @@ export function isAdminHref(href: string): boolean {
 /** Where an admin lands: their account only runs the panel. */
 export const ADMIN_HOME = '/admin/users';
 
+/** Ajustes → Desarrolladores (API keys, sessions, test pushes). */
+export const DEVELOPERS_HREF = '/settings/developers';
+
 /**
  * Pages an admin account may open: the panel, its own settings (profile and
- * appearance) and notifications. Everything else is a normal user's
- * finances, and sends them to ADMIN_HOME.
+ * appearance), Desarrolladores (an admin has sessions, devices and keys
+ * too) and notifications. Everything else is a normal user's finances, and
+ * sends them to ADMIN_HOME.
  */
 export function adminCanVisit(pathname: string): boolean {
   const path = pathname.replace(/\/+$/, '') || '/';
   return (
-    isAdminHref(path) || path === SETTINGS_HREF || path === '/notifications'
+    isAdminHref(path) ||
+    path === SETTINGS_HREF ||
+    path === DEVELOPERS_HREF ||
+    path === '/notifications'
   );
 }
 

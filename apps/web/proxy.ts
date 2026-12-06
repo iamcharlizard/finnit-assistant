@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { apiRefresh, visitorIp } from '@/lib/api/finnit-api';
+import { apiRefresh, visitorOf } from '@/lib/api/finnit-api';
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
   let refreshFailed = false;
 
   if (refresh && isExpiring(access)) {
-    renewed = await apiRefresh(refresh, visitorIp(request.headers)).catch(
+    renewed = await apiRefresh(refresh, visitorOf(request.headers)).catch(
       () => null,
     );
     if (renewed) access = renewed.accessToken;

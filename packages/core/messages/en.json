@@ -83,6 +83,7 @@
     "settings": "Settings"
   },
   "pageTitles": {
+    "developers": "Developers",
     "app": "Finnit",
     "dashboard": "Home",
     "history": "Transactions",
@@ -2493,6 +2494,141 @@
       "monthLabel": "{month}: income {income}, expenses {expenses}",
       "incomeOf": "Income {amount}",
       "expensesOf": "Expenses {amount}"
+    }
+  },
+  "developers": {
+    "title": "Developers",
+    "settingsDescription": "API keys, open sessions and test notifications",
+    "apiKeys": {
+      "title": "API keys",
+      "description": "Let your scripts or tools read your account through the API. Treat them like passwords.",
+      "create": "Create key",
+      "empty": "You don't have any API keys yet.",
+      "limit": "You reached the maximum of {max} keys. Revoke one to create another.",
+      "columns": {
+        "name": "Name",
+        "prefix": "Key",
+        "scopes": "Permissions",
+        "createdAt": "Created",
+        "lastUsedAt": "Last used",
+        "expiresAt": "Expires",
+        "actions": "Actions"
+      },
+      "neverUsed": "Never used",
+      "noExpiry": "Never",
+      "expired": "Expired",
+      "revoke": "Revoke",
+      "revokeLabel": "Revoke the key {name}",
+      "confirmRevoke": {
+        "title": "Revoke the key {name}?",
+        "description": "Anything using it stops working right away. This can't be undone.",
+        "confirm": "Revoke key"
+      },
+      "revoked": "Key revoked",
+      "revokeFailed": "Couldn't revoke the key."
+    },
+    "scopes": {
+      "meRead": {
+        "label": "Read your account",
+        "description": "Your profile, open sessions and devices (GET /v1/me)."
+      },
+      "pushTest": {
+        "label": "Test notifications",
+        "description": "Send a test notification to your devices (POST /v1/push/test)."
+      }
+    },
+    "create": {
+      "title": "New API key",
+      "description": "Give it a name that reminds you where you use it, and only the permissions it needs.",
+      "name": "Name",
+      "namePlaceholder": "E.g. Test script",
+      "errors": {
+        "nameRequired": "Enter a name.",
+        "nameTooLong": "At most {max} characters.",
+        "scopesRequired": "Pick at least one permission."
+      },
+      "scopes": "Permissions",
+      "expiry": "Expiration",
+      "expiryDays": "In {days} days",
+      "expiryNever": "Never expires",
+      "submit": "Create key",
+      "creating": "Creating…",
+      "failed": "Couldn't create the key."
+    },
+    "secret": {
+      "title": "Your new key",
+      "description": "The key “{name}” works now.",
+      "warning": "Copy it and store it now: this is the only time you'll see it. If you lose it, revoke it and create another.",
+      "label": "Secret key",
+      "copy": "Copy",
+      "copied": "Key copied",
+      "copyFailed": "Couldn't copy it; select it and copy it by hand.",
+      "done": "I saved it"
+    },
+    "sessions": {
+      "title": "Sessions and devices",
+      "description": "Where your account is signed in and which phones get your notifications.",
+      "empty": "No open sessions.",
+      "current": "This session",
+      "activeNow": "Active now",
+      "lastSeen": "Last active: {when}",
+      "appVersion": "App {version}",
+      "signedInAt": "Signed in {date}",
+      "browserOn": "{browser} on {os}",
+      "clients": {
+        "web": "Browser",
+        "ios": "iPhone",
+        "android": "Android",
+        "other": "Other device"
+      },
+      "devices": "Gets notifications",
+      "looseDevices": "Other devices with notifications",
+      "noPushDevices": "No device gets your notifications yet. Turn them on in the Finnit app on your phone.",
+      "sendTest": "Send test",
+      "sendTestLabel": "Send a test notification to {name}",
+      "sendTestAll": "Send test to all",
+      "revoke": "Sign out",
+      "revokeLabel": "Sign out the session on {name}",
+      "confirmRevoke": {
+        "title": "Sign out {name}?",
+        "description": "That device will have to sign in again and will stop getting your notifications.",
+        "confirm": "Sign out"
+      },
+      "revoked": "Session ended",
+      "revokeFailed": "Couldn't end the session."
+    },
+    "test": {
+      "title": "Finnit test",
+      "body": "If you see this, your notifications reach this device.",
+      "sending": "Sending…",
+      "sent": "{count, plural, one {Test sent to # device} other {Test sent to # devices}}",
+      "partly": "{count, plural, one {Sent to # device} other {Sent to # devices}}; {failed, plural, one {# failed} other {# failed}}",
+      "noDevices": "There are no devices to send the test to.",
+      "ok": "Sent",
+      "error": "Failed: {error}",
+      "unknownError": "unknown error",
+      "failed": "Couldn't send the test.",
+      "results": "Test results"
+    },
+    "time": {
+      "never": "Never",
+      "justNow": "just now",
+      "minutes": "{count} min ago",
+      "hours": "{count} h ago",
+      "yesterday": "yesterday",
+      "days": "{count} days ago",
+      "on": "on {date}"
+    },
+    "usage": {
+      "title": "Using the API",
+      "description": "Send your key in the Authorization header. Each key can only do what its permissions allow.",
+      "me": "Your account, sessions and devices",
+      "pushAll": "Test notification to all your devices (title and body are optional)",
+      "pushOne": "To a single device",
+      "docs": "Open the API documentation",
+      "docsHint": "Sign in with your Finnit email and password.",
+      "copy": "Copy",
+      "copied": "Copied"
     }
   },
   "settings": {

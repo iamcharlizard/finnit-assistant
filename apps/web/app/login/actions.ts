@@ -9,6 +9,7 @@ import {
   TOO_MANY_REQUESTS,
   apiRequestAccountDeletion,
   apiSignIn,
+  apiSignOut,
   type SignInResult,
 } from '@/lib/api/finnit-api';
 import {
@@ -64,7 +65,12 @@ export async function signIn(
 }
 
 export async function signOut(): Promise<void> {
-  clearSession(await cookies());
+  const store = await cookies();
+  // The API ends this session first (best effort: offline or slow, the
+  // cookies go anyway).
+  const accessToken = store.get(ACCESS_COOKIE)?.value;
+  if (accessToken) await apiSignOut(accessToken);
+  clearSession(store);
   redirect('/login');
 }
 

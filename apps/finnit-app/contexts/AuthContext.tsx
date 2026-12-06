@@ -21,6 +21,7 @@ import { rawRunner } from '@/lib/graphql/raw-runner';
 import { requestGoogleIdToken, signOutFromGoogle } from '@/lib/google-signin';
 import { requestAppleIdentity } from '@/lib/apple-signin';
 import { unregisterPushDevice } from '@/lib/push/push';
+import { signOutOnServer } from '@/lib/session/sign-out';
 import {
   clearSession,
   readItem,
@@ -213,7 +214,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const ending = React.useRef(false);
   /**
    * `pushOnServer: false`: the API already dropped this user's push devices
-   * (account deletion), so only this phone forgets its token.
+   * and sessions (account deletion), so only this phone forgets its token.
    */
   const endSession = React.useCallback(async ({ pushOnServer = true } = {}) => {
     // Unregistering can end the session itself (a refresh that fails): one at a time.
@@ -222,8 +223,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const provider = readItem('provider');
       // While the tokens still exist: the API stops sending this user's pushes
-      // here. It never blocks signing out (time limit, errors ignored).
-      await unregisterPushDevice(rawRunner(() => clientRef.current), { server: pushOnServer });
+      // here and ends this session. Neither blocks signing out (time limit,
+      // errors ignored).
+      const run = rawRunner(() => clientRef.current);
+      await unregisterPushDevice(run, { server: pushOnServer });
+      if (pushOnServer) await signOutOnServer(run);
       // The offline copy and its pending changes stay on the device (in its
       // encrypted file): the same user gets them back when signing in again.
       await offlineSync.stop();

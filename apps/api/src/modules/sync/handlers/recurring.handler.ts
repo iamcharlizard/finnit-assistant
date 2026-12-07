@@ -1,4 +1,7 @@
-import { ValidationError } from '../../../common/exceptions/graphql-error.exception';
+import {
+  LenderReopenRequiredError,
+  ValidationError,
+} from '../../../common/exceptions/graphql-error.exception';
 import { UpdateCardInstallmentInput } from '../../debts/dto/debt.dto';
 import {
   CreateRecurringExpenseInput,
@@ -99,11 +102,18 @@ export function recurringHandlers(deps: HandlerDeps): Handlers {
     ),
     'RecurringOccurrence.reopen': checked(
       'RecurringOccurrence',
-      async (userId, op) =>
-        recurring.reopenOccurrence(
-          await occurrenceId(deps, userId, op),
-          userId,
-        ),
+      async (userId, op) => {
+        const id = await occurrenceId(deps, userId, op);
+        try {
+          return await recurring.reopenOccurrence(id, userId);
+        } catch (error) {
+          // Older apps reopen a personal loan's payment the old way: its
+          // money goes to the person's other open payments, oldest first.
+          if (!(error instanceof LenderReopenRequiredError)) throw error;
+          await deps.lenderPayments.reopen(userId, { itemId: id });
+          return true;
+        }
+      },
     ),
     'RecurringOccurrence.reschedule': checked(
       'RecurringOccurrence',

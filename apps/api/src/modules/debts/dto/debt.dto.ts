@@ -1871,18 +1871,39 @@ export class RecordLenderPaymentInput {
   @IsString()
   debtId?: string;
 
-  @Field()
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      "An expense already recorded that is this payment (not cancelled, not pending, paying nothing else): its amount, account and date are the payment's, and amount/accountId/date/categoryId are ignored. Without it the payment makes a new expense",
+  })
+  @IsOptional()
   @IsString()
-  accountId: string;
+  transactionId?: string;
 
-  @Field(() => Float)
+  @Field({
+    nullable: true,
+    description: 'Required unless transactionId is given',
+  })
+  @IsOptional()
+  @IsString()
+  accountId?: string;
+
+  @Field(() => Float, {
+    nullable: true,
+    description: 'Required unless transactionId is given',
+  })
+  @IsOptional()
   @IsNumber()
   @IsPositive()
-  amount: number;
+  amount?: number;
 
-  @Field()
+  @Field({
+    nullable: true,
+    description: 'Required unless transactionId is given',
+  })
+  @IsOptional()
   @IsDateString()
-  date: Date;
+  date?: Date;
 
   @Field({ nullable: true })
   @IsOptional()
@@ -1915,4 +1936,72 @@ export class LenderPaymentResult {
     description: 'The loans it paid (one DebtPayment each)',
   })
   debtIds: string[];
+}
+
+@InputType({
+  description:
+    "Reopens a personal loan's payment that has money on it and moves that money to the person's other open payments; the movement and what is owed in total stay",
+})
+export class ReopenLenderPaymentInput {
+  @Field(() => ID, {
+    description:
+      "What is reopened: an installment (<chargeId>#<n>) or a scheduled payment (occurrence id; a loan scheduled by its debts reopens that date's installments)",
+  })
+  @IsString()
+  itemId: string;
+
+  @Field(() => [ID], {
+    nullable: true,
+    description:
+      'Items the money fills first, in date order (as recordLenderPayment); what is left goes to receiverId',
+  })
+  @IsOptional()
+  @IsString({ each: true })
+  itemIds?: string[];
+
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      'The item that receives the money (what is left after itemIds); it may stay paid in part. Without itemIds and receiverId the money goes oldest first over the other open items',
+  })
+  @IsOptional()
+  @IsString()
+  receiverId?: string;
+}
+
+@ObjectType({ description: "A reopened personal loan's payment" })
+export class ReopenLenderPaymentResult {
+  @Field(() => [ID], {
+    description: 'The loans it changed (where the money was and went)',
+  })
+  debtIds: string[];
+
+  @Field(() => Float, { description: 'The money moved' })
+  moved: number;
+
+  @Field(() => [ID], { description: 'The items reopened' })
+  reopenedIds: string[];
+}
+
+@ObjectType({
+  description:
+    "Reopening a personal loan's payment: what it frees and the person's other open payments that can receive it",
+})
+export class LenderReopenOptions {
+  @Field(() => [ID], {
+    description:
+      'The installments (or scheduled payment) that reopen: excluded from the receivers',
+  })
+  reopenedIds: string[];
+
+  @Field(() => Float, {
+    description: 'The money on them that moves (0: only the status changes)',
+  })
+  freed: number;
+
+  @Field(() => LenderPaymentItems, {
+    description:
+      "The person's other open items that can receive it (pass one as receiverId)",
+  })
+  receivers: LenderPaymentItems;
 }

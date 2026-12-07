@@ -28,7 +28,10 @@ import {
   DebtInsightsArgs,
   LenderPaymentItems,
   LenderPaymentResult,
+  LenderReopenOptions,
   RecordLenderPaymentInput,
+  ReopenLenderPaymentInput,
+  ReopenLenderPaymentResult,
 } from './dto/debt.dto';
 import { LenderPaymentsService } from './lender-payments.service';
 import { LoansService } from './loans.service';
@@ -66,13 +69,35 @@ export class DebtsResolver {
 
   @Mutation(() => LenderPaymentResult, {
     description:
-      'Pays a lender from an account: one expense movement split over the chosen items (date order, undated last), what is left to receiverId; nothing chosen = a free payment, oldest first. Errors: LENDER_PAYMENT_SPLIT (extensions.reason: needsReceiver, receiverOverflow, invalidReceiver, invalidItem; extensions.leftover), DEBT_OVERPAYMENT, NOT_FOUND, VALIDATION_ERROR',
+      'Pays a lender from an account: one expense movement split over the chosen items (date order, undated last), what is left to receiverId; nothing chosen = a free payment, oldest first. With transactionId an expense already recorded is the payment (its amount, account and date). Errors: LENDER_PAYMENT_SPLIT (extensions.reason: needsReceiver, receiverOverflow, invalidReceiver, invalidItem; extensions.leftover), DEBT_OVERPAYMENT, NOT_FOUND, VALIDATION_ERROR',
   })
   async recordLenderPayment(
     @CurrentUser() user: User,
     @Args('input') input: RecordLenderPaymentInput,
   ): Promise<LenderPaymentResult> {
     return this.lenderPayments.record(user.id, input);
+  }
+
+  @Query(() => LenderReopenOptions, {
+    description:
+      "Reopening a personal loan's payment (installment id or occurrence id): the money it frees and the person's other open items that can receive it",
+  })
+  async lenderReopenOptions(
+    @CurrentUser() user: User,
+    @Args('itemId', { type: () => ID }) itemId: string,
+  ): Promise<LenderReopenOptions> {
+    return this.lenderPayments.reopenOptions(user.id, itemId);
+  }
+
+  @Mutation(() => ReopenLenderPaymentResult, {
+    description:
+      "Reopens a personal loan's payment (an installment, or a scheduled payment and its date's installments) and moves its money to the person's other open items: itemIds then receiverId, only receiverId, or oldest first when neither. The movement and what is owed in total stay. Errors: LENDER_PAYMENT_SPLIT (extensions.reason: needsReceiver, receiverOverflow, invalidReceiver, invalidItem, nothingToReceive; extensions.leftover), NOT_FOUND, VALIDATION_ERROR",
+  })
+  async reopenLenderPayment(
+    @CurrentUser() user: User,
+    @Args('input') input: ReopenLenderPaymentInput,
+  ): Promise<ReopenLenderPaymentResult> {
+    return this.lenderPayments.reopen(user.id, input);
   }
 
   @Query(() => DebtInsights, {

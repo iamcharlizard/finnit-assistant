@@ -21,6 +21,7 @@ import { LoanExpenseCandidate, LoanLinkOptions } from './dto/loan-link.dto';
 import { syncDebtStatus } from './debt-ledger';
 import { DebtsService } from './debts.service';
 import { LoanTrackingService } from './loan-tracking.service';
+import { LenderPaymentsService } from './lender-payments.service';
 import {
   rankLoansForMovement,
   suggestedLoan,
@@ -55,6 +56,7 @@ export class LoanLinksService {
     private readonly debts: DebtsService,
     private readonly recurring: RecurringExpensesService,
     private readonly tracking: LoanTrackingService,
+    private readonly lenderPayments: LenderPaymentsService,
   ) {}
 
   async linkOptions(
@@ -175,6 +177,15 @@ export class LoanLinksService {
     occurrenceId: string,
     transactionId: string,
   ): Promise<Debt> {
+    // A personal loan's open payment (or installment) goes through its
+    // lender's rules: the expense pays exactly that item, or the user
+    // splits it in "Pagar a …" (LENDER_PAYMENT_SPLIT needsReceiver).
+    const lender = await this.lenderPayments.linkExpense(
+      userId,
+      occurrenceId,
+      transactionId,
+    );
+    if (lender) return this.debts.findById(lender.debtId, userId);
     const occurrence = await this.linkableOccurrence(userId, occurrenceId);
     const movement = await this.linkableMovement(userId, transactionId);
     const expense = occurrence.recurringExpense;
@@ -268,7 +279,9 @@ export class LoanLinksService {
     }
 
     if (!keepPaid) {
-      await this.recurring.reopenOccurrence(occurrenceId, userId);
+      await this.recurring.reopenOccurrence(occurrenceId, userId, {
+        allowLender: true,
+      });
       return this.debts.findById(debtId, userId);
     }
 

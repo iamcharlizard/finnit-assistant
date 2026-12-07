@@ -23,9 +23,17 @@ export enum ErrorCode {
    * A payment to a lender can't be split as asked: `extensions.reason` is
    * needsReceiver (money left: pick who receives it), receiverOverflow (the
    * receiver can't take it all: pick another one too), invalidReceiver or
-   * invalidItem; `extensions.leftover` is the money not placed.
+   * invalidItem, nothingToReceive (moving a reopened payment's money: no
+   * other open payment can take it); `extensions.leftover` is the money not
+   * placed.
    */
   LENDER_PAYMENT_SPLIT = 'LENDER_PAYMENT_SPLIT',
+  /**
+   * A personal loan's payment with money on it is reopened with
+   * reopenLenderPayment (its money moves to another payment), not
+   * reopenRecurringPayment.
+   */
+  LENDER_REOPEN_REQUIRED = 'LENDER_REOPEN_REQUIRED',
 }
 
 export class FinnitGraphQLError extends GraphQLError {
@@ -117,10 +125,12 @@ export class LenderPaymentSplitError extends GraphQLError {
       | 'needsReceiver'
       | 'receiverOverflow'
       | 'invalidReceiver'
-      | 'invalidItem',
+      | 'invalidItem'
+      | 'nothingToReceive',
     leftover: number,
   ) {
     const messages = {
+      nothingToReceive: `${leftover} can't be moved: no other open payment can take it`,
       needsReceiver: `${leftover} is left after the chosen payments: choose the payment that receives it`,
       receiverOverflow: `${leftover} is still left: the receiving payment can't take it all`,
       invalidReceiver:
@@ -134,6 +144,15 @@ export class LenderPaymentSplitError extends GraphQLError {
         leftover,
       },
     });
+  }
+}
+
+/** Reopen a personal loan's payment with reopenLenderPayment (see ErrorCode.LENDER_REOPEN_REQUIRED). */
+export class LenderReopenRequiredError extends FinnitGraphQLError {
+  constructor(
+    message = 'Reopen this personal loan payment with reopenLenderPayment: its money moves to another payment',
+  ) {
+    super(message, ErrorCode.LENDER_REOPEN_REQUIRED);
   }
 }
 

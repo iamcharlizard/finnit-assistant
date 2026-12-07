@@ -2522,8 +2522,13 @@
         "invalidReceiver": "Elige un pago pendiente que no esté marcado.",
         "invalidItem": "Uno de los pagos marcados ya no está pendiente. Recarga la lista.",
         "overBalance": "El pago es mayor que lo que le debes.",
-        "generic": "No pudimos registrar el pago."
-      }
+        "generic": "No pudimos registrar el pago.",
+        "nothingToReceive": "No hay otro pago pendiente al que pasar ese dinero.",
+        "reopenRequired": "Este pago se reabre moviendo su dinero a otro pago."
+      },
+      "existingMovement": "Con el gasto de {amount} del {date}",
+      "existingMovementHint": "Se usa ese movimiento: el monto, la cuenta y la fecha son los suyos.",
+      "linkSubmit": "Ligar gasto"
     },
     "chargeDue": {
       "label": "¿Cuándo hay que pagarlo?",
@@ -2540,6 +2545,19 @@
       "noneHint": "No te avisaremos de ningún vencimiento.",
       "dateHint": "Te avisamos un día antes y el mismo día.",
       "monthsPreview": "{count, plural, one {# pago} other {# pagos}} de {amount}: del {first} al {last}"
+    },
+    "lenderReopen": {
+      "title": "Reabrir pago",
+      "freed": "Los {amount} de este pago pasan a otro pago de {name}.",
+      "nothingFreed": "Este pago no tiene dinero aplicado: solo se reabre.",
+      "itemsTitle": "¿A qué pago lo pasamos?",
+      "itemsHint": "Elige el pago que recibe el dinero. Si no eliges ninguno, se aplica a lo más antiguo.",
+      "oldestFirst": "Se aplica a los pagos más antiguos de {name}.",
+      "receives": "Recibe {amount}",
+      "stillLeft": "Aún quedan {amount}. Elige otro pago para aplicarlos.",
+      "nothingToReceive": "No hay otro pago pendiente de {name} al que pasar {amount}.",
+      "submit": "Reabrir y mover",
+      "saving": "Moviendo…"
     }
   },
   "analytics": {
@@ -3768,6 +3786,11 @@
       "recalculating": "Recalculando…",
       "done": "Recalculamos la diferencia con el último saldo del banco",
       "notLinked": "Esta cuenta no está conectada a un banco"
+    },
+    "loanPayments": {
+      "title": "Pago a {name}",
+      "row": "{concept} · {amount}",
+      "balanceOnly": "Abono al saldo"
     }
   },
   "notifications": {
@@ -5304,7 +5327,8 @@
       "unknown": "Cambio sin descripción",
       "recurringMatchAccepted": "Pago confirmado · {name}",
       "recurringMatchDismissed": "Coincidencia descartada · {name}",
-      "lenderPayment": "Pago a {name}"
+      "lenderPayment": "Pago a {name}",
+      "lenderReopen": "Pago a {name} reabierto"
     },
     "errors": {
       "RETRY_LIMIT": "No se pudo subir después de varios intentos. Edítalo o descártalo.",

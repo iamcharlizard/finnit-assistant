@@ -4,6 +4,7 @@ import {
   CreateDebtPaymentInput,
   RecordDebtPaymentInput,
   RecordLenderPaymentInput,
+  ReopenLenderPaymentInput,
   UpdateDebtInput,
   UpdateLoanInput,
 } from '../../debts/dto/debt.dto';
@@ -194,6 +195,17 @@ export function debtHandlers(deps: HandlerDeps): Handlers {
       });
     },
     'Debt.recordLenderPayment': recordLenderPayment,
+    'Debt.reopenLenderPayment': async (userId, op) => {
+      const value = await input(ReopenLenderPaymentInput, op.args?.input);
+      const ref = (id: string) =>
+        id.includes('#')
+          ? Promise.resolve(id)
+          : occurrenceRef(deps, userId, id);
+      value.itemId = await ref(value.itemId);
+      value.itemIds = await Promise.all((value.itemIds ?? []).map(ref));
+      if (value.receiverId) value.receiverId = await ref(value.receiverId);
+      return deps.lenderPayments.reopen(userId, value);
+    },
     'Contact.recordLenderPayment': recordLenderPayment,
     'Debt.createPayment': async (userId, op) =>
       debts.createPayment(

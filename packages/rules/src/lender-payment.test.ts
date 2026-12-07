@@ -10,6 +10,7 @@ import {
 import { RecurringFrequency } from './enums';
 import {
   allocateToItems,
+  planReopenMove,
   lenderItemsOf,
   sortPayable,
   type PayableItem,
@@ -342,5 +343,98 @@ describe('lenderItemsOf', () => {
       [['o1', 'occurrence', 60, 40]],
     );
     assert.equal(agreed!.extra, 940);
+  });
+});
+
+describe('planReopenMove', () => {
+  const items: PayableItem[] = [
+    { id: 'a1', debtId: 'A', due: 300, dueDate: '2027-01-02' },
+    { id: 'a2', debtId: 'A', due: 300, dueDate: '2027-02-02' },
+    { id: 'b1', debtId: 'B', due: 1000, dueDate: null },
+  ];
+  const freed = [
+    { paymentId: 'pA', debtId: 'A', amount: 200 },
+    { paymentId: 'pA2', debtId: 'A', amount: 250 },
+  ];
+
+  it('moves everything to the receiver, the same loan first', () => {
+    const plan = planReopenMove({ freed, items, receiverId: 'a2' });
+    assert.equal(plan.error, 'receiverOverflow');
+    const ok = planReopenMove({
+      freed: [{ paymentId: 'pA', debtId: 'A', amount: 250 }],
+      items,
+      receiverId: 'b1',
+    });
+    assert.equal(ok.error, null);
+    assert.deepEqual(ok.moves, [
+      {
+        paymentId: 'pA',
+        fromDebtId: 'A',
+        toDebtId: 'B',
+        itemId: 'b1',
+        amount: 250,
+        settles: false,
+      },
+    ]);
+  });
+
+  it('fills the ticked items, then the receiver', () => {
+    const plan = planReopenMove({
+      freed,
+      items,
+      itemIds: ['a2'],
+      receiverId: 'b1',
+    });
+    assert.equal(plan.error, null);
+    assert.equal(plan.amount, 450);
+    assert.deepEqual(
+      plan.moves.map((m) => [m.paymentId, m.itemId, m.amount, m.settles]),
+      [
+        ['pA', 'a2', 200, true],
+        ['pA2', 'a2', 100, true],
+        ['pA2', 'b1', 150, false],
+      ],
+    );
+    assert.equal(
+      planReopenMove({ freed, items, itemIds: ['a2'] }).error,
+      'needsReceiver',
+    );
+  });
+
+  it('without a choice goes oldest first; nowhere to go is an error', () => {
+    const plan = planReopenMove({ freed, items });
+    assert.equal(plan.error, null);
+    assert.deepEqual(
+      plan.moves.map((m) => [m.itemId, m.amount]),
+      [
+        ['a1', 200],
+        ['a1', 100],
+        ['a2', 150],
+      ],
+    );
+    assert.equal(
+      planReopenMove({ freed, items: [] }).error,
+      'nothingToReceive',
+    );
+    // A loan's balance beyond its items can take it.
+    const extra = planReopenMove({
+      freed,
+      items: [],
+      extras: [{ debtId: 'A', amount: 1000 }],
+    });
+    assert.deepEqual(
+      extra.moves.map((m) => [m.itemId, m.toDebtId, m.amount]),
+      [
+        [null, 'A', 200],
+        [null, 'A', 250],
+      ],
+    );
+  });
+
+  it('refuses a receiver that is not open', () => {
+    assert.equal(
+      planReopenMove({ freed, items, receiverId: 'zz' }).error,
+      'invalidReceiver',
+    );
   });
 });

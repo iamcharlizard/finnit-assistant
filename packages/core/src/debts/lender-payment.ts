@@ -127,6 +127,34 @@ export interface LenderPaymentView {
 const twoDigits = (n: number) => String(n).padStart(2, '0');
 const cents = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * What an item is for, as lists name it: "Lavadora 02/06" (an installment
+ * of several), "Renta", or the loan's name (a scheduled payment, or an
+ * amount without a description).
+ */
+export function lenderItemConcept(
+  item: {
+    kind: LenderItemKind;
+    description: string | null;
+    number: number;
+    of: number;
+  },
+  loanName: string,
+): string {
+  const counted =
+    item.kind === 'installment' && item.of > 1
+      ? `${twoDigits(item.number)}/${twoDigits(item.of)}`
+      : null;
+  return (
+    [
+      item.description ?? (item.kind === 'occurrence' ? loanName : null),
+      counted,
+    ]
+      .filter(Boolean)
+      .join(' ') || loanName
+  );
+}
+
 export function lenderPaymentView(
   data: ApiLenderPaymentItems,
   { locale, t }: Localizer,
@@ -140,17 +168,7 @@ export function lenderPaymentView(
       balanceLabel: money(loan.balance),
       items: loan.items.map((item): LenderItemView => {
         const dueDate = item.dueDate ? dayKeyOf(item.dueDate) : null;
-        const counted =
-          item.kind === 'installment' && item.of > 1
-            ? `${twoDigits(item.number)}/${twoDigits(item.of)}`
-            : null;
-        const concept =
-          [
-            item.description ?? (item.kind === 'occurrence' ? loan.name : null),
-            counted,
-          ]
-            .filter(Boolean)
-            .join(' ') || loan.name;
+        const concept = lenderItemConcept(item, loan.name);
         const partial = item.paid > 0 && item.due > 0;
         return {
           id: item.id,
@@ -207,6 +225,87 @@ export function preselectedItems(
           (item.kind === 'installment' && item.dueDate === day)),
     )
     .map((item) => item.id);
+}
+
+/** The API items of a scheduled payment (Pagos, "Es el pago de…"): as `preselectedItems`. */
+export function itemsOfPayment(
+  data: ApiLenderPaymentItems,
+  payment: { debtId: string; dueDate: string; occurrenceId?: string | null },
+): ApiLenderPaymentItem[] {
+  const day = dayKeyOf(payment.dueDate);
+  return data.loans
+    .flatMap((loan) => loan.items)
+    .filter(
+      (item) =>
+        item.debtId === payment.debtId &&
+        ((item.kind === 'occurrence' && item.id === payment.occurrenceId) ||
+          (item.kind === 'installment' &&
+            item.dueDate !== null &&
+            dayKeyOf(item.dueDate) === day)),
+    );
+}
+
+/** What "Pagar a …" opens with when an expense can't simply pay one payment. */
+export interface LenderDialogPrefill {
+  target: LenderTarget;
+  lenderName: string;
+  amount: number;
+  accountId: string;
+  date: DayKey;
+  categoryId: string | null;
+  /** The payment's items, ticked. */
+  picked: string[];
+}
+
+export type LenderExpensePlan =
+  /** The amount is exactly what the payment owes: record it (RecordLenderPaymentInput). */
+  | { kind: 'record'; input: Record<string, unknown> }
+  /** Any other amount: the user splits it in "Pagar a …" (nothing is saved). */
+  | { kind: 'needsLenderDialog'; prefill: LenderDialogPrefill };
+
+/**
+ * An expense paying a personal loan's scheduled payment ("Es el pago de…"):
+ * the exact amount it owes is recorded on its items; any other amount opens
+ * "Pagar a …" with the payment ticked and the expense's data.
+ */
+export function lenderPaymentForExpense(
+  target: LenderTarget,
+  data: ApiLenderPaymentItems,
+  payment: { debtId: string; dueDate: string; occurrenceId?: string | null },
+  expense: {
+    amount: number;
+    accountId: string;
+    date: DayKey;
+    categoryId?: string | null;
+  },
+): LenderExpensePlan {
+  const items = itemsOfPayment(data, payment);
+  const picked = items.map((item) => item.id);
+  const due = cents(items.reduce((sum, item) => sum + item.due, 0));
+  if (picked.length > 0 && Math.abs(cents(expense.amount) - due) < 0.005) {
+    return {
+      kind: 'record',
+      input: lenderPaymentInput(target, {
+        accountId: expense.accountId,
+        amount: expense.amount,
+        date: expense.date,
+        categoryId: expense.categoryId,
+        picked,
+      }),
+    };
+  }
+  return {
+    kind: 'needsLenderDialog',
+    prefill: {
+      target,
+      lenderName: data.lenderName,
+      amount: expense.amount,
+      accountId: expense.accountId,
+      date: expense.date,
+      categoryId: expense.categoryId ?? null,
+      picked,
+    },
+  };
 }
 
 // ── Preview ─────────────────────────────────────────────────────────────
@@ -382,24 +481,228 @@ export function pickReceiver(
 /** RecordLenderPaymentInput of a payment the preview can save. */
 export function lenderPaymentInput(
   target: LenderTarget,
-  payment: {
-    accountId: string;
-    amount: number;
-    date: DayKey;
-    categoryId?: string | null;
-    picked: ReadonlyArray<string>;
-    receiverId?: string | null;
-  },
+  payment:
+    | {
+        accountId: string;
+        amount: number;
+        date: DayKey;
+        categoryId?: string | null;
+        picked: ReadonlyArray<string>;
+        receiverId?: string | null;
+        transactionId?: null;
+      }
+    | {
+        /** An expense already recorded is the payment (its amount, account and date). */
+        transactionId: string;
+        picked: ReadonlyArray<string>;
+        receiverId?: string | null;
+      },
 ): Record<string, unknown> {
-  return {
-    ...target,
-    accountId: payment.accountId,
-    amount: payment.amount,
-    date: payment.date,
-    ...(payment.categoryId && { categoryId: payment.categoryId }),
+  const items = {
     itemIds: [...new Set(payment.picked)],
     ...(payment.picked.length > 0 &&
       payment.receiverId && { receiverId: payment.receiverId }),
+  };
+  if (payment.transactionId) {
+    return { ...target, transactionId: payment.transactionId, ...items };
+  }
+  const fresh = payment as Extract<typeof payment, { accountId: string }>;
+  return {
+    ...target,
+    accountId: fresh.accountId,
+    amount: fresh.amount,
+    date: fresh.date,
+    ...(fresh.categoryId && { categoryId: fresh.categoryId }),
+    ...items,
+  };
+}
+
+// ── An expense already recorded as the payment ──────────────────────────
+
+/** The movement "Pagar a …" uses instead of making one ("Ligar gasto"). */
+export interface LenderPaymentMovement {
+  id: string;
+  amount: number;
+  currency?: string | null;
+  accountId: string;
+  /** 'YYYY-MM-DD' or an ISO instant. */
+  txnDate: string;
+}
+
+/**
+ * The dialog in "existing movement" mode: its amount is the movement's
+ * (fixed: preview with it), and what it says about it.
+ */
+export function existingMovementPayment(
+  movement: LenderPaymentMovement,
+  { locale, t }: Localizer,
+): {
+  transactionId: string;
+  /** Fixed: the preview runs with it and the field is read-only. */
+  amount: number;
+  accountId: string;
+  date: DayKey;
+  /** "Con el gasto de $400.00 del 5 dic". */
+  label: string;
+  /** "Se usa ese movimiento: …". */
+  hint: string;
+} {
+  const date = dayKeyOf(movement.txnDate);
+  return {
+    transactionId: movement.id,
+    amount: Math.abs(movement.amount),
+    accountId: movement.accountId,
+    date,
+    label: t('debts.lenderPayment.existingMovement', {
+      amount: formatMoney(
+        Math.abs(movement.amount),
+        movement.currency ?? DEFAULT_CURRENCY,
+        locale,
+      ),
+      date: shortDate(date, locale),
+    }),
+    hint: t('debts.lenderPayment.existingMovementHint'),
+  };
+}
+
+// ── Reopening: its money moves to another payment ──────────────────────
+
+export interface ApiLenderReopenOptions {
+  reopenedIds: string[];
+  freed: number;
+  receivers: ApiLenderPaymentItems;
+}
+
+export const LENDER_REOPEN_OPTIONS_QUERY = `query LenderReopenOptions($itemId: ID!) { lenderReopenOptions(itemId: $itemId) { reopenedIds freed receivers { ${LENDER_PAYMENT_ITEMS_FIELDS} } } }`;
+
+export const REOPEN_LENDER_PAYMENT_MUTATION = `mutation ReopenLenderPayment($input: ReopenLenderPaymentInput!) { reopenLenderPayment(input: $input) { debtIds moved reopenedIds } }`;
+
+export interface LenderReopenView {
+  /** "Reabrir pago". */
+  title: string;
+  reopenedIds: string[];
+  freed: number;
+  /** "Los $300.00 de este pago pasan a otro pago de Oscar." or "…solo se reabre." */
+  note: string;
+  /** Nothing to move: reopen at once (no list). */
+  nothingToMove: boolean;
+  /** The person's other open items: the ones that can receive it. */
+  receivers: LenderPaymentView;
+}
+
+export function lenderReopenView(
+  data: ApiLenderReopenOptions,
+  localizer: Localizer,
+): LenderReopenView {
+  const { locale, t } = localizer;
+  const receivers = lenderPaymentView(data.receivers, localizer);
+  const nothingToMove = !(data.freed > 0);
+  return {
+    title: t('debts.lenderReopen.title'),
+    reopenedIds: data.reopenedIds,
+    freed: data.freed,
+    note: nothingToMove
+      ? t('debts.lenderReopen.nothingFreed')
+      : t('debts.lenderReopen.freed', {
+          amount: formatMoney(data.freed, DEFAULT_CURRENCY, locale),
+          name: data.receivers.lenderName,
+        }),
+    nothingToMove,
+    receivers,
+  };
+}
+
+export interface LenderReopenPreview {
+  /** What each item receives, with its resulting bar. */
+  results: Record<string, LenderItemResult>;
+  /** What the dialog says under the list (translated), or null. */
+  note: string | null;
+  /** Money is still left: the user picks one more item (`pickReceiver`). */
+  needsReceiver: boolean;
+  leftover: number;
+  error: ItemsAllocationError | 'nothingToReceive' | null;
+  canSave: boolean;
+}
+
+/**
+ * Where the freed money goes, exactly as `reopenLenderPayment` will put
+ * it: the ticked items then the receiver, only the receiver, or (neither)
+ * oldest first.
+ */
+export function previewLenderReopen(
+  view: LenderReopenView,
+  {
+    picked,
+    receiverId,
+  }: { picked: ReadonlyArray<string>; receiverId?: string | null },
+  localizer: Localizer,
+): LenderReopenPreview {
+  const { locale, t } = localizer;
+  if (view.nothingToMove) {
+    return {
+      results: {},
+      note: null,
+      needsReceiver: false,
+      leftover: 0,
+      error: null,
+      canSave: true,
+    };
+  }
+  const money = (n: number) => formatMoney(n, DEFAULT_CURRENCY, locale);
+  const onlyReceiver = picked.length === 0 && Boolean(receiverId);
+  const preview = previewLenderPayment(
+    view.receivers,
+    {
+      amount: view.freed,
+      picked: onlyReceiver ? [receiverId!] : picked,
+      receiverId: onlyReceiver ? null : receiverId,
+    },
+    localizer,
+  );
+  let error: LenderReopenPreview['error'] =
+    preview.error === 'amountRequired' ? null : preview.error;
+  if (onlyReceiver && error === 'needsReceiver') error = 'receiverOverflow';
+  if (onlyReceiver && error === 'invalidItem') error = 'invalidReceiver';
+  if (error === 'overBalance') error = 'nothingToReceive';
+  const name = view.receivers.lenderName;
+  let note: string | null = null;
+  if (error === 'nothingToReceive')
+    note = t('debts.lenderReopen.nothingToReceive', {
+      name,
+      amount: money(view.freed),
+    });
+  else if (error === 'receiverOverflow' || error === 'needsReceiver')
+    note = t('debts.lenderReopen.stillLeft', {
+      amount: money(
+        preview.error === 'receiverOverflow'
+          ? preview.leftover
+          : preview.surplus,
+      ),
+    });
+  else if (picked.length === 0 && !receiverId)
+    note = t('debts.lenderReopen.oldestFirst', { name });
+  return {
+    results: preview.results,
+    note,
+    needsReceiver: error === 'needsReceiver' || error === 'receiverOverflow',
+    leftover: preview.leftover,
+    error,
+    canSave: error === null,
+  };
+}
+
+/** ReopenLenderPaymentInput: what reopens, and where its money goes. */
+export function reopenLenderPaymentInput(
+  itemId: string,
+  {
+    picked,
+    receiverId,
+  }: { picked: ReadonlyArray<string>; receiverId?: string | null },
+): Record<string, unknown> {
+  return {
+    itemId,
+    itemIds: [...new Set(picked)],
+    ...(receiverId && { receiverId }),
   };
 }
 
@@ -408,7 +711,9 @@ export type LenderPaymentErrorKey =
   | 'debts.lenderPayment.errors.receiverOverflow'
   | 'debts.lenderPayment.errors.invalidReceiver'
   | 'debts.lenderPayment.errors.invalidItem'
-  | 'debts.lenderPayment.errors.overBalance';
+  | 'debts.lenderPayment.errors.overBalance'
+  | 'debts.lenderPayment.errors.nothingToReceive'
+  | 'debts.lenderPayment.errors.reopenRequired';
 
 const SPLIT_ERRORS: [RegExp, LenderPaymentErrorKey][] = [
   [
@@ -427,11 +732,16 @@ const SPLIT_ERRORS: [RegExp, LenderPaymentErrorKey][] = [
     /invalidItem|chosen payment is not open/i,
     'debts.lenderPayment.errors.invalidItem',
   ],
+  [
+    /nothingToReceive|no other open payment can take it/i,
+    'debts.lenderPayment.errors.nothingToReceive',
+  ],
 ];
 
 /**
  * The message key of an error from recordLenderPayment (API code
- * LENDER_PAYMENT_SPLIT with `extensions.reason`, or DEBT_OVERPAYMENT; the
+ * LENDER_PAYMENT_SPLIT with `extensions.reason`, DEBT_OVERPAYMENT or
+ * LENDER_REOPEN_REQUIRED (also reopenLenderPayment / reopenRecurringPayment); the
  * same on the device), or null for any other error.
  */
 export function lenderPaymentErrorKey(
@@ -444,6 +754,8 @@ export function lenderPaymentErrorKey(
   };
   if (e.code === 'DEBT_OVERPAYMENT')
     return 'debts.lenderPayment.errors.overBalance';
+  if (e.code === 'LENDER_REOPEN_REQUIRED')
+    return 'debts.lenderPayment.errors.reopenRequired';
   const text = `${e.reason ?? ''} ${e.message ?? ''}`;
   return SPLIT_ERRORS.find(([pattern]) => pattern.test(text))?.[1] ?? null;
 }

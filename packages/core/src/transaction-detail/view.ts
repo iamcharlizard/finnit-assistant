@@ -2,7 +2,13 @@ import { nameSubjectOf, type NameSubject } from '../categorize/rename';
 import type { Localizer } from '../i18n/translator';
 import { accountLabel } from '../finance/accounts';
 import { categoryLabel } from '../finance/categories';
-import { dayKeyOf, longDate, timeOf, type DayKey } from '../finance/dates';
+import {
+  dayKeyOf,
+  longDate,
+  shortDate,
+  timeOf,
+  type DayKey,
+} from '../finance/dates';
 import { formatMoney } from '../finance/money';
 import { direction, transactionTitle } from '../finance/transactions';
 import { canCancelMovement } from '../finance/transactions';
@@ -14,7 +20,12 @@ import {
   type ConvertSource,
 } from '../transfers/convert';
 import { debtHref } from '../debts/view';
-import type { ApiAttachment, TransactionDetail } from './types';
+import { lenderItemConcept } from '../debts/lender-payment';
+import type {
+  ApiAttachment,
+  ApiTransactionLoanPayment,
+  TransactionDetail,
+} from './types';
 
 /** Where a movement came from, as the detail names it. */
 export type SourceKind = 'manual' | 'bank' | 'statement' | 'receipt' | 'sms';
@@ -244,6 +255,11 @@ export interface TransactionDetailView {
     label: string;
     occurrenceId: string | null;
   } | null;
+  /**
+   * Every loan it pays ("Pago a Oscar"): each loan with what it put on each
+   * installment ("Lavadora 02/06 · $458.33"); null when it pays none.
+   */
+  loanPayments: TransactionLoanPaymentsView | null;
   /** An expense that pays nothing yet: it can be linked to a loan payment. */
   canLinkLoan: boolean;
   /** The same: it can be linked to a recurring payment (subscription…). */
@@ -368,6 +384,11 @@ export function toTransactionDetailView(
           occurrenceId: loan.occurrenceId,
         }
       : null,
+    loanPayments: transactionLoanPaymentsView(
+      tx.loanPayments ?? (loan ? [legacyLoanPayment(loan)] : []),
+      tx.currency,
+      { locale, t },
+    ),
     canLinkLoan: tx.type === 'expense' && !tx.isPending && !loan && !recurring,
     canLinkRecurring:
       tx.type === 'expense' && !tx.isPending && !loan && !recurring,
@@ -405,4 +426,113 @@ function transferEnds(side: 'out' | 'in', own: string, other: string) {
   const from = side === 'out' ? own : other;
   const to = side === 'out' ? other : own;
   return { from, to, side, route: `${from} → ${to}` };
+}
+
+// ── The loans a movement pays ───────────────────────────────────────────
+
+export interface TransactionLoanPaymentRowView {
+  /** The installment or scheduled payment (or the loan, for a payment on its balance). */
+  id: string;
+  /** "Lavadora 02/06", the loan's name, or "Abono al saldo". */
+  concept: string;
+  /** "15 dic", "Sin fecha límite", or null (a payment on the balance). */
+  dateLabel: string | null;
+  amountLabel: string;
+  /** "Lavadora 02/06 · $458.33". */
+  label: string;
+  /** The loan's page. */
+  href: string;
+}
+
+export interface TransactionLoanPaymentView {
+  debtId: string;
+  name: string;
+  /** The loan's page (/planning/debts/<id>). */
+  href: string;
+  /** What this movement paid on the loan, "$1,000.00". */
+  amountLabel: string | null;
+  rows: TransactionLoanPaymentRowView[];
+}
+
+export interface TransactionLoanPaymentsView {
+  /** "Pago a Oscar" (the lender; the loan's name when it has none). */
+  title: string;
+  loans: TransactionLoanPaymentView[];
+  /** Every loan's rows in one list (loan order, each loan's by date). */
+  rows: TransactionLoanPaymentRowView[];
+}
+
+function legacyLoanPayment(
+  loan: NonNullable<TransactionDetail['loanPayment']>,
+): ApiTransactionLoanPayment {
+  return {
+    ...loan,
+    lenderName: null,
+    amount: null,
+    items: null,
+  };
+}
+
+/** "Pago a Oscar" and its rows; null when the movement pays no loan. */
+export function transactionLoanPaymentsView(
+  payments: ReadonlyArray<ApiTransactionLoanPayment>,
+  currency: string,
+  { locale, t }: Localizer,
+): TransactionLoanPaymentsView | null {
+  if (payments.length === 0) return null;
+  const money = (n: number) => formatMoney(n, currency, locale);
+  const loans = payments.map((payment): TransactionLoanPaymentView => {
+    const href = debtHref({ id: payment.debtId, kind: 'loan' });
+    const items = payment.items ?? [];
+    const rows: TransactionLoanPaymentRowView[] = items.map((item) => {
+      const concept = lenderItemConcept(item, payment.debtName);
+      const amountLabel = money(item.amount);
+      const day = item.dueDate ? dayKeyOf(item.dueDate) : null;
+      return {
+        id: item.id,
+        concept,
+        dateLabel: day
+          ? shortDate(day, locale)
+          : item.kind === 'installment'
+            ? t('debts.lenderPayment.noDeadline')
+            : null,
+        amountLabel,
+        label: t('transaction.loanPayments.row', {
+          concept,
+          amount: amountLabel,
+        }),
+        href,
+      };
+    });
+    if (rows.length === 0 && payment.amount !== null && payment.amount > 0) {
+      const concept = t('transaction.loanPayments.balanceOnly');
+      const amountLabel = money(payment.amount);
+      rows.push({
+        id: payment.debtId,
+        concept,
+        dateLabel: null,
+        amountLabel,
+        label: t('transaction.loanPayments.row', {
+          concept,
+          amount: amountLabel,
+        }),
+        href,
+      });
+    }
+    return {
+      debtId: payment.debtId,
+      name: payment.debtName,
+      href,
+      amountLabel: payment.amount !== null ? money(payment.amount) : null,
+      rows,
+    };
+  });
+  const first = payments[0]!;
+  return {
+    title: t('transaction.loanPayments.title', {
+      name: first.lenderName ?? first.debtName,
+    }),
+    loans,
+    rows: loans.flatMap((loan) => loan.rows),
+  };
 }

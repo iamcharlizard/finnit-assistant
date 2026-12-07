@@ -307,6 +307,72 @@ export function mapMovement(row: Row, caches: MovementCaches, rowsById?: Map<str
   };
 }
 
+/**
+ * The loans a movement pays (the API's `loanPayments`, and the first as
+ * `loanPayment`): each with what it put on each installment or scheduled
+ * payment, in date order (undated last).
+ */
+async function movementLoanPayments(ctx: LocalContext, transactionId: string) {
+  const payments = ((await ctx.store.list('DebtPayment', { where: { transactionId } })) as Row[]).sort(
+    (a, b) => String(a.date).localeCompare(String(b.date)) || a.id.localeCompare(b.id),
+  );
+  const loanPayments = [];
+  for (const payment of payments) {
+    const debt = (await ctx.store.get('Debt', String(payment.debtId))) as Row | null;
+    if (!debt || debt.userId !== ctx.userId) continue;
+    const contact = debt.lenderContactId ? ((await ctx.store.get('Contact', String(debt.lenderContactId))) as Row | null) : null;
+    const [expense] = (await ctx.store.list('RecurringExpense', { where: { debtId: debt.id } })) as Row[];
+    const occurrence = expense
+      ? ((await ctx.store.list('RecurringOccurrence', { where: { recurringExpenseId: expense.id, transactionId } })) as Row[])[0]
+      : undefined;
+    const items = [];
+    for (const a of (await ctx.store.list('DebtPaymentAllocation', { where: { paymentId: payment.id } })) as Row[]) {
+      if (a.installmentId) {
+        const row = (await ctx.store.get('DebtChargeInstallment', String(a.installmentId))) as Row | null;
+        const charge = row ? ((await ctx.store.get('DebtCharge', String(row.chargeId))) as Row | null) : null;
+        if (!row || !charge) continue;
+        const count = ((await ctx.store.list('DebtChargeInstallment', { where: { chargeId: charge.id } })) as Row[]).length;
+        items.push({
+          id: row.id,
+          kind: 'installment',
+          description: str(charge.description),
+          number: num(row.number),
+          of: Math.max(num(charge.installments ?? 1) || 1, count),
+          dueDate: row.dueDate ?? null,
+          amount: num(a.amount),
+        });
+      } else if (a.occurrenceId) {
+        const o = (await ctx.store.get('RecurringOccurrence', String(a.occurrenceId))) as Row | null;
+        if (!o) continue;
+        items.push({ id: o.id, kind: 'occurrence', description: String(debt.name), number: 0, of: 0, dueDate: o.dueDate, amount: num(a.amount) });
+      }
+    }
+    if (items.length === 0 && occurrence) {
+      items.push({
+        id: occurrence.id,
+        kind: 'occurrence',
+        description: String(debt.name),
+        number: 0,
+        of: 0,
+        dueDate: occurrence.dueDate,
+        amount: num(payment.amount),
+      });
+    }
+    const time = (d: unknown) => (d ? Date.parse(String(d)) : Number.POSITIVE_INFINITY);
+    items.sort((a, b) => time(a.dueDate) - time(b.dueDate));
+    loanPayments.push({
+      debtId: debt.id,
+      debtName: String(debt.name),
+      lenderName: str(contact?.name ?? debt.lenderName),
+      amount: num(payment.amount),
+      items,
+      occurrenceId: occurrence?.id ?? null,
+      dueDate: occurrence?.dueDate ?? null,
+    });
+  }
+  return { loanPayments, loanPayment: loanPayments[0] ?? null };
+}
+
 type Filters = Record<string, unknown>;
 
 /** The API's TransactionFilters, applied to the device's rows. */
@@ -416,7 +482,7 @@ export const financeQueries: Record<string, RootResolver> = {
       const other = (await ctx.store.get('Transaction', transfer.otherId)) as Row | null;
       if (other) rowsById.set(other.id, other);
     }
-    return mapMovement(row, caches, rowsById);
+    return { ...mapMovement(row, caches, rowsById), ...(await movementLoanPayments(ctx, row.id)) };
   },
 
 

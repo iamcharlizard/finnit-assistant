@@ -181,6 +181,147 @@ export function allocateToItems(input: AllocateToItemsInput): ItemsAllocation {
   };
 }
 
+// ── Moving money off reopened items ─────────────────────────────────────
+
+/** Money a reopened item had: which loan payment put it there. */
+export interface FreedMoney {
+  paymentId: string;
+  debtId: string;
+  amount: number;
+}
+
+/** A piece of freed money placed again: on an item, or (itemId null) on a loan's balance only. */
+export interface MoneyMove {
+  /** The loan payment the money comes from. */
+  paymentId: string;
+  fromDebtId: string;
+  toDebtId: string;
+  itemId: string | null;
+  amount: number;
+  /** The item ends up fully paid. */
+  settles: boolean;
+}
+
+export type ReopenMoveError =
+  | Exclude<ItemsAllocationError, 'overBalance'>
+  /** No other open item (or loan balance) can take the money. */
+  | 'nothingToReceive';
+
+export interface ReopenMovePlan {
+  /** Everything the reopened items had. */
+  amount: number;
+  moves: MoneyMove[];
+  allocation: ItemsAllocation;
+  /** Left after the ticked items, before the receiver. */
+  surplus: number;
+  leftover: number;
+  error: ReopenMoveError | null;
+}
+
+/**
+ * Where the money of reopened items goes (the movement and what is owed in
+ * total stay): `itemIds` filled in date order and the rest to `receiverId`
+ * (like a payment); only `receiverId`: all of it there (it may stay paid in
+ * part; more than it takes is `receiverOverflow`); neither: oldest first
+ * over `items` (the person's other open items), then the loans' `extras`.
+ * Each placed part says which loan payment it comes from: a loan's own
+ * money stays on that loan first.
+ */
+export function planReopenMove(input: {
+  freed: ReadonlyArray<FreedMoney>;
+  /** The person's open items, without the reopened ones. */
+  items: ReadonlyArray<PayableItem>;
+  itemIds?: ReadonlyArray<string> | null;
+  receiverId?: string | null;
+  extras?: ReadonlyArray<{ debtId: string; amount: number }>;
+}): ReopenMovePlan {
+  const amount = fromCents(
+    input.freed.reduce((sum, f) => sum + toCents(f.amount), 0),
+  );
+  const picked = [...new Set(input.itemIds ?? [])].filter(Boolean);
+  let allocation: ItemsAllocation;
+  let error: ReopenMoveError | null;
+  if (picked.length === 0 && input.receiverId) {
+    allocation = allocateToItems({
+      amount,
+      items: input.items,
+      picked: [input.receiverId],
+    });
+    if (allocation.error === 'needsReceiver') error = 'receiverOverflow';
+    else if (allocation.error === 'invalidItem') error = 'invalidReceiver';
+    else if (allocation.error === 'overBalance') error = 'nothingToReceive';
+    else error = allocation.error;
+  } else if (picked.length > 0) {
+    allocation = allocateToItems({
+      amount,
+      items: input.items,
+      picked,
+      receiverId: input.receiverId ?? null,
+    });
+    error =
+      allocation.error === 'overBalance'
+        ? 'nothingToReceive'
+        : allocation.error;
+  } else {
+    allocation = allocateToItems({
+      amount,
+      items: input.items,
+      picked: [],
+      extras: input.extras,
+    });
+    error = allocation.error ? 'nothingToReceive' : null;
+  }
+
+  const moves: MoneyMove[] = [];
+  if (!error) {
+    const sources = input.freed.map((f) => ({ ...f, left: toCents(f.amount) }));
+    const targets = [
+      ...allocation.allocations.map((a) => ({
+        itemId: a.id as string | null,
+        debtId: a.debtId,
+        cents: toCents(a.amount),
+        settles: a.settles,
+      })),
+      ...allocation.extras.map((e) => ({
+        itemId: null as string | null,
+        debtId: e.debtId,
+        cents: toCents(e.amount),
+        settles: false,
+      })),
+    ];
+    for (const target of targets) {
+      // The same loan's money first: fewer payments move between loans.
+      const order = [
+        ...sources.filter((s) => s.debtId === target.debtId),
+        ...sources.filter((s) => s.debtId !== target.debtId),
+      ];
+      for (const source of order) {
+        if (target.cents <= 0) break;
+        const part = Math.min(source.left, target.cents);
+        if (part <= 0) continue;
+        moves.push({
+          paymentId: source.paymentId,
+          fromDebtId: source.debtId,
+          toDebtId: target.debtId,
+          itemId: target.itemId,
+          amount: fromCents(part),
+          settles: target.settles,
+        });
+        source.left -= part;
+        target.cents -= part;
+      }
+    }
+  }
+  return {
+    amount,
+    moves,
+    allocation,
+    surplus: allocation.surplus,
+    leftover: allocation.leftover,
+    error,
+  };
+}
+
 // ── The person's loans as items ──────────────────────────────────────────
 
 export interface LenderLoanInput {

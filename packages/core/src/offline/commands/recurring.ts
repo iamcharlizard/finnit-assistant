@@ -491,6 +491,16 @@ export const recurringCommands: Record<string, RootResolver> = {
 
   async reopenRecurringPayment(args, ctx) {
     return occurrenceChange(ctx, 'reopen', String(args.occurrenceId), async (draft, { occurrence, expense, virtual }) => {
+      // A personal loan's money on it moves to another payment (reopenLenderPayment).
+      if (expense.debtId && (occurrence.status === 'paid' || num(occurrence.paidAmount ?? 0) > 0)) {
+        const debt = await draft.get('Debt', String(expense.debtId));
+        if (debt?.loanType === 'personal') {
+          throw new LocalRuleError(
+            'Reopen this personal loan payment with reopenLenderPayment: its money moves to another payment',
+            'LENDER_REOPEN_REQUIRED',
+          );
+        }
+      }
       if (occurrence.status === 'paid' && expense.debtId && occurrence.transactionId) {
         for (const p of await draft.list('DebtPayment', { debtId: expense.debtId, transactionId: occurrence.transactionId })) {
           draft.delete('DebtPayment', p.id);

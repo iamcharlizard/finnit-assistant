@@ -2115,6 +2115,24 @@ type LenderPaymentResult {
 }
 
 """
+Reopening a personal loan's payment: what it frees and the person's other open payments that can receive it
+"""
+type LenderReopenOptions {
+  """The money on them that moves (0: only the status changes)"""
+  freed: Float!
+
+  """
+  The person's other open items that can receive it (pass one as receiverId)
+  """
+  receivers: LenderPaymentItems!
+
+  """
+  The installments (or scheduled payment) that reopen: excluded from the receivers
+  """
+  reopenedIds: [ID!]!
+}
+
+"""
 How someone lent the money: cash, transfer, their credit or debit card, other
 """
 enum LendingMethod {
@@ -2750,7 +2768,7 @@ type Mutation {
   recordDebtPayment(input: RecordDebtPaymentInput!): Debt!
 
   """
-  Pays a lender from an account: one expense movement split over the chosen items (date order, undated last), what is left to receiverId; nothing chosen = a free payment, oldest first. Errors: LENDER_PAYMENT_SPLIT (extensions.reason: needsReceiver, receiverOverflow, invalidReceiver, invalidItem; extensions.leftover), DEBT_OVERPAYMENT, NOT_FOUND, VALIDATION_ERROR
+  Pays a lender from an account: one expense movement split over the chosen items (date order, undated last), what is left to receiverId; nothing chosen = a free payment, oldest first. With transactionId an expense already recorded is the payment (its amount, account and date). Errors: LENDER_PAYMENT_SPLIT (extensions.reason: needsReceiver, receiverOverflow, invalidReceiver, invalidItem; extensions.leftover), DEBT_OVERPAYMENT, NOT_FOUND, VALIDATION_ERROR
   """
   recordLenderPayment(input: RecordLenderPaymentInput!): LenderPaymentResult!
   refreshToken(input: RefreshTokenInput!): AuthPayload!
@@ -2778,6 +2796,11 @@ type Mutation {
 
   """Admin only. Only for users with Google linked."""
   removeUserPassword(id: ID!): AdminUser!
+
+  """
+  Reopens a personal loan's payment (an installment, or a scheduled payment and its date's installments) and moves its money to the person's other open items: itemIds then receiverId, only receiverId, or oldest first when neither. The movement and what is owed in total stay. Errors: LENDER_PAYMENT_SPLIT (extensions.reason: needsReceiver, receiverOverflow, invalidReceiver, invalidItem, nothingToReceive; extensions.leftover), NOT_FOUND, VALIDATION_ERROR
+  """
+  reopenLenderPayment(input: ReopenLenderPaymentInput!): ReopenLenderPaymentResult!
 
   """Undoes paid/skipped/missed and unlinks the transaction"""
   reopenRecurringPayment(occurrenceId: ID!): RecurringOccurrence!
@@ -3392,6 +3415,11 @@ type Query {
   lenderPaymentItems(contactId: ID, debtId: ID): LenderPaymentItems!
 
   """
+  Reopening a personal loan's payment (installment id or occurrence id): the money it frees and the person's other open items that can receive it
+  """
+  lenderReopenOptions(itemId: ID!): LenderReopenOptions!
+
+  """
   Expense movements that could be this loan payment: close in amount and date, those naming the loan first
   """
   loanExpenseCandidates(
@@ -3719,13 +3747,18 @@ input RecordDebtPaymentInput {
 One payment to a lender from an account: one expense movement, one debt payment per loan it reaches
 """
 input RecordLenderPaymentInput {
-  accountId: String!
-  amount: Float!
+  """Required unless transactionId is given"""
+  accountId: String
+
+  """Required unless transactionId is given"""
+  amount: Float
   categoryId: String
 
   """The lender (all their personal loans); or debtId"""
   contactId: ID
-  date: DateTime!
+
+  """Required unless transactionId is given"""
+  date: DateTime
 
   """A loan whose lender is only a name (no contact)"""
   debtId: ID
@@ -3739,6 +3772,11 @@ input RecordLenderPaymentInput {
   With itemIds: the item that receives what is left after them (it may stay paid in part). Required when money is left
   """
   receiverId: ID
+
+  """
+  An expense already recorded that is this payment (not cancelled, not pending, paying nothing else): its amount, account and date are the payment's, and amount/accountId/date/categoryId are ignored. Without it the payment makes a new expense
+  """
+  transactionId: ID
 }
 
 type RecurringAccountTotal {
@@ -4028,6 +4066,38 @@ input RememberDirectionInput {
 
   """Text the bank text contains (1–200)"""
   pattern: String!
+}
+
+"""
+Reopens a personal loan's payment that has money on it and moves that money to the person's other open payments; the movement and what is owed in total stay
+"""
+input ReopenLenderPaymentInput {
+  """
+  What is reopened: an installment (<chargeId>#<n>) or a scheduled payment (occurrence id; a loan scheduled by its debts reopens that date's installments)
+  """
+  itemId: ID!
+
+  """
+  Items the money fills first, in date order (as recordLenderPayment); what is left goes to receiverId
+  """
+  itemIds: [ID!]
+
+  """
+  The item that receives the money (what is left after itemIds); it may stay paid in part. Without itemIds and receiverId the money goes oldest first over the other open items
+  """
+  receiverId: ID
+}
+
+"""A reopened personal loan's payment"""
+type ReopenLenderPaymentResult {
+  """The loans it changed (where the money was and went)"""
+  debtIds: [ID!]!
+
+  """The money moved"""
+  moved: Float!
+
+  """The items reopened"""
+  reopenedIds: [ID!]!
 }
 
 input RequestPasswordResetInput {
@@ -4576,9 +4646,14 @@ type Transaction {
   isRecurringInstance: Boolean!
 
   """
-  The loan payment this movement is (one query per movement; for the detail, not lists)
+  The (first) loan payment this movement is (one query per movement; for the detail, not lists)
   """
-  loanPayment: TransactionLoanPayment
+  loanPayment: TransactionLoanPayment @deprecated(reason: "A movement may pay several loans: use loanPayments")
+
+  """
+  Every loan this movement pays (several loans of one lender: one each), with what it put on each installment or scheduled payment (one query per movement; for the detail, not lists)
+  """
+  loanPayments: [TransactionLoanPayment!]!
   merchantName: String
 
   """The user's notes; null for private movements except in transaction(id)"""
@@ -4724,14 +4799,50 @@ input TransactionFilters {
 
 """The loan payment a movement pays"""
 type TransactionLoanPayment {
+  """What this movement paid on the loan"""
+  amount: Float
   debtId: ID!
   debtName: String!
 
   """Due date of that scheduled payment"""
   dueDate: DateTime
 
+  """
+  What it paid on each installment or scheduled payment, in date order (undated last); empty for a payment on the balance only
+  """
+  items: [TransactionLoanPaymentItem!]
+
+  """The lender's name (the contact's, else the loan's)"""
+  lenderName: String
+
   """Its scheduled payment (null for loans without a schedule)"""
   occurrenceId: ID
+}
+
+"""
+What a movement's loan payment put on one item: an installment of a debt, or a scheduled payment
+"""
+type TransactionLoanPaymentItem {
+  """What this movement put on it"""
+  amount: Float!
+
+  """
+  What it is for: the debt's description (installments; null for a loan's first amount without one)
+  """
+  description: String
+
+  """Null: without a deadline"""
+  dueDate: DateTime
+
+  """The installment id (<chargeId>#<n>) or the occurrence id"""
+  id: ID!
+  kind: LenderItemKind!
+
+  """Installment number (0: scheduled payment)"""
+  number: Int!
+
+  """Of how many (0: scheduled payment)"""
+  of: Int!
 }
 
 """The recurring payment a movement paid"""

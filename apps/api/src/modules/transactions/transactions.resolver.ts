@@ -138,10 +138,24 @@ export class TransactionsResolver {
     );
   }
 
+  @ResolveField('loanPayments', () => [TransactionLoanPayment], {
+    description:
+      'Every loan this movement pays (several loans of one lender: one each), with what it put on each installment or scheduled payment (one query per movement; for the detail, not lists)',
+  })
+  async loanPayments(
+    @Parent() transaction: Transaction,
+  ): Promise<TransactionLoanPayment[]> {
+    return this.transactionsService.findLoanPayments(
+      transaction.id,
+      transaction.userId,
+    );
+  }
+
   @ResolveField('loanPayment', () => TransactionLoanPayment, {
     nullable: true,
+    deprecationReason: 'A movement may pay several loans: use loanPayments',
     description:
-      'The loan payment this movement is (one query per movement; for the detail, not lists)',
+      'The (first) loan payment this movement is (one query per movement; for the detail, not lists)',
   })
   async loanPayment(
     @Parent() transaction: Transaction,

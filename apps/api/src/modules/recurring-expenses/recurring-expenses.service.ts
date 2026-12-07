@@ -17,6 +17,7 @@ import {
   ConflictError,
   NotFoundError,
   ValidationError,
+  LenderReopenRequiredError,
 } from '../../common/exceptions/graphql-error.exception';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 import {
@@ -802,9 +803,22 @@ export class RecurringExpensesService {
   async reopenOccurrence(
     occurrenceId: string,
     userId: string,
+    options: { allowLender?: boolean } = {},
   ): Promise<RecurringOccurrence> {
     const occurrence = await this.getOwnedOccurrence(occurrenceId, userId);
     const expense = occurrence.recurringExpense;
+    // A personal loan's money on it moves to another payment instead.
+    if (
+      !options.allowLender &&
+      expense.debtId &&
+      (occurrence.status === OccurrenceStatus.paid ||
+        Number(occurrence.paidAmount) > 0) &&
+      (await this.prisma.debt.count({
+        where: { id: expense.debtId, loanType: LoanType.personal },
+      })) > 0
+    ) {
+      throw new LenderReopenRequiredError();
+    }
 
     const row = await this.prisma.$transaction(async (tx) => {
       if (
@@ -849,6 +863,45 @@ export class RecurringExpensesService {
       return reopened;
     });
     return this.mapOccurrence(row);
+  }
+
+  /**
+   * A loan's scheduled payment back to open inside the caller's transaction
+   * (its allocations are the caller's: the money moves elsewhere), with
+   * the installments it counted.
+   */
+  async reopenInTransaction(
+    tx: Prisma.TransactionClient,
+    occurrenceId: string,
+  ): Promise<void> {
+    const occurrence = await tx.recurringOccurrence.findUniqueOrThrow({
+      where: { id: occurrenceId },
+      include: { recurringExpense: true },
+    });
+    const expense = occurrence.recurringExpense;
+    if (
+      occurrence.status === OccurrenceStatus.paid &&
+      this.countsInstallments(expense) &&
+      expense.installmentsPaid > 0
+    ) {
+      await tx.recurringExpense.update({
+        where: { id: expense.id },
+        data: { installmentsPaid: expense.installmentsPaid - 1, active: true },
+      });
+    }
+    await tx.recurringOccurrence.update({
+      where: { id: occurrenceId },
+      data: {
+        status:
+          occurrence.dueDate < this.today()
+            ? OccurrenceStatus.missed
+            : OccurrenceStatus.upcoming,
+        paidAt: null,
+        matchedBy: null,
+        transactionId: null,
+        paidAmount: 0,
+      },
+    });
   }
 
   /**

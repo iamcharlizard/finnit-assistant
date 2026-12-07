@@ -6,6 +6,7 @@ import {
 import {
   DebtChargeDestination,
   DebtKind,
+  LendingMethod,
   DebtStatus,
   LoanInterestMode,
   LoanType,
@@ -581,6 +582,7 @@ export class LoansService {
         date,
         principal: input.principal,
         destination: DebtChargeDestination.deposit,
+        lendingMethod: input.lendingMethod,
       },
     );
     this.assertRate(charge.interestRateAnnual);
@@ -994,6 +996,21 @@ export class LoansService {
     }
     if (input.dueDate && input.paymentDay) {
       throw new ValidationError('Give a deadline or a payment day, not both');
+    }
+    // "A meses" is only for a purchase with the lender's credit card.
+    const atMonths =
+      personal &&
+      !input.dueDate &&
+      (Boolean(input.paymentDay) || (input.installments ?? 0) > 1);
+    const method = input.lendingMethod ?? null;
+    if (
+      atMonths &&
+      method !== LendingMethod.credit_card &&
+      (Boolean(input.paymentDay) || method !== null)
+    ) {
+      throw new ValidationError(
+        "Paying in months is only for purchases with the lender's credit card",
+      );
     }
     if (input.dueDate) {
       const dueDate = toDateOnly(new Date(input.dueDate));

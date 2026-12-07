@@ -15,6 +15,12 @@ import {
   validateChargeForm,
 } from './charge-form';
 import {
+  existingMovementPayment,
+  lenderItemConcept,
+  lenderPaymentForExpense,
+  lenderReopenView,
+  previewLenderReopen,
+  reopenLenderPaymentInput,
   lenderPaymentErrorKey,
   lenderPaymentInput,
   lenderPaymentView,
@@ -417,6 +423,206 @@ describe('when to pay a personal loan amount', () => {
     assert.equal(
       buildLoanInput({ ...form, when: 'none' }).initialTerms,
       undefined,
+    );
+  });
+});
+
+describe('an expense already recorded as the payment', () => {
+  it('sends the movement instead of account, amount and date', () => {
+    assert.deepEqual(
+      lenderPaymentInput(
+        { contactId: 'oscar' },
+        { transactionId: 't1', picked: ['lav#2'], receiverId: 'first#1' },
+      ),
+      {
+        contactId: 'oscar',
+        transactionId: 't1',
+        itemIds: ['lav#2'],
+        receiverId: 'first#1',
+      },
+    );
+  });
+
+  it('previews with its fixed amount and says which movement it is', () => {
+    const movement = existingMovementPayment(
+      {
+        id: 't1',
+        amount: -400,
+        currency: 'MXN',
+        accountId: 'a1',
+        txnDate: '2026-12-05T00:00:00.000Z',
+      },
+      es,
+    );
+    assert.equal(movement.amount, 400);
+    assert.equal(movement.date, '2026-12-05');
+    assert.match(movement.label, /\$400\.00/);
+    const view = lenderPaymentView(data, es);
+    const preview = previewLenderPayment(
+      view,
+      { amount: movement.amount, picked: ['lav#2'], receiverId: 'first#1' },
+      es,
+    );
+    assert.equal(preview.canSave, true);
+    assert.equal(preview.results['first#1']?.amount, 200);
+  });
+});
+
+describe('"Es el pago de…" for a personal loan', () => {
+  const payment = { debtId: 'b', dueDate: '2027-01-02' };
+  const expense = { amount: 200, accountId: 'a1', date: '2026-12-20' };
+
+  it('records the exact amount on that payment', () => {
+    const plan = lenderPaymentForExpense(
+      { contactId: 'oscar' },
+      data,
+      payment,
+      { ...expense, categoryId: 'c1' },
+    );
+    assert.deepEqual(plan, {
+      kind: 'record',
+      input: {
+        contactId: 'oscar',
+        accountId: 'a1',
+        amount: 200,
+        date: '2026-12-20',
+        categoryId: 'c1',
+        itemIds: ['lav#2'],
+      },
+    });
+  });
+
+  it('opens "Pagar a Oscar" prefilled for any other amount', () => {
+    const plan = lenderPaymentForExpense(
+      { contactId: 'oscar' },
+      data,
+      payment,
+      {
+        ...expense,
+        amount: 500,
+      },
+    );
+    assert.deepEqual(plan, {
+      kind: 'needsLenderDialog',
+      prefill: {
+        target: { contactId: 'oscar' },
+        lenderName: 'Oscar',
+        amount: 500,
+        accountId: 'a1',
+        date: '2026-12-20',
+        categoryId: null,
+        picked: ['lav#2'],
+      },
+    });
+  });
+});
+
+describe('reopening a lender payment', () => {
+  const options = {
+    reopenedIds: ['renta#1'],
+    freed: 300,
+    receivers: {
+      ...data,
+      loans: data.loans.map((loan) => ({
+        ...loan,
+        items: loan.items.filter((i) => i.id !== 'renta#1'),
+      })),
+    },
+  };
+
+  it('says what moves and to whom', () => {
+    const view = lenderReopenView(options, es);
+    assert.equal(view.nothingToMove, false);
+    assert.match(view.note, /\$300\.00/);
+    assert.match(view.note, /Oscar/);
+    assert.deepEqual(
+      view.receivers.items.map((i) => i.id),
+      ['first#1', 'lav#1', 'lav#2'],
+    );
+    const empty = lenderReopenView({ ...options, freed: 0 }, es);
+    assert.equal(empty.nothingToMove, true);
+    assert.equal(previewLenderReopen(empty, { picked: [] }, es).canSave, true);
+  });
+
+  it('moves it to the receiver, oldest first, or asks for another one', () => {
+    const view = lenderReopenView(options, es);
+    const toFirst = previewLenderReopen(
+      view,
+      { picked: [], receiverId: 'first#1' },
+      es,
+    );
+    assert.equal(toFirst.canSave, true);
+    assert.equal(toFirst.results['first#1']?.amount, 300);
+    const overflow = previewLenderReopen(
+      view,
+      { picked: [], receiverId: 'lav#2' },
+      es,
+    );
+    assert.equal(overflow.error, 'receiverOverflow');
+    assert.equal(overflow.needsReceiver, true);
+    assert.match(overflow.note!, /\$100\.00/);
+    const oldest = previewLenderReopen(view, { picked: [] }, es);
+    assert.equal(oldest.canSave, true);
+    assert.deepEqual(
+      Object.entries(oldest.results).map(([id, r]) => [id, r.amount]),
+      [
+        ['lav#1', 150],
+        ['lav#2', 150],
+      ],
+    );
+    assert.match(oldest.note!, /más antiguos/);
+    const both = previewLenderReopen(
+      view,
+      { picked: ['lav#2'], receiverId: 'first#1' },
+      es,
+    );
+    assert.equal(both.results['first#1']?.amount, 100);
+    const nowhere = previewLenderReopen(
+      lenderReopenView(
+        { ...options, receivers: { ...options.receivers, loans: [] } },
+        es,
+      ),
+      { picked: [] },
+      es,
+    );
+    assert.equal(nowhere.error, 'nothingToReceive');
+    assert.deepEqual(
+      reopenLenderPaymentInput('renta#1', {
+        picked: [],
+        receiverId: 'first#1',
+      }),
+      { itemId: 'renta#1', itemIds: [], receiverId: 'first#1' },
+    );
+  });
+
+  it('maps the reopen errors', () => {
+    assert.equal(
+      lenderPaymentErrorKey({
+        code: 'LENDER_PAYMENT_SPLIT',
+        reason: 'nothingToReceive',
+      }),
+      'debts.lenderPayment.errors.nothingToReceive',
+    );
+    assert.equal(
+      lenderPaymentErrorKey({ code: 'LENDER_REOPEN_REQUIRED' }),
+      'debts.lenderPayment.errors.reopenRequired',
+    );
+  });
+
+  it('names an item as lists do', () => {
+    assert.equal(
+      lenderItemConcept(
+        { kind: 'installment', description: 'Lavadora', number: 2, of: 6 },
+        'Tarjeta',
+      ),
+      'Lavadora 02/06',
+    );
+    assert.equal(
+      lenderItemConcept(
+        { kind: 'installment', description: null, number: 1, of: 1 },
+        'Préstamo de Oscar',
+      ),
+      'Préstamo de Oscar',
     );
   });
 });

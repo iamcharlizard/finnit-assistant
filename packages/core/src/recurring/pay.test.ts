@@ -6,6 +6,8 @@ import { emptyEntryDraft } from '@finnit/core/new-entry/form';
 import type { CreateTransactionPayload } from '@finnit/core/new-entry/form';
 import {
   createPaymentExpense,
+  NeedsLenderDialogError,
+  payWithNewExpense,
   paymentMatchFor,
   payableOptions,
   prefillForPayment,
@@ -149,17 +151,29 @@ describe('createPaymentExpense', () => {
       variables?: Record<string, unknown>,
     ) => {
       calls.push([query, variables]);
-      return {} as T;
+      return (
+        query.includes('DebtLender')
+          ? {
+              debt: {
+                id: 'd1',
+                name: 'Coche',
+                loanType: 'institutional',
+                lenderName: 'Banco',
+                lenderContactId: null,
+              },
+            }
+          : {}
+      ) as T;
     };
     const option: PayableOption = {
       ...payableOptions([payment()], TODAY, es)[0]!,
       debtId: 'd1',
     };
     assert.equal(await createPaymentExpense(option, payload, run), null);
-    assert.equal(calls.length, 1);
-    assert.match(calls[0]![0], /recordDebtPayment/);
+    assert.equal(calls.length, 2);
+    assert.match(calls[1]![0], /recordDebtPayment/);
     assert.deepEqual(
-      (calls[0]![1] as { input: Record<string, unknown> }).input,
+      (calls[1]![1] as { input: Record<string, unknown> }).input,
       {
         debtId: 'd1',
         accountId: 'a1',
@@ -169,6 +183,109 @@ describe('createPaymentExpense', () => {
         occurrenceIds: ['o1'],
         surplus: 'balance',
       },
+    );
+  });
+});
+
+describe("a personal loan's payment with a new expense", () => {
+  const payload: CreateTransactionPayload = {
+    accountId: 'a1',
+    type: 'expense',
+    amount: 458.33,
+    currency: 'MXN',
+    txnDate: TODAY,
+    merchantName: 'Oscar',
+    description: null,
+    categoryId: null,
+  };
+  const option: PayableOption = {
+    ...payableOptions([payment()], TODAY, es)[0]!,
+    debtId: 'd1',
+    day: '2026-12-02',
+  };
+  const fake =
+    (calls: [string, Record<string, unknown> | undefined][]) =>
+    async <T>(query: string, variables?: Record<string, unknown>) => {
+      calls.push([query, variables]);
+      if (query.includes('DebtLender'))
+        return {
+          debt: {
+            id: 'd1',
+            name: 'Tarjeta de Oscar',
+            loanType: 'personal',
+            lenderName: null,
+            lenderContactId: 'oscar',
+          },
+        } as T;
+      if (query.includes('LenderPaymentItems'))
+        return {
+          lenderPaymentItems: {
+            contactId: 'oscar',
+            lenderName: 'Oscar',
+            totalDue: 1000,
+            loans: [
+              {
+                debtId: 'd1',
+                name: 'Tarjeta de Oscar',
+                balance: 1000,
+                extra: 0,
+                items: [
+                  {
+                    id: 'lav#2',
+                    kind: 'installment',
+                    debtId: 'd1',
+                    chargeId: 'lav',
+                    description: 'Lavadora',
+                    number: 2,
+                    of: 6,
+                    dueDate: '2026-12-02T00:00:00.000Z',
+                    amount: 458.33,
+                    paid: 0,
+                    due: 458.33,
+                    overdue: true,
+                  },
+                ],
+              },
+            ],
+          },
+        } as T;
+      return {
+        recordLenderPayment: { transactionId: 't7', debtIds: ['d1'] },
+      } as T;
+    };
+
+  it('records the exact amount through the lender, that payment ticked', async () => {
+    const calls: [string, Record<string, unknown> | undefined][] = [];
+    const result = await payWithNewExpense(option, payload, fake(calls));
+    assert.deepEqual(result, { kind: 'saved', transactionId: 't7' });
+    assert.match(calls[2]![0], /recordLenderPayment/);
+    assert.deepEqual(calls[2]![1], {
+      input: {
+        contactId: 'oscar',
+        accountId: 'a1',
+        amount: 458.33,
+        date: TODAY,
+        itemIds: ['lav#2'],
+      },
+    });
+  });
+
+  it('asks for "Pagar a Oscar" with another amount, saving nothing', async () => {
+    const calls: [string, Record<string, unknown> | undefined][] = [];
+    const result = await payWithNewExpense(
+      option,
+      { ...payload, amount: 500 },
+      fake(calls),
+    );
+    assert.equal(result.kind, 'needsLenderDialog');
+    assert.equal(calls.length, 2);
+    if (result.kind === 'needsLenderDialog') {
+      assert.deepEqual(result.prefill.picked, ['lav#2']);
+      assert.equal(result.prefill.amount, 500);
+    }
+    await assert.rejects(
+      createPaymentExpense(option, { ...payload, amount: 500 }, fake([])),
+      NeedsLenderDialogError,
     );
   });
 });

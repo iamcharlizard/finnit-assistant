@@ -8,7 +8,16 @@
  */
 import { doubtfulOccurrenceMatches } from '@finnit/rules/statement-matching';
 
-import { RECORD_DEBT_PAYMENT_MUTATION } from '../debts/api';
+import {
+  loadDebtLender,
+  loadLenderPaymentItems,
+  recordLenderPayment,
+  RECORD_DEBT_PAYMENT_MUTATION,
+} from '../debts/api';
+import {
+  lenderPaymentForExpense,
+  type LenderDialogPrefill,
+} from '../debts/lender-payment';
 import { LINK_LOAN_PAYMENT_MUTATION } from '../debts/links';
 import {
   addDays,
@@ -229,18 +238,50 @@ export function prefillForPayment(
   };
 }
 
+/** What saving an expense as a payment did. */
+export type PaymentExpenseResult =
+  /** Saved: the expense's id (null for a loan's, which the API makes itself). */
+  | { kind: 'saved'; transactionId: string | null }
+  /**
+   * A personal loan's payment and an amount other than what it owes:
+   * nothing was saved; open "Pagar a …" with this (the payment ticked).
+   */
+  | { kind: 'needsLenderDialog'; prefill: LenderDialogPrefill };
+
 /**
- * Saves the expense as the payment of `option`: a loan's records the loan
- * payment with its movement; a recurring expense's creates the expense and
- * marks the payment paid with it. Returns the expense's id (null for a
- * loan's, which the API makes itself).
+ * Saves the expense as the payment of `option`: a personal loan's goes
+ * through its lender's rules (the exact amount owed pays that payment;
+ * any other amount comes back as `needsLenderDialog`); another loan's
+ * records the loan payment with its movement; a recurring expense's
+ * creates the expense and marks the payment paid with it.
  */
-export async function createPaymentExpense(
+export async function payWithNewExpense(
   option: PayableOption,
   payload: CreateTransactionPayload,
   run: GqlRunner,
-): Promise<string | null> {
+): Promise<PaymentExpenseResult> {
   if (option.debtId) {
+    const lender = await loadDebtLender(option.debtId, run);
+    if (lender) {
+      const plan = lenderPaymentForExpense(
+        lender.target,
+        await loadLenderPaymentItems(lender.target, run),
+        {
+          debtId: option.debtId,
+          dueDate: option.day,
+          occurrenceId: option.occurrenceId,
+        },
+        {
+          amount: payload.amount,
+          accountId: payload.accountId,
+          date: payload.txnDate,
+          categoryId: payload.categoryId,
+        },
+      );
+      if (plan.kind === 'needsLenderDialog') return plan;
+      const { transactionId } = await recordLenderPayment(plan.input, run);
+      return { kind: 'saved', transactionId };
+    }
     await run(RECORD_DEBT_PAYMENT_MUTATION, {
       input: {
         debtId: option.debtId,
@@ -252,7 +293,7 @@ export async function createPaymentExpense(
         surplus: 'balance',
       },
     });
-    return null;
+    return { kind: 'saved', transactionId: null };
   }
   const data = await run<{ createTransaction: { id: string } }>(
     CREATE_TRANSACTION_MUTATION,
@@ -260,5 +301,30 @@ export async function createPaymentExpense(
   );
   const transactionId = data.createTransaction.id;
   await payWithExpense(option.occurrenceId, transactionId, run);
-  return transactionId;
+  return { kind: 'saved', transactionId };
+}
+
+/** Thrown by `createPaymentExpense` when "Pagar a …" must open instead (`prefill`). */
+export class NeedsLenderDialogError extends Error {
+  constructor(readonly prefill: LenderDialogPrefill) {
+    super('needsLenderDialog');
+    this.name = 'NeedsLenderDialogError';
+  }
+}
+
+/**
+ * `payWithNewExpense` for callers that only want the expense's id (null for
+ * a loan's). A personal loan's payment with another amount throws
+ * `NeedsLenderDialogError` (nothing saved): prefer `payWithNewExpense`.
+ */
+export async function createPaymentExpense(
+  option: PayableOption,
+  payload: CreateTransactionPayload,
+  run: GqlRunner,
+): Promise<string | null> {
+  const result = await payWithNewExpense(option, payload, run);
+  if (result.kind === 'needsLenderDialog') {
+    throw new NeedsLenderDialogError(result.prefill);
+  }
+  return result.transactionId;
 }

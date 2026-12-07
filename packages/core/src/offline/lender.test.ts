@@ -3,8 +3,11 @@ import { describe, it } from 'node:test';
 
 import {
   LENDER_PAYMENT_ITEMS_QUERY,
+  LENDER_REOPEN_OPTIONS_QUERY,
   RECORD_LENDER_PAYMENT_MUTATION,
+  REOPEN_LENDER_PAYMENT_MUTATION,
 } from '../debts/lender-payment';
+import { TRANSACTION_DETAIL_QUERY } from '../transaction-detail/types';
 import { RECORD_DEBT_PAYMENT_MUTATION } from '../debts/api';
 import { pullChanges, type SyncTransport } from './engine';
 import { executeLocal, type LocalContext } from './local-graphql';
@@ -259,5 +262,145 @@ describe('offline lender payments', () => {
     );
     const [op] = await store.ops();
     assert.equal(op?.kind, 'recordPayment');
+  });
+});
+
+describe('offline: existing movements and reopening', () => {
+  const movement = row('Transaction', {
+    id: 't-exist',
+    userId: USER,
+    accountId: 'acc',
+    categoryId: null,
+    type: 'expense',
+    amount: '200.00',
+    balanceEffect: '-200.00',
+    currency: 'MXN',
+    txnDate: day('2026-12-05'),
+    description: 'Transferencia a Oscar',
+    merchantName: null,
+    isPending: false,
+    inProcess: false,
+    cancelledAt: null,
+    source: 'manual',
+    createdAt: day('2026-12-05'),
+  });
+  const paid = async (store: MemoryStore, id: string) =>
+    Number((await store.get('DebtChargeInstallment', id))?.paidAmount);
+
+  it('uses an expense already recorded as the payment, no new movement', async () => {
+    const store = await seeded([...rows, movement]);
+    const { recordLenderPayment } = await run(
+      store,
+      RECORD_LENDER_PAYMENT_MUTATION,
+      {
+        input: {
+          contactId: 'oscar',
+          transactionId: 't-exist',
+          itemIds: ['lav#2'],
+        },
+      },
+    );
+    assert.equal(recordLenderPayment.transactionId, 't-exist');
+    assert.equal(await paid(store, 'lav#2'), 200);
+    assert.equal(
+      Number((await store.get('Account', 'acc'))?.balanceCurrent),
+      9000,
+    );
+    const [op] = await store.ops();
+    assert.equal(op?.args?.transactionId, undefined);
+    assert.equal(
+      (op?.args?.input as { transactionId?: string }).transactionId,
+      't-exist',
+    );
+    // It pays something now: a second time is refused.
+    const again = await executeLocal(
+      RECORD_LENDER_PAYMENT_MUTATION,
+      {
+        input: { contactId: 'oscar', transactionId: 't-exist', itemIds: [] },
+      },
+      context(store),
+      LOCAL_ROOTS,
+    );
+    assert.match(again.errors?.[0]?.message ?? '', /already pays/);
+
+    // The movement's detail lists the loan and the installment.
+    const { transaction } = await run(store, TRANSACTION_DETAIL_QUERY, {
+      id: 't-exist',
+    });
+    assert.equal(transaction.loanPayments.length, 1);
+    assert.deepEqual(
+      transaction.loanPayments[0].items.map(
+        (i: { id: string; number: number; of: number; amount: number }) => [
+          i.id,
+          i.number,
+          i.of,
+          i.amount,
+        ],
+      ),
+      [['lav#2', 2, 3, 200]],
+    );
+    assert.equal(transaction.loanPayments[0].lenderName, 'Oscar');
+    assert.equal(transaction.loanPayment.debtId, 'b');
+  });
+
+  it('reopens a payment and moves its money: to a receiver, then oldest first', async () => {
+    const store = await seeded(rows);
+    await run(store, RECORD_LENDER_PAYMENT_MUTATION, {
+      input: {
+        contactId: 'oscar',
+        accountId: 'acc',
+        amount: 900,
+        date: '2026-12-06',
+        itemIds: ['lav#1'],
+        receiverId: 'renta#1',
+      },
+    });
+    assert.equal(operationCoverage(LENDER_REOPEN_OPTIONS_QUERY).local, true);
+    const { lenderReopenOptions } = await run(
+      store,
+      LENDER_REOPEN_OPTIONS_QUERY,
+      { itemId: 'renta#1' },
+    );
+    assert.equal(lenderReopenOptions.freed, 750);
+    const receivers = lenderReopenOptions.receivers.loans.flatMap(
+      (l: { items: { id: string }[] }) => l.items.map((i) => i.id),
+    );
+    assert.equal(receivers.includes('renta#1'), false);
+
+    assert.equal(operationCoverage(REOPEN_LENDER_PAYMENT_MUTATION).local, true);
+    const { reopenLenderPayment } = await run(
+      store,
+      REOPEN_LENDER_PAYMENT_MUTATION,
+      { input: { itemId: 'renta#1', itemIds: [], receiverId: 'first#1' } },
+    );
+    assert.equal(reopenLenderPayment.moved, 750);
+    assert.equal(await paid(store, 'renta#1'), 0);
+    assert.equal(await paid(store, 'first#1'), 750);
+
+    // The TV's first installment: its $150 go oldest first (the rent, loan a).
+    await run(store, REOPEN_LENDER_PAYMENT_MUTATION, {
+      input: { itemId: 'lav#1' },
+    });
+    assert.equal(await paid(store, 'lav#1'), 50);
+    assert.equal(await paid(store, 'renta#1'), 150);
+    const movementId = (await store.list('Transaction', {})).find(
+      (t) => Number(t.amount) === 900,
+    )!.id;
+    const payments = (await store.list('DebtPayment', {})).filter(
+      (p) => p.transactionId === movementId,
+    );
+    assert.deepEqual(payments.map((p) => [p.debtId, Number(p.amount)]).sort(), [
+      ['a', 900],
+    ]);
+    const ops = await store.ops();
+    assert.equal(ops.at(-1)?.kind, 'reopenLenderPayment');
+
+    const overflow = await executeLocal(
+      REOPEN_LENDER_PAYMENT_MUTATION,
+      { input: { itemId: 'first#1', receiverId: 'lav#2' } },
+      context(store),
+      LOCAL_ROOTS,
+    );
+    assert.match(overflow.errors?.[0]?.message ?? '', /receiverOverflow/);
   });
 });

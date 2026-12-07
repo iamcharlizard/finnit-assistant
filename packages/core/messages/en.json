@@ -2522,8 +2522,13 @@
         "invalidReceiver": "Choose a pending payment that isn't ticked.",
         "invalidItem": "One of the ticked payments is no longer pending. Reload the list.",
         "overBalance": "The payment is more than you owe them.",
-        "generic": "We couldn't record the payment."
-      }
+        "generic": "We couldn't record the payment.",
+        "nothingToReceive": "There is no other open payment to move that money to.",
+        "reopenRequired": "This payment reopens by moving its money to another payment."
+      },
+      "existingMovement": "With the {amount} expense of {date}",
+      "existingMovementHint": "That movement is used: its amount, account and date stay.",
+      "linkSubmit": "Link expense"
     },
     "chargeDue": {
       "label": "When does it have to be paid?",
@@ -2540,6 +2545,19 @@
       "noneHint": "We won't remind you of any due date.",
       "dateHint": "We'll remind you the day before and on the day.",
       "monthsPreview": "{count, plural, one {# payment} other {# payments}} of {amount}: from {first} to {last}"
+    },
+    "lenderReopen": {
+      "title": "Reopen payment",
+      "freed": "The {amount} on this payment move to another payment to {name}.",
+      "nothingFreed": "No money was applied to this payment: it just reopens.",
+      "itemsTitle": "Which payment gets it?",
+      "itemsHint": "Choose the payment that receives the money. If you choose none, it goes to the oldest ones.",
+      "oldestFirst": "It goes to the oldest payments to {name}.",
+      "receives": "Gets {amount}",
+      "stillLeft": "{amount} is still left. Choose another payment for it.",
+      "nothingToReceive": "There is no other open payment to {name} to move {amount} to.",
+      "submit": "Reopen and move",
+      "saving": "Moving…"
     }
   },
   "analytics": {
@@ -3768,6 +3786,11 @@
       "recalculating": "Recalculating…",
       "done": "We recalculated the difference with the bank's latest balance",
       "notLinked": "This account isn't linked to a bank"
+    },
+    "loanPayments": {
+      "title": "Payment to {name}",
+      "row": "{concept} · {amount}",
+      "balanceOnly": "Payment on the balance"
     }
   },
   "notifications": {
@@ -5304,7 +5327,8 @@
       "unknown": "Change without a description",
       "recurringMatchAccepted": "Payment confirmed · {name}",
       "recurringMatchDismissed": "Match dismissed · {name}",
-      "lenderPayment": "Payment to {name}"
+      "lenderPayment": "Payment to {name}",
+      "lenderReopen": "Payment to {name} reopened"
     },
     "errors": {
       "RETRY_LIMIT": "It couldn't upload after several tries. Edit it or discard it.",

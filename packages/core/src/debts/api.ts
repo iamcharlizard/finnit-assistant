@@ -29,6 +29,9 @@ import {
 } from '@finnit/core/debts/types';
 
 import {
+  LENDER_REOPEN_OPTIONS_QUERY,
+  REOPEN_LENDER_PAYMENT_MUTATION,
+  type ApiLenderReopenOptions,
   LENDER_PAYMENT_ITEMS_QUERY,
   lenderPaymentErrorKey,
   lenderTargetOf,
@@ -496,6 +499,36 @@ export async function recordLenderPayment(
     recordLenderPayment: { transactionId: string; debtIds: string[] };
   }>(RECORD_LENDER_PAYMENT_MUTATION, { input });
   return data.recordLenderPayment;
+}
+
+/** What reopening a personal loan's payment frees, and who can receive it. */
+export async function loadLenderReopenOptions(
+  itemId: string,
+  run: GqlRunner,
+): Promise<ApiLenderReopenOptions> {
+  const data = await run<{ lenderReopenOptions: ApiLenderReopenOptions }>(
+    LENDER_REOPEN_OPTIONS_QUERY,
+    { itemId },
+  );
+  return data.lenderReopenOptions;
+}
+
+/**
+ * Reopens a personal loan's payment and moves its money
+ * (`reopenLenderPaymentInput` builds the input).
+ */
+export async function reopenLenderPayment(
+  input: Record<string, unknown>,
+  run: GqlRunner,
+): Promise<{ debtIds: string[]; moved: number; reopenedIds: string[] }> {
+  const data = await run<{
+    reopenLenderPayment: {
+      debtIds: string[];
+      moved: number;
+      reopenedIds: string[];
+    };
+  }>(REOPEN_LENDER_PAYMENT_MUTATION, { input });
+  return data.reopenLenderPayment;
 }
 
 /** Text for a failed lender payment, in the user's language. */

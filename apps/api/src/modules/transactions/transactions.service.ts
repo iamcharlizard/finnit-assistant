@@ -52,9 +52,11 @@ import {
 import { DEBIT_KINDS } from '../statements/parsing/parsed-statement';
 import {
   TransactionLoanPayment,
+  TransactionLoanPaymentItem,
   TransactionRecurringPayment,
   TransferCounterpart,
 } from './dto/transaction-links.dto';
+import { LenderItemKind } from '../debts/dto/debt.dto';
 import {
   NotFoundError,
   ValidationError,
@@ -646,29 +648,140 @@ export class TransactionsService {
     };
   }
 
-  /** The loan payment this movement is, if any (with its scheduled payment). */
+  /** The (first) loan payment this movement is, if any. Kept for older clients: see findLoanPayments. */
   async findLoanPayment(
     id: string,
     userId: string,
   ): Promise<TransactionLoanPayment | null> {
-    const payment = await this.prisma.debtPayment.findFirst({
+    const [first] = await this.findLoanPayments(id, userId);
+    return first ?? null;
+  }
+
+  /**
+   * Every loan this movement pays (one movement may pay several loans of
+   * the same lender), each with what it put on each installment or
+   * scheduled payment.
+   */
+  async findLoanPayments(
+    id: string,
+    userId: string,
+  ): Promise<TransactionLoanPayment[]> {
+    const payments = await this.prisma.debtPayment.findMany({
       where: { transactionId: id, debt: { userId } },
-      select: { debt: { select: { id: true, name: true } } },
+      orderBy: [{ date: 'asc' }, { id: 'asc' }],
+      select: {
+        amount: true,
+        debt: {
+          select: {
+            id: true,
+            name: true,
+            lenderName: true,
+            lenderContact: { select: { name: true } },
+          },
+        },
+        allocations: {
+          select: {
+            amount: true,
+            installment: {
+              select: {
+                id: true,
+                number: true,
+                dueDate: true,
+                charge: {
+                  select: {
+                    description: true,
+                    installments: true,
+                    _count: { select: { schedule: true } },
+                  },
+                },
+              },
+            },
+            occurrence: { select: { id: true, dueDate: true } },
+          },
+        },
+      },
     });
-    if (!payment) return null;
-    const occurrence = await this.prisma.recurringOccurrence.findFirst({
+    if (payments.length === 0) return [];
+    const occurrences = await this.prisma.recurringOccurrence.findMany({
       where: {
         transactionId: id,
-        recurringExpense: { debtId: payment.debt.id },
+        recurringExpense: {
+          debtId: { in: payments.map((p) => p.debt.id) },
+        },
       },
-      select: { id: true, dueDate: true },
+      select: {
+        id: true,
+        dueDate: true,
+        recurringExpense: { select: { debtId: true } },
+      },
     });
-    return {
-      debtId: payment.debt.id,
-      debtName: payment.debt.name,
-      occurrenceId: occurrence?.id,
-      dueDate: occurrence?.dueDate,
-    };
+    const day = (d: Date | null | undefined) =>
+      d ? d.getTime() : Number.POSITIVE_INFINITY;
+    return payments.map((payment) => {
+      const debt = payment.debt;
+      const occurrence = occurrences.find(
+        (o) => o.recurringExpense.debtId === debt.id,
+      );
+      let items: TransactionLoanPaymentItem[] = payment.allocations.flatMap(
+        (a): TransactionLoanPaymentItem[] => {
+          if (a.installment) {
+            const row = a.installment;
+            return [
+              {
+                id: row.id,
+                kind: LenderItemKind.installment,
+                description: row.charge.description ?? undefined,
+                number: row.number,
+                of: Math.max(
+                  row.charge.installments ?? 1,
+                  row.charge._count.schedule,
+                ),
+                dueDate: row.dueDate ?? undefined,
+                amount: Number(a.amount),
+              },
+            ];
+          }
+          if (a.occurrence) {
+            return [
+              {
+                id: a.occurrence.id,
+                kind: LenderItemKind.occurrence,
+                description: debt.name,
+                number: 0,
+                of: 0,
+                dueDate: a.occurrence.dueDate,
+                amount: Number(a.amount),
+              },
+            ];
+          }
+          return [];
+        },
+      );
+      // A payment linked to its scheduled payment as a whole.
+      if (items.length === 0 && occurrence) {
+        items = [
+          {
+            id: occurrence.id,
+            kind: LenderItemKind.occurrence,
+            description: debt.name,
+            number: 0,
+            of: 0,
+            dueDate: occurrence.dueDate,
+            amount: Number(payment.amount),
+          },
+        ];
+      }
+      items.sort((a, b) => day(a.dueDate) - day(b.dueDate));
+      return {
+        debtId: debt.id,
+        debtName: debt.name,
+        lenderName: debt.lenderContact?.name ?? debt.lenderName ?? undefined,
+        amount: Number(payment.amount),
+        items,
+        occurrenceId: occurrence?.id,
+        dueDate: occurrence?.dueDate,
+      };
+    });
   }
 
   /**

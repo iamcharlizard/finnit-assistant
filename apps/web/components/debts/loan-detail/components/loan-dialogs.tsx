@@ -5,12 +5,14 @@ import { useTranslations } from 'next-intl';
 import { toast } from '@finnit/ui/components/ui/toaster';
 
 import { InstallmentEditDialog } from '@/components/debts/installment-edit-dialog';
+import { LenderPaymentDialog } from '@/components/debts/lender-payment-dialog/lender-payment-dialog';
 import { PaymentDialog } from '@/components/debts/payment-dialog/payment-dialog';
 import { RescheduleDialog } from '@/components/debts/reschedule-dialog';
 import { LinkExpenseDialog } from '@/components/loan-links/link-expense-dialog';
 import { UnlinkLoanDialog } from '@/components/loan-links/unlink-loan-dialog';
 import { pendingPayments } from '@finnit/core/debts/allocation';
 import { cardTermsOf } from '@finnit/core/debts/card-installments';
+import { lenderTargetOf } from '@finnit/core/debts/lender-payment';
 import type { ChargeScheduleView } from '@finnit/core/debts/charge-schedule-view';
 import { isLoanContainer } from '@finnit/core/debts/types';
 import type { LoanDetailData } from '@/lib/debts/load';
@@ -48,9 +50,35 @@ export function LoanDialogs({
       ? debt.charges.find((charge) => charge.id === adding)
       : undefined;
 
+  const onPaid = () => {
+    dialogs.setPaying(null);
+    toast.success(t('debts.toasts.paid', { name: view.name }));
+    refresh();
+  };
+
   return (
     <>
-      {paying ? (
+      {paying && debt.loanType === 'personal' ? (
+        // A personal loan is paid with everything owed to its lender.
+        <LenderPaymentDialog
+          target={lenderTargetOf(debt)}
+          lenderName={debt.lenderName ?? debt.name}
+          preselect={
+            paying.row
+              ? {
+                  debtId: debt.id,
+                  dueDate: paying.row.dueDate,
+                  occurrenceId: paying.row.occurrenceId,
+                }
+              : undefined
+          }
+          accounts={accounts}
+          categories={categories}
+          today={today}
+          onClose={() => dialogs.setPaying(null)}
+          onSaved={onPaid}
+        />
+      ) : paying ? (
         <PaymentDialog
           debt={debt}
           remainingLabel={view.remaining}
@@ -71,11 +99,7 @@ export function LoanDialogs({
           categories={categories}
           today={today}
           onClose={() => dialogs.setPaying(null)}
-          onSaved={() => {
-            dialogs.setPaying(null);
-            toast.success(t('debts.toasts.paid', { name: view.name }));
-            refresh();
-          }}
+          onSaved={onPaid}
         />
       ) : null}
       {adding ? (

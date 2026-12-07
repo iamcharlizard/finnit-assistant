@@ -34,6 +34,8 @@ function item(over: Partial<PaymentItem>): PaymentItem {
     reconcile: null,
     match: null,
     debtId: null,
+    paidLabel: null,
+    progress: 0,
     accountId: 'acc',
     categoryId: null,
     actions: ['pay', 'skip'],

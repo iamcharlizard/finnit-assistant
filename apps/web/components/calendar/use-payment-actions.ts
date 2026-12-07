@@ -4,6 +4,7 @@ import * as React from 'react';
 
 import { toast } from '@finnit/ui/components/ui/toaster';
 
+import type { LenderPreselect } from '@/components/debts/lender-payment-dialog/use-lender-payment';
 import { useNewEntry } from '@/components/new-entry/new-entry-context';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
@@ -13,7 +14,17 @@ import {
   runPaymentAction,
   type PaymentAction,
 } from '@finnit/core/recurring/api';
+import { debtErrorMessage, loadDebtLender } from '@finnit/core/debts/api';
+import type { LenderTarget } from '@finnit/core/debts/lender-payment';
 import type { PaymentItem } from '@finnit/core/recurring/view';
+
+/** A personal loan's payment being paid to its lender ("Pagar a Oscar"). */
+export interface LenderPaying {
+  target: LenderTarget;
+  lenderName: string;
+  preselect: LenderPreselect;
+  name: string;
+}
 
 /**
  * A scheduled payment's actions: "Marcar pagado" asks how it was paid
@@ -26,6 +37,9 @@ export function usePaymentActions(refresh: () => void) {
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
   const [choosing, setChoosing] = React.useState<PaymentItem | null>(null);
   const [linking, setLinking] = React.useState<PaymentItem | null>(null);
+  const [lenderPaying, setLenderPaying] = React.useState<LenderPaying | null>(
+    null,
+  );
 
   function onPaymentAction(item: PaymentItem, action: PaymentAction) {
     if (action === 'pay') setChoosing(item);
@@ -54,9 +68,33 @@ export function usePaymentActions(refresh: () => void) {
     }
   }
 
-  function registerExpense(item: PaymentItem) {
+  async function registerExpense(item: PaymentItem) {
     setChoosing(null);
     if (!item.occurrenceId) return;
+    // A personal loan is paid to its lender, with this payment ticked.
+    if (item.debtId) {
+      setBusyKey(item.key);
+      try {
+        const lender = await loadDebtLender(item.debtId, gql);
+        if (lender) {
+          setLenderPaying({
+            ...lender,
+            name: item.name,
+            preselect: {
+              debtId: item.debtId,
+              dueDate: item.day,
+              occurrenceId: item.occurrenceId,
+            },
+          });
+          return;
+        }
+      } catch (error) {
+        toast.error(debtErrorMessage(error, t));
+        return;
+      } finally {
+        setBusyKey(null);
+      }
+    }
     openNewEntry('expense', {
       pays: { occurrenceId: item.occurrenceId, due: item.day },
     });
@@ -85,6 +123,8 @@ export function usePaymentActions(refresh: () => void) {
     setLinking,
     onPaymentAction,
     registerExpense,
+    lenderPaying,
+    setLenderPaying,
     markOnly: (item: PaymentItem) => void mutate(item, 'pay'),
   };
 }

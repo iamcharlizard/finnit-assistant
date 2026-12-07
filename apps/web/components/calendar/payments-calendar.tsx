@@ -163,6 +163,8 @@ export function PaymentsCalendar({
       <PaymentActionDialogs
         actions={actions}
         today={data.today}
+        accounts={data.accounts}
+        categories={data.categories}
         onLinked={refresh}
       />
       {dialog ? (

@@ -1,11 +1,9 @@
 'use client';
 
 import * as React from 'react';
-import { useLocale, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 
 import { Button } from '@finnit/ui/components/ui/button';
-import { Combobox } from '@finnit/ui/components/ui/combobox';
-import { DatePicker } from '@finnit/ui/components/ui/date-picker';
 import {
   Dialog,
   DialogBody,
@@ -16,11 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@finnit/ui/components/ui/dialog';
-import { Input } from '@finnit/ui/components/ui/input';
-import { MoneyInput } from '@finnit/ui/components/ui/money-input';
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
 
-import { budgetCategoryOptions } from '@finnit/core/budgets/options';
 import type { BudgetCategory } from '@finnit/core/budgets/types';
 import {
   addDebtCharge,
@@ -35,6 +30,7 @@ import {
   type ChargeForm,
   type ChargeFormErrors,
 } from '@finnit/core/debts/charge-form';
+import { chargeWhenChoices } from '@finnit/core/debts/charge-due';
 import { hasErrors } from '@finnit/core/debts/form';
 import { clearFieldErrors } from '@finnit/core/debts/form-errors';
 import type { ApiDebt, ApiDebtCharge } from '@finnit/core/debts/types';
@@ -46,8 +42,9 @@ import {
   isConflictReloaded,
   useConflictGuard,
 } from '@/hooks/use-conflict-guard';
+import { ChargeBasicsFields } from './charge-basics-fields';
 import { ChargeDestinationFields } from './charge-destination-fields';
-import { useChargeErrorText } from './charge-field-props';
+import { ChargeDueSection } from './charge-due-section';
 import { ChargeTermsFields } from './charge-terms-fields';
 
 /**
@@ -81,25 +78,26 @@ export function ChargeDialog({
   const exit = useDialogExit();
   const { t } = useLocalizer();
   const tf = useTranslations('debts.charge');
-  const locale = useLocale();
   const purchase = debt.loanType === 'purchase_financing';
   const editing = Boolean(charge);
   const [form, setForm] = React.useState<ChargeForm>(() =>
-    charge ? chargeFormOf(charge) : newChargeForm(debt, today),
+    charge ? chargeFormOf(charge, debt) : newChargeForm(debt, today),
   );
   const [errors, setErrors] = React.useState<ChargeFormErrors>({});
   const [saving, setSaving] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
-  const categoryItems = React.useMemo(
-    () => budgetCategoryOptions(categories, locale),
-    [categories, locale],
-  );
-  const errorText = useChargeErrorText();
 
   // Until the user decides, old money starts off the balance (spent).
   const balanceChosen = React.useRef(editing);
 
   function update(patch: Partial<ChargeForm>) {
+    // At months needs the lender's card: another way of lending drops it.
+    if (
+      patch.lendingMethod !== undefined &&
+      form.when === 'months' &&
+      !chargeWhenChoices(patch.lendingMethod).includes('months')
+    )
+      patch = { ...patch, when: 'none' };
     if (patch.depositAddsToBalance !== undefined) balanceChosen.current = true;
     else if (patch.date !== undefined && !balanceChosen.current)
       patch = {
@@ -175,54 +173,23 @@ export function ChargeDialog({
                 {t('debts.chargeSchedule.termsWarning')}
               </p>
             ) : null}
-            <Input
-              label={tf('descriptionLabel')}
-              value={form.description}
-              maxLength={200}
-              autoComplete="off"
-              placeholder={
-                purchase ? tf('purchasePlaceholder') : tf('placeholder')
-              }
-              onChange={(e) => update({ description: e.target.value })}
+            <ChargeBasicsFields
+              {...fieldProps}
+              categories={categories}
+              today={today}
             />
-            <div className="flex flex-col gap-1">
-              <Combobox
-                label={tf('purpose')}
-                options={categoryItems}
-                value={form.purposeCategoryId || undefined}
-                onChange={(purposeCategoryId) =>
-                  update({ purposeCategoryId: purposeCategoryId ?? '' })
-                }
-                placeholder={tf('purposePlaceholder')}
-                searchPlaceholder={tf('purposeSearch')}
-                emptyText={tf('noResults')}
-                clearable
-              />
-              <p className="px-1 text-xs text-on-surface-variant">
-                {tf('purposeHint')}
-              </p>
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <MoneyInput
-                label={purchase ? tf('purchaseAmount') : tf('amount')}
-                value={form.principal}
-                onValueChange={(value) => update({ principal: value })}
-                error={errorText(errors.principal)}
-              />
-              <DatePicker
-                label={tf('date')}
-                value={form.date || undefined}
-                onChange={(day) => update({ date: day ?? '' })}
-                max={today}
-                locale={locale}
-                placeholder={tf('datePlaceholder')}
-                required
-                error={errorText(errors.date)}
-              />
-            </div>
-
-            <ChargeTermsFields {...fieldProps} />
-            <ChargeDestinationFields {...fieldProps} accounts={accounts} />
+            {form.when ? (
+              // A personal loan's amount: how it was lent, then when it's due.
+              <>
+                <ChargeDestinationFields {...fieldProps} accounts={accounts} />
+                <ChargeDueSection {...fieldProps} />
+              </>
+            ) : (
+              <>
+                <ChargeTermsFields {...fieldProps} />
+                <ChargeDestinationFields {...fieldProps} accounts={accounts} />
+              </>
+            )}
 
             {submitError ? (
               <p role="alert" className="text-[13px] text-expense">

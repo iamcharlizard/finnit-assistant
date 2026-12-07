@@ -262,6 +262,34 @@ describe('payments and calendar events', () => {
     assert.equal(reminder.key, 'netflix:2026-10-20');
     assert.equal(reminder.accountLabel, null);
     assert.deepEqual(reminder.actions, []);
+    assert.equal(reminder.paidLabel, null);
+  });
+
+  it("shows a loan payment paid in part with what's paid and a bar", () => {
+    const partial = toPaymentItem(
+      payment(
+        '2026-10-14',
+        { expectedAmount: 1000, paidAmount: 300 },
+        { debtId: 'oscar' },
+      ),
+      new Map(),
+      TODAY,
+      es,
+    );
+    assert.equal(partial.paidLabel, 'Pagado $300.00 de $1,000.00');
+    assert.equal(partial.progress, 0.3);
+    const settled = toPaymentItem(
+      payment(
+        '2026-10-14',
+        { expectedAmount: 1000, paidAmount: 1000, status: 'paid' },
+        { debtId: 'oscar' },
+      ),
+      new Map(),
+      TODAY,
+      es,
+    );
+    assert.equal(settled.paidLabel, null);
+    assert.equal(settled.progress, 1);
   });
 
   it('builds the period: in-range payments, totals and card dates', () => {

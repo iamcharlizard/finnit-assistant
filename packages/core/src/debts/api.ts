@@ -31,6 +31,7 @@ import {
 import {
   LENDER_PAYMENT_ITEMS_QUERY,
   lenderPaymentErrorKey,
+  lenderTargetOf,
   RECORD_LENDER_PAYMENT_MUTATION,
   type ApiLenderPaymentItems,
   type LenderTarget,
@@ -498,7 +499,36 @@ export async function recordLenderPayment(
 }
 
 /** Text for a failed lender payment, in the user's language. */
-export function lenderPaymentErrorMessage(error: unknown, t: Translate): string {
+export function lenderPaymentErrorMessage(
+  error: unknown,
+  t: Translate,
+): string {
   const key = lenderPaymentErrorKey(error);
   return key ? t(key) : debtErrorMessage(error, t);
+}
+
+export const DEBT_LENDER_QUERY = `query DebtLender($id: String!) { debt(id: $id) { id name loanType lenderName lenderContactId } }`;
+
+/**
+ * Who a loan's scheduled payment is paid to (Pagos): a personal loan's
+ * lender target and name, or null for any other debt.
+ */
+export async function loadDebtLender(
+  debtId: string,
+  run: GqlRunner,
+): Promise<{ target: LenderTarget; lenderName: string } | null> {
+  const { debt } = await run<{
+    debt: {
+      id: string;
+      name: string;
+      loanType: LoanType | null;
+      lenderName: string | null;
+      lenderContactId: string | null;
+    };
+  }>(DEBT_LENDER_QUERY, { id: debtId });
+  if (debt.loanType !== 'personal') return null;
+  return {
+    target: lenderTargetOf(debt),
+    lenderName: debt.lenderName ?? debt.name,
+  };
 }

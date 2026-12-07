@@ -26,6 +26,7 @@ import {
   type ApiDebt,
 } from '@finnit/core/debts/types';
 import type { DebtItem } from '@finnit/core/debts/view';
+import { lenderTargetOf } from '@finnit/core/debts/lender-payment';
 import type { DayKey } from '@finnit/core/finance/dates';
 import type { ApiAccount } from '@finnit/core/finance/types';
 import { gql } from '@/lib/graphql/client';
@@ -33,6 +34,7 @@ import { useLocalizer } from '@/lib/i18n/client';
 import { SwitchField } from '@/components/finance/switch-field';
 import { DebtCard } from './debt-card';
 import { DebtDialog } from './debt-dialog';
+import { LenderPaymentDialog } from './lender-payment-dialog/lender-payment-dialog';
 import { PaymentDialog } from './payment-dialog/payment-dialog';
 
 /**
@@ -77,7 +79,8 @@ export function DebtList({
   const l = useLocalizer();
 
   async function pay(item: DebtItem) {
-    if (!isLoanContainer(item.debt)) {
+    // A personal loan: the lender dialog loads what is owed itself.
+    if (!isLoanContainer(item.debt) || item.debt.loanType === 'personal') {
       setPending(undefined);
       setPaying(item);
       return;
@@ -181,7 +184,17 @@ export function DebtList({
           onSaved={onSaved}
         />
       ) : null}
-      {paying ? (
+      {paying?.debt.loanType === 'personal' ? (
+        <LenderPaymentDialog
+          target={lenderTargetOf(paying.debt)}
+          lenderName={paying.debt.lenderName ?? paying.name}
+          accounts={accounts}
+          categories={categories}
+          today={today}
+          onClose={() => setPaying(null)}
+          onSaved={onPaid}
+        />
+      ) : paying ? (
         <PaymentDialog
           debt={paying.debt}
           remainingLabel={paying.remaining}

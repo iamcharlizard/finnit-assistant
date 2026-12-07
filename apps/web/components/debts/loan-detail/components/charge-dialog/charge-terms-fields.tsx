@@ -39,13 +39,34 @@ export function ChargeTermsFields({
   const personal = debt.loanType === 'personal';
   const preview = chargePreview(form, debt.paymentFrequency ?? 'monthly');
   const money = (n: number) => formatMoney(n, DEFAULT_CURRENCY, locale);
+  // A personal loan's amount with a "when": installments only at months.
+  const due = form.when;
+  const total = (
+    <div className="flex flex-col gap-1">
+      <MoneyInput
+        label={tf('totalToRepay')}
+        placeholder={tf('totalPlaceholder')}
+        value={form.totalToRepay}
+        onValueChange={(value) => update({ totalToRepay: value })}
+        error={errorText(errors.totalToRepay)}
+      />
+      <p className="px-1 text-xs text-on-surface-variant">{tf('totalHint')}</p>
+    </div>
+  );
+  if (due && due !== 'months') return total;
 
   return (
     <>
       <div className="grid gap-4 sm:grid-cols-2">
         <NumberInput
           maxDigits={4}
-          label={purchase ? tf('installments') : tf('installmentsOptional')}
+          label={
+            due
+              ? t('debts.chargeDue.installments')
+              : purchase
+                ? tf('installments')
+                : tf('installmentsOptional')
+          }
           placeholder={tf('installmentsPlaceholder')}
           value={form.installments}
           onValueChange={(value) => update({ installments: value })}
@@ -82,7 +103,7 @@ export function ChargeTermsFields({
         </div>
       ) : null}
 
-      {personal && !form.installments.trim() ? (
+      {personal && !due && !form.installments.trim() ? (
         <p className="-mt-2 px-1 text-xs text-on-surface-variant">
           {tf('installmentsHintPersonal')}
         </p>
@@ -131,21 +152,10 @@ export function ChargeTermsFields({
           />
         </div>
       ) : (
-        <div className="flex flex-col gap-1">
-          <MoneyInput
-            label={tf('totalToRepay')}
-            placeholder={tf('totalPlaceholder')}
-            value={form.totalToRepay}
-            onValueChange={(value) => update({ totalToRepay: value })}
-            error={errorText(errors.totalToRepay)}
-          />
-          <p className="px-1 text-xs text-on-surface-variant">
-            {tf('totalHint')}
-          </p>
-        </div>
+        total
       )}
 
-      {preview ? (
+      {preview && !due ? (
         <p
           aria-live="polite"
           className="rounded-input bg-income/10 p-3 text-sm text-on-background"

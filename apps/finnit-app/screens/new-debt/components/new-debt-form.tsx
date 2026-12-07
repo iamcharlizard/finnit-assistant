@@ -73,7 +73,7 @@ export function NewDebtForm({ data, params }: { data: NewDebtFormResult; params:
   const categories = data.categories;
 
   const [kind, setKind] = React.useState<NewDebtKind>(isNewDebtKind(params.kind) ? params.kind : 'institutional');
-  const [loan, setLoan] = React.useState<LoanForm>(() => withDefaultPaymentCategory(newLoanForm(), categories));
+  const [loan, setLoan] = React.useState<LoanForm>(() => withDefaultPaymentCategory(newLoanForm(undefined, today), categories));
   const [loanErrors, setLoanErrors] = React.useState<LoanFormErrors>({});
   const [card, setCard] = React.useState<CardInstallmentForm>(() =>
     withCardInstallmentChange(

@@ -4,6 +4,7 @@ import type { ScheduleRow, ScheduleRowStatus } from '@finnit/core/debts/detail-v
 import { cn } from '@finnit/ui-native/lib/utils';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Badge, type BadgeVariant } from '@finnit/ui-native/components/ui/badge';
+import { Progress } from '@finnit/ui-native/components/ui/progress';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { ActionsMenu, type MenuAction } from '@/components/shell/actions-menu';
@@ -31,7 +32,7 @@ export interface ScheduleItemActions {
 
 /**
  * One payment of the loan's table, compact: number, date (and the one it
- * was moved from), amount (and what is paid of it), status, and one "⋮"
+ * was moved from), amount (and what is paid of it, with a bar), status, and one "⋮"
  * with its actions (what it covers among them).
  */
 export function ScheduleItem({
@@ -74,7 +75,16 @@ export function ScheduleItem({
         <Text weight="bold" className="text-sm" style={{ fontVariant: ['tabular-nums'] }}>
           {row.amountLabel}
         </Text>
-        {row.partialLabel ? <Text className="text-[11px] text-on-surface-variant">{row.partialLabel}</Text> : null}
+        {row.partialLabel ? (
+          <>
+            <Text className="text-[11px] text-on-surface-variant">{row.partialLabel}</Text>
+            <Progress
+              value={row.amount > 0 ? (row.paidAmount / row.amount) * 100 : 0}
+              className="h-1.5 w-24"
+              accessibilityLabel={row.partialLabel}
+            />
+          </>
+        ) : null}
         <Badge variant={STATUS_VARIANT[row.status]} label={statusLabel} />
       </TwView>
       {menu.length > 0 ? <ActionsMenu label={t('rowActions', { number: row.number })} actions={menu} /> : <TwView className="w-10" />}

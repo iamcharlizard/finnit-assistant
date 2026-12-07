@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
 import { loanAccounts } from '@finnit/core/debts/detail-view';
-import { destinationOfMethod, LENDING_METHODS, type LendingMethod } from '@finnit/core/debts/types';
 import type { ApiAccount } from '@finnit/core/finance/types';
 import { accountOptions } from '@finnit/core/new-entry/options';
 import { TwView } from '@finnit/ui-native/lib/tw';
@@ -15,33 +14,23 @@ import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import type { ChargeSectionProps } from './types';
 
 /**
- * How a charge's money was lent (personal loans) and where it went:
- * deposited (to an account's balance or not, as income or not) or a purchase.
+ * Where a charge's money went: deposited (to an account's balance or not,
+ * as income or not) or a purchase. How it was lent (personal loans) is
+ * asked before its terms (`LendingMethodSelect`).
  */
 export function ChargeDestinationFields({
-  personal,
   accounts,
   form,
   errors,
   update,
   errorText,
-}: ChargeSectionProps & { personal: boolean; accounts: ApiAccount[] }) {
+}: ChargeSectionProps & { accounts: ApiAccount[] }) {
   const tf = useTranslations('debts.charge');
   const { t } = useLocalizer();
   const accountItems = React.useMemo(() => accountOptions(loanAccounts(accounts)).map(({ value, label }) => ({ value, label })), [accounts]);
 
   return (
     <>
-      {personal ? (
-        <Select<LendingMethod>
-          label={t('debts.lending.label')}
-          title={t('debts.lending.label')}
-          options={LENDING_METHODS.map((method) => ({ value: method, label: t(`debts.lending.methods.${method}`) }))}
-          value={form.lendingMethod || null}
-          onValueChange={(lendingMethod) => update({ lendingMethod, destination: destinationOfMethod(lendingMethod) })}
-          closeLabel={t('common.close')}
-        />
-      ) : null}
       <TwView className="gap-1">
         <ToggleGroup
           options={[

@@ -1,12 +1,14 @@
 import { useTranslations } from 'use-intl';
 
 import { pendingPayments } from '@finnit/core/debts/allocation';
+import { lenderTargetOf } from '@finnit/core/debts/lender-payment';
 import type { ScheduleRow } from '@finnit/core/debts/detail-view';
 import type { ApiDebtCharge } from '@finnit/core/debts/types';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { ChargeSheet } from '@/components/debts/charge-sheet';
 import { LoanEditSheet } from '@/components/debts/loan-edit-sheet';
+import { LenderPaymentSheet } from '@/components/debts/lender-payment/lender-payment-sheet';
 import { PaymentSheet } from '@/components/debts/payment-sheet';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
@@ -43,6 +45,24 @@ export function DebtSheets({
   const l = useLocalizer();
   const { debt } = view;
   if (!sheet) return null;
+
+  if (sheet.kind === 'pay' && debt.loanType === 'personal') {
+    // Paid to the lender: everything owed to them, this payment's items ticked.
+    const { row } = sheet;
+    return (
+      <LenderPaymentSheet
+        target={lenderTargetOf(debt)}
+        from={row ? { debtId: debt.id, dueDate: row.dueDate, occurrenceId: row.occurrenceId } : undefined}
+        today={today}
+        onClose={onClose}
+        onSaved={() => {
+          onClose();
+          // The sheet already reloaded lists and the widget.
+          toast.success(l.t('debts.toasts.paid', { name: view.name }));
+        }}
+      />
+    );
+  }
 
   if (sheet.kind === 'pay') {
     const { row } = sheet;

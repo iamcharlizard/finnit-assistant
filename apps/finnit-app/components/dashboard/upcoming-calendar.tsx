@@ -47,7 +47,9 @@ export function UpcomingCalendar() {
     setMonth(firstDayOf(shiftMonth(monthOf(month), delta)));
   };
   function open(item: PaymentItem) {
-    if (item.debtId) router.push({ pathname: '/planning/debts/[id]', params: { id: item.debtId } });
+    const debtId = item.debtId;
+    // A personal loan's open payment is paid to its lender right here.
+    if (debtId) void actions.openLoan(item, () => router.push({ pathname: '/planning/debts/[id]', params: { id: debtId } }));
     else router.push({ pathname: '/payments/[expenseId]', params: { expenseId: item.expenseId } });
   }
 

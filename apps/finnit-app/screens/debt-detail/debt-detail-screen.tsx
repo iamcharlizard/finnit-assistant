@@ -80,7 +80,9 @@ export function DebtDetailScreen() {
         { value: 'details', label: t('tabsShort.details') },
         ...(personal ? [] : [{ value: 'amortization' as const, label: t('tabsShort.amortization') }]),
         ...(container ? [{ value: 'lent' as const, label: `${t(personal ? 'tabsShort.lentPersonal' : 'tabsShort.lentPurchase')} (${view.lent.length})` }] : []),
-        { value: 'payments', label: `${t('tabsShort.payments')} (${view.payments.length})` },
+        // A personal loan's "Pagos" holds its schedule and its payments made
+        // (picked inside the tab); the others' list only the payments made.
+        { value: 'payments', label: personal ? t('tabsShort.amortization') : `${t('tabsShort.payments')} (${view.payments.length})` },
       ]
     : [];
   const shown: Tab = tabs.some((option) => option.value === tab) ? tab : 'details';

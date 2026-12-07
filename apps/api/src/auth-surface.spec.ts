@@ -21,6 +21,10 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { JwtHttpAuthGuard } from './common/guards/jwt-http-auth.guard';
 import { GqlThrottlerGuard } from './common/throttling/gql-throttler.guard';
 import { DocsAuthGuard } from './modules/api-docs/docs-auth.guard';
+import {
+  FeatureGuard,
+  REQUIRED_FEATURE,
+} from './modules/feature-flags/feature.guard';
 
 const RESOLVER_TYPE = 'graphql:resolver_type';
 
@@ -62,6 +66,8 @@ interface Operation {
   controllerPath?: string;
   /** API key scopes the route requires (@RequireScopes). */
   scopes: unknown;
+  /** The feature flag it requires (@RequireFeature). */
+  feature: unknown;
 }
 
 /** The developer API's controllers: their path starts with this. */
@@ -101,6 +107,9 @@ function operations(): Operation[] {
           scopes:
             (Reflect.getMetadata(REQUIRED_SCOPES, method) as unknown) ??
             (Reflect.getMetadata(REQUIRED_SCOPES, cls) as unknown),
+          feature:
+            (Reflect.getMetadata(REQUIRED_FEATURE, method) as unknown) ??
+            (Reflect.getMetadata(REQUIRED_FEATURE, cls) as unknown),
         });
       }
     }
@@ -186,5 +195,26 @@ describe('API auth surface', () => {
       )
       .map((op) => op.id);
     expect(unthrottled).toEqual([]);
+  });
+
+  it('puts the advisor behind its feature flag (after the JWT guard)', () => {
+    const advisor = all.filter(
+      (op) =>
+        (op.id.startsWith('AdvisorResolver.') ||
+          op.id.startsWith('AdvisorController.')) &&
+        op.id !== 'AdvisorResolver.advisorStatus',
+    );
+    expect(advisor.length).toBeGreaterThanOrEqual(10);
+    const wrong = advisor
+      .filter((op) => {
+        const jwt = Math.max(
+          op.guards.indexOf(JwtAuthGuard),
+          op.guards.indexOf(JwtHttpAuthGuard),
+        );
+        const feature = op.guards.indexOf(FeatureGuard);
+        return jwt === -1 || feature < jwt || op.feature !== 'advisor';
+      })
+      .map((op) => op.id);
+    expect(wrong).toEqual([]);
   });
 });

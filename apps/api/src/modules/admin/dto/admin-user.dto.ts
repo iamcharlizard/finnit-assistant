@@ -77,6 +77,25 @@ export class AdminUser {
   @Field({ nullable: true, description: 'Name of the admin who added them' })
   invitedByName?: string;
 
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'AI advisor messages per day; null: the global default, 0: blocked',
+  })
+  advisorDailyMessages?: number | null;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'AI advisor messages per month; null: the global default, 0: blocked',
+  })
+  advisorMonthlyMessages?: number | null;
+
+  @Field(() => [String], {
+    description: 'Feature flags that list this user (Funciones)',
+  })
+  featureFlags: string[];
+
   @Field()
   createdAt: Date;
 }

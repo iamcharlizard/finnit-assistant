@@ -11,25 +11,30 @@ export interface ShellCounts {
   unread: number;
   /** Whether "Pago a tarjeta" belongs in the "+" menu. */
   hasCreditCard: boolean;
+  /** Feature flags on for this user on the web (myFeatures). */
+  features: string[];
 }
 
 /**
- * The shell's counts. They are secondary: any failure counts as zero / no
- * card (the shortcut is still in "Nuevo movimiento" once there is one).
+ * The shell's counts and feature flags. They are secondary: any failure
+ * counts as zero / no card (the shortcut is still in "Nuevo movimiento"
+ * once there is one) / no features.
  */
 export async function loadShellCounts(): Promise<ShellCounts> {
-  const none = { unread: 0, hasCreditCard: false };
+  const none = { unread: 0, hasCreditCard: false, features: [] };
   const token = (await cookies()).get(ACCESS_COOKIE)?.value;
   if (!token) return none;
   const result = await apiGraphql<{
     scheduled: { totalCount: number };
     sent: { totalCount: number };
     cards: { totalCount: number };
+    features: string[];
   }>(
     `query ShellCounts {
       scheduled: notifications(status: scheduled, first: 1) { totalCount }
       sent: notifications(status: sent, first: 1) { totalCount }
       cards: accounts(first: 1, type: credit, archived: false) { totalCount }
+      features: myFeatures
     }`,
     {},
     token,
@@ -38,5 +43,6 @@ export async function loadShellCounts(): Promise<ShellCounts> {
   return {
     unread: result.data.scheduled.totalCount + result.data.sent.totalCount,
     hasCreditCard: result.data.cards.totalCount > 0,
+    features: result.data.features,
   };
 }

@@ -10,6 +10,10 @@ import {
   type DashboardResult,
 } from '@finnit/core/dashboard/request';
 import { buildDashboardView, type DashboardView } from '@finnit/core/dashboard/view';
+import {
+  FINANCIAL_HEALTH_QUERY,
+  type ApiFinancialHealth,
+} from '@finnit/core/health/view';
 
 /** Everything the dashboard shows, in one request. */
 export async function loadDashboard(): Promise<DashboardView> {
@@ -19,4 +23,20 @@ export async function loadDashboard(): Promise<DashboardView> {
     getLocalizer(),
   ]);
   return buildDashboardView(dashboardData(data), { today, month: monthOf(today) }, l);
+}
+
+/**
+ * The financial health card's figures (no AI, not behind the advisor flag).
+ * Secondary: its own request so a failure (or an API without it yet) leaves
+ * the rest of Inicio alone; null hides the card.
+ */
+export async function loadFinancialHealth(): Promise<ApiFinancialHealth | null> {
+  try {
+    const data = await serverGraphql<{ financialHealth: ApiFinancialHealth }>(
+      FINANCIAL_HEALTH_QUERY,
+    );
+    return data.financialHealth ?? null;
+  } catch {
+    return null;
+  }
 }

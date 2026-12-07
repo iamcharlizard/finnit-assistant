@@ -63,8 +63,8 @@ function headerValue(value: string): string {
  * FINNIT_BFF_SECRET. `x-finnit-client: web` always goes (it names the kind
  * of session). Outside a request (or without the secret) nothing else is added.
  */
-async function visitorHeaders(
-  visitor: Visitor | undefined,
+export async function visitorHeaders(
+  visitor?: Visitor,
 ): Promise<Record<string, string>> {
   const client = { 'x-finnit-client': 'web' };
   const secret = process.env.FINNIT_BFF_SECRET;

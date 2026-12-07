@@ -20,6 +20,8 @@ import {
 import {
   AiProviderClient,
   AiProviderError,
+  ConverseRequest,
+  ConverseResult,
   PdfExtractionRequest,
   TextExtractionRequest,
 } from './providers/ai-provider';
@@ -41,6 +43,19 @@ export interface PdfExtractionResult {
 }
 
 export type TextExtractionResult = PdfExtractionResult;
+
+export interface ConverseOptions {
+  /** Applies that feature's admin settings (on/off, model, fallbacks). */
+  feature: AiFeatureKey;
+  /** A specific model (e.g. the one that answered earlier); it must be usable. */
+  aiModelId?: string;
+}
+
+export interface ConverseOutcome {
+  /** The catalog row of the model that answered. */
+  model: AiModelRow;
+  result: ConverseResult;
+}
 
 export class NoUsableAiModelError extends Error {}
 
@@ -246,6 +261,68 @@ export class AiModelsService {
     return this.tryInOrder(candidates, (provider, modelId) =>
       provider.extractFromText({ ...request, modelId }),
     );
+  }
+
+  /**
+   * One model call of a tool-calling conversation (see
+   * AiProviderClient.converse) with the feature's models in order. A failing
+   * model falls through to the next one only while it has not streamed any
+   * text yet; after the first delta (or when the caller aborted) the error
+   * is rethrown. A refusal is an answer (`stop: 'refused'`), not a failure.
+   */
+  async converse(
+    request: Omit<ConverseRequest, 'modelId'>,
+    options: ConverseOptions,
+  ): Promise<ConverseOutcome> {
+    const candidates = await this.candidates(options);
+    if (candidates.length === 0) {
+      throw new NoUsableAiModelError(
+        options.aiModelId
+          ? 'That AI model is not active or its provider is not configured'
+          : 'No active AI model has its provider configured',
+      );
+    }
+    const failures: string[] = [];
+    for (const model of candidates) {
+      const provider = this.providers.get(model.provider)!;
+      let streamed = false;
+      const onTextDelta = request.onTextDelta;
+      try {
+        const result = await provider.converse({
+          ...request,
+          modelId: model.modelId,
+          onTextDelta: onTextDelta
+            ? (text) => {
+                streamed = true;
+                onTextDelta(text);
+              }
+            : undefined,
+        });
+        return { model, result };
+      } catch (error) {
+        if (streamed || request.signal?.aborted) throw error;
+        const message =
+          error instanceof AiProviderError
+            ? error.message
+            : `${model.provider}: ${(error as Error).message}`;
+        this.logger.warn(`AI model ${model.modelId} failed: ${message}`);
+        failures.push(`${model.label}: ${message}`);
+      }
+    }
+    throw new AiProviderError(
+      candidates[candidates.length - 1].provider,
+      `every model failed (${failures.join('; ')})`,
+    );
+  }
+
+  /** The feature is on and at least one of its models can be called. */
+  async isAiAvailable(feature: AiFeatureKey): Promise<boolean> {
+    try {
+      return (await this.candidates({ feature })).length > 0;
+    } catch (error) {
+      if (error instanceof NoUsableAiModelError) return false;
+      throw error;
+    }
   }
 
   private async tryInOrder(

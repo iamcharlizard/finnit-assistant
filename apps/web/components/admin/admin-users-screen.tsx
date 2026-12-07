@@ -21,6 +21,7 @@ import {
 } from '@/lib/admin/users';
 import { gql } from '@/lib/graphql/client';
 import type { Translate } from '@finnit/core/i18n/translator';
+import { AdvisorQuotaDialog } from './advisor-quota-dialog';
 import { ConfirmDialog, type ConfirmRequest } from './confirm-dialog';
 import { CreateUserDialog } from './create-user-dialog';
 import { SetPasswordDialog } from './set-password-dialog';
@@ -60,6 +61,7 @@ export function AdminUsersScreen() {
 
   const [creating, setCreating] = React.useState(false);
   const [passwordFor, setPasswordFor] = React.useState<AdminUser | null>(null);
+  const [quotaFor, setQuotaFor] = React.useState<AdminUser | null>(null);
   const [confirm, setConfirm] = React.useState<ConfirmRequest | null>(null);
   const [notice, setNotice] = React.useState<{
     text: string;
@@ -94,6 +96,10 @@ export function AdminUsersScreen() {
   function handleAction(action: UserAction, user: AdminUser) {
     if (action === 'setPassword') {
       setPasswordFor(user);
+      return;
+    }
+    if (action === 'advisorQuota') {
+      setQuotaFor(user);
       return;
     }
     setConfirm({
@@ -198,6 +204,13 @@ export function AdminUsersScreen() {
           user={passwordFor}
           isSelf={passwordFor.id === me.id}
           onClose={() => setPasswordFor(null)}
+          onSaved={list.replace}
+        />
+      ) : null}
+      {quotaFor ? (
+        <AdvisorQuotaDialog
+          user={quotaFor}
+          onClose={() => setQuotaFor(null)}
           onSaved={list.replace}
         />
       ) : null}

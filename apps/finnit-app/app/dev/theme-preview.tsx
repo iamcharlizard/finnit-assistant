@@ -9,6 +9,7 @@ import { ThemeRoot } from '@finnit/ui-native/theme/theme-root';
 
 import { PreviewBasics } from '@/components/dev/preview-basics';
 import { PreviewBottomBar } from '@/components/dev/preview-bottom-bar';
+import { PreviewAdvisor } from '@/components/dev/preview-advisor';
 import { PreviewFinance } from '@/components/dev/preview-finance';
 
 /**
@@ -49,6 +50,7 @@ export default function ThemePreview() {
                   setPeriod={setPeriod}
                 />
                 <PreviewFinance />
+                <PreviewAdvisor />
               </TwView>
             </ThemeRoot>
           </TwView>

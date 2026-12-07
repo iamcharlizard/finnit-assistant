@@ -372,6 +372,11 @@ input AdjustBalanceInput {
 
 """A user as seen from the admin panel"""
 type AdminUser {
+  """AI advisor messages per day; null: the global default, 0: blocked"""
+  advisorDailyMessages: Int
+
+  """AI advisor messages per month; null: the global default, 0: blocked"""
+  advisorMonthlyMessages: Int
   createdAt: DateTime!
 
   """
@@ -383,6 +388,9 @@ type AdminUser {
   deletionRequestedAt: DateTime
   disabledAt: DateTime
   email: String!
+
+  """Feature flags that list this user (Funciones)"""
+  featureFlags: [String!]!
 
   """A Google account is linked (signed in with it once)"""
   hasGoogle: Boolean!
@@ -409,6 +417,159 @@ type AdminUserConnection {
 type AdminUserEdge {
   cursor: String!
   node: AdminUser!
+}
+
+"""A confirmed or rejected action and its updated card"""
+type AdvisorActionResult {
+  """The updated ActionBlock"""
+  block: JSON!
+  id: ID!
+
+  """proposed | confirmed | rejected | expired | failed"""
+  status: String!
+}
+
+type AdvisorConversation {
+  createdAt: DateTime!
+  id: ID!
+  lastMessageAt: DateTime!
+  title: String
+}
+
+type AdvisorConversationConnection {
+  edges: [AdvisorConversationEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type AdvisorConversationEdge {
+  cursor: String!
+  node: AdvisorConversation!
+}
+
+type AdvisorMessage {
+  """The answer to a question block: { questionId, optionIds }"""
+  answer: JSON
+
+  """AdvisorBlock[]"""
+  blocks: JSON
+  createdAt: DateTime!
+
+  """AdvisorFacts: the figures the text cites as [[fN]]"""
+  facts: JSON
+  id: ID!
+  role: AdvisorMessageRole!
+  seq: Int!
+  status: AdvisorMessageStatus!
+  text: String
+}
+
+type AdvisorMessageConnection {
+  edges: [AdvisorMessageEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type AdvisorMessageEdge {
+  cursor: String!
+  node: AdvisorMessage!
+}
+
+enum AdvisorMessageRole {
+  assistant
+  user
+}
+
+enum AdvisorMessageStatus {
+  cancelled
+  complete
+  error
+  pending
+}
+
+type AdvisorModelUsage {
+  cachedTokens: Float!
+  calls: Int!
+  errors: Int!
+  inputTokens: Float!
+  modelId: String!
+  outputTokens: Float!
+  provider: AiProvider!
+}
+
+"""The advisor for this user and client, and what's left of their quota"""
+type AdvisorStatus {
+  """The financial_advisor AI feature is on and a model can answer"""
+  aiAvailable: Boolean!
+
+  """The user accepted how the advisor uses their data"""
+  consented: Boolean!
+  dailyLeft: Int!
+  dailyLimit: Int!
+
+  """Midnight in Mexico City"""
+  dailyResetAt: DateTime!
+
+  """The 'advisor' feature flag is on for this user and client"""
+  enabled: Boolean!
+  monthlyLeft: Int!
+  monthlyLimit: Int!
+
+  """The 1st of next month, midnight in Mexico City"""
+  monthlyResetAt: DateTime!
+}
+
+type AdvisorUsageSummary {
+  """Most tokens first"""
+  models: [AdvisorModelUsage!]!
+
+  """YYYY-MM (Mexico City)"""
+  month: String!
+  totals: AdvisorUsageTotals!
+
+  """Most tokens (input + output) first"""
+  users: AdvisorUserUsageConnection!
+}
+
+type AdvisorUsageTotals {
+  """Null without calls"""
+  averageLatencyMs: Int
+  cachedTokens: Float!
+
+  """Model calls (one AdvisorUsage row each)"""
+  calls: Int!
+
+  """Calls that ended in error or timeout"""
+  errors: Int!
+  inputTokens: Float!
+
+  """User messages counted toward the quota"""
+  messages: Int!
+  outputTokens: Float!
+}
+
+type AdvisorUserUsage {
+  calls: Int!
+  email: String!
+  inputTokens: Float!
+  lastUsedAt: DateTime
+  messages: Int!
+
+  """Empty when the user no longer exists"""
+  name: String!
+  outputTokens: Float!
+  userId: ID!
+}
+
+type AdvisorUserUsageConnection {
+  edges: [AdvisorUserUsageEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type AdvisorUserUsageEdge {
+  cursor: String!
+  node: AdvisorUserUsage!
 }
 
 """
@@ -440,6 +601,7 @@ type AiFeature {
 
 enum AiFeatureKey {
   alias_pattern
+  financial_advisor
   receipt_parsing
   recurring_classification
   recurring_essentials
@@ -889,11 +1051,20 @@ type CardRecurringPayment {
 Where cashFlowProjection starts from: the current balance and the monthly averages it extends
 """
 type CashFlowBaseline {
-  """The user's first account currency, or MXN"""
+  """
+  The primary currency every figure is in: MXN when an included account uses it, else the one most of them use
+  """
   currency: String!
 
-  """Sum of the balances of the non-archived accounts"""
+  """
+  Sum of the balances of the non-archived accounts in the primary currency
+  """
   currentBalance: Float!
+
+  """
+  Currencies of included accounts left out of the figures (not converted)
+  """
+  excludedCurrencies: [String!]!
 
   """Average monthly expenses over the months with data (up to 6)"""
   monthlyExpenses: Float!
@@ -1939,6 +2110,68 @@ type EssentialsClassification {
 }
 
 """
+Admin only. A feature being rolled out in this environment ("Funciones")
+"""
+type FeatureFlag {
+  description: String!
+  key: String!
+
+  """Phones only: the oldest app version that gets it"""
+  minAppVersion: String
+  mode: FeatureFlagMode!
+
+  """'web' | 'ios' | 'android'; empty: every platform"""
+  platforms: [String!]!
+  updatedAt: DateTime!
+
+  """Who gets it in the users mode"""
+  users: [FeatureFlagMember!]!
+}
+
+"""A user a feature is turned on for"""
+type FeatureFlagMember {
+  email: String!
+  id: ID!
+  name: String!
+}
+
+"""
+off: nobody; users: only the listed users; everyone: every user (platform and app version still apply)
+"""
+enum FeatureFlagMode {
+  everyone
+  off
+  users
+}
+
+"""
+Financial health ("termómetro"): a 0–100 score from seven factors, computed by Finnit (no AI)
+"""
+type FinancialHealth {
+  computedAt: DateTime!
+
+  """`low` with under two months of data, else `normal`"""
+  confidence: String!
+
+  """The primary currency the figures are in"""
+  currency: String!
+
+  """Currencies left out of the figures (not converted)"""
+  excludedCurrencies: [String!]!
+
+  """
+  HealthFactorView[] (@finnit/rules/advisor-blocks): key, value, score, weight, status, lever
+  """
+  factors: JSON!
+
+  """critical | fragile | stable | healthy | solid"""
+  level: String!
+
+  """0–100"""
+  score: Int!
+}
+
+"""
 This month so far vs the same days of last month, without what comes every month and has not come yet this month
 """
 type FlowComparison {
@@ -1956,6 +2189,16 @@ type FlowComparison {
 
 """Admin only. Settings for the whole platform ("Configuración global")"""
 type GlobalSettings {
+  """
+  AI advisor: messages per user per day (Mexico City), unless the user has their own limit
+  """
+  advisorDailyMessages: Int!
+
+  """
+  AI advisor: messages per user per month, unless the user has their own limit
+  """
+  advisorMonthlyMessages: Int!
+
   """Bank syncs (scheduled and manual) and new bank connections are allowed"""
   bankSyncEnabled: Boolean!
   updatedAt: DateTime
@@ -2575,6 +2818,8 @@ type MsiPlan {
 }
 
 type Mutation {
+  acceptAdvisorConsent: AdvisorStatus!
+
   """
   Applies the pending suggestions and learns merchant rules; returns how many were applied
   """
@@ -2629,6 +2874,7 @@ type Mutation {
   Has the AI classify the active recurring expenses again (onlyMissing: the ones not analyzed yet)
   """
   classifyRecurringEssentials(onlyMissing: Boolean! = true): EssentialsClassification!
+  confirmAdvisorAction(id: ID!): AdvisorActionResult!
 
   """
   Links a movement to an open payment of a loan; its merchant becomes the loan pattern for later syncs
@@ -2703,9 +2949,11 @@ type Mutation {
     expectedVersion: Int
     id: String!
   ): Boolean!
+  deleteAdvisorConversation(id: ID!): Boolean!
 
   """Admin only"""
   deleteAiModel(id: ID!): Boolean!
+  deleteAllAdvisorConversations: Int!
 
   """
   Removes the connection from Finnit; imported transactions stay. Delete the bank login in Syncfy separately.
@@ -2856,6 +3104,7 @@ type Mutation {
   Keeps this phone's Expo push token for the signed-in user (a token of another user moves to this one)
   """
   registerPushDevice(input: RegisterPushDeviceInput!): Boolean!
+  rejectAdvisorAction(id: ID!): AdvisorActionResult!
 
   """Discards the pending suggestions; returns how many"""
   rejectCategorySuggestions(ids: [ID!]!): Int!
@@ -2874,6 +3123,7 @@ type Mutation {
 
   """Admin only. Only for users with Google linked."""
   removeUserPassword(id: ID!): AdminUser!
+  renameAdvisorConversation(id: ID!, title: String!): AdvisorConversation!
 
   """
   Reopens a personal loan's payment (an installment, or a scheduled payment and its date's installments) and moves its money to the person's other open items: itemIds then receiverId, only receiverId, or oldest first when neither. The movement and what is owed in total stay. Errors: LENDER_PAYMENT_SPLIT (extensions.reason: needsReceiver, receiverOverflow, invalidReceiver, invalidItem, nothingToReceive; extensions.leftover), NOT_FOUND, VALIDATION_ERROR
@@ -2937,12 +3187,22 @@ type Mutation {
   setAccountBalance(input: SetAccountBalanceInput!): Account!
 
   """
+  Admin only. The user's own AI advisor message limits per day and month (null: the global default, 0: blocked)
+  """
+  setAdvisorQuota(daily: Int, monthly: Int, userId: ID!): AdminUser!
+
+  """
   "Pausar sincronización": paused, the connection is not synced (scheduled or manual) until resumed; its movements stay
   """
   setBankConnectionPaused(id: ID!, paused: Boolean!): BankConnection!
 
   """Sets the billing terms of one of the user's credit accounts"""
   setCreditCardTerms(accountId: ID!, input: CreditCardTermsInput!): Account!
+
+  """
+  Admin only. Replaces the users the flag lists (who gets it in the users mode)
+  """
+  setFeatureFlagUsers(key: String!, userIds: [ID!]!): FeatureFlag!
 
   """Creates or changes the privacy PIN; ends every unlock"""
   setPrivacyPin(input: SetPrivacyPinInput!): Boolean!
@@ -3100,6 +3360,9 @@ type Mutation {
     id: ID!
     input: UpdateDebtChargeInput!
   ): Debt!
+
+  """Admin only. Mode, platforms and minimum app version"""
+  updateFeatureFlag(input: UpdateFeatureFlagInput!, key: String!): FeatureFlag!
 
   """
   Admin only. Changes platform-wide settings (e.g. turns bank sync off for everyone)
@@ -3360,6 +3623,14 @@ type Query {
     search: String
     status: UserStatus
   ): AdminUserConnection!
+  advisorConversations(after: String, first: Int = 20): AdvisorConversationConnection!
+  advisorMessages(after: String, conversationId: ID!, first: Int = 100): AdvisorMessageConnection!
+  advisorStatus: AdvisorStatus!
+
+  """
+  Admin only. The advisor's messages, model calls and tokens in a month (YYYY-MM, Mexico City; default the current one), per model and per user
+  """
+  advisorUsageSummary(after: String, first: Int = 50, month: String): AdvisorUsageSummary!
 
   """Admin only. Settings of each AI feature"""
   aiFeatures: [AiFeature!]!
@@ -3472,6 +3743,10 @@ type Query {
   """Possible duplicates waiting for the user"""
   duplicateSuggestions(after: String, first: Int = 20): DuplicateSuggestionConnection!
 
+  """Admin only"""
+  featureFlags: [FeatureFlag!]!
+  financialHealth: FinancialHealth!
+
   """Admin only. Platform-wide settings"""
   globalSettings: GlobalSettings!
   goal(id: String!): Goal!
@@ -3551,6 +3826,11 @@ type Query {
   """
   monthToDateComparison(today: String!): MonthToDateComparison!
   monthlyReport(month: Int!, year: Int!): MonthlyReport!
+
+  """
+  Feature flag keys turned on for the signed-in user on this client (headers x-finnit-client, x-finnit-app-version)
+  """
+  myFeatures: [String!]!
 
   """
   The signed-in user's phones that receive push, most recently seen first
@@ -5242,7 +5522,18 @@ input UpdateDebtInput {
   startDate: DateTime
 }
 
+input UpdateFeatureFlagInput {
+  """e.g. "2.4.0"; empty or null: any version"""
+  minAppVersion: String
+  mode: FeatureFlagMode!
+
+  """Empty: every platform"""
+  platforms: [String!]!
+}
+
 input UpdateGlobalSettingsInput {
+  advisorDailyMessages: Int
+  advisorMonthlyMessages: Int
   bankSyncEnabled: Boolean
 }
 

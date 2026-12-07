@@ -34,6 +34,7 @@ Inventory of features and their **real** status, verified against the code. It's
 | 19. Flow to create movements *(new)* | ✅ | 🟡 | ✅ |
 | 20. Manual accounts and cards *(new)* | ✅ | ⏳ | ✅ |
 | 21. Public landing and waitlist *(new)* | ✅ | — | ✅ |
+| 22. AI advisor, financial health and feature flags *(new)* | ✅ | 🟡 | 🟡 |
 
 ## Detail
 
@@ -73,6 +74,7 @@ Expo SDK 58 (React Native 0.88, React 19.3) with NativeWind v5 (`5.0.0-rc.1`). S
 | Automatic names (turn on, delete, unlock) | 🟡 | Create and edit with preview and AI suggestion. |
 | Connect bank | 🟡 | Old screen (not migrated to `@finnit/ui-native`). |
 | Administration | — | Web only. |
+| Asesor (conversation list and chat behind the `advisor` flag; consent "Antes de empezar"; suggestions, streamed answers, question chips, blocks opened full screen, actions with "Confirmar" / "Descartar", rename and delete; "Sin conexión" offline) and the financial health card on Inicio | 🟡 | Untested on a device. Needs a connection (online-only roots); no prebuild needed. See [advisor.md](../architecture/advisor.md). |
 | Welcome and guided tour (first sign-in: 4 screens and a 7-step tour with the element highlighted over the real screens; "Ver el tutorial de nuevo" in Settings) | ✅ | Every user sees it once per device (SecureStore key `onboarding`). Untested on a device. Web: doesn't have it. |
 | iOS widget "Calendario y pagos" (medium size: the month on the left, pending payments in payment order on the right; respects "Ocultar montos"; opens the Calendar) | 🟡 | `expo-widgets`; the app builds one entry per day up to a week into the next month and updates it on opening, on returning to the foreground, after paying or linking a payment and with a background task (`expo-background-task`). Card payment dates only as a marked day (no amount). Untested on a device. Android: doesn't have it. |
 
@@ -284,6 +286,8 @@ Periodic commitments (weekly, semi-monthly, monthly, yearly…) grouped by type:
 | Waitlist | ✅ | — | ✅ | `/admin/waitlist`: emails, source (utm) and language (`waitlistEntries`, admins only). |
 | Support requests | ✅ | — | ✅ | `/admin/support` (`components/admin/support/`, `lib/admin/support.ts`): messages from the public `/support` form, newest first, filtered by status and topic in the URL (`supportRequests(status, topic)`, cursor pagination), a table on wide content and cards on narrow; the detail dialog shows the message, the contact (a `mailto:` link to answer by hand: there's no email service), whether the email has a Finnit account, and saves the status (Nueva, En curso, Resuelta) and an internal note (`updateSupportRequest`). Each new request notifies every active admin (`NotificationType.support_request`, opening `/admin/support?request=<id>`; push group "support", the admin's own switch `User.pushSupport` in the app's Ajustes → Notificaciones; the mobile app doesn't open admin links). Deleting an account also erases its support requests (by user or by the account's email). |
 | Bank sync (global) | ✅ | — | ✅ | `/admin/settings/banks`: one switch for all users (`GlobalSettings`, a single row); stores who changed it and when. |
+| Funciones (feature flags) | ✅ | — | ✅ | `/admin/settings/features` (Configuración global → "Funciones"): per flag "Quién la ve" ("Apagada", "Solo usuarios de la lista", "Todos"), "Plataformas", "Versión mínima de la app" and the user list (`featureFlags`, `updateFeatureFlag`, `setFeatureFlagUsers`). Per environment; [feature-flags.md](../architecture/feature-flags.md). |
+| Advisor quota | ✅ | — | ✅ | Global "Asesor: mensajes por usuario" in Inteligencia artificial (`updateGlobalSettings`, default 30 a day, 300 a month) and per user in Usuarios → "Límites del asesor" (`setAdvisorQuota`; empty = default, 0 = blocked), which also lists the user's Funciones. |
 
 ### 15. Recurring payments and suggestions screen *(new)*
 
@@ -372,6 +376,25 @@ Periodic commitments (weekly, semi-monthly, monthly, yearly…) grouped by type:
 | Waitlist | ✅ | — | ✅ | `joinWaitlist` (public, rate-limited; always answers `ok`, doesn't reveal who's in). Stores email, language and `utm_source`/`ref`. Honeypot against bots. |
 | SEO | — | — | ✅ | Metadata, OpenGraph/Twitter, generated OG image, `robots.txt` (only `/`) and `sitemap.xml`. |
 | Vercel Web Analytics | — | — | ✅ | `@vercel/analytics` in the root layout; without query strings, without `/admin`; `waitlist_joined` event (Pro plans). Turning it on in Vercel: [deployment.md](../operations/deployment.md). |
+
+### 22. AI advisor, financial health and feature flags *(new)*
+
+Architecture: [advisor.md](../architecture/advisor.md) and [feature-flags.md](../architecture/feature-flags.md). Test plan: [advisor-test-plan.md](../testing/advisor-test-plan.md).
+
+| Feature | API | Mobile | Web | Notes |
+|---|---|---|---|---|
+| Feature flags per environment | ✅ | ✅ | ✅ | `FeatureFlag` / `FeatureFlagUser`: off, a user list or everyone, optionally by platform and minimum app version (those two are rollout targeting from client headers; only the user list is access control). `myFeatures` hides nav entries (`visibleSections(…, features)`); `FeatureGuard` + `@RequireFeature` on the API. `db:refresh-testing` / `db:promote` keep each environment's flags. |
+| Asesor: chat about the user's finances | ✅ | 🟡 | 🟡 | `POST /advisor/conversations/:id/messages` (SSE; JSON fallback), tool-calling loop over Anthropic, OpenAI or Gemini (AI feature `financial_advisor`, off by default, with fallbacks). The model never computes: 19 tools in the API (health, cash flow, spending by category, debts, payoff strategies, cards, recurring, upcoming payments, price increases, essentials questionnaire, questions, affordability, MSI vs cash, emergency fund, cash crunch, budgets, goals, app help, actions) return figures as placeholders and blocks (thermometer, KPIs, tables, bars, donut, line, comparison, question, action). Only about the user's finances and Finnit (fixed refusal otherwise). Web `/advisor?c=` and mobile `/advisor`, `/advisor/[id]` untested end to end with a real model. |
+| Consent before the first message | ✅ | ✅ | ✅ | "Antes de empezar": what is sent and what never is, "Aceptar y continuar" (`acceptAdvisorConsent`, `User.advisorConsentAt`); without it `403 consent_required`. |
+| Question chips and suggestions | ✅ | ✅ | ✅ | Fixed questions ("¿Usaste {name} este mes?", "¿Cómo lo pagarías?"…), answered with chips (not counted in the quota). Starter prompts under "Puedes preguntarme". |
+| Blocks full screen | — | ✅ | ✅ | Tables, charts, health and comparisons ("Ver en pantalla completa"): web dialog with `DataTable`; mobile full-screen modal. |
+| Actions with confirmation | ✅ | ✅ | ✅ | Pause, resume or end a recurring expense, create a budget, add to a goal, save the questionnaire: a card that applies only on "Confirmar" (expires in 24 h; "Cambió desde la propuesta" when the row changed). |
+| Conversations: list, rename, delete one or all | ✅ | ✅ | ✅ | Kept until deleted; purged with the account. Online only (not in the offline copy). |
+| Quota per user | ✅ | ✅ | ✅ | 30 a day / 300 a month by default (Mexico City days); "Te quedan N mensajes hoy"; `429 quota_exceeded`. Counted in `AdvisorQuotaEntry`, so deleting chats doesn't give messages back; failed turns are refunded. |
+| Privacy | ✅ | ✅ | ✅ | Never sent: contact names, account or card numbers, emails, notes, raw bank text; private movements grouped while the PIN is locked and masked by "Ocultar montos". Privacy notice updated. |
+| Financial health on Inicio | ✅ | 🟡 | ✅ | `financialHealth` (no AI, no flag): 0–100 score, five levels ("Crítica" … "Sólida"), seven weighted factors with what would raise each (`@finnit/rules/financial-health`); `FinancialHealthChart` with the factors in an `InfoHint`; "Pregúntale al asesor" with the flag on. Mobile: online only, keeps the last value in memory; untested on a device. |
+| Evals | 🟡 | — | — | `pnpm --filter @finnit/api advisor:eval --email …` against the configured model; manual, not in CI. |
+| Admin view of token usage | ✅ | — | ✅ | `advisorUsageSummary` (admin only): a month's messages, model calls, tokens in / out / cached, errors and average latency, per model and per user (cursor-paginated, most tokens first). Web: Configuración global → "Inteligencia artificial" → "Uso del asesor" with a month picker. [advisor.md](../architecture/advisor.md#usage). |
 
 ## Platform
 

@@ -34,6 +34,14 @@ export enum ErrorCode {
    * reopenRecurringPayment.
    */
   LENDER_REOPEN_REQUIRED = 'LENDER_REOPEN_REQUIRED',
+  /**
+   * The feature is not turned on for this user and client (feature flags:
+   * admin panel → Configuración global → Funciones). `extensions.feature`
+   * names it.
+   */
+  FEATURE_DISABLED = 'FEATURE_DISABLED',
+  /** The advisor needs the user's consent first (acceptAdvisorConsent). */
+  CONSENT_REQUIRED = 'CONSENT_REQUIRED',
 }
 
 export class FinnitGraphQLError extends GraphQLError {
@@ -189,5 +197,21 @@ export class DeletedRowError extends GraphQLError {
     super(`${entity} was deleted`, {
       extensions: { code: ErrorCode.DELETED, entity, id },
     });
+  }
+}
+
+/** The feature flag `feature` is off for this user and client (see ErrorCode.FEATURE_DISABLED). */
+export class FeatureDisabledError extends GraphQLError {
+  constructor(feature: string) {
+    super(`The feature "${feature}" is not available`, {
+      extensions: { code: ErrorCode.FEATURE_DISABLED, feature },
+    });
+  }
+}
+
+/** The user hasn't accepted the advisor's terms yet (see ErrorCode.CONSENT_REQUIRED). */
+export class ConsentRequiredError extends FinnitGraphQLError {
+  constructor(message = 'Accept the advisor terms first') {
+    super(message, ErrorCode.CONSENT_REQUIRED);
   }
 }

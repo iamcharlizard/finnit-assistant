@@ -37,4 +37,10 @@ export const AI_FEATURE_DEFAULTS: Record<AiFeatureKey, AiFeatureDefaults> = {
     useFallbacks: true,
     needsPdf: false,
   },
+  // The AI advisor's chat (tool calling over the user's figures). Off until
+  // an admin turns it on; who sees it is a feature flag.
+  financial_advisor: { enabled: false, useFallbacks: true, needsPdf: false },
 };
+
+/** Per-call timeout of one advisor model call (one round of the loop). */
+export const ADVISOR_CALL_TIMEOUT_MS = 45_000;

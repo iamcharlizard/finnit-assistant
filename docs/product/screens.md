@@ -10,7 +10,7 @@ Screen and tab names are the app's own labels (in Spanish).
 - **Reviewed** — **you** mark it, with the date (`✅ 2026-12-05`), when you test it on the device or the browser and you're happy with it. Claude doesn't touch it. If a screen changes a lot after being reviewed, Claude adds "review again" to its pending items.
 - **Pending** — what's missing or the bugs you find on that screen, separated by `·`. What isn't about a single screen goes in [General pending items](#general-pending-items).
 
-Last updated: December 7, 2026 ("paso a meses" in the movement and loan details; a card period's "Gastos" tab, fixed tabs and sticky day titles; converting a bank adjustment into a transfer).
+Last updated: December 7, 2026 (AI advisor, the financial health card on Inicio and the admin "Funciones" page; "paso a meses" in the movement and loan details; a card period's "Gastos" tab, fixed tabs and sticky day titles; converting a bank adjustment into a transfer).
 
 ## Mobile app (`apps/finnit-app`)
 
@@ -21,6 +21,10 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Login (password, Google, Apple, "Mantener sesión iniciada") | ✅ | ⏳ | Google and Apple untested on a device · Password recovery (no emails are sent) |
 | Welcome and guided tour | ✅ | ⏳ | Untested on a device |
 | Inicio (balance, analytics, accounts, Próximos pagos with Lista / Calendario, debts) | ✅ | ⏳ | — |
+| Inicio: financial health card (score, level, factors in an InfoHint, "Pregúntale al asesor" with the advisor on) | ✅ | ⏳ | Untested on a device · Offline: last value in memory or "Necesitas conexión para calcularla" |
+| Asesor: conversations (`/advisor`: list, "Nueva conversación", "Cambiar nombre", "Borrar", "Borrar todas") | ✅ | ⏳ | Untested on a device · Hidden and redirected when the `advisor` flag is off |
+| Asesor: chat (`/advisor/[id]`: consent "Antes de empezar", suggestions, streamed answer with tool progress, "Detener", question chips, blocks, action cards with "Confirmar" / "Descartar", quota hint; "Sin conexión" offline) | ✅ | ⏳ | Untested on a device with a real model · Follow [advisor-test-plan.md](../testing/advisor-test-plan.md) |
+| Asesor: block full screen (`advisor-block`) | ✅ | ⏳ | Untested on a device |
 | Historial (search, filters, by day, Por clasificar) | ✅ | ⏳ | — |
 | Movement detail (edit, also its account; convert, also a bank adjustment such as a card payment; duplicate, cancel, delete, delete transfer; "Es el paso a meses de…" on a card's credit, "Desligar paso a meses") | ✅ | ⏳ | Attachments · Create an automatic name from the editor · "Paso a meses" untested on a device |
 | New movement (expense, income, transfer, card payment, "Es el pago de…", "¿Es el pago de…?"; amount → name → category → account → date → note, with category, account and payment suggested from the name, also offline) | ✅ | ⏳ | Attach a receipt when creating · Transfer: propose movements already recorded · Suggestions untested on a device (online, offline, AI) |
@@ -59,6 +63,8 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Help and support (`/support`) | ✅ | ⏳ | Untested in the browser against the API · Attachments (screenshots) aren't accepted · No confirmation email (no email service) |
 | Login | ✅ | ⏳ | Password recovery (no emails are sent) |
 | Inicio (with Próximos pagos in Lista / Calendario) | ✅ | ⏳ | — |
+| Inicio: financial health card | ✅ | ⏳ | Untested in the browser |
+| Asesor (`/advisor?c=`: conversation list, consent, suggestions, streamed chat through the BFF, question chips, blocks with "Ver en pantalla completa", action cards, quota hint, rename and delete) | ✅ | ⏳ | Untested in the browser with a real model · 404 when the `advisor` flag is off |
 | Historial and Por clasificar | ✅ | ⏳ | — |
 | Movement detail (drawer / modal; edit, also its account; convert, also a bank adjustment such as a card payment; "Es el paso a meses de…" on a card's credit, "Desligar paso a meses") | ✅ | ⏳ | "Paso a meses" untested in the browser |
 | New movement (with "Es el pago de…"; amount → name → category → account → date → note → attachment, with category, account and payment suggested from the name) | ✅ | ⏳ | Suggestions untested in the browser |
@@ -85,7 +91,9 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Admin: Usuarios (pending deletions: badge, status filter, "Cancelar borrado") | ✅ | ⏳ | Pending deletions untested in the browser |
 | Admin: Lista de espera | ✅ | ⏳ | — |
 | Admin: Soporte (`/admin/support`: list, filters, detail with status and internal note) | ✅ | ⏳ | Untested in the browser · Replies are sent by hand from the admin's email client |
-| Admin: Configuración global (Inteligencia artificial, Bancos) | ✅ | ⏳ | — |
+| Admin: Configuración global (Inteligencia artificial, Bancos; IA has "Uso del asesor": the advisor's messages, calls and tokens per month, per model and per user) | ✅ | ⏳ | — |
+| Admin: Funciones (`/admin/settings/features`: mode, platforms, minimum app version, user list per flag) | ✅ | ⏳ | Untested in the browser |
+| Admin: advisor limits ("Asesor: mensajes por usuario" in Inteligencia artificial; Usuarios → "Límites del asesor") | ✅ | ⏳ | Untested in the browser |
 
 ## General pending items
 

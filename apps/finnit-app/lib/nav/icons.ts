@@ -16,6 +16,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Target,
+  ToggleRight,
   UserCheck,
   Users,
   type LucideIcon,
@@ -35,11 +36,13 @@ export const NAV_ITEM_ICONS: Record<NavItemKey, LucideIcon> = {
   goals: Target,
   simulator: Calculator,
   analytics: ChartLine,
+  advisor: Sparkles,
   adminUsers: UserCheck,
   waitlist: Mail,
   adminAi: Sparkles,
   adminBanks: RefreshCw,
   adminSupport: LifeBuoy,
+  adminFeatures: ToggleRight,
 };
 
 export const NAV_GROUP_ICONS: Partial<Record<NavSectionKey, LucideIcon>> = {

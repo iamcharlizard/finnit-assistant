@@ -15,6 +15,7 @@ import {
   PiggyBank,
   SlidersHorizontal,
   Sparkles,
+  ToggleRight,
   Target,
   UserCheck,
   Users,
@@ -56,11 +57,13 @@ const ITEM_ICONS: Record<NavItemKey, LucideIcon> = {
   goals: Target,
   simulator: Calculator,
   analytics: ChartLine,
+  advisor: Sparkles,
   adminUsers: UserCheck,
   waitlist: Mail,
   adminAi: Sparkles,
   adminBanks: RefreshCw,
   adminSupport: LifeBuoy,
+  adminFeatures: ToggleRight,
 };
 
 /** Groups' own icons (their submenu button). */
@@ -91,10 +94,15 @@ export const NAV_SECTIONS: ReadonlyArray<NavSection> = SECTION_DATA.map(
   }),
 );
 
-/** The sections this user sees: admins only the panel, others only their finances. */
+/**
+ * The sections this user sees: admins only the panel, others only their
+ * finances; entries behind a feature flag only when `features` (myFeatures)
+ * has it.
+ */
 export function visibleSections(
   isAdmin: boolean,
+  features: readonly string[],
   sections: ReadonlyArray<NavSection> = NAV_SECTIONS,
 ): NavSection[] {
-  return visibleSectionsOf(isAdmin, sections);
+  return visibleSectionsOf(isAdmin, sections, features);
 }

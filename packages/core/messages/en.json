@@ -42,9 +42,12 @@
       "calendar": "Calendar",
       "users": "Users",
       "support": "Support",
-      "system": "Global settings"
+      "system": "Global settings",
+      "advisor": "Advisor"
     },
     "items": {
+      "advisor": "Advisor",
+      "adminFeatures": "Features",
       "dashboard": "Home",
       "history": "History",
       "recurring": "Recurring",
@@ -111,6 +114,8 @@
     "calendar": "Payments calendar",
     "adminBanks": "Bank sync",
     "adminSupport": "Support requests",
+    "adminFeatures": "Features",
+    "advisor": "Advisor",
     "payments": "Payments"
   },
   "newEntry": {
@@ -2937,6 +2942,45 @@
   },
   "admin": {
     "title": "Administration",
+    "features": {
+      "title": "Features being rolled out",
+      "description": "Who sees each new feature in this environment. Each environment (production, testing) keeps its own.",
+      "empty": "There are no features in the catalog.",
+      "loadError": "The features couldn't be loaded.",
+      "names": {
+        "advisor": {
+          "label": "AI financial advisor",
+          "description": "A chat that reviews the user's finances and answers with figures Finnit computes."
+        }
+      },
+      "mode": "Who sees it",
+      "modes": {
+        "off": "Off",
+        "users": "Only users on the list",
+        "everyone": "Everyone"
+      },
+      "platforms": "Platforms",
+      "platformsHint": "None checked: all of them.",
+      "platformNames": {
+        "web": "Web",
+        "ios": "iOS",
+        "android": "Android"
+      },
+      "minAppVersion": "Minimum app version",
+      "minAppVersionHint": "iOS and Android only, e.g. 2.4.0. Empty: any version.",
+      "minAppVersionError": "Enter a version like 2, 2.4 or 2.4.1.",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Changes saved.",
+      "users": "Users on the list",
+      "usersHint": "Only used with \"Only users on the list\".",
+      "noUsers": "Nobody on the list yet.",
+      "addUser": "Add user…",
+      "searchUser": "Search by name or email",
+      "noUserMatch": "No user matches.",
+      "removeUser": "Remove {name}",
+      "lastChange": "Last change: {date}"
+    },
     "users": {
       "loading": "Loading users…",
       "count": "{count, plural, one {# user} other {# users}}",
@@ -2996,7 +3040,20 @@
         "removeAdmin": "Remove administrator",
         "enable": "Reactivate",
         "disable": "Deactivate",
-        "cancelDeletion": "Cancel deletion"
+        "cancelDeletion": "Cancel deletion",
+        "advisorQuota": "Advisor limits"
+      },
+      "quota": {
+        "title": "Advisor limits",
+        "description": "How many answered messages {name} can send to the advisor. Empty = default; 0 = no advisor.",
+        "daily": "Advisor messages per day",
+        "monthly": "Advisor messages per month",
+        "placeholder": "Default",
+        "invalid": "Enter a number from 0 to {max}, or leave it empty.",
+        "features": "Features they're listed in: {list}",
+        "noFeatures": "Not listed in any feature.",
+        "save": "Save",
+        "saving": "Saving…"
       },
       "confirm": {
         "removePassword": {
@@ -3068,6 +3125,45 @@
     "ai": {
       "featuresTitle": "AI features",
       "featuresDescription": "What Finnit does with AI, and with which model.",
+      "quota": {
+        "title": "Advisor: messages per user",
+        "description": "How many answered messages each user can send to the advisor. Days and months are Mexico City's. A user can have their own limit (Users → Advisor limits); 0 blocks them.",
+        "daily": "Per day",
+        "monthly": "Per month",
+        "invalid": "Enter a number from 0 to {max}.",
+        "save": "Save",
+        "saving": "Saving…",
+        "saved": "Limits saved."
+      },
+      "usage": {
+        "title": "Advisor usage",
+        "description": "Messages counted, model calls and tokens in the month (Mexico City).",
+        "month": "Month",
+        "messages": "Messages",
+        "calls": "Model calls",
+        "inputTokens": "Input tokens",
+        "outputTokens": "Output tokens",
+        "errors": "Errors",
+        "cached": "{count} cached",
+        "latency": "{ms} ms on average",
+        "errorRate": "{percent}% of calls",
+        "modelsTitle": "By model",
+        "usersTitle": "By user",
+        "usersCount": "{count, plural, one {# user} other {# users}}",
+        "empty": "No one used the advisor this month.",
+        "loadMore": "Load more",
+        "columns": {
+          "model": "Model",
+          "user": "User",
+          "messages": "Messages",
+          "calls": "Calls",
+          "inputTokens": "Input",
+          "outputTokens": "Output",
+          "cachedTokens": "Cached",
+          "errors": "Errors",
+          "lastUsed": "Last used"
+        }
+      },
       "modelsTitle": "Models",
       "modelsDescription": "The default one is tried first, then the rest in order.",
       "addModel": "Add model",
@@ -3095,6 +3191,22 @@
         "translation": {
           "label": "Translate categories",
           "description": "Translates category names into each user's language."
+        },
+        "screenshot_parsing": {
+          "label": "Read bank app screenshots",
+          "description": "Sends the OCR text of a bank app screenshot to the AI model to get its movements."
+        },
+        "alias_pattern": {
+          "label": "Suggest automatic name patterns",
+          "description": "From example bank texts, proposes the pattern that recognizes a merchant. Only when the user asks."
+        },
+        "recurring_essentials": {
+          "label": "Review which recurring payments are essential",
+          "description": "With the questionnaire's answers, marks each recurring payment as essential, reducible or dispensable."
+        },
+        "financial_advisor": {
+          "label": "Financial advisor",
+          "description": "Answers questions about the user's finances with figures Finnit computes. Who sees it is set separately, per user."
         }
       },
       "feature": {
@@ -5460,5 +5572,511 @@
       "all": "All"
     },
     "analyticsTitle": "Recurring payments"
+  },
+  "advisor": {
+    "title": "Advisor",
+    "subtitle": "Ask about your finances and Finnit",
+    "newConversation": "New conversation",
+    "emptyTitle": "How can I help?",
+    "emptyBody": "Ask me about your financial health, your debts, your recurring payments or whether you can afford something. Finnit works out the figures from your data.",
+    "composerPlaceholder": "Type your question…",
+    "send": "Send",
+    "stop": "Stop",
+    "sending": "Sending…",
+    "thinking": "Thinking…",
+    "retry": "Try again",
+    "stopped": "You stopped the answer.",
+    "failed": "I couldn't finish the answer.",
+    "stillWriting": "This answer is still being written. Open the conversation again in a moment.",
+    "disclaimer": "Educational information, not financial advice.",
+    "help": {
+      "accounts": "Accounts and cards lists your debit, credit, savings, cash and e-wallet accounts. Add them by connecting your bank or by hand, edit their name and design, archive them and choose whether they count toward your total balance. Everyone has a Cash account that can't be deleted. If a balance doesn't match your bank, you can correct it without creating a fake expense.",
+      "movements": "Your expenses, income and transfers are in History. Add one with the + button, also from a receipt photo or a screenshot of your bank's app. Tap a transaction to see its details, edit it, change its category, turn it into a transfer or delete it. \"To categorize\" holds the ones without a category yet.",
+      "recurring": "Payments shows this month's scheduled payments and your recurring payments, such as subscriptions, utilities or rent. You can mark a payment as paid or link the expense you paid it with; when your bank syncs, Finnit links the clear matches itself. A recurring payment can be paused or ended, and the \"What could you cut?\" questionnaire helps you see which ones you could drop.",
+      "debts": "Debts is where you record loans, financing and personal loans with their term, rate and payments. Finnit builds the payment schedule, works out what you owe and shows how your debt goes down. Card purchases in installments also show up as debts linked to the card. Record each payment from the debt or by linking the expense you paid with.",
+      "cards": "For your credit cards, enter the cut-off day and the payment day: Finnit works out what you owe at the cut-off, the payment that avoids interest (including your interest-free installments) and reminds you before the cut-off and the due date. \"Pay card\" prepares the transfer from your account with the suggested amount, and each period's detail shows its transactions, payments and installment purchases.",
+      "budgets": "Budgets set a monthly limit per category. Finnit compares what you've spent so far against that limit and lets you know when you get close or go over.",
+      "goals": "Goals help you save up for something: you set how much and by when, record your contributions, and Finnit tells you how much is left and how much to set aside each month to get there on time.",
+      "bankSync": "Connect your bank from Settings → Banks. Syncfy makes the connection: your credentials go straight to them, never to Finnit. Your transactions and balances update by themselves; Finnit names and categorizes them and detects transfers between your accounts and duplicated transactions. You can pause a bank whenever you want.",
+      "privacy": "\"Hide amounts\" hides the figures on screen. A privacy PIN protects your private transactions and names: they only show once you unlock it. The advisor never receives your notes, account numbers or your contacts' names.",
+      "offline": "The phone app works offline: it keeps an encrypted copy of your data and you can record or edit transactions; changes upload by themselves when you're back online. If you changed the same thing on another device, the app asks which version to keep. The advisor does need a connection."
+    },
+    "units": {
+      "months": "{count, plural, one {{value} month} other {{value} months}}",
+      "days": "{count, plural, one {{value} day} other {{value} days}}",
+      "points": "{count, plural, one {{value} point} other {{value} points}}"
+    },
+    "tools": {
+      "default": "Checking your data…",
+      "get_financial_health": "Checking your financial health…",
+      "get_cash_flow": "Checking your income and expenses…",
+      "get_spending_by_category": "Checking your spending by category…",
+      "get_debts_overview": "Checking your debts…",
+      "compare_payoff_strategies": "Comparing ways to pay off your debts…",
+      "get_card_status": "Checking your cards…",
+      "list_recurring": "Checking your recurring payments…",
+      "get_period_payments": "Checking your upcoming payments…",
+      "detect_price_increases": "Looking for payments that went up…",
+      "get_essentials_questionnaire": "Checking your answers…",
+      "ask_user": "Preparing a question…",
+      "simulate_affordability": "Working out whether you can afford it…",
+      "compare_msi_vs_cash": "Comparing installments and paying upfront…",
+      "get_emergency_fund": "Checking your emergency fund…",
+      "detect_cash_crunch": "Checking your balance for the coming days…",
+      "get_budget_status": "Checking your budgets…",
+      "get_goals_status": "Checking your goals…",
+      "app_help": "Looking up how Finnit works…",
+      "propose_action": "Preparing a proposal…"
+    },
+    "errors": {
+      "quotaDay": "You've used today's messages. You can write again tomorrow.",
+      "quotaMonth": "You've used this month's messages. You can write again on {date}.",
+      "quotaMonthNoDate": "You've used this month's messages.",
+      "feature_disabled": "The advisor isn't available for your account.",
+      "consent_required": "Before you start, accept how we use your data.",
+      "ai_unavailable": "The advisor isn't available right now. Try again later.",
+      "busy": "I'm still answering your previous message.",
+      "timeout": "The answer took too long. Try again.",
+      "cancelled": "You stopped the answer.",
+      "invalid_request": "I couldn't read your message. Try writing it again.",
+      "not_found": "This conversation no longer exists.",
+      "internal": "Something went wrong. Try again.",
+      "offline": "You need a connection to use the advisor."
+    },
+    "quota": {
+      "dayLeft": "{count, plural, =0 {No messages left today} one {# message left today} other {# messages left today}}",
+      "monthLeft": "{count, plural, =0 {No messages left this month} one {# message left this month} other {# messages left this month}}"
+    },
+    "gate": {
+      "disabledTitle": "The advisor isn't available",
+      "disabledBody": "This feature isn't on for your account yet.",
+      "aiUnavailableTitle": "The advisor is paused",
+      "aiUnavailableBody": "We can't answer right now. Try again later.",
+      "offlineTitle": "You're offline",
+      "offlineBody": "You need a connection to use the advisor."
+    },
+    "consent": {
+      "title": "Before you start",
+      "intro": "The advisor uses artificial intelligence to explain your finances. To answer you, we send a summary of your data to an AI provider.",
+      "sendsTitle": "What is sent",
+      "sends": {
+        "amounts": "Amounts and dates of your income, expenses, balances and payments",
+        "names": "Names of merchants, recurring payments and categories",
+        "debts": "Your debts and cards: balances, rates and terms",
+        "questions": "Your questions and answers in the chat"
+      },
+      "neverTitle": "What is never sent",
+      "never": {
+        "contacts": "Your contacts' names or who lent you money",
+        "accounts": "Account or card numbers",
+        "notes": "Your notes on transactions",
+        "private": "Your private transactions, while your privacy PIN is locked"
+      },
+      "points": {
+        "computed": "Finnit works out the figures from your data; the AI only explains them.",
+        "provider": "We only send what's needed to answer each question.",
+        "history": "Your conversations are kept in your account until you delete them.",
+        "delete": "You can delete one conversation or all of them whenever you want."
+      },
+      "accept": "Accept and continue",
+      "decline": "Not now"
+    },
+    "conversations": {
+      "title": "Conversations",
+      "empty": "You don't have any conversations yet.",
+      "untitled": "New conversation",
+      "loadMore": "Show more",
+      "rename": "Rename",
+      "renameTitle": "Rename conversation",
+      "renameLabel": "Name",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteTitle": "Delete this conversation?",
+      "deleteBody": "Its messages will be deleted. This can't be undone.",
+      "deleteConfirm": "Delete conversation",
+      "deleteAll": "Delete all",
+      "deleteAllTitle": "Delete all your conversations?",
+      "deleteAllBody": "All your conversations with the advisor will be deleted. This can't be undone.",
+      "deleteAllConfirm": "Delete all",
+      "deleted": "Conversation deleted",
+      "allDeleted": "{count, plural, =0 {There were no conversations} one {# conversation deleted} other {# conversations deleted}}"
+    },
+    "suggestions": {
+      "title": "You can ask me",
+      "health": {
+        "label": "How is my financial health?",
+        "prompt": "How is my financial health?"
+      },
+      "debts": {
+        "label": "How do I get out of debt faster?",
+        "prompt": "How do I get out of debt faster?"
+      },
+      "afford": {
+        "label": "Can I afford something that costs $X?",
+        "prompt": "Can I afford something that costs $"
+      },
+      "recurring": {
+        "label": "Which recurring payments can I cancel?",
+        "prompt": "Which recurring payments can I cancel?"
+      },
+      "card": {
+        "label": "How do I pay my card without interest?",
+        "prompt": "How do I pay my card without interest?"
+      },
+      "month": {
+        "label": "Will my money last this month?",
+        "prompt": "Will my money last this month?"
+      },
+      "appHelp": {
+        "label": "How do I use Finnit?",
+        "prompt": "How do I use Finnit?"
+      }
+    },
+    "questions": {
+      "submit": "Send answer",
+      "used_this_month": {
+        "prompt": "Did you use {name} this month?",
+        "options": {
+          "yes": "Yes",
+          "rarely": "Barely",
+          "no": "No"
+        }
+      },
+      "shared": {
+        "prompt": "Do you share {name} with someone who helps pay for it?",
+        "options": {
+          "yes": "Yes, I share it",
+          "no": "No"
+        }
+      },
+      "cheaper_plan": {
+        "prompt": "Does {name} have a cheaper plan that would work for you?",
+        "options": {
+          "yes": "Yes",
+          "no": "No",
+          "unknown": "I don't know"
+        }
+      },
+      "keep_priority": {
+        "prompt": "How important is it for you to keep {name}?",
+        "options": {
+          "high": "Very",
+          "medium": "Somewhat",
+          "low": "Not much"
+        }
+      },
+      "purchase_kind": {
+        "prompt": "How would you pay for it?",
+        "options": {
+          "one_off": "Upfront",
+          "recurring": "Every month",
+          "msi": "In interest-free installments",
+          "loan": "With a loan"
+        }
+      },
+      "purchase_need": {
+        "prompt": "Do you need it or is it a treat?",
+        "options": {
+          "need": "I need it",
+          "want": "It's a treat"
+        }
+      }
+    },
+    "healthCard": {
+      "factors": "What counts in your financial health",
+      "unavailable": "You need a connection to work it out. Tap to try again."
+    },
+    "blocks": {
+      "seeAll": "See all ({count})",
+      "seeTable": "See as table",
+      "total": "Total",
+      "item": "Item",
+      "empty": "No data to show",
+      "expand": "View full screen",
+      "close": "Close",
+      "percentPoints": "{value} pts",
+      "total": "Total",
+      "empty": "No data to show",
+      "gone": "This block is no longer available. Go back to the conversation.",
+      "titles": {
+        "health": "Financial health",
+        "factors": "What makes up your financial health",
+        "cashFlow": "Income and expenses",
+        "monthToDate": "This month vs last month",
+        "spendingByCategory": "Spending by category",
+        "spendingAnomalies": "Unusual spending",
+        "debts": "Your debts",
+        "debtProjection": "How your debt goes down",
+        "payoffStrategies": "Ways to pay off your debts",
+        "cardStatus": "Your cards",
+        "recurring": "Recurring payments",
+        "recurringSavings": "What you could save",
+        "periodPayments": "Upcoming payments",
+        "priceIncreases": "Payments that went up",
+        "essentialsQuestionnaire": "What could you cut?",
+        "affordability": "Can you afford it?",
+        "balanceProjection": "Your balance in the coming months",
+        "msiVsCash": "Interest-free installments or upfront",
+        "emergencyFund": "Emergency fund",
+        "cashCrunch": "Your balance in the coming days",
+        "budgets": "Budgets",
+        "goals": "Goals"
+      },
+      "notes": {
+        "excludedCurrencies": "Doesn't include accounts in {currencies}.",
+        "privateGrouped": "Your private transactions are grouped as \"Private transactions\".",
+        "lowConfidence": "With less than two months of data, this is an estimate.",
+        "estimate": "This is an estimate based on your current data.",
+        "primaryCurrency": "In your main currency.",
+        "noDeadline": "Payments without a date aren't counted in the dates."
+      },
+      "columns": {
+        "name": "Name",
+        "category": "Category",
+        "account": "Account",
+        "card": "Card",
+        "lender": "Lender",
+        "kind": "Type",
+        "amount": "Amount",
+        "monthly": "Per month",
+        "yearly": "Per year",
+        "balance": "Balance",
+        "rate": "Rate",
+        "minimumPayment": "Minimum payment",
+        "payment": "Payment",
+        "nextPayment": "Next payment",
+        "dueDate": "Due date",
+        "payoffDate": "Paid off by",
+        "months": "Months",
+        "interest": "Interest",
+        "totalPaid": "Total paid",
+        "totalCost": "Total cost",
+        "status": "Status",
+        "essentialLevel": "Classification",
+        "previousAmount": "Before",
+        "newAmount": "Now",
+        "change": "Change",
+        "budget": "Budget",
+        "spent": "Spent",
+        "left": "Left",
+        "progress": "Progress",
+        "target": "Target",
+        "saved": "Saved",
+        "eta": "You'd get there",
+        "statementDate": "Cut-off",
+        "owed": "Owed",
+        "noInterestPayment": "Interest-free payment",
+        "utilization": "Limit used",
+        "average": "Average",
+        "current": "Current",
+        "strategy": "Strategy",
+        "order": "Order",
+        "installments": "Installments",
+        "factor": "Factor",
+        "value": "Value",
+        "score": "Points",
+        "weight": "Weight",
+        "share": "Share",
+        "date": "Date"
+      },
+      "metrics": {
+        "income": "Income",
+        "expenses": "Expenses",
+        "net": "Left over",
+        "savingsRate": "Savings rate",
+        "monthlyFree": "Free each month",
+        "monthsCovered": "Months covered",
+        "emergencyTarget": "Fund target",
+        "emergencySaved": "Saved",
+        "lowestBalance": "Lowest balance",
+        "lowestBalanceDate": "Day of the lowest balance",
+        "daysUntilIncome": "Days until your next income",
+        "nextIncome": "Next income",
+        "totalDebt": "Total debt",
+        "monthlyPayments": "Payments per month",
+        "debtToIncome": "Debt vs income",
+        "interestSaved": "Interest you save",
+        "monthsSaved": "Months sooner",
+        "debtFreeDate": "Debt-free by",
+        "totalInterest": "Total interest",
+        "totalCost": "Total cost",
+        "monthlyPayment": "Monthly payment",
+        "availableCredit": "Available credit",
+        "utilization": "Card usage",
+        "healthScore": "Financial health",
+        "emergencyMonths": "Months of emergency fund",
+        "recurringTotal": "Recurring per month",
+        "potentialSavings": "Possible savings per month",
+        "yearlySavings": "Savings per year",
+        "spentSoFar": "Spent so far",
+        "sameDaysLastMonth": "Same days last month",
+        "budgetLeft": "Budget left",
+        "goalProgress": "Goal progress"
+      },
+      "series": {
+        "income": "Income",
+        "expenses": "Expenses",
+        "balance": "Balance",
+        "projected": "Projection",
+        "debt": "Debt",
+        "avalanche": "Highest rate first",
+        "snowball": "Smallest debt first",
+        "current": "As you're going",
+        "withExtra": "With an extra payment",
+        "before": "Before",
+        "after": "After",
+        "budget": "Budget",
+        "spent": "Spent",
+        "saved": "Saved",
+        "target": "Target",
+        "average": "Average",
+        "thisMonth": "This month",
+        "lastMonth": "Last month"
+      },
+      "compare": {
+        "before": "Before",
+        "after": "After",
+        "now": "Today",
+        "withPurchase": "With the purchase",
+        "cash": "Upfront",
+        "msi": "Installments",
+        "avalanche": "Highest rate first",
+        "snowball": "Smallest debt first",
+        "current": "As you're going",
+        "withExtra": "With an extra payment"
+      },
+      "markers": {
+        "today": "Today",
+        "income": "Income",
+        "debtFree": "Debt-free",
+        "belowZero": "Negative balance",
+        "cutoff": "Cut-off",
+        "dueDate": "Due date"
+      }
+    },
+    "values": {
+      "privateMovements": "Private transactions",
+      "other": "Other",
+      "noDate": "No date",
+      "none": "None",
+      "yes": "Yes",
+      "no": "No",
+      "essential": "Essential",
+      "reducible": "Can be reduced",
+      "dispensable": "Dispensable",
+      "unclassified": "Unclassified",
+      "onTrack": "On track",
+      "behind": "Behind",
+      "done": "Completed",
+      "over": "Over",
+      "warning": "Near the limit",
+      "ok": "Fine",
+      "paid": "Paid",
+      "pending": "Pending",
+      "overdue": "Overdue",
+      "oneOff": "Upfront",
+      "recurring": "Recurring",
+      "msi": "Installments",
+      "loan": "Loan",
+      "debit": "Debit",
+      "credit": "Credit"
+    },
+    "verdicts": {
+      "comfortable": "You can comfortably afford it",
+      "tight": "You can afford it, but it's tight",
+      "risky": "It's risky",
+      "not_affordable": "You can't afford it"
+    },
+    "actions": {
+      "confirm": "Confirm",
+      "reject": "Dismiss",
+      "confirming": "Applying…",
+      "rejecting": "Dismissing…",
+      "view": "View",
+      "proposedHint": "Nothing changes until you confirm.",
+      "status": {
+        "proposed": "Proposal",
+        "confirmed": "Confirmed",
+        "rejected": "Dismissed",
+        "expired": "The proposal expired",
+        "failed": "Couldn't be applied"
+      },
+      "failures": {
+        "stale": "It changed since the proposal",
+        "not_found": "It no longer exists",
+        "invalid": "It's no longer valid",
+        "other": "Try again later"
+      },
+      "types": {
+        "pause_recurring": "Pause a recurring payment",
+        "resume_recurring": "Resume a recurring payment",
+        "end_recurring": "End a recurring payment",
+        "create_budget": "Create a budget",
+        "add_goal_contribution": "Contribute to a goal",
+        "save_essentials_answers": "Save your answers"
+      },
+      "summaries": {
+        "pause_recurring": "Pause {name}",
+        "resume_recurring": "Resume {name}",
+        "end_recurring": "End {name}",
+        "create_budget": "Create a budget for {category}",
+        "add_goal_contribution": "Contribute to {goal}",
+        "save_essentials_answers": "Save your questionnaire answers"
+      },
+      "details": {
+        "name": "Name",
+        "amount": "Amount",
+        "monthlySaving": "Savings per month",
+        "yearlySaving": "Savings per year",
+        "endDate": "Last payment",
+        "startDate": "From",
+        "period": "Period",
+        "category": "Category",
+        "goal": "Goal",
+        "account": "Account",
+        "answers": "Answers",
+        "nextPayment": "Next payment"
+      }
+    }
+  },
+  "health": {
+    "title": "Financial health",
+    "factorsTitle": "What makes it up",
+    "noData": "No data",
+    "score": "{score} out of 100",
+    "lowConfidence": "With less than two months of data, take it as a first estimate.",
+    "lever": "Reaching {target} would add {points, plural, one {# point} other {# points}}",
+    "openAdvisor": "Ask the advisor",
+    "computedAt": "Worked out from today's data",
+    "levels": {
+      "critical": "Critical",
+      "fragile": "Fragile",
+      "stable": "Stable",
+      "healthy": "Healthy",
+      "solid": "Solid"
+    },
+    "captions": {
+      "critical": "Your finances need attention: start with overdue payments and your balance for the coming days.",
+      "fragile": "You're staying afloat, but a surprise expense would hit hard.",
+      "stable": "You're doing fine; there are a couple of things you can improve.",
+      "healthy": "Your finances are healthy. Keep it up.",
+      "solid": "Your finances are solid: you have room for your goals."
+    },
+    "factors": {
+      "savingsRate": "Savings rate",
+      "debtToIncome": "Debt payments vs income",
+      "emergencyFund": "Emergency fund",
+      "overduePayments": "Overdue payments",
+      "cashCrunch": "Balance for the coming days",
+      "cardUtilization": "Card usage",
+      "budgetAdherence": "Budgets"
+    },
+    "status": {
+      "good": "Good",
+      "fair": "Fair",
+      "poor": "Poor",
+      "missing": "No data"
+    }
   }
 }

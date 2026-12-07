@@ -9,6 +9,7 @@ import { BudgetDashboardCard } from '@/components/budgets/budget-dashboard-card'
 import { BalanceSummary } from '@/components/dashboard/balance-summary';
 import { DashboardAccounts } from '@/components/dashboard/dashboard-accounts';
 import { DashboardDebts } from '@/components/dashboard/dashboard-debts';
+import { DashboardHealth } from '@/components/dashboard/dashboard-health';
 import { DashboardStats } from '@/components/dashboard/dashboard-stats';
 import { DashboardUpcoming } from '@/components/dashboard/dashboard-upcoming';
 import { DashboardWelcome } from '@/components/dashboard/dashboard-welcome';
@@ -17,6 +18,7 @@ import { PageHeader } from '@/components/page-header';
 import { useAmountsVisibility } from '@/components/privacy/amounts-visibility';
 import { useSessionUser } from '@/components/session-provider';
 import type { BudgetCardView } from '@finnit/core/budgets/view';
+import type { ApiFinancialHealth } from '@finnit/core/health/view';
 import {
   maskDashboardView,
   type DashboardView,
@@ -34,10 +36,13 @@ const COLUMN = 'contents @6xl:flex @6xl:min-w-0 @6xl:flex-col @6xl:gap-4';
 export function DashboardScreen({
   view: fullView,
   budget = null,
+  health = null,
 }: {
   view: DashboardView;
   /** The current month's budget, when there is one. */
   budget?: BudgetCardView | null;
+  /** The financial health thermometer (null: not available). */
+  health?: ApiFinancialHealth | null;
 }) {
   const user = useSessionUser();
   const t = useTranslations('dashboard');
@@ -110,6 +115,12 @@ export function DashboardScreen({
         </div>
 
         <div className={cn(COLUMN, '@6xl:w-80 @6xl:shrink-0 @7xl:w-96')}>
+          {health ? (
+            <div className="order-2 min-w-0 [view-transition-name:dash-health] @6xl:order-none">
+              <DashboardHealth health={health} />
+            </div>
+          ) : null}
+
           {view.accounts.length > 0 ? (
             <div className="order-3 min-w-0 [view-transition-name:dash-accounts] @6xl:order-none">
               <DashboardAccounts

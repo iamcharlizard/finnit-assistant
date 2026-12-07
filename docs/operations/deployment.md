@@ -447,6 +447,10 @@ Files: each environment has its own S3 bucket, so attachments, statements, recei
 
 To go back: `pnpm db:refresh-testing --list` and `pnpm db:refresh-testing --rollback <base>_before_<fecha>` (testing of that moment is kept as `<base>_rolledback_<fecha>`), then restart testing's API. Phones reset again (the old database has its own id). Kept databases hold real users' data: drop them when no longer needed, `DROP DATABASE "<nombre>";` inside testing's container.
 
+### Feature flags stay per environment
+
+Feature flags (`FeatureFlag`, `FeatureFlagUser`: which features each environment turns on, and for whom; admin panel → Configuración global → "Funciones") belong to the environment, not to the data. Both `db:promote` and `db:refresh-testing` keep the target's own flags: right after backing it up they save its flags as SQL (`packages/database/scripts/lib/feature-flags-dump.sql`) to `packages/database/backups/<environment>/<environment>-feature-flags-<fecha>.sql`, and before the swap they replace the copy's flags with them in one transaction (`save_feature_flags` / `restore_feature_flags` in `lib/remote-db.sh`). Flag users are put back only if the copy has that user (ids are the same in both environments), and a missing editor becomes null. A target without the table yet had none, so the copy's flags are cleared (everything off; the API recreates the catalog rows, off, on start). A copy whose schema predates the table can't take them: the script warns, and the saved file can be run by hand once that API has migrated.
+
 ## Developer API and online docs
 
 Migration `20261210090000_sessions_api_keys_push_device_info` adds `UserSession`, `ApiKey` and columns to `PushDevice` (rollback in `packages/database/scripts/rollbacks/`). It's additive: old tokens (without a session id) keep working and get a session on their next refresh, so deploying it signs nobody out. Reference: [developer-api.md](../architecture/developer-api.md).

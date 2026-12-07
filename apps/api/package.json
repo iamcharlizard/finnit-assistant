@@ -11,6 +11,7 @@
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
     "create-master": "nest build && node dist/scripts/create-master.js",
+    "advisor:eval": "nest build && node dist/scripts/advisor-eval.js",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
     "test:watch": "jest --watch",

@@ -18,7 +18,8 @@
 #      (lib/refresh-testing-sanitize.sql): no push devices, bank sync off,
 #      no Syncfy users (testing's API can't delete real ones), every session
 #      ended, offline-sync ids reset (every phone downloads testing again)
-#      and a new offline-sync database id
+#      and a new offline-sync database id; testing's own feature flags
+#      (FeatureFlag, FeatureFlagUser, saved before the copy) are put back
 #   4. it is swapped in by renaming: testing becomes <db>_before_<timestamp>
 #      (kept on the server) and the copy takes its name
 # Going back is another rename: --rollback <db>_before_<timestamp>.
@@ -163,6 +164,9 @@ mkdir -p "$(dirname "$T_BACKUP")"
 on_testing "$REMOTE_DOCKER exec $T_CONTAINER pg_dump -U $T_USER -d $T_DB -Fc --no-owner --no-privileges" >"$T_BACKUP"
 [[ -s "$T_BACKUP" ]] || fail "Testing's backup came out empty"
 echo "  $T_BACKUP ($(du -h "$T_BACKUP" | cut -f1); git-ignored)"
+# Feature flags are per environment: testing keeps its own (put back in step 4).
+T_FLAGS="$BACKUP_DIR/testing/testing-feature-flags-$STAMP.sql"
+save_feature_flags "$T_FLAGS"
 
 # --- 2. Copy production next to testing -----------------------------------------------
 
@@ -205,6 +209,8 @@ SQL
   fail "The copy still has push devices"
 [[ "$(t_sql "$INCOMING" <<<'SELECT count(*) FROM "GlobalSettings" WHERE "bankSyncEnabled";')" == 0 ]] ||
   fail "The copy still has bank sync on"
+# Testing's feature flags (saved in step 1), not production's.
+restore_feature_flags "$INCOMING" "$T_FLAGS"
 
 # --- 5. Swap -------------------------------------------------------------------------
 

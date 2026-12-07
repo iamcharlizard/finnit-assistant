@@ -42,4 +42,25 @@ describe('GlobalSettingsService', () => {
       update: { bankSyncEnabled: false, updatedById: 'admin-1' },
     });
   });
+
+  it('saves the advisor quota, and defaults to 30/300 without a row', async () => {
+    prisma.globalSettings.findUnique.mockResolvedValue(null);
+    await expect(service.get()).resolves.toMatchObject({
+      advisorDailyMessages: 30,
+      advisorMonthlyMessages: 300,
+    });
+    await service.update(
+      { advisorDailyMessages: 0, advisorMonthlyMessages: 50 },
+      'admin-1',
+    );
+    expect(prisma.globalSettings.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: {
+          advisorDailyMessages: 0,
+          advisorMonthlyMessages: 50,
+          updatedById: 'admin-1',
+        },
+      }),
+    );
+  });
 });

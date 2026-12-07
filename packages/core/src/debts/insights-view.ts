@@ -1,3 +1,5 @@
+import { loadLevel, type LoadLevel } from '@finnit/rules/financial-thresholds';
+
 import {
   dayKeyOf,
   longDate,
@@ -43,7 +45,7 @@ export const PAID_COLOR: Record<PaidSeries, string> = {
 };
 
 /** Share of income that goes to debt payments. */
-export type LoadLevel = 'low' | 'moderate' | 'high';
+export type { LoadLevel };
 
 export interface TypeBar {
   type: DebtCategory;
@@ -112,13 +114,6 @@ export interface DebtInsightsView {
 function monthLabel(key: string, locale: Localizer['locale']): string {
   const [year, month] = key.split('-').map(Number) as [number, number];
   return `${shortMonthLabel({ year, month }, locale)} ${String(year).slice(2)}`;
-}
-
-/** Debt load: up to 20% of income is low, up to 35% moderate. */
-export function loadLevel(percent: number): LoadLevel {
-  if (percent <= 20) return 'low';
-  if (percent <= 35) return 'moderate';
-  return 'high';
 }
 
 export function buildDebtInsightsView(

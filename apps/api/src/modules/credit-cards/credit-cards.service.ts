@@ -146,6 +146,7 @@ export class CreditCardsService {
       },
       select: {
         purchaseTransaction: { select: { txnDate: true, cancelledAt: true } },
+        reversalTransaction: { select: { txnDate: true, cancelledAt: true } },
         recurringExpense: {
           select: {
             occurrences: {
@@ -157,11 +158,18 @@ export class CreditCardsService {
       },
     });
     const usage = plans.map((plan) => ({
-      charged: Boolean(
-        plan.purchaseTransaction &&
-        !plan.purchaseTransaction.cancelledAt &&
-        dayOf(plan.purchaseTransaction.txnDate) <= today,
-      ),
+      // Reversed by the bank (paso a meses): billed month by month.
+      charged:
+        Boolean(
+          plan.purchaseTransaction &&
+          !plan.purchaseTransaction.cancelledAt &&
+          dayOf(plan.purchaseTransaction.txnDate) <= today,
+        ) &&
+        !(
+          plan.reversalTransaction &&
+          !plan.reversalTransaction.cancelledAt &&
+          dayOf(plan.reversalTransaction.txnDate) <= today
+        ),
       remaining: (plan.recurringExpense?.occurrences ?? [])
         .filter((o) => dayOf(o.dueDate) > today)
         .reduce((sum, o) => sum + Number(o.expectedAmount), 0),
@@ -288,6 +296,9 @@ export class CreditCardsService {
             totalToRepay: true,
             principal: true,
             purchaseTransaction: { select: { txnDate: true } },
+            reversalTransaction: {
+              select: { id: true, txnDate: true, cancelledAt: true },
+            },
             recurringExpense: {
               select: {
                 occurrences: {
@@ -310,6 +321,11 @@ export class CreditCardsService {
       purchaseChargedOn: plan.purchaseTransaction
         ? dayOf(plan.purchaseTransaction.txnDate)
         : null,
+      // The bank's reversal when it moved to installments (not cancelled).
+      purchaseReversedOn:
+        plan.reversalTransaction && !plan.reversalTransaction.cancelledAt
+          ? dayOf(plan.reversalTransaction.txnDate)
+          : null,
       // Every installment is stored, with the days and amounts the user set.
       schedule: plan.recurringExpense?.occurrences.map((o) => ({
         day: dayOf(o.dueDate),
@@ -317,11 +333,17 @@ export class CreditCardsService {
       })),
     }));
 
+    // A purchase's reversal (paso a meses) is no payment to the card.
+    const reversalIds = new Set(
+      plans.flatMap((p) =>
+        p.reversalTransaction ? [p.reversalTransaction.id] : [],
+      ),
+    );
     const movements: CycleMovement[] = rows.map((row) => ({
       day: dayOf(row.txnDate),
       // Pending and cancelled movements don't move the card's balance.
       effect: appliedEffect(effectOf(row), notCounted(row)),
-      notPayment: row.id === card.bankDifferenceId,
+      notPayment: row.id === card.bankDifferenceId || reversalIds.has(row.id),
     }));
     const statementByCut = new Map<DayKey, StatementFigures>();
     for (const s of statements) {

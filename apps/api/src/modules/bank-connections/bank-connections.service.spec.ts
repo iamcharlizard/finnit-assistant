@@ -18,6 +18,7 @@ import {
 } from '../../common/exceptions/graphql-error.exception';
 import { BankConnectionsService } from './bank-connections.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { InstallmentsReversalService } from '../debts/installments-reversal.service';
 import { CardInstallmentsService } from '../debts/card-installments.service';
 import { RecurringMatchesService } from '../recurring-expenses/recurring-matches.service';
 import { SyncReviewService } from './sync-review.service';
@@ -123,6 +124,7 @@ describe('BankConnectionsService', () => {
       notifications,
       syncReview,
       mockDeep<CardInstallmentsService>(),
+      mockDeep<InstallmentsReversalService>(),
       mockDeep<RecurringMatchesService>(),
       globalSettings,
     );

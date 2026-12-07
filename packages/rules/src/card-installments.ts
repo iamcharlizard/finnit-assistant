@@ -76,6 +76,12 @@ export interface InstallmentPlan {
    * then on the card's balance has the whole purchase in it.
    */
   purchaseChargedOn: DayKey | null;
+  /**
+   * Day of the bank's credit that took the whole purchase back off the
+   * card when it moved to installments (a linked reversal), when there is
+   * one: from then on the card bills it month by month.
+   */
+  purchaseReversedOn?: DayKey | null;
   /** Its stored installments (edited days or amounts), oldest first. */
   schedule?: ScheduleEntry[];
 }
@@ -122,6 +128,19 @@ export interface CycleInstallments {
   }[];
 }
 
+/**
+ * Whether the plan's whole purchase is in the card's balance at `cut`:
+ * charged by then and not reversed by then (a purchase moved to
+ * installments with a reversal is billed month by month from that day).
+ */
+function wholeInBalance(plan: InstallmentPlan, cut: DayKey): boolean {
+  if (plan.purchaseChargedOn === null || plan.purchaseChargedOn > cut) {
+    return false;
+  }
+  const reversed = plan.purchaseReversedOn ?? null;
+  return !(reversed !== null && reversed <= cut);
+}
+
 /** What the plans bill in the cycle `(periodStart − 1, statementDate]`. */
 export function cycleInstallments(
   plans: ReadonlyArray<InstallmentPlan>,
@@ -140,10 +159,7 @@ export function cycleInstallments(
     const future = schedule.filter((i) => i.day > cycle.statementDate);
     const futureSum = future.reduce((sum, i) => sum + i.amount, 0);
     out.balance += futureSum;
-    if (
-      plan.purchaseChargedOn !== null &&
-      plan.purchaseChargedOn <= cycle.statementDate
-    ) {
+    if (wholeInBalance(plan, cycle.statementDate)) {
       out.inBalance.add(plan.debtId);
       out.deferred += futureSum;
     }
@@ -203,6 +219,56 @@ export function fitsInstallment(
     near(charge.amount, target.amount, INSTALLMENT_AMOUNT_TOLERANCE) &&
     daysApart(charge.day, target.day) <= INSTALLMENT_DAYS
   );
+}
+
+/**
+ * The bank's credit that reverses a purchase when it moves to installments
+ * (paso a meses): the same amount (to the cent) on the purchase's day or
+ * within 10 days after it.
+ */
+export const REVERSAL_DAYS = 10;
+export const REVERSAL_AMOUNT_TOLERANCE = 0.01;
+
+const dayDiff = (from: DayKey, to: DayKey) =>
+  (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS;
+
+/**
+ * Whether a credit of `amount` on `day` looks like the reversal of the
+ * purchase (its linked charge's amount and day, else the plan's principal
+ * and start).
+ */
+export function fitsReversal(
+  credit: { amount: number; day: DayKey },
+  purchase: { amount: number; day: DayKey },
+): boolean {
+  const after = dayDiff(purchase.day, credit.day);
+  return (
+    after >= 0 &&
+    after <= REVERSAL_DAYS &&
+    Math.abs(Math.abs(credit.amount) - Math.abs(purchase.amount)) <=
+      REVERSAL_AMOUNT_TOLERANCE + 1e-9
+  );
+}
+
+/**
+ * Pairs credits with the plans they reverse, only where the pair is
+ * unambiguous: the credit fits that plan alone and the plan that credit
+ * alone. Returns debtId → creditId.
+ */
+export function pickReversals(
+  credits: ReadonlyArray<{ id: string; amount: number; day: DayKey }>,
+  plans: ReadonlyArray<{ debtId: string; amount: number; day: DayKey }>,
+): Map<string, string> {
+  const picked = new Map<string, string>();
+  for (const plan of plans) {
+    const fits = credits.filter((c) => fitsReversal(c, plan));
+    if (fits.length !== 1) continue;
+    const credit = fits[0]!;
+    const rivals = plans.filter((p) => fitsReversal(credit, p));
+    if (rivals.length !== 1) continue;
+    picked.set(plan.debtId, credit.id);
+  }
+  return picked;
 }
 
 /** One installment as stored: the day it is billed and its amount. */

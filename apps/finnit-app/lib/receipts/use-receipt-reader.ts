@@ -4,7 +4,7 @@ import { RECEIPT_IMPORT_QUERY, RECEIPT_STATUS_QUERY, type ReceiptImport, type Re
 
 import { useGql } from '@/lib/graphql/runner';
 import { UploadError, uploadFile, type LocalFile } from '@/lib/files/upload';
-import { fileQueue } from '@/lib/offline/file-queue';
+import { fileQueue, uploadProblem, type UploadProblem } from '@/lib/offline/file-queue';
 import { offlineSync } from '@/lib/offline/sync-service';
 
 const POLL_MS = 1_500;
@@ -46,9 +46,9 @@ export function useReceiptReader() {
     async (file: LocalFile) => {
       cancelled.current = false;
       // Without a connection the photo is kept and read later (a notification says when).
-      const queue = async () => {
+      const queue = async (problem: UploadProblem | null = null) => {
         try {
-          await fileQueue.enqueue('receipt', file);
+          await fileQueue.enqueue('receipt', file, { problem });
           setState({ phase: 'queued' });
         } catch {
           setState({ phase: 'failed', reason: 'uploadNetwork' });
@@ -60,7 +60,7 @@ export function useReceiptReader() {
       try {
         uploaded = await uploadFile('/receipts', file);
       } catch (e) {
-        if (uploadFailure(e) === 'uploadNetwork') return queue();
+        if (uploadFailure(e) === 'uploadNetwork') return queue(uploadProblem(e));
         setState({ phase: 'failed', reason: uploadFailure(e) });
         return;
       }

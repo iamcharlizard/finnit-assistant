@@ -91,8 +91,8 @@ export function HistoryFilters({
   return (
     <div
       // Measured by useStickyTops: the day headings stick below it.
-      data-history-toolbar=""
-      className="glass sticky top-[var(--history-top,6rem)] z-20 mb-6 flex flex-col gap-3 rounded-3xl border border-glass-border bg-surface/95 p-3 shadow-elevation backdrop-blur-xl"
+      data-sticky-toolbar=""
+      className="glass sticky top-[var(--sticky-top,6rem)] z-20 mb-6 flex flex-col gap-3 rounded-3xl border border-glass-border bg-surface/95 p-3 shadow-elevation backdrop-blur-xl"
     >
       <div className="flex items-center gap-2">
         <div role="search" className="min-w-0 flex-1">

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import {
   appliedEffect,
   moveBalance,
@@ -68,6 +68,7 @@ import {
 } from './dto/debt.dto';
 import { DEBT_INCLUDE, DebtRow, DebtsService } from './debts.service';
 import { LenderPaymentsService } from './lender-payments.service';
+import { InstallmentsReversalService } from './installments-reversal.service';
 import {
   balanceOf,
   createMovement,
@@ -156,7 +157,10 @@ export class LoansService {
     private readonly transactions: TransactionsService,
     private readonly contacts: ContactsService,
     private readonly lenderPayments: LenderPaymentsService,
+    private readonly reversals: InstallmentsReversalService,
   ) {}
+
+  private readonly logger = new Logger(LoansService.name);
 
   async create(
     userId: string,
@@ -432,6 +436,9 @@ export class LoansService {
             destination !== DebtChargeDestination.deposit || deposits,
           purposeCategoryId,
           purchaseTransactionId: input.purchaseTransactionId ?? null,
+          reversalTransactionId: isCardInstallments
+            ? (input.reversalTransactionId ?? null)
+            : null,
         },
       });
 
@@ -566,7 +573,32 @@ export class LoansService {
     if (initialTerms) {
       return this.applyInitialTerms(userId, debtId!, initialTerms);
     }
+    if (isCardInstallments) await this.linkReversal(userId, debtId!, input);
     return this.debts.findById(debtId!, userId);
+  }
+
+  /**
+   * A new card purchase in installments: with the bank's reversal given,
+   * its installments take their charges on the card; without one, the
+   * reversal is linked when one credit clearly is it. Never fails the
+   * creation.
+   */
+  private async linkReversal(
+    userId: string,
+    debtId: string,
+    input: CreateDebtInput,
+  ): Promise<void> {
+    try {
+      if (input.reversalTransactionId) {
+        await this.reversals.linkInstallmentMovements(userId, debtId);
+      } else {
+        await this.reversals.linkFor(userId, debtId);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Linking the reversal of ${debtId} failed: ${(error as Error).message}`,
+      );
+    }
   }
 
   /** The first amount's terms, checked before anything is written. */
@@ -1983,6 +2015,23 @@ export class LoansService {
     }
 
     let merchantPattern = input.merchantPattern;
+    if (input.reversalTransactionId) {
+      // The bank's credit that reversed the purchase (paso a meses).
+      const credit = await this.reversals.credit(
+        userId,
+        input.reversalTransactionId,
+      );
+      if (credit.accountId !== card.id) {
+        throw new ValidationError(
+          "The reversal must be a credit on the purchase's card",
+        );
+      }
+      if (credit.debtReversal) {
+        throw new ConflictError(
+          'This credit is already the reversal of another purchase',
+        );
+      }
+    }
     if (input.purchaseTransactionId) {
       const purchase = await this.purchaseExpense(
         userId,
@@ -2041,8 +2090,12 @@ export class LoansService {
         : interestMode === LoanInterestMode.total_amount
           ? (input.totalToRepay ?? input.principal)
           : input.totalToRepay,
+      // With the bank's reversal, each installment is paid by its charge.
       installmentsPaid:
-        input.installmentsPaid ?? days.filter((d) => d <= today).length,
+        input.installmentsPaid ??
+        (input.reversalTransactionId
+          ? 0
+          : days.filter((d) => d <= today).length),
       paymentAccountId: card.id,
       trackingMode: input.trackingMode ?? RecurringTrackingMode.automatic,
       destination: DebtChargeDestination.purchase,

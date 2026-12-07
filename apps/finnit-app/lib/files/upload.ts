@@ -13,8 +13,10 @@ export class UploadError extends Error {
   constructor(
     /** HTTP status, or 0 without a response. */
     readonly status: number,
+    /** Without a response: what the request said (e.g. "Network request failed"). */
+    readonly detail: string | null = null,
   ) {
-    super(`Upload failed (${status})`);
+    super(`Upload failed (${status}${detail ? `: ${detail}` : ''})`);
     this.name = 'UploadError';
   }
 }
@@ -54,8 +56,8 @@ export async function uploadFile<T>(
       await graphqlClient.query('query Me { me { id } }', {}, { requestPolicy: 'network-only' }).toPromise();
       response = await post(path, file, fields, headers);
     }
-  } catch {
-    throw new UploadError(0);
+  } catch (error) {
+    throw new UploadError(0, error instanceof Error ? error.message : null);
   }
   if (!response.ok) throw new UploadError(response.status);
   return (await response.json()) as T;

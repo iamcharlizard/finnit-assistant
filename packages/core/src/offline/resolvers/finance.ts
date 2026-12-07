@@ -233,6 +233,38 @@ export interface MovementCaches {
   transfers: Map<string, { transferId: string; direction: 'out' | 'in'; otherId: string; converted: boolean }>;
   /** The accounts' open "Diferencia con el banco" movements. */
   bankDifferences?: Set<string>;
+  /** Paso a meses: the bank's credits linked as a plan's reversal, by id. */
+  reversals?: Map<string, PlanRef>;
+  /** The purchases whose plan has its reversal linked (out of the totals). */
+  movedPurchases?: Map<string, PlanRef>;
+}
+
+/** A purchase in installments, by name (the API's InstallmentsPlanRef). */
+export interface PlanRef {
+  debtId: string;
+  debtName: string;
+}
+
+/**
+ * Paso a meses: each card plan with its reversal linked, by the reversal's
+ * id and by its purchase's id.
+ */
+export async function installmentsReversals(ctx: LocalContext) {
+  const reversals = new Map<string, PlanRef>();
+  const movedPurchases = new Map<string, PlanRef>();
+  const debts = (await ctx.store.list('Debt', { where: { userId: ctx.userId, loanType: 'card_installments' } })) as Row[];
+  for (const debt of debts) {
+    if (!debt.reversalTransactionId) continue;
+    const ref = { debtId: debt.id, debtName: String(debt.name) };
+    reversals.set(String(debt.reversalTransactionId), ref);
+    if (debt.purchaseTransactionId) movedPurchases.set(String(debt.purchaseTransactionId), ref);
+  }
+  return { reversals, movedPurchases };
+}
+
+/** The purchases that moved to installments: their installments count, not them. */
+export async function movedPurchaseIds(ctx: LocalContext): Promise<ReadonlySet<string>> {
+  return new Set((await installmentsReversals(ctx)).movedPurchases.keys());
 }
 
 export async function movementCaches(ctx: LocalContext): Promise<MovementCaches> {
@@ -246,8 +278,11 @@ export async function movementCaches(ctx: LocalContext): Promise<MovementCaches>
   for (const a of (await ctx.store.list('Account', { where: { userId: ctx.userId } })) as Row[]) {
     if (a.bankDifferenceTransactionId) bankDifferences.add(String(a.bankDifferenceTransactionId));
   }
+  const { reversals, movedPurchases } = await installmentsReversals(ctx);
   return {
     bankDifferences,
+    reversals,
+    movedPurchases,
     accounts: await accountNodes(ctx),
     categories: await categoryIndex(ctx),
     aliases: new Map(((await ctx.store.list('MerchantAlias', { where: { userId: ctx.userId } })) as Row[]).map((a) => [a.id, a])),
@@ -283,6 +318,8 @@ export function mapMovement(row: Row, caches: MovementCaches, rowsById?: Map<str
     aliasId: str(row.aliasId),
     categorySource: row.categorySource ?? null,
     bankDifference: caches.bankDifferences?.has(row.id) ?? false,
+    installmentsReversalOf: caches.reversals?.get(row.id) ?? null,
+    movedToInstallmentsOf: caches.movedPurchases?.get(row.id) ?? null,
     ...shown,
     account: caches.accounts.get(String(row.accountId)) ?? null,
     category: row.categoryId ? (caches.categories.get(String(row.categoryId)) ?? null) : null,
@@ -438,9 +475,18 @@ async function pendingSuggestions(ctx: LocalContext): Promise<Set<string>> {
   return new Set(rows.map((r) => String(r.transactionId)));
 }
 
-/** Counted in totals: confirmed, not cancelled, in a category that counts. */
-export function countsInTotals(row: Row, categories: Map<string, CategoryNode>): boolean {
+/**
+ * Counted in totals: confirmed, not cancelled, in a category that counts,
+ * and not a purchase that moved to installments (`movedPurchases`: its
+ * installments count instead).
+ */
+export function countsInTotals(
+  row: Row,
+  categories: Map<string, CategoryNode>,
+  movedPurchases?: { has(id: string): boolean },
+): boolean {
   if (row.isPending || row.cancelledAt) return false;
+  if (movedPurchases?.has(row.id)) return false;
   const category = row.categoryId ? categories.get(String(row.categoryId)) : undefined;
   return !(category?.excludeFromTotals || category?.parent?.excludeFromTotals);
 }
@@ -495,7 +541,7 @@ export const financeQueries: Record<string, RootResolver> = {
     // A possible transfer waiting for the user's answer isn't spending yet.
     const suggested = await pendingSuggestions(ctx);
     const rows = filterMovements(await movementRows(ctx), filters, caches, suggested).filter(
-      (r) => r.type === 'expense' && !r.isPending && !r.cancelledAt && !suggested.has(r.id) && countsInTotals(r, caches.categories),
+      (r) => r.type === 'expense' && !r.isPending && !r.cancelledAt && !suggested.has(r.id) && countsInTotals(r, caches.categories, caches.movedPurchases),
     );
     return spendingByCategory(rows, caches.categories);
   },

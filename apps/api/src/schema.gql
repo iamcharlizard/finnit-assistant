@@ -125,6 +125,11 @@ input AcceptSuggestionAsLoanInput {
 
   """What the money was for (informative; the expense is the payments)"""
   purposeCategoryId: String
+
+  """
+  Card installments: the bank's credit on the card that reversed the purchase when it moved to installments
+  """
+  reversalTransactionId: String
   startDate: DateTime
   totalToRepay: Float
   trackingMode: RecurringTrackingMode
@@ -815,6 +820,11 @@ type CardInstallmentLinkPlan {
 
   """Its purchase already has its charge"""
   purchaseLinked: Boolean!
+
+  """
+  The bank reversed its purchase when it moved to installments (a linked credit): each installment links to its own charge
+  """
+  reversed: Boolean!
 }
 
 """An installment of a card purchase to link"""
@@ -1217,6 +1227,11 @@ input CreateDebtInput {
 
   """What the money was for (informative; the expense is the payments)"""
   purposeCategoryId: String
+
+  """
+  Card installments: the bank's credit on the card that reversed the purchase when it moved to installments
+  """
+  reversalTransactionId: String
   startDate: DateTime
   totalToRepay: Float
   trackingMode: RecurringTrackingMode
@@ -1590,6 +1605,11 @@ type Debt {
   """Recurring expense that schedules the payments"""
   recurringExpenseId: String
   remainingBalance: Float!
+
+  """
+  Card installments: the bank's credit that reversed the purchase when it moved to installments (then each installment is billed with its own charge)
+  """
+  reversalTransactionId: String
   startDate: DateTime
   status: DebtStatus!
 
@@ -2012,6 +2032,59 @@ input HistoricalDebtPaymentInput {
   amount: Float!
   categoryId: String
   date: DateTime!
+}
+
+"""A purchase in installments on a card (its plan), by name"""
+type InstallmentsPlanRef {
+  debtId: ID!
+  debtName: String!
+}
+
+"""
+A purchase the credit can be the reversal of: a plan on the card, or an expense without a plan yet
+"""
+type InstallmentsReversalCandidate {
+  """The whole purchase"""
+  amount: Float!
+
+  """Null: no plan yet"""
+  debtId: ID
+  debtName: String
+
+  """
+  Same amount (to the cent), on the purchase day or within 10 days after it
+  """
+  fits: Boolean!
+  installmentsTotal: Int
+
+  """
+  `plan:<debtId>` for a purchase in installments, `purchase:<transactionId>` for an expense with no plan yet
+  """
+  key: String!
+  purchaseDate: DateTime!
+  purchaseName: String
+
+  """The purchase's expense on the card, when recorded"""
+  purchaseTransactionId: ID
+}
+
+"""
+What a card's credit can be the reversal of when a purchase moved to installments
+"""
+type InstallmentsReversalOptions {
+  accountId: ID!
+
+  """The credit's amount"""
+  amount: Float!
+
+  """Fitting first, then the most recent"""
+  candidates: [InstallmentsReversalCandidate!]!
+
+  """The plan it is linked to now"""
+  linked: InstallmentsPlanRef
+
+  """The candidate to propose: the only one that fits"""
+  suggestedKey: String
 }
 
 """JSON custom scalar type"""
@@ -2730,6 +2803,11 @@ type Mutation {
   linkCardInstallmentPurchase(debtId: ID!, transactionId: ID!): Debt!
 
   """
+  Links a card's credit as the bank's reversal of a purchase in installments (and, for a plan without one, its purchase): it stops counting as a card payment, the purchase leaves the totals and each installment links to its charge
+  """
+  linkInstallmentsReversal(debtId: ID!, purchaseTransactionId: ID, transactionId: ID!): Debt!
+
+  """
   Links an expense movement to a loan payment (open, or paid without a movement)
   """
   linkLoanPayment(occurrenceId: ID!, transactionId: ID!): Debt!
@@ -2943,6 +3021,11 @@ type Mutation {
 
   """Takes the charge off a purchase in installments"""
   unlinkCardInstallmentPurchase(debtId: ID!): Debt!
+
+  """
+  Unlinks a purchase in installments' reversal: the credit counts as a card payment again (installment links stay)
+  """
+  unlinkInstallmentsReversal(debtId: ID!): Debt!
 
   """
   Takes the movement off a loan payment; the payment reopens or stays paid without a movement
@@ -3408,6 +3491,11 @@ type Query {
   """Over all the user's goals, or only goalId when given"""
   goalRecommendations(goalId: ID): GoalRecommendations!
   goals: [Goal!]!
+
+  """
+  Purchases a card's credit can be the reversal of, when the bank moved one to installments (paso a meses)
+  """
+  installmentsReversalOptions(transactionId: ID!): InstallmentsReversalOptions!
 
   """
   Everything owed to a lender for one payment: all personal loans of the contact (contactId), or one loan whose lender is only a name (debtId); each loan with its open installments or scheduled payments
@@ -4637,6 +4725,11 @@ type Transaction {
   "En proceso": the bank shows it but hasn't applied it yet. It counts in the balance; it clears when the applied movement arrives
   """
   inProcess: Boolean!
+
+  """
+  On a card's credit: the purchase in installments whose bank reversal it is (paso a meses). It never counts as a card payment
+  """
+  installmentsReversalOf: InstallmentsPlanRef
   isPending: Boolean!
 
   """
@@ -4655,6 +4748,11 @@ type Transaction {
   """
   loanPayments: [TransactionLoanPayment!]!
   merchantName: String
+
+  """
+  On a card purchase: the plan it moved to installments in, once the bank reversal is linked. It leaves totals and reports; its installments count instead
+  """
+  movedToInstallmentsOf: InstallmentsPlanRef
 
   """The user's notes; null for private movements except in transaction(id)"""
   notes: String

@@ -665,6 +665,7 @@ model Transaction {
   debtCharge                DebtCharge?
   debtDisbursement          Debt?                      @relation("debt_disbursement")
   debtPurchase              Debt?                      @relation("debt_purchase")
+  debtReversal              Debt?                      @relation("debt_reversal")
   bankDifferenceOf          Account?                   @relation("account_bank_difference")
   goalContributions         GoalContribution[] // <-- ahora 1–N (fix)
   transactionTags           TransactionTag[]
@@ -1213,6 +1214,9 @@ model Debt {
   disbursementTransactionId String?                @unique
   // card_installments: the card's charge of the whole purchase, when recorded.
   purchaseTransactionId     String?                @unique
+  // card_installments: the bank's credit that reversed the purchase when it
+  // moved to installments (it is not a card payment).
+  reversalTransactionId     String?                @unique
   // What the borrowed money was for (informative: the expense is the payments).
   purposeCategoryId         String?
   // Personal loans: the contact who lent it (lenderName keeps their name).
@@ -1228,6 +1232,7 @@ model Debt {
   linkedAccount           Account?          @relation("debt_linked_account", fields: [linkedAccountId], references: [id], onDelete: SetNull)
   disbursementTransaction Transaction?      @relation("debt_disbursement", fields: [disbursementTransactionId], references: [id], onDelete: SetNull)
   purchaseTransaction     Transaction?      @relation("debt_purchase", fields: [purchaseTransactionId], references: [id], onDelete: SetNull)
+  reversalTransaction     Transaction?      @relation("debt_reversal", fields: [reversalTransactionId], references: [id], onDelete: SetNull)
   purposeCategory         Category?         @relation("debt_purpose_category", fields: [purposeCategoryId], references: [id], onDelete: SetNull)
   lenderContact           Contact?          @relation(fields: [lenderContactId], references: [id], onDelete: SetNull)
   recurringExpense        RecurringExpense?

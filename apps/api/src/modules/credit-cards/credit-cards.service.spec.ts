@@ -126,6 +126,120 @@ describe('CreditCardsService', () => {
     expect(page.pageInfo.endCursor).toBe('2026-11-07');
   });
 
+  describe('a purchase moved to installments (bank reversal linked)', () => {
+    const plan = (purchase: string, reversal: string) => ({
+      id: 'debt-1',
+      name: 'Regalo mamá',
+      startDate: day(purchase),
+      installmentsTotal: 3,
+      installmentAmount: 1699.33,
+      totalToRepay: 5098,
+      principal: 5098,
+      purchaseTransaction: { txnDate: day(purchase) },
+      reversalTransaction: {
+        id: 'rev',
+        txnDate: day(reversal),
+        cancelledAt: null,
+      },
+      recurringExpense: { occurrences: [] as unknown[] },
+    });
+    const rows = (purchase: string, reversal: string) => [
+      {
+        id: 'buy',
+        type: 'expense',
+        amount: 5098,
+        balanceEffect: -5098,
+        isPending: false,
+        txnDate: day(purchase),
+        categoryId: null,
+      },
+      {
+        id: 'rev',
+        type: 'adjustment',
+        amount: 5098,
+        balanceEffect: 5098,
+        isPending: false,
+        txnDate: day(reversal),
+        categoryId: null,
+      },
+      {
+        id: 'inst-1',
+        type: 'expense',
+        amount: 1699.33,
+        balanceEffect: -1699.33,
+        isPending: false,
+        txnDate: day(reversal),
+        categoryId: null,
+      },
+    ];
+
+    it('reversed after the cut-off: the credit pays nothing, the rest is deferred', async () => {
+      prisma.account.findFirst.mockResolvedValue(
+        card({ balanceCurrent: -1699.33 }) as never,
+      );
+      const p = plan('2026-11-07', '2026-11-09');
+      p.recurringExpense.occurrences = [
+        { dueDate: day('2026-11-07'), expectedAmount: 1699.33 },
+        { dueDate: day('2026-12-07'), expectedAmount: 1699.33 },
+        { dueDate: day('2027-01-07'), expectedAmount: 1699.34 },
+      ];
+      prisma.debt.findMany.mockResolvedValue([p] as never);
+      prisma.transaction.findMany.mockResolvedValue(
+        rows('2026-11-07', '2026-11-09') as never,
+      );
+
+      const period = await service.period('user-1', 'card-1', '2026-11-07');
+      expect(period?.balanceAtStatement).toBeCloseTo(5098, 2);
+      expect(period?.paid).toBe(0);
+      expect(period?.noInterestPayment).toBeCloseTo(1699.33, 2);
+    });
+
+    it('reversed before the cut-off: billed month by month, no payment', async () => {
+      prisma.account.findFirst.mockResolvedValue(
+        card({ balanceCurrent: -1699.33 }) as never,
+      );
+      const p = plan('2026-10-20', '2026-10-22');
+      p.recurringExpense.occurrences = [
+        { dueDate: day('2026-11-07'), expectedAmount: 1699.33 },
+        { dueDate: day('2026-12-07'), expectedAmount: 1699.33 },
+        { dueDate: day('2027-01-07'), expectedAmount: 1699.34 },
+      ];
+      prisma.debt.findMany.mockResolvedValue([p] as never);
+      prisma.transaction.findMany.mockResolvedValue(
+        rows('2026-10-20', '2026-10-22') as never,
+      );
+
+      // The credit lands in the October cycle's payment window.
+      const october = await service.period('user-1', 'card-1', '2026-10-07');
+      expect(october?.paid).toBe(0);
+      const november = await service.period('user-1', 'card-1', '2026-11-07');
+      expect(november?.balanceAtStatement).toBeCloseTo(1699.33, 2);
+      expect(november?.deferredInstallments).toBe(0);
+      expect(november?.noInterestPayment).toBeCloseTo(1699.33, 2);
+    });
+
+    it('creditUsage: a reversed purchase is no longer charged whole', async () => {
+      prisma.account.findFirst.mockResolvedValue({
+        balanceCurrent: -1699.33,
+      } as never);
+      const p = plan('2026-11-07', '2026-11-09');
+      p.recurringExpense.occurrences = [
+        { dueDate: day('2026-12-07'), expectedAmount: 1699.33 },
+        { dueDate: day('2027-01-07'), expectedAmount: 1699.34 },
+      ];
+      prisma.debt.findMany.mockResolvedValue([p] as never);
+      const usage = await service.creditUsage('user-1', 'card-1');
+      // Owed 1,699.33 now; the 3,398.67 still to come isn't in the balance.
+      expect(usage).toMatchObject({
+        used: 1699.33,
+        installments: 0,
+        oneOff: 1699.33,
+        outside: 3398.67,
+        plans: 1,
+      });
+    });
+  });
+
   it('notices interest recorded in the next cycle', async () => {
     prisma.account.findFirst.mockResolvedValue(card() as never);
     prisma.transaction.findMany.mockResolvedValue([

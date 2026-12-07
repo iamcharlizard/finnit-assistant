@@ -8,7 +8,7 @@ import { compareMonthToDate } from '@finnit/rules/month-comparison';
 
 import { readerOf, type Reader, type Row } from '../draft';
 import type { LocalContext, RootResolver } from '../local-graphql';
-import { categoryIndex, countsInTotals, num } from './finance';
+import { categoryIndex, countsInTotals, movedPurchaseIds, num } from './finance';
 import { LocalRuleError } from './recurring';
 
 const DAY_MS = 86_400_000;
@@ -25,6 +25,7 @@ function parseDay(value: unknown): Date | null {
 /** Confirmed income and expenses counted in totals, in [from, to). */
 async function countedFlows(reader: Reader, ctx: LocalContext, from: Date | null, to: Date | null, types = ['income', 'expense']): Promise<Row[]> {
   const categories = await categoryIndex(ctx);
+  const moved = await movedPurchaseIds(ctx);
   const lo = from?.toISOString();
   const hi = to?.toISOString();
   return (await reader.list('Transaction', { userId: ctx.userId })).filter(
@@ -34,7 +35,7 @@ async function countedFlows(reader: Reader, ctx: LocalContext, from: Date | null
       !t.cancelledAt &&
       (!lo || String(t.txnDate) >= lo) &&
       (!hi || String(t.txnDate) < hi) &&
-      countsInTotals(t, categories),
+      countsInTotals(t, categories, moved),
   );
 }
 

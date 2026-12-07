@@ -108,10 +108,13 @@ export function toHistoryRow(
     canCancel: canCancelMovement(tx),
     turn: directionChangeOf(tx, name),
     deletable: tx.type !== 'adjustment',
-    // Pending and cancelled movements, and categories left out of the
-    // totals, add nothing.
+    // Pending and cancelled movements, categories left out of the totals
+    // and a purchase that moved to installments (its installments count)
+    // add nothing.
     net:
-      !countsInTotals(tx) || tx.category?.excludeFromTotals
+      !countsInTotals(tx) ||
+      tx.category?.excludeFromTotals ||
+      tx.movedToInstallmentsOf
         ? 0
         : tx.type === 'income'
           ? amount

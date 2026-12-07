@@ -10,6 +10,8 @@ export type DetailDialog =
   | 'linkRecurring'
   | 'linkCardInstallment'
   | 'newCardInstallment'
+  | 'linkInstallmentsReversal'
+  | 'newReversalPlan'
   | 'merge'
   | 'direction'
   | null;

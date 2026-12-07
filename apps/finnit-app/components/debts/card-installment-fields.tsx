@@ -82,7 +82,7 @@ export function CardInstallmentFields({
           placeholder={tf('cardPlaceholder')}
           error={errorText(errors.accountId)}
           closeLabel={t('common.close')}
-          disabled={Boolean(form.purchaseTransactionId)}
+          disabled={Boolean(form.purchaseTransactionId || form.reversalTransactionId)}
         />
         <Text className="px-1 text-xs text-on-surface-variant">
           {tf('cardHint')}
@@ -138,6 +138,11 @@ export function CardInstallmentFields({
       {form.purchaseTransactionId ? (
         <Text className="rounded-2xl bg-track p-3 text-xs">
           {tf('purchaseLinked')}
+        </Text>
+      ) : null}
+      {form.reversalTransactionId ? (
+        <Text className="rounded-2xl bg-track p-3 text-xs">
+          {t('debts.detail.cardPurchase.reversed')}
         </Text>
       ) : null}
     </TwView>

@@ -34,6 +34,7 @@ import { recordChange } from '../engine';
 import type { LocalContext, RootResolver } from '../local-graphql';
 import { apiToday, balanceOfLedger, dateOf, LocalNotFoundError, requireDebt, showDebt, storedSchedule, type DebtLedger } from '../resolvers/debts';
 import { num } from '../resolvers/finance';
+import { reversalCredit } from '../resolvers/installments-reversal';
 import { loanAmounts, LocalRuleError, occurrenceById, occurrenceKey, ruleOf } from '../resolvers/recurring';
 import type { RowData } from '../types';
 import {
@@ -161,6 +162,7 @@ function debtRow(ctx: LocalContext, id: string, input: Input, extra: RowData = {
     depositAddsToBalance: input.depositAddsToBalance === undefined ? true : Boolean(input.depositAddsToBalance),
     disbursementTransactionId: null,
     purchaseTransactionId: optional(input.purchaseTransactionId),
+    reversalTransactionId: optional(input.reversalTransactionId),
     purposeCategoryId: optional(input.purposeCategoryId),
     createdAt: now,
     updatedAt: now,
@@ -604,9 +606,82 @@ export const debtCommands: Record<string, RootResolver> = {
       entityId: id,
       args: { input },
       label: input.loanType ? opLabel('newLoan', { name: String(input.name) }, true) : opLabel('newDebt', { name: String(input.name) }),
-      dependsOn: [input.linkedAccountId, input.paymentAccountId, input.depositAccountId, input.categoryId, input.purposeCategoryId, input.lenderContactId],
+      dependsOn: [
+        input.linkedAccountId,
+        input.paymentAccountId,
+        input.depositAccountId,
+        input.categoryId,
+        input.purposeCategoryId,
+        input.lenderContactId,
+        input.purchaseTransactionId,
+        input.reversalTransactionId,
+      ],
     });
     return showDebt(readerOf(ctx), ctx, id);
+  },
+
+  /**
+   * Paso a meses: the bank's credit that reversed the plan's purchase (and
+   * the plan's purchase when it has none). The server links the card's
+   * installment charges when it syncs.
+   */
+  async linkInstallmentsReversal(args, ctx) {
+    const debtId = String(args.debtId);
+    const transactionId = String(args.transactionId);
+    const purchaseId = typeof args.purchaseTransactionId === 'string' && args.purchaseTransactionId ? args.purchaseTransactionId : null;
+    const draft = new Draft(ctx);
+    const { row: plan } = await requireDebt(draft, ctx, debtId);
+    if (plan.loanType !== 'card_installments') throw new LocalNotFoundError('Purchase in installments not found');
+    const credit = await reversalCredit(draft, ctx, transactionId);
+    if (credit.accountId !== plan.linkedAccountId) throw new LocalRuleError("The reversal must be a credit on the purchase's card");
+    const others = (await draft.list('Debt', { reversalTransactionId: transactionId })).filter((d) => d.id !== debtId);
+    if (others.length > 0) throw new LocalRuleError('This credit is already the reversal of another purchase', 'CONFLICT');
+    if (plan.reversalTransactionId && plan.reversalTransactionId !== transactionId) {
+      throw new LocalRuleError('This purchase already has its reversal; unlink it first', 'CONFLICT');
+    }
+    const set: RowData = { reversalTransactionId: transactionId, updatedAt: ctx.now.toISOString() };
+    if (purchaseId && !plan.purchaseTransactionId) {
+      const purchase = await draft.get('Transaction', purchaseId);
+      if (!purchase || purchase.userId !== ctx.userId) throw new LocalNotFoundError('Transaction not found');
+      if (purchase.type !== 'expense' || purchase.accountId !== plan.linkedAccountId) {
+        throw new LocalRuleError('The purchase must be an expense on the same card');
+      }
+      if ((await draft.list('Debt', { purchaseTransactionId: purchaseId })).length > 0) {
+        throw new LocalRuleError('This expense is already the purchase of another plan', 'CONFLICT');
+      }
+      set.purchaseTransactionId = purchaseId;
+    }
+    draft.patch('Debt', debtId, set);
+    await record(ctx, draft, {
+      entity: 'Debt',
+      kind: 'linkInstallmentsReversal',
+      entityId: debtId,
+      args: { transactionId, purchaseTransactionId: purchaseId },
+      label: opLabel('installmentsReversalLinked', { name: String(plan.name) }, true),
+      dependsOn: [debtId, transactionId, purchaseId],
+      versioned: true,
+    });
+    return showDebt(readerOf(ctx), ctx, debtId);
+  },
+
+  /** The credit counts as a payment to the card again; links stay. */
+  async unlinkInstallmentsReversal(args, ctx) {
+    const debtId = String(args.debtId);
+    const draft = new Draft(ctx);
+    const { row: plan } = await requireDebt(draft, ctx, debtId);
+    if (plan.loanType !== 'card_installments') throw new LocalNotFoundError('Purchase in installments not found');
+    if (!plan.reversalTransactionId) throw new LocalRuleError('This purchase has no reversal linked');
+    draft.patch('Debt', debtId, { reversalTransactionId: null, updatedAt: ctx.now.toISOString() });
+    await record(ctx, draft, {
+      entity: 'Debt',
+      kind: 'unlinkInstallmentsReversal',
+      entityId: debtId,
+      args: null,
+      label: opLabel('installmentsReversalUnlinked', { name: String(plan.name) }),
+      dependsOn: [debtId],
+      versioned: true,
+    });
+    return showDebt(readerOf(ctx), ctx, debtId);
   },
 
   async updateDebt(args, ctx) {

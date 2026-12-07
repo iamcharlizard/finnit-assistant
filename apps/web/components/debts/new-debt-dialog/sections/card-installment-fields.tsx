@@ -38,7 +38,8 @@ const OTHER = 'other';
  * A purchase on a credit card in monthly installments: the card, what was
  * bought and for how much, the months, with or without interest (given as
  * in loans), the purchase date and the installments the card already
- * billed (worked out from its cut-offs, editable).
+ * billed (worked out from its cut-offs, editable). Made from the bank's
+ * credit that returned the purchase (paso a meses), it says so.
  */
 export function CardInstallmentFields({
   form,
@@ -207,7 +208,11 @@ export function CardInstallmentFields({
         </p>
       </div>
 
-      {form.purchaseTransactionId ? (
+      {form.reversalTransactionId ? (
+        <p className="rounded-input bg-track/60 p-3 text-xs text-on-background">
+          {t('debts.detail.cardPurchase.reversed')}
+        </p>
+      ) : form.purchaseTransactionId ? (
         <p className="rounded-input bg-track/60 p-3 text-xs text-on-background">
           {tf('purchaseLinked')}
         </p>

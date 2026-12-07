@@ -2,6 +2,7 @@
  * Screenshots against a real database (OCR and S3 stubbed). Runs only with
  * SCREENSHOTS_TEST_DATABASE_URL (a throwaway database with the migrations).
  */
+import { on } from '../../common/testing/on-day';
 import { Test } from '@nestjs/testing';
 import {
   AccountType,
@@ -186,23 +187,27 @@ const PNG = Buffer.from(
   });
 
   it('an overlapping screenshot does not register the same movements again', async () => {
-    const other = Buffer.concat([PNG, Buffer.from([0])]);
-    const { id } = await screenshots.upload(userId, {
-      buffer: other,
-      size: other.length,
+    // The cut-off row has no date: it defaults to today, which must fall
+    // within the matching window of the date the first test gave it.
+    await on('2026-11-03', async () => {
+      const other = Buffer.concat([PNG, Buffer.from([0])]);
+      const { id } = await screenshots.upload(userId, {
+        buffer: other,
+        size: other.length,
+      });
+      await screenshots.process(id);
+      const shot = await screenshots.findById(id, userId);
+      expect([shot.status, shot.errorMessage]).toEqual([
+        ReceiptStatus.needs_review,
+        null,
+      ]);
+      // Every row is already registered (the cut-off one too: its date
+      // defaults to today, within the matching window).
+      expect(
+        shot.lines.filter((l) => l.status === ImportedLineStatus.pending),
+      ).toHaveLength(0);
+      expect(shot.lines).toHaveLength(8);
     });
-    await screenshots.process(id);
-    const shot = await screenshots.findById(id, userId);
-    expect([shot.status, shot.errorMessage]).toEqual([
-      ReceiptStatus.needs_review,
-      null,
-    ]);
-    // Every row is already registered (the cut-off one too: its date
-    // defaults to today, within the matching window).
-    expect(
-      shot.lines.filter((l) => l.status === ImportedLineStatus.pending),
-    ).toHaveLength(0);
-    expect(shot.lines).toHaveLength(8);
   });
 
   it('the bank posting a movement settles it with the bank amount', async () => {

@@ -30,6 +30,7 @@ import { syncNoticeTexts } from './sync-notice';
 import { GlobalSettingsService } from '../global-settings/global-settings.service';
 import { SyncReviewService } from './sync-review.service';
 import { CardInstallmentsService } from '../debts/card-installments.service';
+import { InstallmentsReversalService } from '../debts/installments-reversal.service';
 import {
   bankHasNewBalance,
   cancelledTexts,
@@ -114,6 +115,7 @@ export class BankConnectionsService {
     private readonly notifications: NotificationsService,
     private readonly syncReview: SyncReviewService,
     private readonly cardInstallments: CardInstallmentsService,
+    private readonly reversals: InstallmentsReversalService,
     private readonly recurringMatches: RecurringMatchesService,
     private readonly globalSettings: GlobalSettingsService,
   ) {}
@@ -141,6 +143,15 @@ export class BankConnectionsService {
     } catch (error) {
       this.logger.warn(
         `Card installments linking failed for user ${userId}: ${(error as Error).message}`,
+      );
+    }
+    try {
+      // A credit that reverses a purchase moved to installments (paso a
+      // meses) is linked to its plan: it isn't a payment to the card.
+      await this.reversals.linkSynced(userId, createdIds);
+    } catch (error) {
+      this.logger.warn(
+        `Installments reversal linking failed for user ${userId}: ${(error as Error).message}`,
       );
     }
     try {

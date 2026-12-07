@@ -104,10 +104,21 @@ export interface ApiTransaction {
     isPrivate: boolean;
     isProtected: boolean;
   } | null;
+  /**
+   * A purchase on a credit card that moved to installments (paso a meses,
+   * with the bank's credit linked): its installments count, not it.
+   * Missing in older data.
+   */
+  movedToInstallmentsOf?: { debtId: string; debtName?: string } | null;
+  /**
+   * The bank's credit that reversed a purchase moving to installments:
+   * never a card payment. Loaded by the detail (and the card's movements).
+   */
+  installmentsReversalOf?: { debtId: string; debtName?: string } | null;
 }
 
 export const TRANSACTION_FIELDS =
-  'id version type amount balanceEffect currency txnDate description merchantName displayName isPrivate ownPrivate aliasId aliasRule { id displayName isPrivate isProtected } hasOwnAlias isPending inProcess cancelledAt source transferDirection transferId accountId account { id name type metadata { nickname } } category { id name parentId excludeFromTotals }';
+  'id version type amount balanceEffect currency txnDate description merchantName displayName isPrivate ownPrivate aliasId aliasRule { id displayName isPrivate isProtected } hasOwnAlias isPending inProcess cancelledAt source transferDirection transferId accountId account { id name type metadata { nickname } } category { id name parentId excludeFromTotals } movedToInstallmentsOf { debtId }';
 
 export type CategorySource = 'manual' | 'rule' | 'ai' | 'bank';
 

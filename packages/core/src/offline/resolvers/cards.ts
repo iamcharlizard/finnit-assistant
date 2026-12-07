@@ -91,7 +91,9 @@ async function cardPlans(reader: Reader, ctx: LocalContext, cardId: string) {
             .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))
         : [];
       const purchase = debt.purchaseTransactionId ? await reader.get('Transaction', String(debt.purchaseTransactionId)) : null;
-      return { debt, expense: expense ?? null, occurrences, purchase };
+      // Paso a meses: the bank's credit that reversed the purchase.
+      const reversal = debt.reversalTransactionId ? await reader.get('Transaction', String(debt.reversalTransactionId)) : null;
+      return { debt, expense: expense ?? null, occurrences, purchase, reversal };
     }),
   );
 }
@@ -122,7 +124,7 @@ async function figures(reader: Reader, ctx: LocalContext, card: CardContext, cyc
     }
   }
 
-  const installmentPlans: InstallmentPlan[] = plans.map(({ debt, occurrences, purchase }) => ({
+  const installmentPlans: InstallmentPlan[] = plans.map(({ debt, occurrences, purchase, reversal }) => ({
     debtId: debt.id,
     name: String(debt.name),
     purchaseDay: dayOf(debt.startDate),
@@ -130,16 +132,20 @@ async function figures(reader: Reader, ctx: LocalContext, card: CardContext, cyc
     totalToRepay: num(debt.totalToRepay ?? debt.principal),
     installmentAmount: num(debt.installmentAmount ?? 0),
     purchaseChargedOn: purchase ? dayOf(purchase.txnDate) : null,
+    // The bank's reversal when it moved to installments (not cancelled).
+    purchaseReversedOn: reversal && !reversal.cancelledAt ? dayOf(reversal.txnDate) : null,
     schedule: occurrences.map((o) => ({ day: dayOf(o.dueDate), amount: num(o.expectedAmount) })),
   }));
 
+  // A purchase's reversal (paso a meses) is no payment to the card.
+  const reversalIds = new Set(plans.flatMap(({ reversal }) => (reversal ? [reversal.id] : [])));
   const movements: CycleMovement[] = rows.map((row) => ({
     day: dayOf(row.txnDate),
     effect: appliedEffect(
       effectOf({ type: row.type as 'expense', amount: num(row.amount), balanceEffect: row.balanceEffect as number | null }),
       notCounted({ isPending: Boolean(row.isPending), cancelledAt: (row.cancelledAt as string | null) ?? null }),
     ),
-    notPayment: row.id === card.bankDifferenceId,
+    notPayment: row.id === card.bankDifferenceId || reversalIds.has(row.id),
   }));
   const statementByCut = new Map<string, StatementFigures>();
   for (const s of statements) {
@@ -280,8 +286,11 @@ export const cardQueries: Record<string, RootResolver> = {
     const reader = readerOf(ctx);
     const account = await reader.get('Account', String(args.accountId));
     if (!account || account.userId !== ctx.userId || account.type !== 'credit') return null;
-    const usage = (await cardPlans(reader, ctx, account.id)).map(({ purchase, occurrences }) => ({
-      charged: Boolean(purchase && !purchase.cancelledAt && dayOf(purchase.txnDate) <= ctx.today),
+    const usage = (await cardPlans(reader, ctx, account.id)).map(({ purchase, reversal, occurrences }) => ({
+      // Reversed by the bank (paso a meses): billed month by month.
+      charged:
+        Boolean(purchase && !purchase.cancelledAt && dayOf(purchase.txnDate) <= ctx.today) &&
+        !(reversal && !reversal.cancelledAt && dayOf(reversal.txnDate) <= ctx.today),
       remaining: occurrences.filter((o) => dayOf(o.dueDate) > ctx.today).reduce((sum, o) => sum + num(o.expectedAmount), 0),
     }));
     return { ...creditUsage(-num(account.balanceCurrent), usage), plans: usage.filter((p) => p.remaining > 0).length };

@@ -2,6 +2,7 @@
 // `prisma migrate deploy`). Skipped unless LOANS_TEST_DATABASE_URL is set:
 //   LOANS_TEST_DATABASE_URL=postgresql://…/finnit_loans_check pnpm jest loans.integration
 import { Test, TestingModule } from '@nestjs/testing';
+import { on } from '../../common/testing/on-day';
 import {
   AccountType,
   DebtChargeDestination,
@@ -22,6 +23,7 @@ import { LoanLinksService } from './loan-links.service';
 import { CardInstallmentsService } from './card-installments.service';
 import { ChargeScheduleService } from './charge-schedule.service';
 import { LenderPaymentsService } from './lender-payments.service';
+import { InstallmentsReversalService } from './installments-reversal.service';
 import { LoanRemindersService } from './loan-reminders.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { ChargeSettleMode } from './dto/debt.dto';
@@ -89,6 +91,7 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
         TransactionsService,
         ContactsService,
         LenderPaymentsService,
+        InstallmentsReversalService,
         LoanRemindersService,
         NotificationsService,
         { provide: AiModelsService, useValue: ai },
@@ -538,145 +541,157 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
   });
 
   it('a recurring suggestion becomes a loan, with AI describing it', async () => {
-    for (const date of [
-      '2026-07-05',
-      '2026-08-05',
-      '2026-09-05',
-      '2026-10-05',
-    ]) {
-      await prisma.transaction.create({
+    // Written for a day in early November 2026 (Oct 5 is the last monthly
+    // payment; the 60-day horizon reaches Dec 20 but not Jan 20).
+    await on('2026-11-01', async () => {
+      for (const date of [
+        '2026-07-05',
+        '2026-08-05',
+        '2026-09-05',
+        '2026-10-05',
+      ]) {
+        await prisma.transaction.create({
+          data: {
+            userId,
+            accountId: debitId,
+            type: TransactionType.expense,
+            amount: 1_500,
+            currency: 'MXN',
+            txnDate: d(date),
+            description: 'PAGO KUBO FINANCIERO',
+            merchantName: 'KUBO FINANCIERO',
+            source: TransactionSource.imported,
+          },
+        });
+      }
+      const [suggestion] = await suggestions.list(userId);
+      expect(suggestion).toBeDefined();
+
+      ai.extractFromText.mockReset();
+      ai.extractFromText.mockResolvedValueOnce({
+        model: { modelId: 'test-model' },
+        data: {
+          name: 'Préstamo Kubo',
+          lenderName: 'Kubo Financiero',
+          loanType: 'institutional',
+        },
+      });
+      const draft = await suggestions.loanDraft(userId, suggestion.fingerprint);
+      expect(draft).toEqual(
+        expect.objectContaining({
+          name: 'Préstamo Kubo',
+          lenderName: 'Kubo Financiero',
+          loanType: LoanType.institutional,
+          paymentFrequency: RecurringFrequency.monthly,
+          installmentAmount: 1_500,
+          paymentsDetected: 4,
+          classifiedBy: 'ai',
+        }),
+      );
+      // Cached: a second draft does not ask the AI again.
+      await suggestions.loanDraft(userId, suggestion.fingerprint);
+      expect(ai.extractFromText).toHaveBeenCalledTimes(1);
+
+      const debt = await loans.acceptSuggestion(
+        userId,
+        suggestion.fingerprint,
+        {
+          principal: 15_000,
+          installmentsTotal: 12,
+          installmentsPaid: 6,
+          firstPaymentDate: d('2026-05-05'),
+        },
+      );
+      expect(debt.name).toBe('Préstamo Kubo');
+      expect(debt.totalToRepay).toBe(18_000);
+      expect(debt.payments.filter((p) => p.transactionId)).toHaveLength(4);
+      expect(
+        debt.payments
+          .filter((p) => p.isHistorical)
+          .map((p) => iso(p.date))
+          .sort(),
+      ).toEqual(['2026-05-05', '2026-06-05']);
+      expect(debt.remainingBalance).toBe(9_000);
+      expect(await suggestions.list(userId)).toHaveLength(0);
+    });
+  });
+
+  it('lists the whole schedule and proposes bank movements for open payments', async () => {
+    // Written for a day in early November 2026 (Oct 5 is the last monthly
+    // payment; the 60-day horizon reaches Dec 20 but not Jan 20).
+    await on('2026-11-01', async () => {
+      const debt = await loans.create(userId, {
+        name: 'Préstamo Azteca',
+        kind: DebtKind.loan,
+        loanType: LoanType.institutional,
+        lenderName: 'Banco Azteca',
+        principal: 6_000,
+        interestMode: LoanInterestMode.installment_amount,
+        installmentAmount: 1_100,
+        installmentsTotal: 6,
+        paymentFrequency: RecurringFrequency.monthly,
+        firstPaymentDate: d('2026-09-20'),
+        installmentsPaid: 1,
+        paymentAccountId: debitId,
+      });
+
+      const schedule = await tracking.schedule(userId, debt.id);
+      expect(
+        schedule.map((i) => [
+          iso(i.dueDate),
+          i.status,
+          i.isHistorical,
+          i.projected,
+        ]),
+      ).toEqual([
+        ['2026-09-20', 'paid', true, false],
+        ['2026-10-20', 'upcoming', false, false],
+        ['2026-11-20', 'upcoming', false, false],
+        ['2026-12-20', 'upcoming', false, false],
+        ['2027-01-20', 'upcoming', false, true],
+        ['2027-02-20', 'upcoming', false, true],
+      ]);
+
+      // A bank movement two days after October's payment, naming the lender.
+      const movement = await prisma.transaction.create({
         data: {
           userId,
           accountId: debitId,
           type: TransactionType.expense,
-          amount: 1_500,
+          amount: 1_100,
           currency: 'MXN',
-          txnDate: d(date),
-          description: 'PAGO KUBO FINANCIERO',
-          merchantName: 'KUBO FINANCIERO',
+          txnDate: d('2026-10-22'),
+          description: 'PAGO AZTECA 0021',
+          merchantName: 'PAGO AZTECA 0021',
           source: TransactionSource.imported,
         },
       });
-    }
-    const [suggestion] = await suggestions.list(userId);
-    expect(suggestion).toBeDefined();
+      const candidates = await tracking.paymentCandidates(userId, debt.id);
+      expect(candidates).toEqual([
+        expect.objectContaining({
+          transactionId: movement.id,
+          reason: 'text',
+          expectedAmount: 1_100,
+        }),
+      ]);
+      expect(iso(candidates[0].dueDate)).toBe('2026-10-20');
 
-    ai.extractFromText.mockReset();
-    ai.extractFromText.mockResolvedValueOnce({
-      model: { modelId: 'test-model' },
-      data: {
-        name: 'Préstamo Kubo',
-        lenderName: 'Kubo Financiero',
-        loanType: 'institutional',
-      },
-    });
-    const draft = await suggestions.loanDraft(userId, suggestion.fingerprint);
-    expect(draft).toEqual(
-      expect.objectContaining({
-        name: 'Préstamo Kubo',
-        lenderName: 'Kubo Financiero',
-        loanType: LoanType.institutional,
-        paymentFrequency: RecurringFrequency.monthly,
-        installmentAmount: 1_500,
-        paymentsDetected: 4,
-        classifiedBy: 'ai',
-      }),
-    );
-    // Cached: a second draft does not ask the AI again.
-    await suggestions.loanDraft(userId, suggestion.fingerprint);
-    expect(ai.extractFromText).toHaveBeenCalledTimes(1);
-
-    const debt = await loans.acceptSuggestion(userId, suggestion.fingerprint, {
-      principal: 15_000,
-      installmentsTotal: 12,
-      installmentsPaid: 6,
-      firstPaymentDate: d('2026-05-05'),
-    });
-    expect(debt.name).toBe('Préstamo Kubo');
-    expect(debt.totalToRepay).toBe(18_000);
-    expect(debt.payments.filter((p) => p.transactionId)).toHaveLength(4);
-    expect(
-      debt.payments
-        .filter((p) => p.isHistorical)
-        .map((p) => iso(p.date))
-        .sort(),
-    ).toEqual(['2026-05-05', '2026-06-05']);
-    expect(debt.remainingBalance).toBe(9_000);
-    expect(await suggestions.list(userId)).toHaveLength(0);
-  });
-
-  it('lists the whole schedule and proposes bank movements for open payments', async () => {
-    const debt = await loans.create(userId, {
-      name: 'Préstamo Azteca',
-      kind: DebtKind.loan,
-      loanType: LoanType.institutional,
-      lenderName: 'Banco Azteca',
-      principal: 6_000,
-      interestMode: LoanInterestMode.installment_amount,
-      installmentAmount: 1_100,
-      installmentsTotal: 6,
-      paymentFrequency: RecurringFrequency.monthly,
-      firstPaymentDate: d('2026-09-20'),
-      installmentsPaid: 1,
-      paymentAccountId: debitId,
-    });
-
-    const schedule = await tracking.schedule(userId, debt.id);
-    expect(
-      schedule.map((i) => [
-        iso(i.dueDate),
-        i.status,
-        i.isHistorical,
-        i.projected,
-      ]),
-    ).toEqual([
-      ['2026-09-20', 'paid', true, false],
-      ['2026-10-20', 'upcoming', false, false],
-      ['2026-11-20', 'upcoming', false, false],
-      ['2026-12-20', 'upcoming', false, false],
-      ['2027-01-20', 'upcoming', false, true],
-      ['2027-02-20', 'upcoming', false, true],
-    ]);
-
-    // A bank movement two days after October's payment, naming the lender.
-    const movement = await prisma.transaction.create({
-      data: {
+      const confirmed = await tracking.confirmPayment(
         userId,
-        accountId: debitId,
-        type: TransactionType.expense,
-        amount: 1_100,
-        currency: 'MXN',
-        txnDate: d('2026-10-22'),
-        description: 'PAGO AZTECA 0021',
-        merchantName: 'PAGO AZTECA 0021',
-        source: TransactionSource.imported,
-      },
+        candidates[0].occurrenceId,
+        movement.id,
+      );
+      expect(
+        confirmed.payments.filter((p) => p.transactionId === movement.id),
+      ).toHaveLength(1);
+      expect(confirmed.remainingBalance).toBe(6_600 - 2_200);
+      // The merchant is learned so later syncs reconcile on their own.
+      const expense = await prisma.recurringExpense.findUniqueOrThrow({
+        where: { debtId: debt.id },
+      });
+      expect(expense.merchantPattern).toBe('PAGO AZTECA');
+      expect(await tracking.paymentCandidates(userId, debt.id)).toEqual([]);
     });
-    const candidates = await tracking.paymentCandidates(userId, debt.id);
-    expect(candidates).toEqual([
-      expect.objectContaining({
-        transactionId: movement.id,
-        reason: 'text',
-        expectedAmount: 1_100,
-      }),
-    ]);
-    expect(iso(candidates[0].dueDate)).toBe('2026-10-20');
-
-    const confirmed = await tracking.confirmPayment(
-      userId,
-      candidates[0].occurrenceId,
-      movement.id,
-    );
-    expect(
-      confirmed.payments.filter((p) => p.transactionId === movement.id),
-    ).toHaveLength(1);
-    expect(confirmed.remainingBalance).toBe(6_600 - 2_200);
-    // The merchant is learned so later syncs reconcile on their own.
-    const expense = await prisma.recurringExpense.findUniqueOrThrow({
-      where: { debtId: debt.id },
-    });
-    expect(expense.merchantPattern).toBe('PAGO AZTECA');
-    expect(await tracking.paymentCandidates(userId, debt.id)).toEqual([]);
   });
 
   it('sums the debts by type, payments by month and the projected balance', async () => {

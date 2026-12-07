@@ -40,9 +40,28 @@ export interface FileJob {
   resultId: string | null;
   error: FileJobFailure | null;
   attempts: number;
+  /**
+   * Why the last try failed while it waits again: the HTTP status (0: no
+   * response) and, without a response, what the request said. Null: it
+   * never failed (it waits for a connection) or it already went up.
+   */
+  problem?: UploadProblem | null;
   /** Not before this time (ISO): wait after a failed try (no signal, server error). */
   nextAttemptAt?: string | null;
   createdAt: string;
+}
+
+/** A failed upload try, kept to tell "no connection" from a server error. */
+export interface UploadProblem {
+  status: number;
+  detail: string | null;
+}
+
+/** The problem of a failed upload. */
+export function uploadProblem(error: unknown): UploadProblem {
+  return error instanceof UploadError
+    ? { status: error.status, detail: error.detail }
+    : { status: 0, detail: error instanceof Error ? error.message : null };
 }
 
 type Runner = <T>(query: string, variables: Record<string, unknown>) => Promise<T>;
@@ -211,7 +230,16 @@ class FileQueue {
   async enqueue(
     kind: FileJobKind,
     file: LocalFile,
-    { fields = {}, transactionId = null }: { fields?: Record<string, string>; transactionId?: string | null } = {},
+    {
+      fields = {},
+      transactionId = null,
+      problem = null,
+    }: {
+      fields?: Record<string, string>;
+      transactionId?: string | null;
+      /** The direct upload just failed this way (queued for lack of a response). */
+      problem?: UploadProblem | null;
+    } = {},
   ): Promise<FileJob> {
     if (!this.store) throw new Error('OFFLINE_STORE_CLOSED');
     if (!this.key || !this.copyId) throw new Error('OFFLINE_STORE_CLOSED');
@@ -230,6 +258,7 @@ class FileQueue {
       status: 'waiting',
       resultId: null,
       error: null,
+      problem,
       attempts: 0,
       createdAt: new Date().toISOString(),
     };
@@ -312,7 +341,7 @@ class FileQueue {
         await this.reload();
         return;
       }
-      await this.save({ ...job, status: 'reading', resultId: result.id, attempts: job.attempts + 1 });
+      await this.save({ ...job, status: 'reading', resultId: result.id, problem: null, attempts: job.attempts + 1 });
     } catch (error) {
       if (readable) this.dropReadable(job, readable);
       const { retry, reason } = failure(error);
@@ -327,6 +356,7 @@ class FileQueue {
         ...job,
         status: retry ? 'waiting' : 'failed',
         error: retry ? null : reason,
+        problem: uploadProblem(error),
         attempts,
         nextAttemptAt: retry ? new Date(Date.now() + backoffMs(attempts)).toISOString() : null,
       });

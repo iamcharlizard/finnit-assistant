@@ -287,6 +287,7 @@ describe('linking an expense to a card purchase in installments', () => {
         installmentAmount: 1000,
         purchaseDate: '2026-10-20T00:00:00.000Z',
         purchaseLinked: false,
+        reversed: false,
         canLinkPurchase: false,
         purchaseFits: false,
         nameMatches: true,
@@ -359,6 +360,18 @@ describe('linking an expense to a card purchase in installments', () => {
     );
     assert.equal(purchase.plans[0]!.rows[0]!.title, 'Es la compra completa');
     assert.equal(purchase.plans[0]!.rows[0]!.proposed, true);
+  });
+
+  it('notes a plan billed by the card, unless the purchase was reversed', () => {
+    const billed = { ...options.plans[0]!, purchaseLinked: true };
+    const view = (reversed: boolean) =>
+      toCardInstallmentLinkView(
+        { ...options, plans: [{ ...billed, reversed }] },
+        'MXN',
+        es,
+      ).plans[0]!.note;
+    assert.notEqual(view(false), null);
+    assert.equal(view(true), null);
   });
 
   it('runs the purchase or the installment mutation', async () => {

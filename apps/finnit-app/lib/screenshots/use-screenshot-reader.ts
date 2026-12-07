@@ -5,7 +5,7 @@ import { SCREENSHOT_STATUS_QUERY, DISCARD_SCREENSHOT_MUTATION } from '@finnit/co
 
 import { UploadError, uploadFile, type LocalFile } from '@/lib/files/upload';
 import { useGql } from '@/lib/graphql/runner';
-import { fileQueue } from '@/lib/offline/file-queue';
+import { fileQueue, uploadProblem, type UploadProblem } from '@/lib/offline/file-queue';
 import { offlineSync } from '@/lib/offline/sync-service';
 
 const POLL_MS = 1_500;
@@ -88,9 +88,9 @@ export function useScreenshotReader() {
     [gql],
   );
 
-  const queue = React.useCallback(async (file: LocalFile, mine: number) => {
+  const queue = React.useCallback(async (file: LocalFile, mine: number, problem: UploadProblem | null = null) => {
     try {
-      await fileQueue.enqueue('screenshot', file);
+      await fileQueue.enqueue('screenshot', file, { problem });
       if (run.current === mine) setState({ phase: 'queued' });
     } catch {
       if (run.current === mine) setState({ phase: 'failed', reason: 'uploadFailed', id: null });
@@ -107,7 +107,7 @@ export function useScreenshotReader() {
         uploaded = await uploadFile('/screenshots', file);
       } catch (e) {
         const reason = uploadFailure(e);
-        if (reason === 'network') return queue(file, mine);
+        if (reason === 'network') return queue(file, mine, uploadProblem(e));
         if (run.current === mine) setState({ phase: 'failed', reason, id: null });
         return;
       }

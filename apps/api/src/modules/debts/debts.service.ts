@@ -768,6 +768,7 @@ export class DebtsService {
       purposeCategoryId: debt.purposeCategoryId ?? undefined,
       disbursementTransactionId: debt.disbursementTransactionId ?? undefined,
       purchaseTransactionId: debt.purchaseTransactionId ?? undefined,
+      reversalTransactionId: debt.reversalTransactionId ?? undefined,
       depositAddsToBalance: debt.depositAddsToBalance,
       recurringExpenseId: debt.recurringExpense?.id,
       nextPaymentDate: debt.recurringExpense?.nextDueDate ?? undefined,

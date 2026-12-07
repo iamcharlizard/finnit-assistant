@@ -950,8 +950,12 @@
       "paymentsEmpty": "Todavía no hay pagos a este periodo.",
       "previousNote": "Los pagos hasta el {date} pagan el periodo anterior: están en sus movimientos.",
       "notFound": "No encontramos este periodo.",
+      "chargesCount": "Gastos",
+      "chargesTotal": "Total cargado",
+      "chargesEmpty": "Sin gastos en este periodo.",
+      "otherCreditsNote": "También aparecen aquí los reembolsos y ajustes del periodo; solo los pagos suman a lo pagado.",
       "tabs": {
-        "movements": "Movimientos",
+        "movements": "Gastos",
         "payments": "Pagos al periodo",
         "installments": "Pagos a meses"
       },
@@ -2161,7 +2165,9 @@
       "cardPurchase": {
         "linked": "La compra completa está ligada: la tarjeta cobra cada mensualidad en su corte.",
         "unlinked": "Cada mensualidad se liga con su cargo en la tarjeta (automático al sincronizar, o desde el gasto en el historial).",
-        "open": "Ver gasto de la compra"
+        "reversed": "El banco devolvió la compra al pasarla a meses: cada mensualidad se liga con su cargo en la tarjeta.",
+        "open": "Ver gasto de la compra",
+        "openReversal": "Ver abono del banco"
       },
       "editInstallment": {
         "action": "Editar mensualidad",
@@ -3721,6 +3727,26 @@
       "done": "Se desligó del gasto recurrente"
     },
     "moreActions": "Más acciones",
+    "installmentsReversal": {
+      "action": "Es el paso a meses de…",
+      "title": "¿De qué compra es este paso a meses?",
+      "description": "El banco devolvió {amount} el {date} al pasar una compra a meses. Elige la compra para que no cuente como pago a la tarjeta.",
+      "loading": "Buscando compras de {amount}…",
+      "empty": "No hay compras de {amount} en esta tarjeta antes de este abono.",
+      "planMeta": "Compra a meses de {amount} del {date}",
+      "purchaseMeta": "Gasto de {amount} del {date} · sin compra a meses",
+      "createHint": "Se creará su compra a meses; solo elige los meses.",
+      "proposed": "Sugerida",
+      "submit": "Ligar",
+      "create": "Crear compra a meses",
+      "linked": "Es el paso a meses de {name}: no cuenta como pago a la tarjeta.",
+      "unlink": "Desligar paso a meses",
+      "unlinkConfirm": "Este abono volverá a contar como pago a la tarjeta.",
+      "done": "Ligado a {name}",
+      "unlinked": "Desligado de {name}",
+      "movedPurchase": "Pasó a meses en {name}: cuentan sus mensualidades, no esta compra.",
+      "unnamed": "Compra"
+    },
     "linkCardInstallment": {
       "action": "Ligar a compra a meses",
       "title": "Ligar a compra a meses",
@@ -5233,6 +5259,13 @@
         "ready": "Listo para revisar",
         "failed": "No se pudo"
       },
+      "problem": {
+        "noResponse": "Sin respuesta del servidor · reintentando",
+        "noResponseDetail": "Sin respuesta del servidor ({detail}) · reintentando",
+        "session": "No se pudo renovar la sesión · reintentando",
+        "rateLimited": "Demasiados intentos · reintentando",
+        "server": "Error del servidor ({status}) · reintentando"
+      },
       "failed": {
         "tooLarge": "Pesa más de 10 MB",
         "invalid": "El archivo no es válido",
@@ -5316,6 +5349,8 @@
       "chargeDeleted": "Monto eliminado · {name}",
       "installmentEdited": "Mensualidad · {name}",
       "chargeInstallmentEdited": "Pago {number} · {name}",
+      "installmentsReversalLinked": "Paso a meses ligado a {name}",
+      "installmentsReversalUnlinked": "Paso a meses desligado de {name}",
       "chargeSettled": "Pagos ajustados · {name}",
       "debtDeleted": "Deuda eliminada · {name}",
       "occurrencePaid": "Pagado · {name} ({day})",

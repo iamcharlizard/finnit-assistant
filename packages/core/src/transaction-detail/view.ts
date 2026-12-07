@@ -269,6 +269,23 @@ export interface TransactionDetailView {
    * installment of a purchase in installments.
    */
   canLinkCardInstallment: boolean;
+  /**
+   * Paso a meses: the bank's credit that returned a purchase when it moved
+   * to installments, linked to that purchase in installments (its page). It
+   * never counts as a card payment.
+   */
+  installmentsReversal: { debtId: string; label: string; href: string } | null;
+  /**
+   * A purchase that moved to installments (its reversal is linked): its
+   * installments count in the totals, not it.
+   */
+  movedToInstallments: { debtId: string; label: string; href: string } | null;
+  /**
+   * "Es el paso a meses de…": a credit on a credit card (money back) that
+   * is not pending, cancelled, the bank difference, a transfer's side, a
+   * loan's or a scheduled payment's movement, nor linked already.
+   */
+  canLinkInstallmentsReversal: boolean;
   attachments: AttachmentView[];
   rules: EditRules;
   deleteBlock: DeleteBlock;
@@ -302,6 +319,17 @@ export function toTransactionDetailView(
   const recurringDay = recurring ? dayKeyOf(recurring.dueDate) : null;
   const loan = tx.loanPayment ?? null;
   const loanDay = loan?.dueDate ? dayKeyOf(loan.dueDate) : null;
+  // Paso a meses: the credit linked as a purchase's reversal is neither a
+  // transfer nor a card payment (unlink it first).
+  const reversalOf = tx.installmentsReversalOf ?? null;
+  // The detail always loads `bankDifference`, so a bank adjustment counts.
+  const convertible =
+    !reversalOf &&
+    canConvertToTransfer({
+      ...tx,
+      bankDifference: Boolean(tx.bankDifference),
+    });
+  const movedTo = tx.movedToInstallmentsOf ?? null;
 
   return {
     id: tx.id,
@@ -338,7 +366,7 @@ export function toTransactionDetailView(
     cancelled: Boolean(tx.cancelledAt),
     canCancel: canCancelMovement(tx) && !counterpart && !tx.loanPayment,
     turn:
-      counterpart || loan || recurring
+      counterpart || loan || recurring || reversalOf
         ? null
         : directionChangeOf(tx, nameSubjectOf(tx)),
     notes: tx.notes?.trim() ?? '',
@@ -397,14 +425,45 @@ export function toTransactionDetailView(
       !tx.isPending &&
       tx.account?.type === 'credit' &&
       !recurring,
+    installmentsReversal: reversalOf
+      ? {
+          debtId: reversalOf.debtId,
+          href: debtHref({ id: reversalOf.debtId, kind: 'loan' }),
+          label: t('transaction.installmentsReversal.linked', {
+            name: reversalOf.debtName ?? '',
+          }),
+        }
+      : null,
+    movedToInstallments: movedTo
+      ? {
+          debtId: movedTo.debtId,
+          href: debtHref({ id: movedTo.debtId, kind: 'loan' }),
+          label: t('transaction.installmentsReversal.movedPurchase', {
+            name: movedTo.debtName ?? '',
+          }),
+        }
+      : null,
+    canLinkInstallmentsReversal:
+      !reversalOf &&
+      tx.account?.type === 'credit' &&
+      dir === 'in' &&
+      !tx.isPending &&
+      !tx.cancelledAt &&
+      !tx.bankDifference &&
+      !counterpart &&
+      !tx.transferId &&
+      !loan &&
+      (tx.loanPayments?.length ?? 0) === 0 &&
+      !recurring,
     attachments: (tx.attachments ?? []).map((a) =>
       toAttachmentView(a, t('transaction.attachments.unnamed')),
     ),
     convertSource:
-      canConvertToTransfer(tx) && !counterpart && !tx.cancelledAt
+      convertible && !counterpart && !tx.cancelledAt
         ? {
             id: tx.id,
             type: tx.type,
+            balanceEffect: tx.balanceEffect ?? null,
             accountId: tx.accountId,
             currency: tx.currency,
             amount: Math.abs(tx.amount),
@@ -412,12 +471,14 @@ export function toTransactionDetailView(
           }
         : null,
     canRecordCardPayment:
-      !counterpart && canRecordCardPayment(tx, tx.account?.type, creditCardIds),
+      convertible &&
+      !counterpart &&
+      canRecordCardPayment(tx, tx.account?.type, creditCardIds),
     rules: editRules(tx),
     deleteBlock: deleteBlock(tx),
     bankDifference: tx.bankDifference ? { accountId: tx.accountId } : null,
     deleteNotes: deleteNotes(tx, t),
-    mergeable: tx.type !== 'adjustment',
+    mergeable: tx.type !== 'adjustment' && !reversalOf,
   };
 }
 

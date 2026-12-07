@@ -36,6 +36,7 @@ import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { appHref } from '@/lib/nav/app-href';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { requestWidgetSync } from '@/lib/widget/sync';
 
 import { DebtKindPicker } from './debt-kind-picker';
 import { useMergeCandidates } from './use-merge-candidates';
@@ -47,6 +48,8 @@ export type NewDebtParams = {
   date?: string;
   name?: string;
   tx?: string;
+  /** The bank's credit that returned the purchase (paso a meses). */
+  reversal?: string;
 };
 
 const isLoanKind = (kind: string): kind is LoanFormType => (LOAN_TYPES as readonly string[]).includes(kind);
@@ -83,6 +86,7 @@ export function NewDebtForm({ data, params }: { data: NewDebtFormResult; params:
         principal: params.amount,
         purchaseDate: params.date,
         purchaseTransactionId: params.tx,
+        reversalTransactionId: params.reversal,
       }),
       {},
       { accounts, today },
@@ -113,7 +117,8 @@ export function NewDebtForm({ data, params }: { data: NewDebtFormResult; params:
       const joined = candidates.find((c) => c.id === mergeInto);
       toast.success(joined ? t('debts.merge.joined', { name: joined.name }) : t('debts.toasts.created', { name }));
       emitTransactionsChanged();
-      if (params.tx) router.back();
+      requestWidgetSync();
+      if (params.tx || params.reversal) router.back();
       else router.replace(appHref(`/planning/debts/${id}`));
     } catch (error) {
       setSubmitError(debtErrorMessage(error, t));

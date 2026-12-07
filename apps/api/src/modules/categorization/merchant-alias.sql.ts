@@ -215,5 +215,11 @@ WHERE t."userId" = ${userId}
     SELECT 1 FROM "Category" AS c
     WHERE c."id" = t."categoryId" AND c."excludeFromTotals"
   )
+  -- Nor a card purchase moved to installments (its installments count).
+  AND NOT EXISTS (
+    SELECT 1 FROM "Debt" AS d
+    WHERE d."purchaseTransactionId" = t."id"
+      AND d."reversalTransactionId" IS NOT NULL
+  )
 GROUP BY t."aliasId", t."currency"`;
 }

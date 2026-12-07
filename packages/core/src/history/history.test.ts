@@ -418,6 +418,17 @@ describe('history: transfers and top categories', () => {
     );
   });
 
+  it('leaves a purchase that moved to installments out of the day net', () => {
+    assert.equal(
+      row({
+        type: 'expense',
+        amount: 5098,
+        movedToInstallmentsOf: { debtId: 'd1' },
+      }).net,
+      0,
+    );
+  });
+
   it("joins a transfer's two sides where the first one was", () => {
     const items = groupTransfers(
       [

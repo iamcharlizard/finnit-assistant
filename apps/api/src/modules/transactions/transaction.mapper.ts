@@ -31,6 +31,12 @@ export const TRANSACTION_PRESENTATION_INCLUDE = {
   },
   suggestedCategory: true,
   bankDifferenceOf: { select: { id: true } },
+  // Paso a meses: the plan whose bank reversal this credit is, and the plan
+  // this purchase moved to installments in.
+  debtReversal: { select: { id: true, name: true } },
+  debtPurchase: {
+    select: { id: true, name: true, reversalTransactionId: true },
+  },
 } satisfies Prisma.TransactionInclude;
 
 /** The alias rule fields a movement's presentation uses (id/pattern when loaded). */
@@ -51,6 +57,14 @@ type TransactionRow = Prisma.TransactionGetPayload<Record<string, never>> & {
   attachments?: Prisma.AttachmentGetPayload<Record<string, never>>[];
   /** The account whose "Diferencia con el banco" it is. */
   bankDifferenceOf?: { id: string } | null;
+  /** The plan whose bank reversal this credit is. */
+  debtReversal?: { id: string; name: string } | null;
+  /** The plan this movement is the whole purchase of. */
+  debtPurchase?: {
+    id: string;
+    name: string;
+    reversalTransactionId?: string | null;
+  } | null;
 };
 
 export interface PresentationInput {
@@ -249,6 +263,18 @@ export function mapTransaction(
     inProcess: transaction.inProcess ?? false,
     cancelledAt: transaction.cancelledAt ?? null,
     bankDifference: Boolean(transaction.bankDifferenceOf),
+    installmentsReversalOf: transaction.debtReversal
+      ? {
+          debtId: transaction.debtReversal.id,
+          debtName: transaction.debtReversal.name,
+        }
+      : null,
+    movedToInstallmentsOf: transaction.debtPurchase?.reversalTransactionId
+      ? {
+          debtId: transaction.debtPurchase.id,
+          debtName: transaction.debtPurchase.name,
+        }
+      : null,
     isRecurringInstance: transaction.isRecurringInstance,
     source: transaction.source,
     externalId: transaction.externalId || undefined,

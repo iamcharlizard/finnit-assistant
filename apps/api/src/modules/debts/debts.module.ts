@@ -12,6 +12,8 @@ import { CardInstallmentsResolver } from './card-installments.resolver';
 import { ChargeScheduleService } from './charge-schedule.service';
 import { LenderPaymentsService } from './lender-payments.service';
 import { LoanRemindersService } from './loan-reminders.service';
+import { InstallmentsReversalService } from './installments-reversal.service';
+import { InstallmentsReversalResolver } from './installments-reversal.resolver';
 import { AiModule } from '../ai/ai.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { RecurringExpensesModule } from '../recurring-expenses/recurring-expenses.module';
@@ -38,6 +40,8 @@ import { TransactionsModule } from '../transactions/transactions.module';
     ChargeScheduleService,
     LenderPaymentsService,
     LoanRemindersService,
+    InstallmentsReversalService,
+    InstallmentsReversalResolver,
   ],
   exports: [
     DebtsService,
@@ -45,6 +49,7 @@ import { TransactionsModule } from '../transactions/transactions.module';
     CardInstallmentsService,
     ChargeScheduleService,
     LenderPaymentsService,
+    InstallmentsReversalService,
   ],
 })
 export class DebtsModule {}

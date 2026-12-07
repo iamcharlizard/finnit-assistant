@@ -130,8 +130,14 @@ export class ReconciliationService {
             trackingMode: { not: RecurringTrackingMode.reminder },
             OR: [{ accountId }, { accountId: null }],
             // A purchase whose whole charge is on the card: the card bills
-            // its installments, no movement pays them.
-            NOT: { debt: { purchaseTransactionId: { not: null } } },
+            // its installments, no movement pays them (unless the bank
+            // reversed it when it moved to installments).
+            NOT: {
+              debt: {
+                purchaseTransactionId: { not: null },
+                reversalTransactionId: null,
+              },
+            },
           },
         },
         include: { recurringExpense: true },

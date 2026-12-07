@@ -18,6 +18,7 @@ import {
   BodySkeleton,
   SummarySkeleton,
 } from '@/components/transaction-detail/detail-skeleton';
+import { InstallmentsLinkNote } from '@/components/transaction-detail/installments-link-note';
 import { LoanPaymentsSection } from '@/components/transaction-detail/loan-payments-section';
 import { TransactionFacts } from '@/components/transaction-detail/transaction-facts';
 import { TransactionSummary } from '@/components/transaction-detail/transaction-summary';
@@ -151,6 +152,8 @@ export function TransactionDetailScreen() {
               </Text>
             </TwView>
           ) : null}
+          {view.installmentsReversal ? <InstallmentsLinkNote link={view.installmentsReversal} /> : null}
+          {view.movedToInstallments ? <InstallmentsLinkNote link={view.movedToInstallments} /> : null}
           <TransactionFacts
             view={view}
             merchant={data.form.merchantName}

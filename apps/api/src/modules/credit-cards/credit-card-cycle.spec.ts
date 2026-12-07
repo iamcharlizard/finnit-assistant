@@ -167,6 +167,53 @@ describe('credit card cycles', () => {
     });
   });
 
+  describe('a purchase moved to installments with a reversal (5,098 in 3)', () => {
+    const purchase = { day: '2026-10-20', effect: -5098 };
+
+    it('reversed before the cut-off: only the installment is due, the credit is not a payment', () => {
+      const moves = [
+        purchase,
+        { day: '2026-10-25', effect: 5098, notPayment: true },
+        { day: '2026-10-25', effect: -1699.33 },
+      ];
+      const figures = cycleFigures(cycleOf('2026-11-07', terms), {
+        today: '2026-11-20',
+        currentBalance: -1699.33,
+        movements: moves,
+      });
+      expect(figures).toMatchObject({
+        balanceAtStatement: 1699.33,
+        noInterestPayment: 1699.33,
+        paid: 0,
+        remaining: 1699.33,
+        status: 'due',
+      });
+    });
+
+    it('reversed after the cut-off: the credit still pays nothing', () => {
+      const moves = [
+        purchase,
+        { day: '2026-11-10', effect: 5098, notPayment: true },
+      ];
+      const figures = cycleFigures(cycleOf('2026-11-07', terms), {
+        today: '2026-11-20',
+        currentBalance: 0,
+        movements: moves,
+        deferredInstallments: 3398.67,
+        installmentsInCycle: 1699.33,
+        installmentBalance: 3398.67,
+      });
+      expect(figures).toMatchObject({
+        balanceAtStatement: 5098,
+        noInterestPayment: 1699.33,
+        paid: 0,
+        remaining: 1699.33,
+        status: 'due',
+      });
+      expect(creditsIn('2026-11-07', '2026-11-27', moves)).toBe(0);
+    });
+  });
+
   it("uses the statement's figures when one was imported", () => {
     const figures = cycleFigures(cycleOf('2026-11-07', terms), {
       today: '2026-11-20',

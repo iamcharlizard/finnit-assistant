@@ -170,6 +170,101 @@ const DATABASE_URL = process.env.TRANSFERS_TEST_DATABASE_URL;
       expect(await balance(savingsId)).toBe(savingsBefore);
     });
 
+    it("converts the bank's card payment adjustment, never a manual one or the bank difference", async () => {
+      const card = await prisma.account.create({
+        data: {
+          userId,
+          name: 'Explora',
+          type: AccountType.credit,
+          currency: 'MXN',
+          balanceCurrent: -5_000,
+        },
+      });
+      const adjustment = (source: TransactionSource) =>
+        prisma.transaction.create({
+          data: {
+            userId,
+            accountId: card.id,
+            type: TransactionType.adjustment,
+            amount: 1_300,
+            balanceEffect: 1_300,
+            currency: 'MXN',
+            txnDate: today,
+            description: 'SU ABONO...GRACIAS',
+            source,
+            externalId: `test:${Date.now()}:${counter++}`,
+          },
+        });
+      // The sync already moved the card's balance; only the debit side is new.
+      const payment = await adjustment(TransactionSource.imported);
+      const debitBefore = await balance(debitId);
+      const cardBefore = await balance(card.id);
+
+      const transfer = await conversion.convert(userId, {
+        transactionId: payment.id,
+        counterpartAccountId: debitId,
+      });
+      expect(transfer.toTxnId).toBe(payment.id);
+      expect(await balance(card.id)).toBe(cardBefore);
+      expect(await balance(debitId)).toBe(debitBefore - 1_300);
+      const side = await prisma.transaction.findUniqueOrThrow({
+        where: { id: payment.id },
+      });
+      expect(side.type).toBe(TransactionType.transfer);
+      expect(side.originalType).toBe(TransactionType.adjustment);
+
+      await conversion.undo(userId, transfer.id);
+      expect(
+        (
+          await prisma.transaction.findUniqueOrThrow({
+            where: { id: payment.id },
+          })
+        ).type,
+      ).toBe(TransactionType.adjustment);
+      expect(await balance(debitId)).toBe(debitBefore);
+
+      const manual = await adjustment(TransactionSource.manual);
+      await expect(
+        conversion.convert(userId, {
+          transactionId: manual.id,
+          counterpartAccountId: debitId,
+        }),
+      ).rejects.toThrow(/adjustments/);
+
+      const difference = await adjustment(TransactionSource.imported);
+      await prisma.account.update({
+        where: { id: card.id },
+        data: { bankDifferenceTransactionId: difference.id },
+      });
+      await expect(
+        conversion.convert(userId, {
+          transactionId: difference.id,
+          counterpartAccountId: debitId,
+        }),
+      ).rejects.toThrow(/difference with the bank/);
+
+      // The bank's reversal of a purchase moved to installments, once
+      // linked to its plan, isn't a card payment either.
+      const reversal = await adjustment(TransactionSource.imported);
+      await prisma.debt.create({
+        data: {
+          userId,
+          name: 'Regalo',
+          kind: 'loan',
+          loanType: 'card_installments',
+          principal: 1_300,
+          linkedAccountId: card.id,
+          reversalTransactionId: reversal.id,
+        },
+      });
+      await expect(
+        conversion.convert(userId, {
+          transactionId: reversal.id,
+          counterpartAccountId: debitId,
+        }),
+      ).rejects.toThrow(/moving to installments/);
+    });
+
     it('finds a card payment that showed up days apart, or months apart', async () => {
       const card = await prisma.account.create({
         data: {

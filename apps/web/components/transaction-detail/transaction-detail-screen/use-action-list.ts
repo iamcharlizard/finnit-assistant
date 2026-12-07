@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   Ban,
   CalendarClock,
+  CalendarRange,
   CopyCheck,
   CreditCardCheck,
   Landmark,
@@ -90,6 +91,18 @@ export function useActionList({
       label: tt('linkCardInstallment.action'),
       icon: CalendarClock,
       run: () => open('linkCardInstallment'),
+    },
+    view.canLinkInstallmentsReversal && {
+      key: 'linkInstallmentsReversal',
+      label: tt('installmentsReversal.action'),
+      icon: CalendarRange,
+      run: () => open('linkInstallmentsReversal'),
+    },
+    view.installmentsReversal && {
+      key: 'unlinkInstallmentsReversal',
+      label: tt('installmentsReversal.unlink'),
+      icon: Unlink,
+      run: () => open('linkInstallmentsReversal'),
     },
     view.canLinkLoan && {
       key: 'linkLoan',

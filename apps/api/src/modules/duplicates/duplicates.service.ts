@@ -77,6 +77,7 @@ const NOT_MERGEABLE: Prisma.TransactionWhereInput = {
   bankDifferenceOf: { is: null },
   debtCharge: { is: null },
   debtDisbursement: { is: null },
+  debtReversal: { is: null },
 };
 
 /**

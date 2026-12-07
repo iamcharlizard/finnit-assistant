@@ -157,9 +157,9 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
           }
         />
 
-        {cardPurchase ? (
+        {view.cardPurchase ? (
           <CardPurchaseNote
-            transactionId={debt.purchaseTransactionId}
+            purchase={view.cardPurchase}
             onOpen={openMovement}
           />
         ) : null}

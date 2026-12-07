@@ -276,11 +276,36 @@ describe('transaction detail: view', () => {
     assert.deepEqual(toTransactionDetailView(tx(), today, es).convertSource, {
       id: 't-1',
       type: 'expense',
+      balanceEffect: null,
       accountId: 'acc-1',
       currency: 'MXN',
       amount: 80,
       txnDate: '2026-10-12T00:00:00.000Z',
     });
+    // The bank's card payment converts (and pays the card); a manual
+    // adjustment or "Diferencia con el banco" doesn't.
+    const payment = tx({
+      type: 'adjustment',
+      source: 'imported',
+      balanceEffect: 1300,
+      amount: 1300,
+      category: null,
+      bankDifference: false,
+      account: { id: 'acc-1', name: 'Explora', type: 'credit' },
+    });
+    const paymentView = toTransactionDetailView(payment, today, es, ['acc-1']);
+    assert.equal(paymentView.convertSource?.balanceEffect, 1300);
+    assert.equal(paymentView.canRecordCardPayment, true);
+    assert.equal(
+      toTransactionDetailView({ ...payment, source: 'manual' }, today, es)
+        .convertSource,
+      null,
+    );
+    assert.equal(
+      toTransactionDetailView({ ...payment, bankDifference: true }, today, es)
+        .convertSource,
+      null,
+    );
     assert.deepEqual(view.recurring, {
       href: '/payments?date=2026-10-05',
       label: 'Netflix · vencía el 5 de octubre',
@@ -589,6 +614,77 @@ describe('cancelling a card movement', () => {
     assert.equal(
       cancellationNote({ ...on, appears: false }, l),
       l.t('transaction.cancel.notOnStatement', { date: '28 oct' }),
+    );
+  });
+});
+
+describe('transaction detail: paso a meses', () => {
+  const credit = tx({
+    type: 'adjustment',
+    source: 'imported',
+    balanceEffect: 5098,
+    amount: 5098,
+    category: null,
+    bankDifference: false,
+    account: { id: 'acc-1', name: 'Explora', type: 'credit' },
+  });
+
+  it('offers linking a card credit as a purchase moving to installments', () => {
+    const view = toTransactionDetailView(credit, today, es, ['acc-1']);
+    assert.equal(view.canLinkInstallmentsReversal, true);
+    assert.equal(view.installmentsReversal, null);
+    assert.equal(view.canRecordCardPayment, true);
+    // Not an expense, a debit account's credit or the bank difference.
+    assert.equal(
+      toTransactionDetailView(tx(), today, es).canLinkInstallmentsReversal,
+      false,
+    );
+    assert.equal(
+      toTransactionDetailView(
+        { ...credit, account: { id: 'acc-1', name: 'Nu', type: 'debit' } },
+        today,
+        es,
+      ).canLinkInstallmentsReversal,
+      false,
+    );
+    assert.equal(
+      toTransactionDetailView({ ...credit, bankDifference: true }, today, es)
+        .canLinkInstallmentsReversal,
+      false,
+    );
+  });
+
+  it('a linked reversal is no transfer or card payment', () => {
+    const view = toTransactionDetailView(
+      {
+        ...credit,
+        installmentsReversalOf: { debtId: 'd-1', debtName: 'Regalo mamá' },
+      },
+      today,
+      es,
+      ['acc-1'],
+    );
+    assert.deepEqual(view.installmentsReversal, {
+      debtId: 'd-1',
+      href: '/planning/debts/d-1',
+      label:
+        'Es el paso a meses de Regalo mamá: no cuenta como pago a la tarjeta.',
+    });
+    assert.equal(view.canLinkInstallmentsReversal, false);
+    assert.equal(view.convertSource, null);
+    assert.equal(view.canRecordCardPayment, false);
+    assert.equal(view.mergeable, false);
+  });
+
+  it('says a purchase moved to installments', () => {
+    const view = toTransactionDetailView(
+      tx({ movedToInstallmentsOf: { debtId: 'd-1', debtName: 'Regalo mamá' } }),
+      today,
+      es,
+    );
+    assert.equal(
+      view.movedToInstallments?.label,
+      'Pasó a meses en Regalo mamá: cuentan sus mensualidades, no esta compra.',
     );
   });
 });

@@ -10,6 +10,7 @@ import { useDetailHost } from '../detail-host';
 import { TransactionFacts } from '../transaction-facts';
 import { TransactionSummary } from '../transaction-summary';
 import { useMovementActions } from '../use-movement-actions';
+import { InstallmentsLinkLine } from '../installments-link-line';
 import { DetailActionBar } from './components/detail-action-bar';
 import { DetailDialogs } from './components/detail-dialogs';
 import type { DetailDialog } from './types';
@@ -68,6 +69,12 @@ export function TransactionDetailScreen({
         applying={commands.applying}
         actions={actions}
       />
+      {view.installmentsReversal ? (
+        <InstallmentsLinkLine link={view.installmentsReversal} />
+      ) : null}
+      {view.movedToInstallments ? (
+        <InstallmentsLinkLine link={view.movedToInstallments} />
+      ) : null}
       {view.deleteBlock ? (
         <p className="-mt-2 text-xs text-on-surface-variant">
           {tt(`deleteBlocked.${view.deleteBlock}`)}

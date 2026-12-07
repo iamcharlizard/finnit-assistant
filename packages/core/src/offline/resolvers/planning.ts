@@ -5,7 +5,7 @@
  */
 import { readerOf, type Reader, type Row } from '../draft';
 import type { LocalContext, RootResolver } from '../local-graphql';
-import { categoryIndex, countsInTotals, num, type CategoryNode } from './finance';
+import { categoryIndex, countsInTotals, movedPurchaseIds, num, type CategoryNode } from './finance';
 import { LocalNotFoundError } from './debts';
 
 const DAY_MS = 86_400_000;
@@ -25,13 +25,14 @@ export const localToday = (ctx: Pick<LocalContext, 'today'>) => new Date(`${ctx.
 /** Confirmed movements of a type in the month that count in totals. */
 async function monthMovements(reader: Reader, ctx: LocalContext, year: number, month: number, type: string, categories: Map<string, CategoryNode>) {
   const range = monthRange(year, month);
+  const moved = await movedPurchaseIds(ctx);
   return (await reader.list('Transaction', { userId: ctx.userId, type })).filter(
     (t) =>
       !t.isPending &&
       !t.cancelledAt &&
       String(t.txnDate) >= range.gte &&
       String(t.txnDate) < range.lt &&
-      countsInTotals(t, categories),
+      countsInTotals(t, categories, moved),
   );
 }
 

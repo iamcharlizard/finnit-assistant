@@ -37,6 +37,11 @@ interface BarChartProps {
   title?: string;
   /** The "see as table" toggle's text. */
   seeTableLabel?: string;
+  /**
+   * Amounts hidden ("Ocultar montos"): no y-axis labels, tooltip values or
+   * table, only the shape.
+   */
+  masked?: boolean;
 }
 
 /**
@@ -53,6 +58,7 @@ function BarChart({
   className,
   title = 'Chart',
   seeTableLabel = 'See as table',
+  masked = false,
 }: BarChartProps) {
   const [active, setActive] = React.useState<string | null>(null);
   const keys = series.map((s) => s.key);
@@ -74,14 +80,18 @@ function BarChart({
     return typeof v === 'number' && Number.isFinite(v) ? v : 0;
   };
   const groupLabel = (p: BarChartPoint) =>
-    `${p.label}: ${series.map((s) => `${series.length > 1 ? `${s.label} ` : ''}${formatY(valueOf(p, s.key))}`).join(', ')}`;
+    masked
+      ? p.label
+      : `${p.label}: ${series.map((s) => `${series.length > 1 ? `${s.label} ` : ''}${formatY(valueOf(p, s.key))}`).join(', ')}`;
   const activeIndex = points.findIndex((p) => p.key === active);
 
   return (
     <figure className={cn('@container flex flex-col gap-3', className)}>
       <ChartLegend series={series} />
       <div className="flex gap-2">
-        <YAxis ticks={scale.ticks} format={formatY} height={height} />
+        {masked ? null : (
+          <YAxis ticks={scale.ticks} format={formatY} height={height} />
+        )}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div
             role="img"
@@ -164,7 +174,7 @@ function BarChart({
                 );
               })}
             </ul>
-            {activeIndex !== -1 ? (
+            {activeIndex !== -1 && !masked ? (
               <ChartTooltip
                 title={points[activeIndex]!.label}
                 style={{
@@ -200,14 +210,16 @@ function BarChart({
           </ul>
         </div>
       </div>
-      <ChartDataTable
-        summary={seeTableLabel}
-        columns={['', ...series.map((s) => s.label)]}
-        rows={points.map((p) => ({
-          key: p.key,
-          cells: [p.label, ...series.map((s) => formatY(valueOf(p, s.key)))],
-        }))}
-      />
+      {masked ? null : (
+        <ChartDataTable
+          summary={seeTableLabel}
+          columns={['', ...series.map((s) => s.label)]}
+          rows={points.map((p) => ({
+            key: p.key,
+            cells: [p.label, ...series.map((s) => formatY(valueOf(p, s.key)))],
+          }))}
+        />
+      )}
     </figure>
   );
 }

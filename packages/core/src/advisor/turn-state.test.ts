@@ -184,6 +184,39 @@ describe('advisor turn state', () => {
     );
   });
 
+  it('stays in error when turn.end follows an error', () => {
+    let s = startSend(emptyThread('c1'), { text: 'hola' }, { localId: 'l1' });
+    s = applyEvents(s, [
+      {
+        type: 'turn.start',
+        conversationId: 'c1',
+        userMessageId: 'u1',
+        messageId: 'm1',
+      },
+      { type: 'error', code: 'ai_unavailable' },
+      { type: 'turn.end', messageId: 'm1', status: 'error', quota },
+    ]);
+    assert.equal(s.status, 'error');
+    assert.deepEqual(s.error, { code: 'ai_unavailable' });
+    assert.equal(s.quota, quota);
+    assert.equal(s.activeMessageId, null);
+  });
+
+  it('ends a cancelled turn idle, without an error', () => {
+    let s = startSend(emptyThread('c1'), { text: 'hola' }, { localId: 'l1' });
+    s = applyEvents(s, [
+      {
+        type: 'turn.start',
+        conversationId: 'c1',
+        userMessageId: 'u1',
+        messageId: 'm1',
+      },
+      { type: 'turn.end', messageId: 'm1', status: 'cancelled', quota },
+    ]);
+    assert.equal(s.status, 'idle');
+    assert.equal(s.error, null);
+  });
+
   it('fails a send before streaming and clears it', () => {
     let s = startSend(emptyThread('c1'), { text: 'hola' }, { localId: 'l1' });
     s = failSend(s, { code: 'quota_exceeded', period: 'day', resetAt: 'x' });

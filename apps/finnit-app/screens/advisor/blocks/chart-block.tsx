@@ -11,7 +11,14 @@ const height = (full: boolean) => (full ? 260 : 170);
 
 export function BarsBlockView({ view, full }: { view: BarsView; full: boolean }) {
   return (
-    <BarChart points={view.points} series={view.series} stacked={view.stacked} formatY={view.formatY} height={height(full)} />
+    <BarChart
+      points={view.points}
+      series={view.series}
+      stacked={view.stacked}
+      formatY={view.formatY}
+      masked={view.masked}
+      height={height(full)}
+    />
   );
 }
 
@@ -21,6 +28,7 @@ export function LineBlockView({ view, full }: { view: LineView; full: boolean })
       series={view.series}
       formatX={view.formatX}
       formatY={view.formatY}
+      masked={view.masked}
       zeroLine={view.zeroLine}
       markers={view.markers}
       height={height(full)}

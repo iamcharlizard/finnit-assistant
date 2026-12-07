@@ -38,5 +38,21 @@ export function matchAdvisorRoute(
   return null;
 }
 
+/**
+ * Whether a request's `Origin` is this site (its `Host`). A missing,
+ * `null` or malformed origin is never this site.
+ */
+export function isSameOrigin(
+  origin: string | null | undefined,
+  host: string | null | undefined,
+): boolean {
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
 /** Upstream response headers the browser gets back. */
 export const ADVISOR_FORWARDED_HEADERS = ['content-type', 'retry-after'] as const;

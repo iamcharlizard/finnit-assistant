@@ -17,7 +17,16 @@ import { privacyUnlockToken, readItem } from '@/lib/session/storage';
 
 /** A turn that failed: the error to show (core's codes). */
 export class AdvisorTurnError extends Error {
-  constructor(readonly error: AdvisorThreadError) {
+  constructor(
+    readonly error: AdvisorThreadError,
+    /**
+     * The API took the message (an event stream started) but the answer was
+     * lost before its first event: the server may have saved it, charged it
+     * and still be writing the answer, so reload the conversation instead of
+     * sending it again.
+     */
+    readonly reload = false,
+  ) {
     super(`Advisor turn failed (${error.code})`);
     this.name = 'AdvisorTurnError';
   }
@@ -105,10 +114,14 @@ const isAbort = (error: unknown) => (error as { name?: string } | null)?.name ==
  * Sends one message to the advisor and feeds every event of the answer to
  * `onEvent` as it arrives (`POST /advisor/conversations/<id|new>/messages`,
  * SSE through `expo/fetch`). Same API, token (renewed once on a 401),
- * session headers, language and privacy unlock as the GraphQL client. When
- * the answer doesn't come as a stream, or the stream breaks before its
- * first event, it asks once more for the whole turn as JSON. Aborting
- * `signal` stops it (throws `cancelled`; call `cancelAdvisorTurn` too).
+ * session headers, language and privacy unlock as the GraphQL client. A
+ * response that isn't an event stream is read as the JSON array of events
+ * (same response, never a second POST). Only when the request failed before
+ * any response does it ask once more, for the whole turn as JSON. An event
+ * stream that breaks before its first event throws with `reload` (the
+ * server already has the message). Aborting `signal` only stops reading
+ * (throws `cancelled`): the API keeps writing the answer until
+ * `cancelAdvisorTurn` is called.
  */
 export async function streamAdvisorTurn({
   conversationId,
@@ -123,28 +136,30 @@ export async function streamAdvisorTurn({
   signal: AbortSignal;
   onEvent: (event: AdvisorEvent) => void;
 }): Promise<void> {
-  const fallback = async () => {
-    const response = await post(conversationId, body, false, locale, signal);
-    if (!response.ok) throw await failure(response);
+  const readAll = async (response: FetchResponse) => {
     if ((await readJson(response, onEvent)) === 0) throw new AdvisorTurnError({ code: 'internal' });
   };
   try {
-    const response = await post(conversationId, body, true, locale, signal);
-    if (!response.ok) throw await failure(response);
-    if (!isEventStream(response.headers.get('content-type'))) {
-      if ((await readJson(response, onEvent)) === 0) throw new AdvisorTurnError({ code: 'internal' });
-      return;
-    }
-    if (!response.body) return await fallback();
+    let response: FetchResponse;
     try {
-      if ((await readStream(response, onEvent)) === 0) await fallback();
+      response = await post(conversationId, body, true, locale, signal);
     } catch (error) {
       if (isAbort(error) || signal.aborted) throw error;
-      if (((error as { advisorEvents?: number }).advisorEvents ?? 0) > 0) {
-        throw new AdvisorTurnError({ code: 'internal' });
-      }
-      await fallback();
+      // No response at all: ask once more, for the whole turn as JSON.
+      response = await post(conversationId, body, false, locale, signal);
     }
+    if (!response.ok) throw await failure(response);
+    if (!isEventStream(response.headers.get('content-type'))) return await readAll(response);
+    if (!response.body) throw new AdvisorTurnError({ code: 'internal' }, true);
+    let count: number;
+    try {
+      count = await readStream(response, onEvent);
+    } catch (error) {
+      if (isAbort(error) || signal.aborted) throw error;
+      const reload = ((error as { advisorEvents?: number }).advisorEvents ?? 0) === 0;
+      throw new AdvisorTurnError({ code: 'internal' }, reload);
+    }
+    if (count === 0) throw new AdvisorTurnError({ code: 'internal' }, true);
   } catch (error) {
     if (error instanceof AdvisorTurnError) throw error;
     if (isAbort(error) || signal.aborted) throw new AdvisorTurnError({ code: 'cancelled' });
@@ -162,6 +177,7 @@ export async function cancelAdvisorTurn(conversationId: string): Promise<void> {
       headers: { ...commonHeaders(), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
   } catch {
-    // The server ends the turn on its own when the client is gone.
+    // Best effort: without it the server finishes the answer (it stays in
+    // the conversation).
   }
 }

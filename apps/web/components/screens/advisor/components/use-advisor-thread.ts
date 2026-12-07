@@ -71,9 +71,19 @@ export function useAdvisorThread(data: AdvisorPageData) {
     threadRef.current = thread;
   });
   const abortRef = React.useRef<AbortController | null>(null);
+  // The conversation of the turn being written (from `turn.start`), so Stop
+  // can cancel it on the server even in a conversation just created.
+  const turnConversation = React.useRef<string | null>(null);
   const lastBody = React.useRef<AdvisorSendBody | null>(null);
 
-  React.useEffect(() => () => abortRef.current?.abort(), []);
+  // Leaving the page stops reading the answer (the server finishes it).
+  React.useEffect(
+    () => () => {
+      abortRef.current?.abort();
+      abortRef.current = null;
+    },
+    [],
+  );
 
   const reloadConversations = React.useCallback(async () => {
     try {
@@ -112,6 +122,9 @@ export function useAdvisorThread(data: AdvisorPageData) {
       lastBody.current = body;
       const controller = new AbortController();
       abortRef.current = controller;
+      turnConversation.current = threadRef.current.conversationId;
+      // A send the screen left behind (new or another conversation) changes nothing.
+      const stale = () => abortRef.current !== controller;
       const wasNew = !threadRef.current.conversationId;
       setThread((t) =>
         startSend(clearError(t), body, { localId: `local-${Date.now()}` }),
@@ -122,13 +135,20 @@ export function useAdvisorThread(data: AdvisorPageData) {
         locale,
         signal: controller.signal,
         onEvent: (event) => {
-          if (event.type === 'turn.start' && wasNew) {
-            replaceConversationParam(event.conversationId);
+          if (stale()) return;
+          if (event.type === 'turn.start') {
+            turnConversation.current = event.conversationId;
+            if (wasNew) replaceConversationParam(event.conversationId);
           }
           setThread((t) => applyEvent(t, event));
         },
       });
-      if (abortRef.current === controller) abortRef.current = null;
+      if (stale()) {
+        void reloadConversations();
+        return;
+      }
+      abortRef.current = null;
+      turnConversation.current = null;
       if (!result.ok) {
         if (result.error.code === 'unauthenticated') {
           window.location.assign(
@@ -147,11 +167,23 @@ export function useAdvisorThread(data: AdvisorPageData) {
     [locale, reloadConversations],
   );
 
+  // Aborting only stops reading: the API keeps writing until it's cancelled.
   const stop = React.useCallback(() => {
+    const id = turnConversation.current ?? threadRef.current.conversationId;
     abortRef.current?.abort();
-    const id = threadRef.current.conversationId;
     if (id) void cancelAdvisorTurn(id);
   }, []);
+
+  /** Stops the running turn and forgets it (the screen shows another thread). */
+  const leaveTurn = React.useCallback(() => {
+    if (!abortRef.current) return;
+    stop();
+    abortRef.current = null;
+    turnConversation.current = null;
+    setThread((t) =>
+      isBusy(t) ? { ...t, status: 'idle', tools: [], activeMessageId: null } : t,
+    );
+  }, [stop]);
 
   const retry = React.useCallback(() => {
     const body = lastBody.current;
@@ -171,15 +203,15 @@ export function useAdvisorThread(data: AdvisorPageData) {
   );
 
   const newConversation = React.useCallback(() => {
-    if (isBusy(threadRef.current)) stop();
+    leaveTurn();
     setThread((t) => ({ ...emptyThread(), quota: t.quota }));
     replaceConversationParam(null);
-  }, [stop]);
+  }, [leaveTurn]);
 
   const openConversation = React.useCallback(
     async (id: string) => {
       if (id === threadRef.current.conversationId) return;
-      if (isBusy(threadRef.current)) stop();
+      leaveTurn();
       setOpening(id);
       try {
         const messages = await fetchAllMessages(gql, id);
@@ -196,7 +228,7 @@ export function useAdvisorThread(data: AdvisorPageData) {
         setOpening(null);
       }
     },
-    [conversations, stop],
+    [conversations, leaveTurn],
   );
 
   /** After a rename or delete in the list. */

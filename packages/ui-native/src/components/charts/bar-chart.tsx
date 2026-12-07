@@ -27,6 +27,8 @@ interface BarChartProps {
   formatY: (n: number) => string;
   height?: number;
   className?: string;
+  /** Amounts hidden ("Ocultar montos"): no range or values, only the shape. */
+  masked?: boolean;
 }
 
 const PAD = 6;
@@ -55,7 +57,7 @@ function rangeOf(points: BarPoint[], series: BarSeries[], stacked: boolean): [nu
  * series, negatives below the zero line, and a tap on a bar shows its
  * numbers underneath.
  */
-function BarChart({ points, series, stacked = false, formatY, height = 180, className }: BarChartProps) {
+function BarChart({ points, series, stacked = false, formatY, height = 180, className, masked = false }: BarChartProps) {
   const color = useColor();
   const outline = useToken('--outline');
   const [width, setWidth] = React.useState(0);
@@ -68,7 +70,8 @@ function BarChart({ points, series, stacked = false, formatY, height = 180, clas
   const slot = width / points.length;
   const barArea = Math.max(2, slot - GAP);
   const chosen = points.find((p) => p.key === active);
-  const describe = (p: BarPoint) => `${p.label}: ${series.map((s) => `${s.label} ${formatY(p.values[s.key] ?? 0)}`).join(', ')}`;
+  const describe = (p: BarPoint) =>
+    masked ? p.label : `${p.label}: ${series.map((s) => `${s.label} ${formatY(p.values[s.key] ?? 0)}`).join(', ')}`;
 
   const rects = points.flatMap((p, i) => {
     const left = i * slot + GAP / 2;
@@ -118,9 +121,11 @@ function BarChart({ points, series, stacked = false, formatY, height = 180, clas
           ))}
         </TwView>
       ) : null}
-      <Text className="text-[11px] text-on-surface-variant" style={tabular} importantForAccessibility="no">
-        {formatY(max)}
-      </Text>
+      {masked ? null : (
+        <Text className="text-[11px] text-on-surface-variant" style={tabular} importantForAccessibility="no">
+          {formatY(max)}
+        </Text>
+      )}
       <TwView onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={{ height }}>
         {width > 0 ? (
           <Svg width={width} height={height} style={{ position: 'absolute' }}>
@@ -141,7 +146,7 @@ function BarChart({ points, series, stacked = false, formatY, height = 180, clas
           ))}
         </TwView>
       </TwView>
-      {min < 0 ? (
+      {min < 0 && !masked ? (
         <Text className="text-[11px] text-on-surface-variant" style={tabular} importantForAccessibility="no">
           {formatY(min)}
         </Text>
@@ -162,9 +167,11 @@ function BarChart({ points, series, stacked = false, formatY, height = 180, clas
             <TwView key={s.key} className="flex-row items-center gap-2">
               <TwView className="size-2 rounded-full" style={{ backgroundColor: color(s.color) }} />
               <Text className="flex-1 text-xs text-on-surface-variant">{s.label}</Text>
-              <Text weight="medium" className="text-xs" style={tabular}>
-                {formatY(chosen.values[s.key] ?? 0)}
-              </Text>
+              {masked ? null : (
+                <Text weight="medium" className="text-xs" style={tabular}>
+                  {formatY(chosen.values[s.key] ?? 0)}
+                </Text>
+              )}
             </TwView>
           ))}
         </TwView>

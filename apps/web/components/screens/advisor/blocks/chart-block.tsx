@@ -26,6 +26,7 @@ export function ChartBlock({
           series={view.series}
           stacked={view.stacked}
           formatY={view.formatY}
+          masked={view.masked}
           height={full ? 320 : 192}
           title={title}
           seeTableLabel={t('seeTable')}
@@ -37,6 +38,7 @@ export function ChartBlock({
           series={view.series}
           formatX={view.formatX}
           formatY={view.formatY}
+          masked={view.masked}
           zeroLine={view.zeroLine}
           markers={view.markers}
           height={full ? 340 : 200}

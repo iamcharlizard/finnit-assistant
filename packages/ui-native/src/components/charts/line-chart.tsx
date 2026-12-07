@@ -25,6 +25,8 @@ interface LineChartProps {
   markers?: { x: string; label: string }[];
   height?: number;
   className?: string;
+  /** Amounts hidden ("Ocultar montos"): no range or values, only the shape. */
+  masked?: boolean;
 }
 
 const PAD = 10;
@@ -42,7 +44,16 @@ function xsOf(series: LineSeries[]): string[] {
  * projection): a legend for several series, the range on the side, and a
  * touch and drag to read one moment's values (the web's crosshair).
  */
-function LineChart({ series, formatX, formatY, zeroLine = false, markers = [], height = 180, className }: LineChartProps) {
+function LineChart({
+  series,
+  formatX,
+  formatY,
+  zeroLine = false,
+  markers = [],
+  height = 180,
+  className,
+  masked = false,
+}: LineChartProps) {
   const color = useColor();
   const outline = useToken('--outline');
   const muted = useToken('--on-surface-variant');
@@ -76,7 +87,7 @@ function LineChart({ series, formatX, formatY, zeroLine = false, markers = [], h
     .map((s) => {
       const a = s.points[0];
       const b = s.points[s.points.length - 1];
-      return a && b ? `${s.label}: ${formatX(a.x)} ${formatY(a.y)}, ${formatX(b.x)} ${formatY(b.y)}` : s.label;
+      return a && b && !masked ? `${s.label}: ${formatX(a.x)} ${formatY(a.y)}, ${formatX(b.x)} ${formatY(b.y)}` : s.label;
     })
     .join('. ');
 
@@ -98,7 +109,7 @@ function LineChart({ series, formatX, formatY, zeroLine = false, markers = [], h
             <Text className="text-xs text-on-surface-variant">{formatX(activeX)}</Text>
             {series.map((s) => {
               const point = s.points.find((p) => p.x === activeX);
-              return point ? (
+              return point && !masked ? (
                 <Text key={s.key} weight="bold" className="text-xs" style={[tabular, { color: color(s.color) }]}>
                   {series.length > 1 ? `${s.label}: ` : ''}
                   {formatY(point.y)}
@@ -106,7 +117,7 @@ function LineChart({ series, formatX, formatY, zeroLine = false, markers = [], h
               ) : null;
             })}
           </>
-        ) : (
+        ) : masked ? null : (
           <Text className="text-[11px] text-on-surface-variant" style={tabular}>
             {`${formatY(min)} – ${formatY(max)}`}
           </Text>

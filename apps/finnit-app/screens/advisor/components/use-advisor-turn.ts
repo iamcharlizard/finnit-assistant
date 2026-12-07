@@ -61,6 +61,9 @@ export function useAdvisorTurn({
   const [loading, setLoading] = React.useState(Boolean(conversationId));
   const [loadError, setLoadError] = React.useState<AdvisorThreadError | null>(null);
   const controller = React.useRef<AbortController | null>(null);
+  // The conversation of the turn being written (from `turn.start`), so Stop
+  // can cancel it on the server even in a chat that just got its id.
+  const turnConversation = React.useRef<string | null>(null);
   const current = React.useRef(thread);
   React.useLayoutEffect(() => {
     current.current = thread;
@@ -88,8 +91,14 @@ export function useAdvisorTurn({
     void load();
   }, [conversationId, load]);
 
-  // Leaving the screen stops the answer.
-  React.useEffect(() => () => controller.current?.abort(), []);
+  // Leaving the screen stops reading the answer (the server finishes it).
+  React.useEffect(
+    () => () => {
+      controller.current?.abort();
+      controller.current = null;
+    },
+    [],
+  );
 
   const send = React.useCallback(
     async (body: AdvisorSendBody) => {
@@ -102,6 +111,9 @@ export function useAdvisorTurn({
       }
       const abort = new AbortController();
       controller.current = abort;
+      turnConversation.current = current.current.conversationId;
+      // A send this hook no longer follows (the screen left) changes nothing.
+      const stale = () => controller.current !== abort;
       let started = false;
       try {
         await streamAdvisorTurn({
@@ -110,7 +122,9 @@ export function useAdvisorTurn({
           locale,
           signal: abort.signal,
           onEvent: (event) => {
+            if (stale()) return;
             if (event.type === 'turn.start') {
+              turnConversation.current = event.conversationId;
               started = true;
               shown.current = event.conversationId;
               if (event.conversationId !== conversationId) onConversation?.(event.conversationId);
@@ -119,6 +133,22 @@ export function useAdvisorTurn({
           },
         });
       } catch (error) {
+        if (stale()) return;
+        // The API has the message but the answer was lost before it started:
+        // show what the server saved instead of sending it again.
+        if (error instanceof AdvisorTurnError && error.reload && !started) {
+          const id = current.current.conversationId;
+          if (id) {
+            try {
+              const messages = await fetchAllMessages(run, id);
+              if (!stale()) setThread(threadFromMessages(messages, { id }));
+              return;
+            } catch {
+              // Falls through to the error below.
+            }
+          }
+        }
+        if (stale()) return;
         const failure: AdvisorThreadError =
           error instanceof AdvisorTurnError ? error.error : { code: 'internal' };
         if (!started) {
@@ -130,17 +160,21 @@ export function useAdvisorTurn({
           setThread((t) => applyEvent(t, { type: 'error', code }));
         }
       } finally {
-        if (controller.current === abort) controller.current = null;
-        // A stream that ended without `turn.end` leaves the composer usable.
-        setThread((t) => (isBusy(t) ? { ...t, status: 'idle', tools: [], activeMessageId: null } : t));
+        if (!stale()) {
+          controller.current = null;
+          turnConversation.current = null;
+          // A stream that ended without `turn.end` leaves the composer usable.
+          setThread((t) => (isBusy(t) ? { ...t, status: 'idle', tools: [], activeMessageId: null } : t));
+        }
       }
     },
-    [conversationId, locale, onConversation, online],
+    [conversationId, locale, onConversation, online, run],
   );
 
+  // Aborting only stops reading: the API keeps writing until it's cancelled.
   const stop = React.useCallback(() => {
+    const id = turnConversation.current ?? current.current.conversationId;
     controller.current?.abort();
-    const id = current.current.conversationId;
     if (id) void cancelAdvisorTurn(id);
   }, []);
 

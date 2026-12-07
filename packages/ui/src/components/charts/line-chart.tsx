@@ -34,6 +34,11 @@ interface LineChartProps {
   title?: string;
   /** The "see as table" toggle's text. */
   seeTableLabel?: string;
+  /**
+   * Amounts hidden ("Ocultar montos"): no y-axis labels, tooltip values or
+   * table, only the shape.
+   */
+  masked?: boolean;
 }
 
 /**
@@ -51,6 +56,7 @@ function LineChart({
   className,
   title = 'Chart',
   seeTableLabel = 'See as table',
+  masked = false,
 }: LineChartProps) {
   const plotRef = React.useRef<HTMLDivElement>(null);
   const [active, setActive] = React.useState<number | null>(null);
@@ -87,7 +93,7 @@ function LineChart({
     .map((s) => {
       const first = s.points[0];
       const last = s.points[s.points.length - 1];
-      return first && last
+      return first && last && !masked
         ? `${s.label}: ${formatX(first.x)} ${formatY(first.y)} → ${formatX(last.x)} ${formatY(last.y)}`
         : s.label;
     })
@@ -98,7 +104,9 @@ function LineChart({
     <figure className={cn('@container flex flex-col gap-3', className)}>
       <ChartLegend series={series} />
       <div className="flex gap-2">
-        <YAxis ticks={scale.ticks} format={formatY} height={height} />
+        {masked ? null : (
+          <YAxis ticks={scale.ticks} format={formatY} height={height} />
+        )}
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <div
             ref={plotRef}
@@ -237,28 +245,30 @@ function LineChart({
                     />
                   );
                 })}
-                <ChartTooltip
-                  title={formatX(xs[index]!)}
-                  className="top-1"
-                  style={
-                    x > 50
-                      ? { right: `${100 - x}%`, marginRight: 8 }
-                      : { left: `${x}%`, marginLeft: 8 }
-                  }
-                  rows={series.flatMap((s, si) => {
-                    const v = values[si]![index];
-                    return v === null || v === undefined
-                      ? []
-                      : [
-                          {
-                            key: s.key,
-                            label: s.label,
-                            value: formatY(v),
-                            color: s.color,
-                          },
-                        ];
-                  })}
-                />
+                {masked ? null : (
+                  <ChartTooltip
+                    title={formatX(xs[index]!)}
+                    className="top-1"
+                    style={
+                      x > 50
+                        ? { right: `${100 - x}%`, marginRight: 8 }
+                        : { left: `${x}%`, marginLeft: 8 }
+                    }
+                    rows={series.flatMap((s, si) => {
+                      const v = values[si]![index];
+                      return v === null || v === undefined
+                        ? []
+                        : [
+                            {
+                              key: s.key,
+                              label: s.label,
+                              value: formatY(v),
+                              color: s.color,
+                            },
+                          ];
+                    })}
+                  />
+                )}
               </>
             ) : null}
           </div>
@@ -289,20 +299,22 @@ function LineChart({
           </div>
         </div>
       </div>
-      <ChartDataTable
-        summary={seeTableLabel}
-        columns={['', ...series.map((s) => s.label)]}
-        rows={xs.map((xValue, i) => ({
-          key: xValue,
-          cells: [
-            formatX(xValue),
-            ...series.map((_, si) => {
-              const v = values[si]![i];
-              return v === null || v === undefined ? '—' : formatY(v);
-            }),
-          ],
-        }))}
-      />
+      {masked ? null : (
+        <ChartDataTable
+          summary={seeTableLabel}
+          columns={['', ...series.map((s) => s.label)]}
+          rows={xs.map((xValue, i) => ({
+            key: xValue,
+            cells: [
+              formatX(xValue),
+              ...series.map((_, si) => {
+                const v = values[si]![i];
+                return v === null || v === undefined ? '—' : formatY(v);
+              }),
+            ],
+          }))}
+        />
+      )}
     </figure>
   );
 }

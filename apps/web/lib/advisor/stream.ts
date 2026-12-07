@@ -28,7 +28,10 @@ export interface SendTurnOptions {
   conversationId: string | null;
   body: AdvisorSendBody;
   locale?: string;
-  /** Abort to stop: the BFF and the API stop the turn too. */
+  /**
+   * Abort to stop reading. The API keeps writing the turn: call
+   * `cancelAdvisorTurn` to stop it there.
+   */
   signal?: AbortSignal;
   onEvent: (event: AdvisorEvent) => void;
   /** Tests pass their own. */
@@ -126,6 +129,7 @@ export async function cancelAdvisorTurn(
       method: 'POST',
     });
   } catch {
-    // Aborting the stream already stops it on the server.
+    // Best effort: without it the server finishes the answer (it stays in
+    // the conversation).
   }
 }

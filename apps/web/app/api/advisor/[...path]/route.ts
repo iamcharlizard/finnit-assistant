@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import {
   ADVISOR_FORWARDED_HEADERS,
   MAX_ADVISOR_BODY_BYTES,
+  isSameOrigin,
   matchAdvisorRoute,
 } from '@/lib/advisor/routes';
 import { apiUrl, visitorHeaders } from '@/lib/api/finnit-api';
@@ -36,8 +37,7 @@ export async function POST(request: NextRequest, { params }: Context) {
   if (!route) return error('not_found', 404);
 
   // Only this site's pages may use the session (defense in depth with SameSite).
-  const origin = request.headers.get('origin');
-  if (!origin || new URL(origin).host !== request.headers.get('host')) {
+  if (!isSameOrigin(request.headers.get('origin'), request.headers.get('host'))) {
     return error('forbidden', 403);
   }
 
@@ -76,7 +76,8 @@ export async function POST(request: NextRequest, { params }: Context) {
       headers,
       body,
       cache: 'no-store',
-      // The browser's stop (or leaving the page) ends the upstream turn too.
+      // The browser's stop (or leaving the page) only ends this request: the
+      // API keeps writing the turn until /cancel is called.
       signal: AbortSignal.any([
         request.signal,
         AbortSignal.timeout(maxDuration * 1000),

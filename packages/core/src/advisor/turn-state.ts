@@ -317,9 +317,13 @@ export function applyEvent(
       const ended = mapMessages(thread, (m) =>
         m.id === event.messageId ? { ...m, status: event.status } : m,
       );
+      // The server sends `error` before a failed `turn.end`: the thread stays
+      // in error so the screen keeps the message and its Retry.
+      const failed = thread.status === 'error' || event.status === 'error';
       return {
         ...ended,
-        status: 'idle',
+        status: failed ? 'error' : 'idle',
+        error: failed ? (thread.error ?? { code: 'internal' }) : ended.error,
         tools: [],
         quota: event.quota,
         activeMessageId: null,

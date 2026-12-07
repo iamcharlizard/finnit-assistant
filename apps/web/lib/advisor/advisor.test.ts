@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { AdvisorEvent } from '@finnit/core/advisor/events';
 
-import { matchAdvisorRoute } from './routes';
+import { isSameOrigin, matchAdvisorRoute } from './routes';
 import { cancelAdvisorTurn, sendAdvisorTurn } from './stream';
 
 const ID = '3f2b8c1e-9a4d-4f6b-8e2a-1c5d7e9f0a1b';
@@ -84,6 +84,21 @@ function fakeFetch(response: () => Response) {
   }) as unknown as typeof fetch;
   return { impl, calls };
 }
+
+describe('isSameOrigin', () => {
+  it('accepts only this site', () => {
+    assert.equal(isSameOrigin('https://finnit.app', 'finnit.app'), true);
+    assert.equal(isSameOrigin('http://localhost:3001', 'localhost:3001'), true);
+    assert.equal(isSameOrigin('https://evil.example', 'finnit.app'), false);
+  });
+
+  it('refuses a missing, null or malformed origin without throwing', () => {
+    assert.equal(isSameOrigin(null, 'finnit.app'), false);
+    assert.equal(isSameOrigin('null', 'finnit.app'), false);
+    assert.equal(isSameOrigin('not a url', 'finnit.app'), false);
+    assert.equal(isSameOrigin('https://finnit.app', null), false);
+  });
+});
 
 describe('sendAdvisorTurn', () => {
   it('reads a chunked event stream through the BFF', async () => {

@@ -28,6 +28,7 @@ import { NewEntryProvider } from '@/components/new-entry/new-entry-context';
 import { NewEntrySheet } from '@/components/new-entry/new-entry-sheet';
 import { NotificationsSheet } from '@/components/notifications/notifications-sheet';
 import { useSessionUser } from '@/components/session-provider';
+import { useFeatures } from '@/components/features/features-provider';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { TransactionDrawerProvider } from '@/components/transaction-detail/transaction-drawer';
 import { ConflictProvider } from '@/components/conflicts/conflict-provider';
@@ -64,7 +65,11 @@ export function AppShell({
   const tu = useTranslations('ui');
   // An admin account only runs the panel: its sections, no "+".
   const admin = user.role === 'admin';
-  const sections = React.useMemo(() => visibleSections(admin), [admin]);
+  const features = useFeatures();
+  const sections = React.useMemo(
+    () => visibleSections(admin, features),
+    [admin, features],
+  );
   const router = useRouter();
   // The app layout redirects on full loads; this covers client navigation.
   React.useEffect(() => {

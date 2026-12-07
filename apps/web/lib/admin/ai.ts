@@ -11,6 +11,10 @@ export const KNOWN_AI_FEATURES = [
   'recurring_classification',
   'receipt_parsing',
   'translation',
+  'screenshot_parsing',
+  'alias_pattern',
+  'recurring_essentials',
+  'financial_advisor',
 ] as const;
 export type KnownAiFeatureKey = (typeof KNOWN_AI_FEATURES)[number];
 export type AiFeatureKey = KnownAiFeatureKey | (string & {});

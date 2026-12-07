@@ -19,7 +19,8 @@ import {
 
 describe('nav sections', () => {
   it('hides empty sections; admins see only the panel, others only their finances', () => {
-    const keys = (admin: boolean) => visibleSections(admin).map((s) => s.key);
+    const keys = (admin: boolean, features: string[] = []) =>
+      visibleSections(admin, features).map((s) => s.key);
     assert.deepEqual(keys(false), [
       'home',
       'transactions',
@@ -27,10 +28,19 @@ describe('nav sections', () => {
       'planning',
       'analytics',
     ]);
+    assert.deepEqual(keys(false, ['advisor']), [
+      'home',
+      'transactions',
+      'accounts',
+      'planning',
+      'advisor',
+      'analytics',
+    ]);
+    assert.deepEqual(keys(true, ['advisor']), ['users', 'support', 'system']);
     assert.deepEqual(keys(true), ['users', 'support', 'system']);
     const empty = { key: 'planning' as const, items: [] };
     assert.deepEqual(
-      visibleSections(true, [...NAV_SECTIONS, empty]).filter(
+      visibleSections(true, [], [...NAV_SECTIONS, empty]).filter(
         (s) => s.items.length === 0,
       ),
       [],
@@ -45,7 +55,7 @@ describe('nav sections', () => {
         ['transactions', ['history', 'payments', 'statements']],
         ['planning', ['budgets', 'debts', 'goals', 'simulator']],
         ['users', ['adminUsers', 'waitlist']],
-        ['system', ['adminAi', 'adminBanks']],
+        ['system', ['adminAi', 'adminBanks', 'adminFeatures']],
       ],
     );
     for (const group of groups) assert.ok(group.icon, group.key);

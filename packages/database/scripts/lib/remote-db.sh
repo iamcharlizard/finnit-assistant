@@ -205,6 +205,40 @@ PENDING_SQL="SELECT count(*) FROM _prisma_migrations WHERE finished_at IS NULL A
 # A new offline-sync database id for a restored copy (see new-database-id.sql).
 new_database_id_sql() { cat "$LIB_DIR/new-database-id.sql"; }
 
+# --- Feature flags (per environment) --------------------------------------------
+
+# has_feature_flags DB → "t" when DB (on the target's server) has the table.
+has_feature_flags() {
+  target_sql "$1" <<<"SELECT to_regclass('\"FeatureFlag\"') IS NOT NULL;"
+}
+
+# save_feature_flags FILE: writes SQL that restores the target's feature
+# flags (lib/feature-flags-dump.sql) into FILE. A target without the table
+# has none: FILE only clears the copy's, so they stay off as they were.
+save_feature_flags() {
+  local file="$1"
+  mkdir -p "$(dirname "$file")"
+  if [[ "$(has_feature_flags "$TARGET_DB")" == t ]]; then
+    target_sql "$TARGET_DB" <"$LIB_DIR/feature-flags-dump.sql" >"$file"
+  else
+    printf '%s\n' 'DELETE FROM "FeatureFlagUser";' 'DELETE FROM "FeatureFlag";' >"$file"
+  fi
+  echo "  $(grep -c '^INSERT INTO "FeatureFlag" ' "$file" || true) flags, $(grep -c '^INSERT INTO "FeatureFlagUser"' "$file" || true) flag users saved in $file"
+}
+
+# restore_feature_flags DB FILE: replaces DB's flags (the incoming copy) with
+# the ones save_feature_flags kept, in one transaction. A copy without the
+# table (older schema) can't take them: warn, the file stays for later.
+restore_feature_flags() {
+  local db="$1" file="$2"
+  if [[ "$(has_feature_flags "$db")" != t ]]; then
+    warn "The copy has no FeatureFlag table yet: once its API has migrated, run $file on it by hand"
+    return 0
+  fi
+  { echo 'BEGIN;'; cat "$file"; echo 'COMMIT;'; } | target_sql "$db" >/dev/null
+  target_sql "$db" <<<"SELECT 'feature flags: ' || count(*) || ' (' || coalesce(string_agg(\"key\" || '=' || \"mode\", ', ' ORDER BY \"key\"), '-') || ')' FROM \"FeatureFlag\";" | sed 's/^/  /'
+}
+
 # --- Swapping by rename ----------------------------------------------------------
 
 db_exists() { # db_exists NAME → "1" or ""

@@ -15,7 +15,9 @@
 #      running meanwhile, and a failed restore leaves it untouched
 #   3. the new database is checked (migrations, users), gets a new offline
 #      sync id (SyncRetention.databaseId: phones download everything again
-#      instead of trusting cursors of the database it replaces) and is
+#      instead of trusting cursors of the database it replaces), gets
+#      production's own feature flags back (FeatureFlag, FeatureFlagUser,
+#      saved in step 1; only users the copy has) and is
 #      swapped in by renaming: production becomes <db>_before_<timestamp>
 #      (kept on the server) and the new one takes its name. Connections to
 #      production are closed for the swap, a moment.
@@ -150,6 +152,9 @@ mkdir -p "$(dirname "$P_BACKUP")"
 on_production "$REMOTE_DOCKER exec $P_CONTAINER pg_dump -U $P_USER -d $P_DB -Fc --no-owner --no-privileges" >"$P_BACKUP"
 [[ -s "$P_BACKUP" ]] || fail "Production's backup came out empty"
 echo "  $P_BACKUP ($(du -h "$P_BACKUP" | cut -f1); real users' data, git-ignored)"
+# Feature flags are per environment: production keeps its own (put back in step 3).
+P_FLAGS="$BACKUP_DIR/production/production-feature-flags-$STAMP.sql"
+save_feature_flags "$P_FLAGS"
 
 # --- 2. Copy testing next to production --------------------------------------------
 
@@ -179,6 +184,8 @@ p_sql "$INCOMING" <<<"$SUMMARY_SQL" | sed 's/^/  /'
   fail "The copy's users don't match testing's"
 # Cursors of today's production must not be trusted on the copy.
 new_database_id_sql | p_sql "$INCOMING" >/dev/null
+# Production's feature flags (saved in step 1), not testing's.
+restore_feature_flags "$INCOMING" "$P_FLAGS"
 
 # --- 4. Swap -------------------------------------------------------------------------
 

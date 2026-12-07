@@ -26,6 +26,7 @@ import { adminErrorMessage } from '@/lib/admin/errors';
 import { gql } from '@/lib/graphql/client';
 import { AiFeatureRow, type AiFeatureChange } from './ai-feature-row';
 import { AiModelRow, type AiModelChange } from './ai-model-row';
+import { AdvisorQuotaCard } from './advisor-quota-card';
 import { ConfirmDialog, type ConfirmRequest } from './confirm-dialog';
 import { CreateAiModelDialog } from './create-ai-model-dialog';
 
@@ -128,6 +129,8 @@ export function AdminAiScreen() {
           />
         ))}
       </Card>
+
+      <AdvisorQuotaCard />
 
       <Card>
         <CardHeader className="flex-wrap">

@@ -23,6 +23,11 @@ export interface AdminUser {
   deletionRequestedAt: string | null;
   deleteAfter: string | null;
   invitedByName: string | null;
+  /** The user's own advisor limits; null: the global default, 0: blocked. */
+  advisorDailyMessages: number | null;
+  advisorMonthlyMessages: number | null;
+  /** Feature flags that list this user (Funciones). */
+  featureFlags: string[];
   createdAt: string;
 }
 
@@ -39,7 +44,7 @@ export const MIN_PASSWORD_LENGTH = 10;
 export const USERS_PAGE_SIZE = 25;
 
 const USER_FIELDS =
-  'id name email role isMaster status hasPassword hasGoogle lastLoginAt deletionRequestedAt deleteAfter invitedByName createdAt';
+  'id name email role isMaster status hasPassword hasGoogle lastLoginAt deletionRequestedAt deleteAfter invitedByName advisorDailyMessages advisorMonthlyMessages featureFlags createdAt';
 
 export const ADMIN_USERS_QUERY = `query AdminUsers($first: Int, $after: String, $search: String, $status: UserStatus, $role: UserRole, $pendingDeletion: Boolean) {
   adminUsers(first: $first, after: $after, search: $search, status: $status, role: $role, pendingDeletion: $pendingDeletion) {
@@ -64,7 +69,14 @@ export const USER_ACTION_MUTATIONS = {
   cancelDeletion: `mutation CancelAccountDeletion($id: ID!) { result: cancelAccountDeletion(id: $id) { ${USER_FIELDS} } }`,
 } as const;
 
-export type UserAction = keyof typeof USER_ACTION_MUTATIONS | 'setPassword';
+export const SET_ADVISOR_QUOTA_MUTATION = `mutation SetAdvisorQuota($userId: ID!, $daily: Int, $monthly: Int) {
+  setAdvisorQuota(userId: $userId, daily: $daily, monthly: $monthly) { ${USER_FIELDS} }
+}`;
+
+export type UserAction =
+  | keyof typeof USER_ACTION_MUTATIONS
+  | 'setPassword'
+  | 'advisorQuota';
 
 export function roleLabel(
   user: Pick<AdminUser, 'role' | 'isMaster'>,
@@ -81,6 +93,8 @@ export function availableActions(
   // Only the master changes the master's account.
   if (target.isMaster && target.id !== me.id) return [];
   const actions: UserAction[] = ['setPassword'];
+  // Admins only run the panel: the advisor is for users.
+  if (target.role === 'user') actions.push('advisorQuota');
   if (target.hasGoogle && target.hasPassword) actions.push('removePassword');
   if (target.hasGoogle) actions.push('unlinkGoogle');
   if (me.isMaster && !target.isMaster) {

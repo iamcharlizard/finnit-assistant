@@ -7,13 +7,17 @@
  * is a group (a submenu with its own icon) that opens to show them; empty
  * sections (screens still to come) don't show at all. Settings is not in
  * the menu: it lives in the profile menu (sidebar footer, or the header's
- * avatar on small screens).
+ * avatar on small screens). An entry with a `feature` shows only when that
+ * feature flag is on for the user (`myFeatures`).
  */
+import type { FeatureKey } from '../features/keys';
+
 export type NavSectionKey =
   | 'home'
   | 'transactions'
   | 'accounts'
   | 'planning'
+  | 'advisor'
   | 'analytics'
   | 'users'
   | 'support'
@@ -30,15 +34,19 @@ export type NavItemKey =
   | 'goals'
   | 'simulator'
   | 'analytics'
+  | 'advisor'
   | 'adminUsers'
   | 'waitlist'
   | 'adminAi'
   | 'adminBanks'
-  | 'adminSupport';
+  | 'adminSupport'
+  | 'adminFeatures';
 
 export interface NavEntry {
   key: NavItemKey;
   href: string;
+  /** Shown only while this feature flag is on for the user. */
+  feature?: FeatureKey;
 }
 
 export interface NavSection<E extends NavEntry = NavEntry> {
@@ -77,6 +85,10 @@ export const NAV_SECTIONS: ReadonlyArray<NavSection> = [
     ],
   },
   {
+    key: 'advisor',
+    items: [{ key: 'advisor', href: '/advisor', feature: 'advisor' }],
+  },
+  {
     key: 'analytics',
     items: [{ key: 'analytics', href: '/analytics' }],
   },
@@ -100,6 +112,7 @@ export const NAV_SECTIONS: ReadonlyArray<NavSection> = [
     items: [
       { key: 'adminAi', href: '/admin/settings/ai' },
       { key: 'adminBanks', href: '/admin/settings/banks' },
+      { key: 'adminFeatures', href: '/admin/settings/features' },
     ],
   },
 ];
@@ -151,15 +164,23 @@ export function activeGroupKey(
 
 /**
  * The sections this user sees, without empty ones: an admin sees only the
- * admin panel, everyone else only their finances.
+ * admin panel, everyone else only their finances. Entries behind a feature
+ * flag show only when `features` (the keys `myFeatures` returned) has it.
  */
 export function visibleSections<S extends NavSection<NavEntry>>(
   isAdmin: boolean,
   sections: ReadonlyArray<S>,
+  features: readonly string[],
 ): S[] {
-  return sections.filter(
-    (s) => s.items.length > 0 && Boolean(s.adminOnly) === isAdmin,
-  );
+  return sections
+    .filter((s) => Boolean(s.adminOnly) === isAdmin)
+    .map((s) => {
+      const items = s.items.filter(
+        (item) => !item.feature || features.includes(item.feature),
+      );
+      return items.length === s.items.length ? s : { ...s, items };
+    })
+    .filter((s) => s.items.length > 0);
 }
 
 /**

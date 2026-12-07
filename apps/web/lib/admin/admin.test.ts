@@ -27,6 +27,9 @@ const user = (overrides: Partial<AdminUser> = {}): AdminUser => ({
   deletionRequestedAt: null,
   deleteAfter: null,
   invitedByName: null,
+  advisorDailyMessages: null,
+  advisorMonthlyMessages: null,
+  featureFlags: [],
   createdAt: '2026-10-01T00:00:00.000Z',
   ...overrides,
 });
@@ -51,6 +54,15 @@ describe('generatePassword', () => {
 });
 
 describe('availableActions', () => {
+  it('offers the advisor limits for users, not admins', () => {
+    assert.ok(availableActions(user(), admin).includes('advisorQuota'));
+    assert.ok(
+      !availableActions(user({ role: 'admin' }), master).includes(
+        'advisorQuota',
+      ),
+    );
+  });
+
   it('lets only the master change roles, never the master', () => {
     assert.ok(availableActions(user(), master).includes('makeAdmin'));
     assert.ok(

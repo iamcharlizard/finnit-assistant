@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../services/prisma.service';
 import {
+  DEFAULT_ADVISOR_DAILY_MESSAGES,
+  DEFAULT_ADVISOR_MONTHLY_MESSAGES,
+} from '../advisor/advisor-quota.service';
+import {
   GlobalSettings,
   UpdateGlobalSettingsInput,
 } from './dto/global-settings.dto';
@@ -19,9 +23,17 @@ export class GlobalSettingsService {
       include: { updatedBy: { select: { name: true, email: true } } },
     });
     // No row (e.g. deleted by hand): the defaults, everything on.
-    if (!row) return { bankSyncEnabled: true };
+    if (!row) {
+      return {
+        bankSyncEnabled: true,
+        advisorDailyMessages: DEFAULT_ADVISOR_DAILY_MESSAGES,
+        advisorMonthlyMessages: DEFAULT_ADVISOR_MONTHLY_MESSAGES,
+      };
+    }
     return {
       bankSyncEnabled: row.bankSyncEnabled,
+      advisorDailyMessages: row.advisorDailyMessages,
+      advisorMonthlyMessages: row.advisorMonthlyMessages,
       updatedByName: row.updatedBy
         ? row.updatedBy.name || row.updatedBy.email
         : undefined,
@@ -40,6 +52,12 @@ export class GlobalSettingsService {
     const data = {
       ...(input.bankSyncEnabled !== undefined && {
         bankSyncEnabled: input.bankSyncEnabled,
+      }),
+      ...(input.advisorDailyMessages != null && {
+        advisorDailyMessages: input.advisorDailyMessages,
+      }),
+      ...(input.advisorMonthlyMessages != null && {
+        advisorMonthlyMessages: input.advisorMonthlyMessages,
       }),
       updatedById: actorId,
     };

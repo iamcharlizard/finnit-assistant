@@ -43,6 +43,8 @@ const KEYS = {
   pushToken: 'pushToken',
   /** '1': the app already asked for notifications once on its own (Configuración can still ask). */
   pushPrompted: 'pushPrompted',
+  /** The feature flags last loaded, `{ userId, keys }` (the app starts with them offline). */
+  features: 'features',
 } as const;
 
 type Key = keyof typeof KEYS;

@@ -1,4 +1,4 @@
-import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Args, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { AdminGuard } from '../../common/guards/admin.guard';
@@ -100,5 +100,24 @@ export class AdminUsersResolver {
     @Args('id', { type: () => ID }) id: string,
   ): Promise<AdminUser> {
     return this.users.cancelDeletion(actor, id);
+  }
+
+  @Mutation(() => AdminUser, {
+    description:
+      "Admin only. The user's own AI advisor message limits per day and month (null: the global default, 0: blocked)",
+  })
+  async setAdvisorQuota(
+    @CurrentUser() actor: Actor,
+    @Args('userId', { type: () => ID }) userId: string,
+    @Args('daily', { type: () => Int, nullable: true }) daily: number | null,
+    @Args('monthly', { type: () => Int, nullable: true })
+    monthly: number | null,
+  ): Promise<AdminUser> {
+    return this.users.setAdvisorQuota(
+      actor,
+      userId,
+      daily ?? null,
+      monthly ?? null,
+    );
   }
 }

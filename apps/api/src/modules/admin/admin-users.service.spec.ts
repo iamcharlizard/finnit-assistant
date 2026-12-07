@@ -39,6 +39,9 @@ const userRow = (overrides: Partial<UserRow> = {}): UserRow => ({
   privacyPinVersion: 0,
   privacyPinFailedAttempts: 0,
   privacyPinLockedUntil: null,
+  advisorConsentAt: null,
+  advisorDailyMessages: null,
+  advisorMonthlyMessages: null,
   locale: 'es',
   invitedById: 'admin-1',
   createdAt: new Date('2026-10-01'),
@@ -49,6 +52,7 @@ const userRow = (overrides: Partial<UserRow> = {}): UserRow => ({
 const withInviter = (user: UserRow) => ({
   ...user,
   invitedBy: { name: 'Admin' },
+  featureFlags: [{ flagKey: 'advisor' }],
 });
 
 const master: Actor = { id: 'master-1', role: UserRole.admin, isMaster: true };
@@ -204,6 +208,9 @@ describe('AdminUsersService', () => {
         deletionRequestedAt: undefined,
         deleteAfter: undefined,
         invitedByName: 'Admin',
+        advisorDailyMessages: null,
+        advisorMonthlyMessages: null,
+        featureFlags: ['advisor'],
         createdAt: new Date('2026-10-01'),
       });
     });
@@ -674,6 +681,30 @@ describe('AdminUsersService', () => {
       await expect(service.cancelDeletion(admin, 'nope')).rejects.toThrow(
         NotFoundError,
       );
+    });
+  });
+
+  describe('setAdvisorQuota', () => {
+    it('saves the overrides (null: default, 0: blocked)', async () => {
+      prisma.user.findUnique.mockResolvedValue(userRow());
+      const result = await service.setAdvisorQuota(admin, 'user-1', 0, null);
+      expect(prisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: { advisorDailyMessages: 0, advisorMonthlyMessages: null },
+        }),
+      );
+      expect(result.advisorDailyMessages).toBe(0);
+    });
+
+    it('refuses values out of range', async () => {
+      prisma.user.findUnique.mockResolvedValue(userRow());
+      await expect(
+        service.setAdvisorQuota(admin, 'user-1', -1, 10),
+      ).rejects.toBeInstanceOf(ValidationError);
+      await expect(
+        service.setAdvisorQuota(admin, 'user-1', 5, 10_001),
+      ).rejects.toBeInstanceOf(ValidationError);
+      expect(prisma.user.update).not.toHaveBeenCalled();
     });
   });
 });

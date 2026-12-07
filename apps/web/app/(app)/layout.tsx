@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { MoneyFormatProvider } from '@finnit/ui/components/ui/money-input';
 
 import { AppShell } from '@/components/app-shell';
+import { FeaturesProvider } from '@/components/features/features-provider';
 import { AmountsVisibilityProvider } from '@/components/privacy/amounts-visibility';
 import { DisplayPreferencesProvider } from '@/components/preferences/display-preferences';
 import { SessionProvider } from '@/components/session-provider';
@@ -57,36 +58,38 @@ export default async function AppLayout({
 
   return (
     <SessionProvider user={user}>
-      <MoneyFormatProvider country={MONEY_COUNTRY}>
-        <AmountsVisibilityProvider
-          initialHidden={parseHideAmounts(
-            store.get(HIDE_AMOUNTS_COOKIE)?.value,
-          )}
-          suggestionDismissed={parsePinSuggestionDismissed(
-            store.get(PIN_SUGGESTION_COOKIE)?.value,
-          )}
-        >
-          <DisplayPreferencesProvider
-            initial={{
-              compactTransfers: parseCompactTransfers(
-                store.get(COMPACT_TRANSFERS_COOKIE)?.value,
-              ),
-              showSyncMode: parseShowSyncMode(
-                store.get(SHOW_SYNC_MODE_COOKIE)?.value,
-              ),
-            }}
+      <FeaturesProvider features={counts.features}>
+        <MoneyFormatProvider country={MONEY_COUNTRY}>
+          <AmountsVisibilityProvider
+            initialHidden={parseHideAmounts(
+              store.get(HIDE_AMOUNTS_COOKIE)?.value,
+            )}
+            suggestionDismissed={parsePinSuggestionDismissed(
+              store.get(PIN_SUGGESTION_COOKIE)?.value,
+            )}
           >
-            <AppShell
-              notificationCount={counts.unread}
-              hasCreditCard={counts.hasCreditCard}
-              sidebarCollapsed={sidebarCollapsed}
-              openNavGroups={openNavGroups}
+            <DisplayPreferencesProvider
+              initial={{
+                compactTransfers: parseCompactTransfers(
+                  store.get(COMPACT_TRANSFERS_COOKIE)?.value,
+                ),
+                showSyncMode: parseShowSyncMode(
+                  store.get(SHOW_SYNC_MODE_COOKIE)?.value,
+                ),
+              }}
             >
-              {children}
-            </AppShell>
-          </DisplayPreferencesProvider>
-        </AmountsVisibilityProvider>
-      </MoneyFormatProvider>
+              <AppShell
+                notificationCount={counts.unread}
+                hasCreditCard={counts.hasCreditCard}
+                sidebarCollapsed={sidebarCollapsed}
+                openNavGroups={openNavGroups}
+              >
+                {children}
+              </AppShell>
+            </DisplayPreferencesProvider>
+          </AmountsVisibilityProvider>
+        </MoneyFormatProvider>
+      </FeaturesProvider>
     </SessionProvider>
   );
 }

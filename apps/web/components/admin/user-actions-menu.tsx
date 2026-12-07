@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import {
   KeyRound,
+  MessageSquare,
   MoreHorizontal,
   RotateCcw,
   ShieldMinus,
@@ -34,6 +35,7 @@ const ITEMS: Record<UserAction, { icon: LucideIcon; destructive?: boolean }> = {
   enable: { icon: UserCheck },
   disable: { icon: UserX, destructive: true },
   cancelDeletion: { icon: RotateCcw },
+  advisorQuota: { icon: MessageSquare },
 };
 
 /** The "…" menu of a user row; `actions` already filtered by permissions. */

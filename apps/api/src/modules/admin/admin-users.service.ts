@@ -11,6 +11,7 @@ import {
 } from '../../common/exceptions/graphql-error.exception';
 import { hashPassword } from '../../common/utils/password.util';
 import { pageSize } from '../../common/utils/pagination.util';
+import { MAX_ADVISOR_MESSAGES } from '../global-settings/dto/global-settings.dto';
 import {
   AdminUser,
   AdminUserConnection,
@@ -23,7 +24,16 @@ import {
 /** The admin acting; comes from the request (JwtStrategy). */
 export type Actor = Pick<UserRow, 'id' | 'role' | 'isMaster'>;
 
-type UserWithInviter = UserRow & { invitedBy: { name: string } | null };
+type UserWithInviter = UserRow & {
+  invitedBy: { name: string } | null;
+  featureFlags: { flagKey: string }[];
+};
+
+/** What toAdminUser needs besides the user row. */
+const adminUserInclude = {
+  invitedBy: { select: { name: true } },
+  featureFlags: { select: { flagKey: true } },
+} satisfies Prisma.UserInclude;
 
 /**
  * Who can use Finnit: there is no public sign-up, admins add each person.
@@ -62,7 +72,7 @@ export class AdminUsersService {
     const [rows, totalCount] = await Promise.all([
       this.prisma.user.findMany({
         where,
-        include: { invitedBy: { select: { name: true } } },
+        include: adminUserInclude,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: first + 1,
         ...(args.after && { cursor: { id: args.after }, skip: 1 }),
@@ -102,7 +112,7 @@ export class AdminUsersService {
             role,
             invitedById: actor.id,
           },
-          include: { invitedBy: { select: { name: true } } },
+          include: adminUserInclude,
         });
         await ensureDefaultCashAccount(tx, created.id, created.locale);
         return created;
@@ -204,10 +214,37 @@ export class AdminUsersService {
     return this.save(id, { deletionRequestedAt: null, deleteAfter: null });
   }
 
+  /**
+   * The user's own advisor message limits (null: GlobalSettings' default,
+   * 0: no advisor messages).
+   */
+  async setAdvisorQuota(
+    actor: Actor,
+    id: string,
+    daily: number | null,
+    monthly: number | null,
+  ): Promise<AdminUser> {
+    for (const value of [daily, monthly]) {
+      if (
+        value !== null &&
+        (!Number.isInteger(value) || value < 0 || value > MAX_ADVISOR_MESSAGES)
+      ) {
+        throw new ValidationError(
+          `Advisor limits are whole numbers from 0 to ${MAX_ADVISOR_MESSAGES}`,
+        );
+      }
+    }
+    await this.findTarget(actor, id);
+    return this.save(id, {
+      advisorDailyMessages: daily,
+      advisorMonthlyMessages: monthly,
+    });
+  }
+
   private async get(id: string): Promise<AdminUser> {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id },
-      include: { invitedBy: { select: { name: true } } },
+      include: adminUserInclude,
     });
     return toAdminUser(user);
   }
@@ -219,7 +256,7 @@ export class AdminUsersService {
     const user = await this.prisma.user.update({
       where: { id },
       data,
-      include: { invitedBy: { select: { name: true } } },
+      include: adminUserInclude,
     });
     return toAdminUser(user);
   }
@@ -264,6 +301,9 @@ function toAdminUser(user: UserWithInviter): AdminUser {
     deletionRequestedAt: user.deletionRequestedAt ?? undefined,
     deleteAfter: user.deleteAfter ?? undefined,
     invitedByName: user.invitedBy?.name,
+    advisorDailyMessages: user.advisorDailyMessages,
+    advisorMonthlyMessages: user.advisorMonthlyMessages,
+    featureFlags: user.featureFlags.map((flag) => flag.flagKey),
     createdAt: user.createdAt,
   };
 }

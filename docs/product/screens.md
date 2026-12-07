@@ -10,7 +10,7 @@ Screen and tab names are the app's own labels (in Spanish).
 - **Reviewed** — **you** mark it, with the date (`✅ 2026-12-05`), when you test it on the device or the browser and you're happy with it. Claude doesn't touch it. If a screen changes a lot after being reviewed, Claude adds "review again" to its pending items.
 - **Pending** — what's missing or the bugs you find on that screen, separated by `·`. What isn't about a single screen goes in [General pending items](#general-pending-items).
 
-Last updated: December 6, 2026 (personal loans: deadlines and "Pagar a <persona>" on web and mobile).
+Last updated: December 6, 2026 (loan detail: paid amounts and "Mostrar pagados"; tabs Programados / Registrados).
 
 ## Mobile app (`apps/finnit-app`)
 
@@ -35,7 +35,7 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Análisis (with the recurring payments section) | ✅ | ⏳ | — |
 | Presupuestos | ✅ | ⏳ | — |
 | Deudas | 🟡 | ⏳ | Payment plan · Delete loans |
-| Debt detail (personal loans: "Registrar pago" opens "Pagar a <persona>"; "Agregar dinero" asks "¿Cómo te prestó?" and "¿Cuándo hay que pagarlo?"; schedule rows with "Pagado $X de $Y" and a bar) | 🟡 | ⏳ | Bank movement candidates · Untested on a device with data · Deadlines and lender payments untested on a device |
+| Debt detail (personal loans: "Registrar pago" opens "Pagar a <persona>"; "Agregar dinero" asks "¿Cómo te prestó?" and "¿Cuándo hay que pagarlo?"; schedule rows with "Pagado $X de $Y" and a bar; tabs Detalles · Préstamos · Pagos (Programados | Registrados); amounts lent show "Pagado" or "Falta $X" with a bar, paid ones behind "Mostrar pagados") | 🟡 | ⏳ | Bank movement candidates · Untested on a device with data · Deadlines and lender payments untested on a device |
 | New debt (personal: "¿Cómo te prestó?" and "¿Cuándo hay que pagarlo?": "Sin fecha límite", "En una fecha", "A meses") | ✅ | ⏳ | Deadlines untested on a device |
 | "Pagar a <persona>" sheet (everything owed to a lender grouped by loan, "Falta $X", "Vencido", progress bars, "Sobran $X. ¿A qué pago lo aplicamos?", abono when nothing is ticked) | ✅ | ⏳ | Untested on a device (online and offline) |
 | Goals and goal detail | ✅ | ⏳ | Projection with an editable contribution |
@@ -68,7 +68,7 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Pagos (Pagos, Recurrentes, Sugeridos, Resumen; a personal loan's payment opens "Pagar a <persona>" with its items ticked; partly paid ones show their bar) | ✅ | ⏳ | "Coincidencia por confirmar" untested · Personal-loan payments untested in the browser |
 | Análisis | ✅ | ⏳ | — |
 | Presupuestos | ✅ | ⏳ | — |
-| Debts and detail (personal loans: "Registrar pago" opens "Pagar a <persona>"; "Agregar dinero" asks "¿Cómo te prestó?" and "¿Cuándo hay que pagarlo?"; schedule rows with "Pagado $X de $Y" and a bar) | ✅ | ⏳ | Deadlines and lender payments untested in the browser |
+| Debts and detail (personal loans: "Registrar pago" opens "Pagar a <persona>"; "Agregar dinero" asks "¿Cómo te prestó?" and "¿Cuándo hay que pagarlo?"; schedule rows with "Pagado $X de $Y" and a bar; tabs Programados and Registrados (other loans: "Registrados"); amounts lent show "Pagado" or "Falta $X" with a bar, paid ones behind "Mostrar pagados") | ✅ | ⏳ | Deadlines and lender payments untested in the browser · Paid amounts and new tabs untested in the browser |
 | New debt (personal: "¿Cuándo hay que pagarlo?": "Sin fecha límite", "En una fecha", "A meses") | ✅ | ⏳ | Untested in the browser |
 | "Pagar a <persona>" dialog (`components/debts/payment-dialog/`: everything owed to a lender grouped by loan, progress bars, leftover to a chosen payment) | ✅ | ⏳ | Untested in the browser |
 | Loans and detail (`/planning/loans`) | ✅ | ⏳ | Check whether it's still used or Deudas already covers it |

@@ -190,6 +190,17 @@ A Metro reload is enough (no new native libraries). The API must have migration 
 - [ ] The movement of a payment that covered two of Oscar's loans shows "Pago a Oscar" with both loans, their amounts and rows ("Lavadora 02/06 · $458.33"); tapping one opens that loan.
 - [ ] With money left and no payment picked, "Registrar pago" highlights and scrolls to the picker.
 
+## 16. Loan detail: paid amounts and payment tabs (branch `feat/loan-paid-charges-and-payment-tabs`)
+
+A Metro reload is enough (no native changes).
+
+- [ ] A personal loan with one amount fully paid and one partly paid: in "Préstamos", the paid one is hidden; "Mostrar pagados (1)" shows it with "Pagado", a full bar and dimmed.
+- [ ] The partly paid one shows "Falta $X" and its bar, also when it is a single payment without a schedule.
+- [ ] With every amount paid and the switch off, the tab says everything is paid and how to see it.
+- [ ] Personal loan tabs: Detalles · Préstamos · Pagos; inside "Pagos", "Programados | Registrados" (only "Registrados"' content when the loan has no schedule).
+- [ ] Bank loans and purchase financing: the last tab says "Registrados".
+- [ ] Web: personal loans have "Programados" and "Registrados" as separate tabs; others show "Registrados"; an old `?tab=payments` link opens "Registrados".
+
 ## What isn't visible in the app
 
 - The API no longer corrects a connected account's balance with an old bank balance (#45). It can be tested when bank sync is turned on again in production.

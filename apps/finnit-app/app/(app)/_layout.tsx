@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Redirect, Stack, useRouter } from 'expo-router';
 
+import { LenderPaymentHost } from '@/components/debts/lender-payment/lender-payment-host';
 import { useAuth } from '@/contexts/AuthContext';
 import { decideOnboarding } from '@/lib/onboarding/onboarding';
 import { AmountsVisibilityProvider } from '@/lib/privacy/amounts-visibility';
@@ -167,6 +168,8 @@ export default function AppLayout() {
             }}
           />
         </Stack>
+        {/* "Pagar a …" asked for by a route sheet that closed first (new entry). */}
+        <LenderPaymentHost />
       </DisplayPreferencesProvider>
     </AmountsVisibilityProvider>
   );

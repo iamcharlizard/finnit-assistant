@@ -17,18 +17,22 @@ import type { LenderPaymentState } from '../use-lender-payment';
 
 /**
  * The expense that records the payment: amount and date, then `children`
- * (what the amount covers), then the account and category.
+ * (what the amount covers), then the account and category. With an
+ * expense already recorded ("Ligar gasto") only what it is, read-only.
  */
 export function LenderPaymentFields({
   state,
   categories,
   today,
   children,
+  accountName,
 }: {
   state: LenderPaymentState;
   categories: BudgetCategory[];
   today: DayKey;
   children?: React.ReactNode;
+  /** The movement's account, shown read-only with an existing expense. */
+  accountName?: string;
 }) {
   const { t } = useLocalizer();
   const tf = useTranslations('debts.payment');
@@ -42,6 +46,25 @@ export function LenderPaymentFields({
   );
   const errorText = (code: PaymentErrorCode | undefined) =>
     code ? t(`debts.paymentValidation.${code}`) : undefined;
+
+  if (state.existing) {
+    return (
+      <>
+        <div className="flex flex-col gap-1 rounded-input bg-track/60 p-3 text-sm">
+          <p className="font-medium text-on-background tabular-nums">
+            {state.existing.label}
+          </p>
+          {accountName ? (
+            <p className="text-on-surface-variant">{accountName}</p>
+          ) : null}
+          <p className="text-xs text-on-surface-variant">
+            {state.existing.hint}
+          </p>
+        </div>
+        {children}
+      </>
+    );
+  }
 
   return (
     <>

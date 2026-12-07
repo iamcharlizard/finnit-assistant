@@ -48,6 +48,7 @@ export function LoanAmortizationTable({
   onOpenMovement,
   onEditInstallment,
   onParts,
+  onReopen,
 }: {
   rows: ScheduleRow[];
   hasBreakdown: boolean;
@@ -64,6 +65,8 @@ export function LoanAmortizationTable({
   onEditInstallment?: (row: ScheduleRow) => void;
   /** What a payment covers (its purchases' installments, each editable). */
   onParts: (row: ScheduleRow) => void;
+  /** Personal loans: reopens a paid payment, moving its money. */
+  onReopen?: (itemId: string) => void;
 }) {
   const td = useTranslations('debts.detail');
   const labels = useTableLabels();
@@ -180,6 +183,7 @@ export function LoanAmortizationTable({
             onOpenMovement={onOpenMovement}
             onEditInstallment={onEditInstallment}
             onParts={onParts}
+            onReopen={onReopen}
           />
         ),
         meta: right,
@@ -195,6 +199,7 @@ export function LoanAmortizationTable({
     onUnlink,
     onOpenMovement,
     onEditInstallment,
+    onReopen,
     td,
   ]);
 

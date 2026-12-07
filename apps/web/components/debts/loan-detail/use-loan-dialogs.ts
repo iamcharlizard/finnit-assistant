@@ -22,8 +22,8 @@ export type Panel =
 
 /**
  * Which of the loan's dialogs is open: paying (maybe one scheduled
- * payment), adding or editing an amount, moving, editing, linking or
- * unlinking a payment, and the purchase panels. A purchase just added
+ * payment), adding or editing an amount, moving, editing, linking,
+ * unlinking or reopening a payment, and the purchase panels. A purchase just added
  * opens its payments once it shows up in the refreshed loan.
  */
 export function useLoanDialogs(debt: ApiDebtDetail) {
@@ -43,6 +43,8 @@ export function useLoanDialogs(debt: ApiDebtDetail) {
   const [unlinkingRow, setUnlinkingRow] = React.useState<ScheduleRow | null>(
     null,
   );
+  // A personal loan's installment or payment being reopened.
+  const [reopening, setReopening] = React.useState<string | null>(null);
 
   // Set while rendering (React's "adjust state when data changes"): the
   // new purchase showed up in the refreshed loan.
@@ -73,6 +75,9 @@ export function useLoanDialogs(debt: ApiDebtDetail) {
     setLinkingRow,
     unlinkingRow,
     setUnlinkingRow,
+    reopening,
+    /** "Reabrir pago" of a personal loan's installment or payment. */
+    reopen: (itemId: string | null) => setReopening(itemId),
   };
 }
 

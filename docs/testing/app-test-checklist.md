@@ -183,6 +183,12 @@ A Metro reload is enough (no new native libraries). The API must have migration 
 - [ ] Reminders: a debt due tomorrow gets "Oscar: mañana vence tu pago" (07:00), and on the day "Oscar: hoy vence tu pago" (also as a push if "Pagos" is on); never twice.
 - [ ] The day after its due date, an unpaid one shows as overdue ("Vencido") in Pagos and in the sheet.
 - [ ] On the web, the same: the loan and "Agregar dinero" dialogs, "Pagar a Oscar" from the loan, the debt list and Pagos, the bars.
+- [ ] Pagos → "Marcar pagado" on a personal-loan payment asks "Registrar pago" or "Ligar un gasto que ya registré" (no "Solo marcar").
+- [ ] "Ligar gasto" with an expense of exactly what that payment owes: linked at once. With another amount: "Pagar a Oscar" opens with that expense (amount fixed, "Ligar gasto"), pick where the difference goes; also from the loan detail and from the movement's "Ligar a préstamo".
+- [ ] New expense with "Es el pago de…" a personal-loan payment: exact amount saves it; another amount closes the form and opens "Pagar a Oscar" filled in, saving nothing until confirmed there.
+- [ ] "Reabrir" a paid (or part-paid) payment in the loan detail or Pagos: the sheet shows the money it frees and the other open payments; pick one (or none: oldest first) → that payment shows the money, the reopened one is open again, the movement and the total owed to Oscar don't change.
+- [ ] The movement of a payment that covered two of Oscar's loans shows "Pago a Oscar" with both loans, their amounts and rows ("Lavadora 02/06 · $458.33"); tapping one opens that loan.
+- [ ] With money left and no payment picked, "Registrar pago" highlights and scrolls to the picker.
 
 ## What isn't visible in the app
 

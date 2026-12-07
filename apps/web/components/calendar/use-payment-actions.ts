@@ -4,7 +4,9 @@ import * as React from 'react';
 
 import { toast } from '@finnit/ui/components/ui/toaster';
 
+import { useLenderDialogs } from '@/components/debts/lender-dialogs/lender-dialogs-provider';
 import type { LenderPreselect } from '@/components/debts/lender-payment-dialog/use-lender-payment';
+import { needsLenderReopen } from '@/lib/debts/lender-movement';
 import { useNewEntry } from '@/components/new-entry/new-entry-context';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
@@ -29,11 +31,13 @@ export interface LenderPaying {
 /**
  * A scheduled payment's actions: "Marcar pagado" asks how it was paid
  * (`choosing`), "Ligar gasto" picks the expense (`linking`); skip, reopen
- * and answering a match run right away.
+ * and answering a match run right away. Reopening a personal loan's
+ * payment opens "Reabrir pago" (its money moves to another payment).
  */
 export function usePaymentActions(refresh: () => void) {
   const { t } = useLocalizer();
   const openNewEntry = useNewEntry();
+  const lender = useLenderDialogs();
   const [busyKey, setBusyKey] = React.useState<string | null>(null);
   const [choosing, setChoosing] = React.useState<PaymentItem | null>(null);
   const [linking, setLinking] = React.useState<PaymentItem | null>(null);
@@ -109,6 +113,15 @@ export function usePaymentActions(refresh: () => void) {
       setChoosing(null);
       refresh();
     } catch (error) {
+      if (action === 'reopen' && needsLenderReopen(error)) {
+        lender.reopen(item.occurrenceId, {
+          onSaved: () => {
+            toast.success(t('recurring.toasts.reopen', { name: item.name }));
+            refresh();
+          },
+        });
+        return;
+      }
       toast.error(recurringErrorMessage(error, t));
     } finally {
       setBusyKey(null);
@@ -125,6 +138,20 @@ export function usePaymentActions(refresh: () => void) {
     registerExpense,
     lenderPaying,
     setLenderPaying,
+    /** "Ligar gasto" with another amount on a personal loan: "Pagar a …" with it. */
+    splitLinked: (item: PaymentItem, transactionId: string) => {
+      if (!item.debtId || !item.occurrenceId) return;
+      lender.payWithMovement({
+        debtId: item.debtId,
+        dueDate: item.day,
+        occurrenceId: item.occurrenceId,
+        transactionId,
+        onSaved: () => {
+          toast.success(t('recurring.toasts.linked', { name: item.name }));
+          refresh();
+        },
+      });
+    },
     markOnly: (item: PaymentItem) => void mutate(item, 'pay'),
   };
 }

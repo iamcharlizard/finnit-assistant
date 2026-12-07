@@ -10,25 +10,27 @@ import {
 } from '@finnit/core/debts/api';
 import {
   hasErrors,
-  paymentSources,
   validatePaymentForm,
   type PaymentForm,
   type PaymentFormErrors,
 } from '@finnit/core/debts/form';
 import { clearFieldErrors } from '@finnit/core/debts/form-errors';
 import {
+  existingMovementPayment,
   lenderPaymentInput,
   lenderPaymentView,
   pickReceiver,
   preselectedItems,
   previewLenderPayment,
   type ApiLenderPaymentItems,
+  type LenderPaymentMovement,
   type LenderPaymentView,
   type LenderTarget,
 } from '@finnit/core/debts/lender-payment';
 import { amountText } from '@finnit/core/finance/calculator';
 import type { DayKey } from '@finnit/core/finance/dates';
-import type { ApiAccount } from '@finnit/core/finance/types';
+import { DEFAULT_CURRENCY } from '@finnit/core/finance/money';
+import type { EntryAccount } from '@finnit/core/new-entry/graphql';
 import { parseAmount } from '@finnit/core/new-entry/form';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
@@ -40,6 +42,18 @@ export interface LenderPreselect {
   occurrenceId?: string | null;
 }
 
+/**
+ * The expense's data the dialog opens with ("Es el pago de…" with another
+ * amount): the amount stays as typed, the payment's items ticked.
+ */
+export interface LenderFormPrefill {
+  amount: number;
+  accountId: string;
+  date: DayKey;
+  categoryId: string | null;
+  picked: string[];
+}
+
 const dueOf = (view: LenderPaymentView, ids: ReadonlyArray<string>) =>
   view.items
     .filter((item) => ids.includes(item.id))
@@ -49,36 +63,65 @@ const dueOf = (view: LenderPaymentView, ids: ReadonlyArray<string>) =>
  * "Pagar a Oscar": loads everything owed to the lender, keeps the ticked
  * items, the receiver of what is left over and the movement's fields, and
  * previews the split with core's rules (`previewLenderPayment`). The
- * amount follows the ticked items until the user types one.
+ * amount follows the ticked items until the user types one. With
+ * `movement` ("Ligar gasto") that expense is the payment: its amount,
+ * account and date are fixed.
  */
 export function useLenderPayment({
   target,
   preselect,
+  prefill,
+  movement,
   accounts,
   today,
 }: {
   target: LenderTarget;
   preselect?: LenderPreselect;
-  accounts: ApiAccount[];
+  prefill?: LenderFormPrefill;
+  movement?: LenderPaymentMovement;
+  accounts: ReadonlyArray<EntryAccount>;
   today: DayKey;
 }) {
   const l = useLocalizer();
   // Fixed for the dialog's life: what it was opened for.
-  const [opened] = React.useState(() => ({ target, preselect }));
+  const [opened] = React.useState(() => ({
+    target,
+    preselect,
+    prefill,
+    movement,
+  }));
+  const existing = React.useMemo(
+    () =>
+      opened.movement ? existingMovementPayment(opened.movement, l) : null,
+    [opened, l],
+  );
   const [data, setData] = React.useState<ApiLenderPaymentItems | null>(null);
   const [loadError, setLoadError] = React.useState<string | null>(null);
+  // Expenses in pesos, from open accounts (`paymentSources` for an expense).
   const sources = React.useMemo(
-    () => paymentSources({ kind: 'expense' }, accounts),
+    () =>
+      accounts.filter((a) => !a.archived && a.currency === DEFAULT_CURRENCY),
     [accounts],
   );
   const [picked, setPicked] = React.useState<string[]>([]);
   const [receiverId, setReceiverId] = React.useState<string | null>(null);
-  const [amountTyped, setAmountTyped] = React.useState(false);
+  const [receiverAsk, setReceiverAsk] = React.useState(0);
+  // A prefilled or fixed amount is the user's: ticking doesn't change it.
+  const [amountTyped, setAmountTyped] = React.useState(
+    Boolean(prefill || movement),
+  );
   const [form, setForm] = React.useState<PaymentForm>(() => ({
-    amount: '',
-    date: today,
-    accountId: sources.length === 1 ? sources[0]!.id : '',
-    categoryId: '',
+    amount: existing
+      ? amountText(existing.amount)
+      : prefill
+        ? amountText(prefill.amount)
+        : '',
+    date: existing?.date ?? prefill?.date ?? today,
+    accountId:
+      existing?.accountId ??
+      prefill?.accountId ??
+      (sources.length === 1 ? sources[0]!.id : ''),
+    categoryId: prefill?.categoryId ?? '',
   }));
   const [errors, setErrors] = React.useState<PaymentFormErrors>({});
   const [saving, setSaving] = React.useState(false);
@@ -90,25 +133,28 @@ export function useLenderPayment({
       .then((items) => {
         if (!live) return;
         const loaded = lenderPaymentView(items, l);
-        const ids = opened.preselect
-          ? preselectedItems(loaded, opened.preselect)
-          : [];
+        const open = new Set(loaded.items.map((item) => item.id));
+        const ids = opened.prefill
+          ? opened.prefill.picked.filter((id) => open.has(id))
+          : opened.preselect
+            ? preselectedItems(loaded, opened.preselect)
+            : [];
         setData(items);
         setPicked(ids);
-        if (ids.length > 0)
+        if (ids.length > 0 && !opened.prefill && !existing)
           setForm((f) => ({ ...f, amount: amountText(dueOf(loaded, ids)) }));
       })
       .catch((error) => live && setLoadError(debtErrorMessage(error, l.t)));
     return () => {
       live = false;
     };
-  }, [opened, l]);
+  }, [opened, existing, l]);
 
   const view = React.useMemo(
     () => (data ? lenderPaymentView(data, l) : null),
     [data, l],
   );
-  const amount = parseAmount(form.amount);
+  const amount = existing ? existing.amount : parseAmount(form.amount);
   const previewOf = (ids: string[], receiver: string | null) =>
     view
       ? previewLenderPayment(
@@ -149,33 +195,49 @@ export function useLenderPayment({
       setPicked(ids);
       setReceiverId(id);
     }
+    setSubmitError(null);
   }
 
   function typeAmount(value: string) {
+    if (existing) return;
     setAmountTyped(true);
     update({ amount: value });
   }
 
   async function save(onSaved: () => void) {
     if (!view || !preview) return;
-    const found = validatePaymentForm(form, {
-      remaining: view.totalDue,
-      today,
-    });
-    setErrors(found);
-    if (hasErrors(found) || !preview.canSave || amount === null) return;
+    if (!existing) {
+      const found = validatePaymentForm(form, {
+        remaining: view.totalDue,
+        today,
+      });
+      setErrors(found);
+      if (hasErrors(found) || amount === null) return;
+    }
+    // Money is left over and nobody receives it: point at the picker.
+    if (preview.needsReceiver) {
+      setReceiverAsk((n) => n + 1);
+      return;
+    }
+    if (!preview.canSave) return;
     setSaving(true);
     setSubmitError(null);
     try {
       await recordLenderPayment(
-        lenderPaymentInput(opened.target, {
-          accountId: form.accountId,
-          amount,
-          date: form.date as DayKey,
-          categoryId: form.categoryId || null,
-          picked,
-          receiverId,
-        }),
+        existing
+          ? lenderPaymentInput(opened.target, {
+              transactionId: existing.transactionId,
+              picked,
+              receiverId,
+            })
+          : lenderPaymentInput(opened.target, {
+              accountId: form.accountId,
+              amount: amount!,
+              date: form.date as DayKey,
+              categoryId: form.categoryId || null,
+              picked,
+              receiverId,
+            }),
         gql,
       );
       onSaved();
@@ -188,6 +250,7 @@ export function useLenderPayment({
   return {
     view,
     loadError,
+    existing,
     sources,
     form,
     errors,
@@ -197,6 +260,7 @@ export function useLenderPayment({
     toggle,
     receiverId,
     chooseReceiver,
+    receiverAsk,
     preview,
     saving,
     submitError,

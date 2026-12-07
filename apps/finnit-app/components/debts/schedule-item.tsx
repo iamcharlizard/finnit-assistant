@@ -26,6 +26,8 @@ export interface ScheduleItemActions {
   onLink?: () => void;
   onOpenMovement?: () => void;
   onUnlink?: () => void;
+  /** A personal loan's payment with money on it: "Reabrir" moves that money to another payment. */
+  onReopen?: () => void;
   /** What it covers (the purchases' installments). */
   onParts?: () => void;
 }
@@ -49,6 +51,7 @@ export function ScheduleItem({
   const t = useTranslations('debts.detail');
   const tl = useTranslations('debts.links');
   const tc = useTranslations('debts.chargeSchedule');
+  const tr = useTranslations('recurring.actions');
   const menu: MenuAction[] = [
     ...(actions.onPay ? [{ key: 'pay', label: t('payThis'), icon: 'banknote' as const, onPress: actions.onPay }] : []),
     ...(actions.onParts ? [{ key: 'parts', label: tc('concepts.action'), icon: 'list.bullet' as const, onPress: actions.onParts }] : []),
@@ -56,6 +59,7 @@ export function ScheduleItem({
     ...(actions.onReschedule ? [{ key: 'reschedule', label: t('reschedule'), icon: 'calendar.badge.clock' as const, onPress: actions.onReschedule }] : []),
     ...(actions.onLink ? [{ key: 'link', label: tl('linkPaid'), icon: 'link' as const, onPress: actions.onLink }] : []),
     ...(actions.onOpenMovement ? [{ key: 'movement', label: tl('viewMovement'), icon: 'doc.text' as const, onPress: actions.onOpenMovement }] : []),
+    ...(actions.onReopen ? [{ key: 'reopen', label: tr('reopen'), icon: 'arrow.uturn.backward' as const, onPress: actions.onReopen }] : []),
     ...(actions.onUnlink ? [{ key: 'unlink', label: tl('unlink.action'), icon: 'xmark.circle' as const, onPress: actions.onUnlink, destructive: true }] : []),
   ];
   return (

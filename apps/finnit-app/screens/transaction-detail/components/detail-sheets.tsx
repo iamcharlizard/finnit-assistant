@@ -1,19 +1,23 @@
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
+import { loadDebtLender } from '@finnit/core/debts/api';
+import type { LenderTarget } from '@finnit/core/debts/lender-payment';
 import { dayKeyOf, type DayKey } from '@finnit/core/finance/dates';
 import type { TransactionDetailData } from '@finnit/core/transaction-detail/request';
 import type { ConvertMode } from '@finnit/core/transfers/convert';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { LinkCardInstallmentSheet } from '@/components/card-installments/link-card-installment-sheet';
+import { LenderPaymentSheet } from '@/components/debts/lender-payment/lender-payment-sheet';
 import { MergeDuplicateSheet } from '@/components/duplicates/merge-duplicate-sheet';
-import { LinkLoanSheet } from '@/components/loan-links/link-loan-sheet';
+import { LinkLoanSheet, type LenderLinkTarget } from '@/components/loan-links/link-loan-sheet';
 import { UnlinkLoanSheet } from '@/components/loan-links/unlink-loan-sheet';
 import { LinkRecurringSheet } from '@/components/recurring-links/link-recurring-sheet';
 import { DirectionSheet } from '@/components/transaction-detail/direction-sheet';
 import { TransactionEditSheet } from '@/components/transaction-detail/transaction-edit-sheet';
 import { ConvertTransferSheet } from '@/components/transfers/convert-transfer-sheet';
+import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
 
@@ -29,7 +33,9 @@ export type DetailSheet =
         | 'unlinkLoan'
         | 'merge'
         | 'recurring';
-    };
+    }
+  /** "Ligar a préstamo" on a personal loan's payment of another amount: "Pagar a …" with this movement. */
+  | { name: 'lenderLink'; target: LenderTarget; payment: LenderLinkTarget };
 
 /** The open sheet of a movement's detail, each closing itself when done. */
 export function DetailSheets({
@@ -39,6 +45,7 @@ export function DetailSheets({
   onClose,
   changed,
   refresh,
+  open,
 }: {
   sheet: DetailSheet | null;
   data: TransactionDetailData;
@@ -47,12 +54,15 @@ export function DetailSheets({
   /** Reload the detail and tell the lists. */
   changed: () => void;
   refresh: () => void;
+  /** Another sheet takes over. */
+  open: (sheet: DetailSheet) => void;
 }) {
   const t = useTranslations('transaction');
   const tx = useTranslations('transfers');
   const tl = useTranslations('debts.links');
   const l = useLocalizer();
   const router = useRouter();
+  const gql = useGql();
   const { view, transaction } = data;
   const done = (message: string) => {
     onClose();
@@ -145,6 +155,23 @@ export function DetailSheets({
           amountLabel={view.amount}
           onClose={onClose}
           onLinked={(name) => done(tl('done', { name }))}
+          onNeedsLender={(payment) =>
+            void loadDebtLender(payment.debtId, gql)
+              .catch(() => null)
+              .then((lender) => lender && open({ name: 'lenderLink', target: lender.target, payment }))
+          }
+        />
+      );
+    case 'lenderLink':
+      return (
+        <LenderPaymentSheet
+          target={sheet.target}
+          from={{ debtId: sheet.payment.debtId, dueDate: sheet.payment.dueDate, occurrenceId: sheet.payment.occurrenceId }}
+          movementId={view.id}
+          today={today}
+          onClose={onClose}
+          // The sheet already reloaded the lists and the widget.
+          onSaved={() => done(tl('done', { name: sheet.payment.loanName }))}
         />
       );
     case 'unlinkLoan':

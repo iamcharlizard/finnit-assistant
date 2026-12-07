@@ -13,6 +13,7 @@ import {
   Pressable,
   ScrollView,
   type PressableProps,
+  type ScrollViewInstance,
   type ScrollViewProps,
   type ViewProps,
 } from 'react-native';
@@ -52,6 +53,8 @@ export function TwScrollView(
   props: ScrollViewProps & {
     className?: string;
     contentContainerClassName?: string;
+    /** React 19: a plain prop, passed on to the ScrollView. */
+    ref?: React.Ref<ScrollViewInstance>;
   },
 ): React.ReactElement {
   return useCssElement(

@@ -17,27 +17,37 @@ import {
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
 
 import type { BudgetCategory } from '@finnit/core/budgets/types';
-import type { LenderTarget } from '@finnit/core/debts/lender-payment';
+import type {
+  LenderPaymentMovement,
+  LenderTarget,
+} from '@finnit/core/debts/lender-payment';
 import type { DayKey } from '@finnit/core/finance/dates';
-import type { ApiAccount } from '@finnit/core/finance/types';
+import type { EntryAccount } from '@finnit/core/new-entry/graphql';
 import { useLocalizer } from '@/lib/i18n/client';
 import { LenderItemsList } from './components/lender-items-list';
 import { LenderPaymentFields } from './components/lender-payment-fields';
 import { LenderPaymentSummary } from './components/lender-payment-summary';
-import { useLenderPayment, type LenderPreselect } from './use-lender-payment';
+import {
+  useLenderPayment,
+  type LenderFormPrefill,
+  type LenderPreselect,
+} from './use-lender-payment';
 
 /**
  * "Pagar a Oscar": one payment for everything owed to a person on their
  * personal loans (or one loan whose lender is only a name). The user ticks
  * what it covers (nothing = an abono, oldest first), picks the payment
  * that receives what is left over, and records it as one expense. Opened
- * from a scheduled payment, that payment's items start ticked. Mounted
- * while open.
+ * from a scheduled payment, that payment's items start ticked; from an
+ * expense with another amount (`prefill`), with its data; from "Ligar
+ * gasto" (`movement`), that expense is the payment. Mounted while open.
  */
 export function LenderPaymentDialog({
   target,
   lenderName,
   preselect,
+  prefill,
+  movement,
   accounts,
   categories,
   today,
@@ -48,7 +58,10 @@ export function LenderPaymentDialog({
   /** Shown while the items load. */
   lenderName: string;
   preselect?: LenderPreselect;
-  accounts: ApiAccount[];
+  prefill?: LenderFormPrefill;
+  /** An expense already recorded is the payment, with its account's name. */
+  movement?: LenderPaymentMovement & { accountName?: string };
+  accounts: ReadonlyArray<EntryAccount>;
   categories: BudgetCategory[];
   today: DayKey;
   onClose: () => void;
@@ -57,9 +70,18 @@ export function LenderPaymentDialog({
   const exit = useDialogExit();
   const { t } = useLocalizer();
   const tp = useTranslations('debts.lenderPayment');
-  const state = useLenderPayment({ target, preselect, accounts, today });
-  const { view, loadError, preview, saving, submitError } = state;
+  const state = useLenderPayment({
+    target,
+    preselect,
+    prefill,
+    movement,
+    accounts,
+    today,
+  });
+  const { view, loadError, preview, saving, submitError, existing } = state;
   const empty = view !== null && view.totalDue <= 0;
+  // Money left without a receiver still submits: saving points at the picker.
+  const blocked = !preview?.canSave && !preview?.needsReceiver;
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -97,11 +119,20 @@ export function LenderPaymentDialog({
               </p>
             ) : view ? (
               <>
-                <LenderItemsList state={state} />
+                <LenderItemsList
+                  view={view}
+                  picked={state.picked}
+                  results={preview?.results}
+                  receiverId={state.receiverId}
+                  onToggle={state.toggle}
+                  title={tp('itemsTitle')}
+                  hint={tp('itemsHint')}
+                />
                 <LenderPaymentFields
                   state={state}
                   categories={categories}
                   today={today}
+                  accountName={movement?.accountName}
                 >
                   <LenderPaymentSummary state={state} />
                 </LenderPaymentFields>
@@ -132,11 +163,15 @@ export function LenderPaymentDialog({
                 saving ||
                 !view ||
                 empty ||
-                state.sources.length === 0 ||
-                !preview?.canSave
+                (!existing && state.sources.length === 0) ||
+                blocked
               }
             >
-              {saving ? tp('saving') : tp('submit')}
+              {saving
+                ? tp('saving')
+                : existing
+                  ? tp('linkSubmit')
+                  : tp('submit')}
             </Button>
           </DialogFooter>
         </form>

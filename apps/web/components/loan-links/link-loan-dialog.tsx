@@ -27,6 +27,8 @@ import {
   type LinkOptionsView,
   type LinkTargetState,
 } from '@finnit/core/debts/links';
+import { useLenderDialogs } from '@/components/debts/lender-dialogs/lender-dialogs-provider';
+import { needsLenderSplit } from '@/lib/debts/lender-movement';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
 import { ChoiceOption } from './choice-option';
@@ -45,7 +47,9 @@ type State =
 /**
  * "Ligar a préstamo" from a movement's detail: pick the loan and the
  * payment the expense covers. The payment due the movement's own day (or
- * one close in date and amount) comes selected. Mounted while open.
+ * one close in date and amount) comes selected. A personal loan's payment
+ * the expense doesn't pay exactly continues in "Pagar a …" with the
+ * expense. Mounted while open.
  */
 export function LinkLoanDialog({
   transactionId,
@@ -63,6 +67,7 @@ export function LinkLoanDialog({
   const l = useLocalizer();
   const { t } = l;
   const tl = useTranslations('debts.links');
+  const lender = useLenderDialogs();
   const [state, setState] = React.useState<State>({ status: 'loading' });
   const [attempt, setAttempt] = React.useState(0);
   const [debtId, setDebtId] = React.useState<string | null>(null);
@@ -105,6 +110,20 @@ export function LinkLoanDialog({
       await linkLoanPayment(payment.occurrenceId, transactionId, gql);
       exit.after(onLinked)(loan.label);
     } catch (e) {
+      if (needsLenderSplit(e)) {
+        const name = loan.label;
+        exit.after(() => {
+          onClose();
+          lender.payWithMovement({
+            debtId: loan.debtId,
+            dueDate: payment.dueDate,
+            occurrenceId: payment.occurrenceId,
+            transactionId,
+            onSaved: () => onLinked(name),
+          });
+        })();
+        return;
+      }
       setError(debtErrorMessage(e, t));
       setSaving(false);
     }

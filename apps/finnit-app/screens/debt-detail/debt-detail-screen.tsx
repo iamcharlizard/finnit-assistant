@@ -87,6 +87,7 @@ export function DebtDetailScreen() {
 
   const handlers: ScheduleRowHandlers = {
     cardPurchase,
+    personal,
     onPay: (row) => setSheet({ kind: 'pay', row }),
     onAction: setRowAction,
     onParts: (row) => setPanel({ kind: 'parts', rowKey: row.key }),
@@ -160,7 +161,15 @@ export function DebtDetailScreen() {
             onChargeAdded={() => setOpenNewFrom(new Set(debt.charges.map((c) => c.id)))}
           />
           <PurchaseSheets panel={panel} onPanel={setPanel} view={view} chargeViews={chargeViews} onChanged={changed} />
-          <RowSheets action={rowAction} debt={debt} view={view} today={today} onClose={() => setRowAction(null)} onChanged={changed} />
+          <RowSheets
+            action={rowAction}
+            debt={debt}
+            view={view}
+            today={today}
+            onAction={setRowAction}
+            onClose={() => setRowAction(null)}
+            onChanged={changed}
+          />
         </TwView>
       ) : null}
     </Screen>

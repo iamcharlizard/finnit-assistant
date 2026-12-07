@@ -5,7 +5,9 @@ import { useTranslations } from 'next-intl';
 import { toast } from '@finnit/ui/components/ui/toaster';
 
 import { InstallmentEditDialog } from '@/components/debts/installment-edit-dialog';
+import { useLenderDialogs } from '@/components/debts/lender-dialogs/lender-dialogs-provider';
 import { LenderPaymentDialog } from '@/components/debts/lender-payment-dialog/lender-payment-dialog';
+import { LenderReopenDialog } from '@/components/debts/lender-reopen-dialog/lender-reopen-dialog';
 import { PaymentDialog } from '@/components/debts/payment-dialog/payment-dialog';
 import { RescheduleDialog } from '@/components/debts/reschedule-dialog';
 import { LinkExpenseDialog } from '@/components/loan-links/link-expense-dialog';
@@ -24,7 +26,8 @@ import { PurchasePanels } from './purchase-panels';
 /**
  * The loan's dialogs, each mounted while open: paying, adding or editing
  * an amount, linking or unlinking an expense, moving a payment, editing a
- * card installment, and the purchase panels. Each one saved refreshes the
+ * card installment, reopening a personal loan's payment, and the purchase
+ * panels. Each one saved refreshes the
  * loan with a toast.
  */
 export function LoanDialogs({
@@ -41,6 +44,7 @@ export function LoanDialogs({
   const { view, accounts, categories, today } = data;
   const debt = view.debt;
   const { t } = useLocalizer();
+  const lender = useLenderDialogs();
   const td = useTranslations('debts.detail');
   const tl = useTranslations('debts.links');
   const { paying, adding, linkingRow, unlinkingRow, moving, editingRow } =
@@ -134,6 +138,31 @@ export function LoanDialogs({
           onLinked={() => {
             dialogs.setLinkingRow(null);
             toast.success(tl('expense.done'));
+            refresh();
+          }}
+          onNeedsLender={(transactionId) => {
+            // A personal loan's payment with another amount: "Pagar a …".
+            dialogs.setLinkingRow(null);
+            lender.payWithMovement({
+              debtId: debt.id,
+              dueDate: linkingRow.dueDate,
+              occurrenceId: linkingRow.linkOccurrenceId!,
+              transactionId,
+              onSaved: () => {
+                toast.success(tl('expense.done'));
+                refresh();
+              },
+            });
+          }}
+        />
+      ) : null}
+      {dialogs.reopening ? (
+        <LenderReopenDialog
+          itemId={dialogs.reopening}
+          onClose={() => dialogs.reopen(null)}
+          onSaved={() => {
+            dialogs.reopen(null);
+            toast.success(t('recurring.toasts.reopen', { name: view.name }));
             refresh();
           }}
         />

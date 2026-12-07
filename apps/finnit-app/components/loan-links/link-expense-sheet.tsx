@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
 import { debtErrorMessage } from '@finnit/core/debts/api';
+import { lenderPaymentErrorKey } from '@finnit/core/debts/lender-payment';
 import { linkLoanPayment, type PaymentSource } from '@finnit/core/debts/links';
 import { payWithExpense, recurringErrorMessage } from '@finnit/core/recurring/api';
 import type { DayKey } from '@finnit/core/finance/dates';
@@ -15,7 +16,9 @@ import { ExpensePicker } from './expense-picker';
 
 /**
  * "Ligar gasto" on a payment (open, or paid without a movement) of a loan or
- * a recurring expense: pick the expense that paid it.
+ * a recurring expense: pick the expense that paid it. A personal loan's
+ * payment that owes another amount answers needsReceiver: `onNeedsLender`
+ * then opens "Pagar a …" with that expense as the payment.
  */
 export function LinkExpenseSheet({
   source = 'loan',
@@ -25,6 +28,7 @@ export function LinkExpenseSheet({
   today,
   onClose,
   onLinked,
+  onNeedsLender,
 }: {
   source?: PaymentSource;
   occurrenceId: string;
@@ -33,6 +37,7 @@ export function LinkExpenseSheet({
   today: DayKey;
   onClose: () => void;
   onLinked: () => void;
+  onNeedsLender?: (transactionId: string) => void;
 }) {
   const l = useLocalizer();
   const gql = useGql();
@@ -51,6 +56,10 @@ export function LinkExpenseSheet({
       else await payWithExpense(occurrenceId, transactionId, gql);
       onLinked();
     } catch (e) {
+      if (source === 'loan' && onNeedsLender && lenderPaymentErrorKey(e) === 'debts.lenderPayment.errors.needsReceiver') {
+        onNeedsLender(transactionId);
+        return;
+      }
       setError(source === 'loan' ? debtErrorMessage(e, l.t) : recurringErrorMessage(e, l.t));
       setSaving(false);
     }

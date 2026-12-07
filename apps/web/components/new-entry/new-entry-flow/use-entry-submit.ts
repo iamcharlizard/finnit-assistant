@@ -3,13 +3,16 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
+import { toast } from '@finnit/ui/components/ui/toaster';
+
 import { todayKey } from '@finnit/core/finance/dates';
 import { linkLoanPayment } from '@finnit/core/debts/links';
 import { payWithExpense } from '@finnit/core/recurring/api';
 import {
-  createPaymentExpense,
   linkExpenseToPayment,
+  payWithNewExpense,
   paymentMatchFor,
+  type PayableOption,
 } from '@finnit/core/recurring/pay';
 import {
   duplicateCheck,
@@ -30,13 +33,20 @@ import {
   type SimilarTransaction,
 } from '@finnit/core/new-entry/graphql';
 import { receiptMatches } from '@finnit/core/receipts/prefill';
+import { useLenderDialogs } from '@/components/debts/lender-dialogs/lender-dialogs-provider';
+import { needsLenderSplit } from '@/lib/debts/lender-movement';
 import { gql } from '@/lib/graphql/client';
 import type { FlowState } from './use-flow-state';
 import type { ReceiptCaptureActions } from './use-receipt-capture';
 
+/** The sheet's closing animation: a lender dialog opens after it. */
+const SHEET_CLOSE_MS = 320;
+
 /**
  * Saving an expense or income: check for duplicates, create, link it to the
- * payment it pays, then upload the attachment.
+ * payment it pays, then upload the attachment. A personal loan's payment
+ * the expense doesn't pay exactly goes to "Pagar a …" once the sheet
+ * closes (prefilled with the expense, or with the expense already saved).
  */
 export function useEntrySubmit(
   s: FlowState,
@@ -46,7 +56,24 @@ export function useEntrySubmit(
 ) {
   const t = useTranslations();
   const router = useRouter();
+  const lender = useLenderDialogs();
   const { paying, payable, file } = s;
+
+  /** "Ligar gasto" with another amount: split that expense in "Pagar a …". */
+  function splitWithMovement(option: PayableOption, transactionId: string) {
+    if (!option.debtId) return;
+    lender.payWithMovement({
+      debtId: option.debtId,
+      dueDate: option.day,
+      occurrenceId: option.occurrenceId,
+      transactionId,
+      delay: SHEET_CLOSE_MS,
+      onSaved: () =>
+        toast.success(
+          t('newEntry.toasts.paymentLinked', { name: option.name }),
+        ),
+    });
+  }
 
   const failed = (error: unknown) => {
     s.setBusy(null);
@@ -74,7 +101,23 @@ export function useEntrySubmit(
     s.setSubmitError(null);
     if (paying && payload.type === 'expense') {
       try {
-        const transactionId = await createPaymentExpense(paying, payload, gql);
+        const result = await payWithNewExpense(paying, payload, gql);
+        if (result.kind === 'needsLenderDialog') {
+          // Nothing saved: the user splits it in "Pagar a …".
+          s.setBusy(null);
+          lender.payWithPrefill(result.prefill, {
+            accounts: s.accounts,
+            categories: s.categories,
+            delay: SHEET_CLOSE_MS,
+            onSaved: () =>
+              toast.success(
+                t('newEntry.toasts.paymentLinked', { name: paying.name }),
+              ),
+          });
+          onDone();
+          return;
+        }
+        const { transactionId } = result;
         router.refresh();
         s.setBusy(null);
         if (file && transactionId) await startUpload(transactionId, true);
@@ -190,7 +233,11 @@ export function useEntrySubmit(
       s.setBusy(null);
       finish(t('newEntry.toasts.paymentLinked', { name: step.option.name }));
     } catch (error) {
-      failed(error);
+      if (!needsLenderSplit(error)) return failed(error);
+      // Saved, but not exactly that payment: split it in "Pagar a …".
+      s.setBusy(null);
+      splitWithMovement(step.option, step.transactionId);
+      finish(step.saved);
     }
   }
 
@@ -210,6 +257,12 @@ export function useEntrySubmit(
         t('newEntry.toasts.alreadyRegisteredLinked', { name: paying.name }),
       );
     } catch (error) {
+      if (needsLenderSplit(error)) {
+        s.setBusy(null);
+        splitWithMovement(paying, transactionId);
+        onDone();
+        return;
+      }
       failed(error);
       s.setStep({ name: 'entry' });
     }

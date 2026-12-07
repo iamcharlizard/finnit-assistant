@@ -1,5 +1,5 @@
 import type * as React from 'react';
-import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 
@@ -93,6 +93,8 @@ interface SheetBodyProps {
   maxHeight?: number;
   /** Classes of the scrolling content (default: `gap-4`). */
   contentClassName?: string;
+  /** The ScrollView, to scroll to a field (e.g. one that needs an answer). */
+  scrollRef?: React.Ref<ScrollViewInstance>;
   children: React.ReactNode;
 }
 
@@ -101,9 +103,10 @@ interface SheetBodyProps {
  * while the title, the × and the `footer` stay put. Ends with room to
  * spare, so the last field never sits against the footer.
  */
-function SheetBody({ maxHeight = 560, contentClassName = 'gap-4', children }: SheetBodyProps) {
+function SheetBody({ maxHeight = 560, contentClassName = 'gap-4', scrollRef, children }: SheetBodyProps) {
   return (
     <TwScrollView
+      ref={scrollRef}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       style={{ maxHeight, flexShrink: 1 }}

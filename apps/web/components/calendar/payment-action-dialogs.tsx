@@ -79,6 +79,10 @@ export function PaymentActionDialogs({
             actions.setLinking(null);
             onLinked();
           }}
+          onNeedsLender={(transactionId) => {
+            actions.setLinking(null);
+            actions.splitLinked(linking, transactionId);
+          }}
         />
       ) : null}
     </>

@@ -1,13 +1,14 @@
 'use client';
 
-import * as React from 'react';
-import { useTranslations } from 'next-intl';
 import { AlertTriangle, Info } from 'lucide-react';
 
-import { Combobox } from '@finnit/ui/components/ui/combobox';
 import { cn } from '@finnit/ui/lib/utils';
 
 import type { LenderPaymentState } from '../use-lender-payment';
+import { LenderReceiverField } from './lender-receiver-field';
+
+/** The receiver picker's trigger: focused when saving needs one. */
+const RECEIVER_FIELD_ID = 'lender-payment-receiver';
 
 /**
  * Under the list: "Cubre $X", what happens with the difference (abono,
@@ -15,19 +16,7 @@ import type { LenderPaymentState } from '../use-lender-payment';
  * aplicamos?" with the payments that can receive it.
  */
 export function LenderPaymentSummary({ state }: { state: LenderPaymentState }) {
-  const tp = useTranslations('debts.lenderPayment');
-  const tf = useTranslations('debts.payment');
   const { view, preview, receiverId } = state;
-  const options = React.useMemo(() => {
-    if (!view || !preview) return [];
-    const ids = new Set(preview.receiverIds);
-    return view.items
-      .filter((item) => ids.has(item.id))
-      .map((item) => ({
-        value: item.id,
-        label: [item.dateLabel, item.concept, item.dueLabel].join(' · '),
-      }));
-  }, [view, preview]);
   if (!view || !preview) return null;
   const warning = preview.error !== null && preview.error !== 'amountRequired';
   const asksReceiver = preview.needsReceiver || receiverId !== null;
@@ -39,35 +28,46 @@ export function LenderPaymentSummary({ state }: { state: LenderPaymentState }) {
           {preview.coversLabel}
         </p>
       ) : null}
-      {preview.note ? (
-        <p
-          aria-live="polite"
-          className={cn(
-            'flex items-start gap-2 rounded-input p-3 text-xs',
-            warning
-              ? 'bg-highlight/10 text-on-background'
-              : 'bg-track/60 text-on-background',
-          )}
-        >
-          {warning ? (
-            <AlertTriangle aria-hidden className="size-4 shrink-0" />
-          ) : (
-            <Info aria-hidden className="size-4 shrink-0" />
-          )}
-          {preview.note}
-        </p>
-      ) : null}
-      {asksReceiver && options.length > 0 ? (
-        <Combobox
-          label={tp('receiver')}
-          options={options}
-          value={receiverId ?? undefined}
-          onChange={(id) => id && state.chooseReceiver(id)}
-          placeholder={tp('receiverPlaceholder')}
-          searchPlaceholder={tp('receiverPlaceholder')}
-          emptyText={tf('noResults')}
+      <LenderNote note={preview.note} warning={warning} />
+      {asksReceiver ? (
+        <LenderReceiverField
+          id={RECEIVER_FIELD_ID}
+          view={view}
+          receiverIds={preview.receiverIds}
+          receiverId={receiverId}
+          onChoose={state.chooseReceiver}
+          ask={state.receiverAsk}
         />
       ) : null}
     </div>
+  );
+}
+
+/** What the preview says about the split, with an info or warning icon. */
+export function LenderNote({
+  note,
+  warning,
+}: {
+  note: string | null;
+  warning: boolean;
+}) {
+  if (!note) return null;
+  return (
+    <p
+      aria-live="polite"
+      className={cn(
+        'flex items-start gap-2 rounded-input p-3 text-xs',
+        warning
+          ? 'bg-highlight/10 text-on-background'
+          : 'bg-track/60 text-on-background',
+      )}
+    >
+      {warning ? (
+        <AlertTriangle aria-hidden className="size-4 shrink-0" />
+      ) : (
+        <Info aria-hidden className="size-4 shrink-0" />
+      )}
+      {note}
+    </p>
   );
 }

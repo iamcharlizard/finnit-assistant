@@ -37,28 +37,54 @@ export function visitorIp(source: Headers): string | undefined {
   return forwarded || source.get('x-real-ip')?.trim() || undefined;
 }
 
+/** Who is visiting: the proxy passes it (it runs outside next/headers). */
+export interface Visitor {
+  ip?: string;
+  userAgent?: string;
+}
+
+/** The visitor as the proxy sees it (IP and browser). */
+export function visitorOf(source: Headers): Visitor {
+  return {
+    ip: visitorIp(source),
+    userAgent: source.get('user-agent')?.trim() || undefined,
+  };
+}
+
+/** Header values stay printable ASCII and short. */
+function headerValue(value: string): string {
+  return value.replace(/[^\x20-\x7e]+/g, ' ').trim().slice(0, 400);
+}
+
 /**
  * Every API call comes from this server, so the API would rate-limit all
- * visitors as one. These headers tell it the visitor's IP; it trusts them
- * only with the shared FINNIT_BFF_SECRET. Outside a request (or without the
- * secret) nothing is added.
+ * visitors as one and describe every session as this server. These headers
+ * tell it the visitor's IP and browser; it trusts them only with the shared
+ * FINNIT_BFF_SECRET. `x-finnit-client: web` always goes (it names the kind
+ * of session). Outside a request (or without the secret) nothing else is added.
  */
-async function clientIpHeaders(
-  ip: string | undefined,
+async function visitorHeaders(
+  visitor: Visitor | undefined,
 ): Promise<Record<string, string>> {
+  const client = { 'x-finnit-client': 'web' };
   const secret = process.env.FINNIT_BFF_SECRET;
-  if (!secret) return {};
-  let address = ip;
-  if (!address) {
+  if (!secret) return client;
+  let found = visitor;
+  if (!found) {
     try {
-      address = visitorIp(await requestHeaders());
+      found = visitorOf(await requestHeaders());
     } catch {
       // Not inside a request (build time, scripts): nothing to forward.
     }
   }
-  return address
-    ? { 'x-finnit-client-ip': address, 'x-finnit-bff-secret': secret }
-    : {};
+  const userAgent = found?.userAgent ? headerValue(found.userAgent) : '';
+  if (!found?.ip && !userAgent) return client;
+  return {
+    ...client,
+    ...(found?.ip ? { 'x-finnit-client-ip': found.ip } : {}),
+    ...(userAgent ? { 'x-finnit-user-agent': userAgent } : {}),
+    'x-finnit-bff-secret': secret,
+  };
 }
 
 export async function apiGraphql<T>(
@@ -66,10 +92,10 @@ export async function apiGraphql<T>(
   variables: Record<string, unknown> = {},
   accessToken?: string,
   headers: Record<string, string> = {},
-  clientIp?: string,
+  visitor?: Visitor,
 ): Promise<GraphqlResponse<T>> {
   let response: Response;
-  const forwarded = await clientIpHeaders(clientIp);
+  const forwarded = await visitorHeaders(visitor);
   try {
     response = await fetch(`${apiUrl()}/graphql`, {
       method: 'POST',
@@ -187,17 +213,17 @@ export async function apiSignInWithGoogle(
   );
 }
 
-/** `clientIp`: the visitor's, since the proxy runs outside next/headers. */
+/** `visitor`: the visitor's IP and browser, since the proxy runs outside next/headers. */
 export async function apiRefresh(
   refreshToken: string,
-  clientIp?: string,
+  visitor?: Visitor,
 ): Promise<SessionTokens | null> {
   const result = await apiGraphql<{ refreshToken: SessionTokens }>(
     `mutation Refresh($input: RefreshTokenInput!) { refreshToken(input: $input) { accessToken refreshToken } }`,
     { input: { refreshToken } },
     undefined,
     {},
-    clientIp,
+    visitor,
   );
   return result.data?.refreshToken ?? null;
 }
@@ -217,4 +243,19 @@ export async function apiRequestAccountDeletion(
     accessToken,
   );
   return result.data?.requestAccountDeletion ?? null;
+}
+
+const SIGN_OUT_TIMEOUT_MS = 4_000;
+
+/**
+ * Ends this browser's session on the API (its tokens stop working). Best
+ * effort: signing out never fails or waits long because of it.
+ */
+export async function apiSignOut(accessToken: string): Promise<void> {
+  await Promise.race([
+    apiGraphql('mutation SignOut { signOut }', {}, accessToken).catch(
+      () => undefined,
+    ),
+    new Promise<void>((resolve) => setTimeout(resolve, SIGN_OUT_TIMEOUT_MS)),
+  ]);
 }

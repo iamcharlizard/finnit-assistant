@@ -15,6 +15,7 @@ import {
   InvalidGoogleTokenError,
 } from './google-id-token.verifier';
 import { PrismaService } from '../../services/prisma.service';
+import { SessionsService } from '../sessions/sessions.service';
 import {
   ForbiddenError,
   UnauthorizedError,
@@ -103,6 +104,7 @@ describe('AuthService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
+        SessionsService,
         { provide: PrismaService, useValue: prismaService },
         { provide: JwtService, useValue: mockJwtService },
         { provide: GoogleIdTokenVerifier, useValue: google },
@@ -114,6 +116,10 @@ describe('AuthService', () => {
     jwtService = module.get(JwtService);
 
     jest.clearAllMocks();
+    prismaService.userSession.create.mockImplementation(
+      (args) =>
+        ({ id: 'session-1', ...args.data }) as never,
+    );
     jwtService.sign
       .mockReturnValueOnce('access-token')
       .mockReturnValueOnce('refresh-token');
@@ -196,7 +202,7 @@ describe('AuthService', () => {
 
       await service.signIn(signInInput);
 
-      const payload = { sub: 'user-1', email: 'test@example.com', ver: 7 };
+      const payload = { sub: 'user-1', email: 'test@example.com', ver: 7, sid: 'session-1' };
       expect(jwtService.sign).toHaveBeenNthCalledWith(
         1,
         { ...payload, typ: 'access' },
@@ -313,6 +319,7 @@ describe('AuthService', () => {
           sub: user.id,
           email: user.email,
           ver: user.tokenVersion,
+          sid: 'session-1',
           typ: 'access',
         },
         { expiresIn: '15m' },

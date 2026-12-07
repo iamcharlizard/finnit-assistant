@@ -15,6 +15,8 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiFileUpload } from '../../common/openapi/api-file-upload.decorator';
 import type { Request, Response } from 'express';
 import { sendFile } from '../storage/send-file';
 import { JwtHttpAuthGuard } from '../../common/guards/jwt-http-auth.guard';
@@ -35,6 +37,8 @@ import {
  *   curl -H "Authorization: Bearer $TOKEN" -o statement.pdf \
  *        https://api.<domain>/statements/<id>/file
  */
+@ApiTags('Statements')
+@ApiBearerAuth('jwt')
 @Controller('statements')
 @UseGuards(JwtHttpAuthGuard)
 export class StatementsController {
@@ -42,6 +46,7 @@ export class StatementsController {
 
   @Post()
   @HttpCode(202)
+  @ApiFileUpload('Bank statement PDF')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_STATEMENT_BYTES } }),
   )

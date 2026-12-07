@@ -1,10 +1,14 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma, PushDeliveryStatus } from '@finnit/database';
-import type { ExpoPushMessage, ExpoPushTicket } from 'expo-server-sdk';
+import type { ExpoPushMessage } from 'expo-server-sdk';
 import { PrismaService } from '../../services/prisma.service';
 import { PUSH_CLIENT, type PushClient } from './push-client';
 import { isQuietHour, PUSH_GROUP_FIELD, pushGroupOf } from './push-rules';
+import {
+  DEVICE_NOT_REGISTERED,
+  PushSenderService,
+} from './push-sender.service';
 
 /** Notifications older than this are never pushed. */
 export const PUSH_WINDOW_HOURS = 24;
@@ -15,8 +19,6 @@ export const RECEIPT_DELAY_MINUTES = 15;
 /** Most deliveries one receipts run checks. */
 export const RECEIPT_BATCH_SIZE = 1000;
 
-const DEVICE_NOT_REGISTERED = 'DeviceNotRegistered';
-
 export interface DispatchResult {
   quiet: boolean;
   sent: number;
@@ -26,7 +28,6 @@ export interface DispatchResult {
 
 interface Outgoing {
   notificationId: string;
-  token: string;
   message: ExpoPushMessage;
 }
 
@@ -45,6 +46,7 @@ export class PushDispatcherService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(PUSH_CLIENT) private readonly expo: PushClient,
+    private readonly sender: PushSenderService,
   ) {}
 
   @Cron('* * * * *', {
@@ -148,7 +150,6 @@ export class PushDispatcherService {
       for (const { token } of n.user.pushDevices) {
         outgoing.push({
           notificationId: n.id,
-          token,
           message: {
             to: token,
             title: n.title,
@@ -178,14 +179,14 @@ export class PushDispatcherService {
     }
     if (outgoing.length === 0) return result;
 
-    const tickets = await this.send(outgoing);
+    // The sender also forgets phones that uninstalled the app.
+    const tickets = await this.sender.send(outgoing.map((o) => o.message));
 
     // One delivery per notification: its devices' ticket ids.
     const byNotification = new Map<
       string,
       { ticketIds: string[]; errors: string[] }
     >();
-    const unregistered = new Set<string>();
     outgoing.forEach((out, i) => {
       const entry = byNotification.get(out.notificationId) ?? {
         ticketIds: [],
@@ -198,9 +199,6 @@ export class PushDispatcherService {
         return;
       }
       entry.errors.push(ticket.details?.error ?? ticket.message);
-      if (ticket.details?.error === DEVICE_NOT_REGISTERED) {
-        unregistered.add(ticket.details.expoPushToken ?? out.token);
-      }
     });
 
     for (const [notificationId, entry] of byNotification) {
@@ -221,33 +219,7 @@ export class PushDispatcherService {
       else result.sent++;
     }
 
-    if (unregistered.size > 0) {
-      await this.prisma.pushDevice.deleteMany({
-        where: { token: { in: [...unregistered] } },
-      });
-    }
     return result;
-  }
-
-  /** Sends in Expo's chunks; a chunk Expo refuses counts as an error ticket per message. */
-  private async send(outgoing: Outgoing[]): Promise<ExpoPushTicket[]> {
-    const tickets: ExpoPushTicket[] = [];
-    // One recipient per message, so chunks keep the messages' order 1:1.
-    for (const chunk of this.expo.chunkPushNotifications(
-      outgoing.map((o) => o.message),
-    )) {
-      try {
-        const sent = await this.expo.sendPushNotificationsAsync(chunk);
-        tickets.push(...sent);
-      } catch (error) {
-        const message = (error as Error).message ?? 'Expo request failed';
-        this.logger.error('Expo push request failed', error as Error);
-        tickets.push(
-          ...chunk.map((): ExpoPushTicket => ({ status: 'error', message })),
-        );
-      }
-    }
-    return tickets;
   }
 
   /**

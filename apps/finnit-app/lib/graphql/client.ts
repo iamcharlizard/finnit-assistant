@@ -14,6 +14,7 @@ import { empty, filter, merge, pipe, share, type Source } from 'wonka';
 import { DEFAULT_LOCALE, type Locale } from '@finnit/core/i18n/locales';
 
 import { GRAPHQL_URL } from '@/lib/api/config';
+import { sessionHeaders } from '@/lib/device/client-info';
 import { offlineExchange } from '@/lib/offline/exchange';
 import { SYNC_OPERATIONS } from '@/lib/offline/sync-service';
 import {
@@ -115,6 +116,8 @@ function createClient(): Client {
       const privacy = privacyUnlockToken();
       return {
         headers: {
+          // Which phone and app version: the API describes the session with them.
+          ...sessionHeaders(),
           'x-locale': requestLocale,
           ...(privacy ? { 'x-privacy-unlock': privacy } : {}),
         },

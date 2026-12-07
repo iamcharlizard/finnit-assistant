@@ -31,8 +31,8 @@ export function loadNotifications(): NotificationsModule | null {
   return notifications;
 }
 
-/** A real phone (simulators and emulators get no push token). False when unknown. */
-export function isPhysicalDevice(): boolean {
+/** expo-device, loaded lazily (a build without its native code has none). */
+export function loadDevice(): DeviceModule | null {
   if (device === undefined) {
     device = null;
     try {
@@ -44,7 +44,12 @@ export function isPhysicalDevice(): boolean {
       device = null;
     }
   }
-  return device?.isDevice ?? false;
+  return device;
+}
+
+/** A real phone (simulators and emulators get no push token). False when unknown. */
+export function isPhysicalDevice(): boolean {
+  return loadDevice()?.isDevice ?? false;
 }
 
 /** The EAS project the push token belongs to (the API sends through Expo's service with it). */

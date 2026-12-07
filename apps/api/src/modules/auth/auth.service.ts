@@ -31,6 +31,10 @@ import {
   InvalidAppleTokenError,
   type AppleIdentity,
 } from './apple-id-token.verifier';
+import { SessionsService, isSessionActive } from '../sessions/sessions.service';
+import type { SessionClient } from '../sessions/session-client';
+
+const UNKNOWN_CLIENT: SessionClient = { client: 'unknown' };
 
 /** Access and refresh token payload. `ver` must match User.tokenVersion. */
 export interface JwtAuthPayload {
@@ -39,6 +43,8 @@ export interface JwtAuthPayload {
   ver?: number;
   /** Token kind; tokens issued before it existed have none. */
   typ?: 'access' | 'refresh';
+  /** UserSession id; tokens issued before sessions existed have none. */
+  sid?: string;
 }
 
 interface JwtResetPayload {
@@ -79,9 +85,13 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly google: GoogleIdTokenVerifier,
     private readonly apple: AppleIdTokenVerifier,
+    private readonly sessions: SessionsService,
   ) {}
 
-  async signIn(input: SignInInput): Promise<AuthPayload> {
+  async signIn(
+    input: SignInInput,
+    client: SessionClient = UNKNOWN_CLIENT,
+  ): Promise<AuthPayload> {
     const user = await this.prisma.user.findFirst({
       where: { email: { equals: input.email.trim(), mode: 'insensitive' } },
     });
@@ -93,10 +103,13 @@ export class AuthService {
     ) {
       throw new UnauthorizedError('Invalid credentials');
     }
-    return this.startSession(user);
+    return this.startSession(user, client);
   }
 
-  async signInWithGoogle(input: SignInWithGoogleInput): Promise<AuthPayload> {
+  async signInWithGoogle(
+    input: SignInWithGoogleInput,
+    client: SessionClient = UNKNOWN_CLIENT,
+  ): Promise<AuthPayload> {
     if (!this.google.isConfigured) {
       throw new ForbiddenError('Google sign-in is not available');
     }
@@ -144,7 +157,7 @@ export class AuthService {
                 !user.avatarKey && { avatarUpdatedAt: new Date() }),
             },
           });
-    return this.startSession(linked);
+    return this.startSession(linked, client);
   }
 
   /**
@@ -153,7 +166,10 @@ export class AuthService {
    * user. A hidden (private relay) email never matches: that user links
    * Apple from settings while signed in (`linkApple`).
    */
-  async signInWithApple(input: AppleIdentityTokenInput): Promise<AuthPayload> {
+  async signInWithApple(
+    input: AppleIdentityTokenInput,
+    client: SessionClient = UNKNOWN_CLIENT,
+  ): Promise<AuthPayload> {
     const identity = await this.verifyApple(input);
     const bySubject = await this.prisma.user.findUnique({
       where: { appleSubject: identity.subject },
@@ -182,7 +198,7 @@ export class AuthService {
           where: { id: byEmail.id },
           data: { appleSubject: identity.subject },
         });
-    return this.startSession(user);
+    return this.startSession(user, client);
   }
 
   /** Links an Apple account to the signed-in user (any email, also hidden). */
@@ -241,7 +257,10 @@ export class AuthService {
     return identity;
   }
 
-  async refreshToken(input: RefreshTokenInput): Promise<AuthPayload> {
+  async refreshToken(
+    input: RefreshTokenInput,
+    client: SessionClient = UNKNOWN_CLIENT,
+  ): Promise<AuthPayload> {
     let payload: JwtAuthPayload;
     try {
       payload = this.jwtService.verify<JwtAuthPayload>(input.refreshToken);
@@ -252,14 +271,32 @@ export class AuthService {
     if (!payload.sub || (payload.typ && payload.typ !== 'refresh')) {
       throw new UnauthorizedError('Invalid refresh token');
     }
+    if (payload.sid) {
+      const session = await this.sessions.find(payload.sid);
+      if (
+        !session ||
+        !isSessionValid(session.user, payload.ver) ||
+        !isSessionActive(session, session.user)
+      ) {
+        throw new UnauthorizedError('Invalid refresh token');
+      }
+      await this.sessions.touch(session.id, client);
+      return {
+        ...this.generateTokens(session.user, session.id),
+        user: toUserModel(session.user),
+      };
+    }
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
     });
     if (!user || !isSessionValid(user, payload.ver)) {
       throw new UnauthorizedError('Invalid refresh token');
     }
+    // Signed in before sessions existed: the sign-in becomes a session now,
+    // so nobody is signed out by the deploy.
+    const session = await this.sessions.start(user, client);
     return {
-      ...this.generateTokens(user),
+      ...this.generateTokens(user, session.id),
       user: toUserModel(user),
     };
   }
@@ -358,7 +395,10 @@ export class AuthService {
     return toUserModel(user);
   }
 
-  private async startSession(user: UserRow): Promise<AuthPayload> {
+  private async startSession(
+    user: UserRow,
+    client: SessionClient,
+  ): Promise<AuthPayload> {
     // Signing in during the grace period cancels a requested deletion.
     const cancelsDeletion = Boolean(user.deletionRequestedAt);
     await this.prisma.user.update({
@@ -376,18 +416,23 @@ export class AuthService {
     }
     // Users created before it existed, or by a script.
     await ensureDefaultCashAccount(this.prisma, user.id, user.locale);
+    const session = await this.sessions.start(user, client);
     return {
-      ...this.generateTokens(user),
+      ...this.generateTokens(user, session.id),
       user: toUserModel(user),
       ...(cancelsDeletion && { accountDeletionCancelled: true }),
     };
   }
 
-  private generateTokens(user: Pick<UserRow, 'id' | 'email' | 'tokenVersion'>) {
+  private generateTokens(
+    user: Pick<UserRow, 'id' | 'email' | 'tokenVersion'>,
+    sessionId: string,
+  ) {
     const payload: JwtAuthPayload = {
       sub: user.id,
       email: user.email,
       ver: user.tokenVersion,
+      sid: sessionId,
     };
 
     const accessToken = this.jwtService.sign(

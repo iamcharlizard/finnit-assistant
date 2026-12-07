@@ -83,6 +83,7 @@
     "settings": "Configuración"
   },
   "pageTitles": {
+    "developers": "Desarrolladores",
     "app": "Finnit",
     "dashboard": "Inicio",
     "history": "Movimientos",
@@ -2493,6 +2494,141 @@
       "monthLabel": "{month}: ingresos {income}, gastos {expenses}",
       "incomeOf": "Ingresos {amount}",
       "expensesOf": "Gastos {amount}"
+    }
+  },
+  "developers": {
+    "title": "Desarrolladores",
+    "settingsDescription": "Llaves de API, sesiones abiertas y notificaciones de prueba",
+    "apiKeys": {
+      "title": "Llaves de API",
+      "description": "Para que tus scripts o herramientas consulten tu cuenta con la API. Trátalas como contraseñas.",
+      "create": "Crear llave",
+      "empty": "Aún no tienes llaves de API.",
+      "limit": "Llegaste al máximo de {max} llaves. Revoca una para crear otra.",
+      "columns": {
+        "name": "Nombre",
+        "prefix": "Llave",
+        "scopes": "Permisos",
+        "createdAt": "Creada",
+        "lastUsedAt": "Último uso",
+        "expiresAt": "Vence",
+        "actions": "Acciones"
+      },
+      "neverUsed": "Sin usar",
+      "noExpiry": "No vence",
+      "expired": "Vencida",
+      "revoke": "Revocar",
+      "revokeLabel": "Revocar la llave {name}",
+      "confirmRevoke": {
+        "title": "¿Revocar la llave {name}?",
+        "description": "Lo que la use dejará de funcionar de inmediato. No se puede deshacer.",
+        "confirm": "Revocar llave"
+      },
+      "revoked": "Llave revocada",
+      "revokeFailed": "No se pudo revocar la llave."
+    },
+    "scopes": {
+      "meRead": {
+        "label": "Leer tu cuenta",
+        "description": "Tu perfil, tus sesiones abiertas y tus dispositivos (GET /v1/me)."
+      },
+      "pushTest": {
+        "label": "Notificaciones de prueba",
+        "description": "Mandar una notificación de prueba a tus dispositivos (POST /v1/push/test)."
+      }
+    },
+    "create": {
+      "title": "Nueva llave de API",
+      "description": "Ponle un nombre que te recuerde dónde la usas y dale solo los permisos que necesita.",
+      "name": "Nombre",
+      "namePlaceholder": "Ej. Script de pruebas",
+      "errors": {
+        "nameRequired": "Escribe un nombre.",
+        "nameTooLong": "Máximo {max} caracteres.",
+        "scopesRequired": "Elige al menos un permiso."
+      },
+      "scopes": "Permisos",
+      "expiry": "Vencimiento",
+      "expiryDays": "En {days} días",
+      "expiryNever": "Nunca vence",
+      "submit": "Crear llave",
+      "creating": "Creando…",
+      "failed": "No se pudo crear la llave."
+    },
+    "secret": {
+      "title": "Tu nueva llave",
+      "description": "La llave «{name}» ya funciona.",
+      "warning": "Cópiala y guárdala ahora: es la única vez que la verás. Si la pierdes, revócala y crea otra.",
+      "label": "Llave secreta",
+      "copy": "Copiar",
+      "copied": "Llave copiada",
+      "copyFailed": "No se pudo copiar; selecciónala y cópiala a mano.",
+      "done": "Ya la guardé"
+    },
+    "sessions": {
+      "title": "Sesiones y dispositivos",
+      "description": "Dónde está abierta tu cuenta y qué teléfonos reciben tus notificaciones.",
+      "empty": "No hay sesiones abiertas.",
+      "current": "Esta sesión",
+      "activeNow": "Activa ahora",
+      "lastSeen": "Última actividad: {when}",
+      "appVersion": "App {version}",
+      "signedInAt": "Inició el {date}",
+      "browserOn": "{browser} en {os}",
+      "clients": {
+        "web": "Navegador",
+        "ios": "iPhone",
+        "android": "Android",
+        "other": "Otro dispositivo"
+      },
+      "devices": "Recibe notificaciones",
+      "looseDevices": "Otros dispositivos con notificaciones",
+      "noPushDevices": "Ningún dispositivo recibe tus notificaciones todavía. Actívalas en la app de Finnit de tu teléfono.",
+      "sendTest": "Enviar prueba",
+      "sendTestLabel": "Enviar una notificación de prueba a {name}",
+      "sendTestAll": "Enviar prueba a todos",
+      "revoke": "Cerrar sesión",
+      "revokeLabel": "Cerrar la sesión de {name}",
+      "confirmRevoke": {
+        "title": "¿Cerrar la sesión de {name}?",
+        "description": "Ese dispositivo tendrá que iniciar sesión otra vez y dejará de recibir tus notificaciones.",
+        "confirm": "Cerrar sesión"
+      },
+      "revoked": "Sesión cerrada",
+      "revokeFailed": "No se pudo cerrar la sesión."
+    },
+    "test": {
+      "title": "Prueba de Finnit",
+      "body": "Si ves esto, tus notificaciones llegan a este dispositivo.",
+      "sending": "Enviando…",
+      "sent": "{count, plural, one {Prueba enviada a # dispositivo} other {Prueba enviada a # dispositivos}}",
+      "partly": "{count, plural, one {Enviada a # dispositivo} other {Enviada a # dispositivos}}; {failed, plural, one {# falló} other {# fallaron}}",
+      "noDevices": "No hay dispositivos a los que enviar la prueba.",
+      "ok": "Enviada",
+      "error": "Falló: {error}",
+      "unknownError": "error desconocido",
+      "failed": "No se pudo enviar la prueba.",
+      "results": "Resultado de la prueba"
+    },
+    "time": {
+      "never": "Nunca",
+      "justNow": "hace un momento",
+      "minutes": "hace {count} min",
+      "hours": "hace {count} h",
+      "yesterday": "ayer",
+      "days": "hace {count} días",
+      "on": "el {date}"
+    },
+    "usage": {
+      "title": "Usar la API",
+      "description": "Manda tu llave en el encabezado Authorization. Cada llave solo puede hacer lo que permiten sus permisos.",
+      "me": "Tu cuenta, sesiones y dispositivos",
+      "pushAll": "Notificación de prueba a todos tus dispositivos (title y body son opcionales)",
+      "pushOne": "A un solo dispositivo",
+      "docs": "Ver la documentación de la API",
+      "docsHint": "Entra con tu correo y contraseña de Finnit.",
+      "copy": "Copiar",
+      "copied": "Copiado"
     }
   },
   "settings": {

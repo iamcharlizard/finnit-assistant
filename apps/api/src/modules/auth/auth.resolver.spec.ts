@@ -105,7 +105,7 @@ describe('AuthResolver', () => {
       const result = await resolver.signIn(signInInput);
 
       // Assert
-      expect(authService.signIn).toHaveBeenCalledWith(signInInput);
+      expect(authService.signIn).toHaveBeenCalledWith(signInInput, { client: 'unknown' });
       expect(result).toEqual(mockAuthPayload);
       expect(result.accessToken).toBe('access-token-123');
       expect(result.user.id).toBe(mockUser.id);
@@ -121,7 +121,7 @@ describe('AuthResolver', () => {
       await expect(resolver.signIn(signInInput)).rejects.toThrow(
         UnauthorizedError,
       );
-      expect(authService.signIn).toHaveBeenCalledWith(signInInput);
+      expect(authService.signIn).toHaveBeenCalledWith(signInInput, { client: 'unknown' });
     });
 
     it('should handle non-existent user', async () => {
@@ -162,7 +162,7 @@ describe('AuthResolver', () => {
 
       const result = await resolver.signInWithGoogle(googleInput);
 
-      expect(authService.signInWithGoogle).toHaveBeenCalledWith(googleInput);
+      expect(authService.signInWithGoogle).toHaveBeenCalledWith(googleInput, { client: 'unknown' });
       expect(result).toEqual(mockAuthPayload);
     });
 
@@ -205,7 +205,7 @@ describe('AuthResolver', () => {
       const result = await resolver.refreshToken(refreshInput);
 
       // Assert
-      expect(authService.refreshToken).toHaveBeenCalledWith(refreshInput);
+      expect(authService.refreshToken).toHaveBeenCalledWith(refreshInput, { client: 'unknown' });
       expect(result).toEqual(newAuthPayload);
       expect(result.accessToken).toBe('new-access-token');
     });

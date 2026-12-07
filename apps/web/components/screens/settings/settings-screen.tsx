@@ -17,6 +17,7 @@ import { avatarSrc } from '@/lib/profile/avatar';
 import { LanguageSelect } from '@/components/settings/language-select';
 import { ModeSegmented } from '@/components/mode-segmented';
 import { MovementsSection } from '@/components/screens/settings/components/movements-section';
+import { DevelopersSection } from '@/components/screens/settings/components/developers-section';
 import { NotificationsSection } from '@/components/screens/settings/components/notifications-section';
 import { SecuritySection } from '@/components/screens/settings/components/security-section';
 import { SettingsLink } from '@/components/screens/settings/components/settings-link';
@@ -79,6 +80,8 @@ export function SettingsScreen() {
       </SettingsSection>
 
       {admin ? null : <NotificationsSection />}
+
+      <DevelopersSection />
 
       <AccountSettings />
 

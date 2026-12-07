@@ -6,6 +6,7 @@
  */
 import { AccountDeletionModule } from './account-deletion/account-deletion.module';
 import { AccountsModule } from './accounts/accounts.module';
+import { ApiDocsModule } from './api-docs/api-docs.module';
 import { AdminModule } from './admin/admin.module';
 import { AiModule } from './ai/ai.module';
 import { AuthModule } from './auth/auth.module';
@@ -33,6 +34,8 @@ import { TransactionsModule } from './transactions/transactions.module';
 import { TransfersModule } from './transfers/transfers.module';
 import { UsersModule } from './users.module';
 import { WaitlistModule } from './waitlist/waitlist.module';
+import { ApiKeysModule } from './api-keys/api-keys.module';
+import { DeveloperApiModule } from './developer-api/developer-api.module';
 
 export const FEATURE_MODULES = [
   AuthModule,
@@ -64,4 +67,7 @@ export const FEATURE_MODULES = [
   AccountDeletionModule,
   PushModule,
   SupportModule,
+  ApiDocsModule,
+  ApiKeysModule,
+  DeveloperApiModule,
 ];

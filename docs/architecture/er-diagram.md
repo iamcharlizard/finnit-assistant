@@ -29,6 +29,11 @@
 %% RECONCILIATION_ITEM.item_type: balance|transaction
 %% RECONCILIATION_ITEM.reference_id: txn id or snapshot id
 %% RECONCILIATION_ITEM.state: confirmed|corrected|ignored
+%% USER_SESSION.client: web|ios|android|unknown
+%% USER_SESSION.expires_at: 7 days after the last refresh
+%% API_KEY.scopes: me:read|push:test
+%% API_KEY.key_hash: sha256 of the secret (never stored)
+%% PUSH_DEVICE.platform: ios|android
 
 erDiagram
   USER ||--o{ ACCOUNT : owns
@@ -41,6 +46,10 @@ erDiagram
   USER ||--o{ BANK_CONNECTION : links
   USER ||--o{ RECONCILIATION_SESSION : performs
   USER ||--o{ TAG : creates
+  USER ||--o{ USER_SESSION : signs_in
+  USER ||--o{ API_KEY : issues
+  USER ||--o{ PUSH_DEVICE : registers
+  USER_SESSION ||--o{ PUSH_DEVICE : registered_from
 
   ACCOUNT ||--o{ TRANSACTION : posts
   ACCOUNT ||--o| CREDIT_CARD_TERMS : has_credit_terms
@@ -304,5 +313,47 @@ erDiagram
   TRANSACTION_TAG {
     uuid transaction_id FK
     uuid tag_id FK
+  }
+
+  USER_SESSION {
+    uuid id PK
+    uuid user_id FK
+    text client
+    text device_name
+    text user_agent
+    text ip
+    text app_version
+    int token_version
+    timestamptz created_at
+    timestamptz last_seen_at
+    timestamptz expires_at
+    timestamptz revoked_at
+  }
+
+  API_KEY {
+    uuid id PK
+    uuid user_id FK
+    text name
+    text prefix
+    text key_hash UK
+    text_array scopes
+    timestamptz expires_at
+    timestamptz last_used_at
+    timestamptz revoked_at
+    timestamptz created_at
+  }
+
+  PUSH_DEVICE {
+    uuid id PK
+    uuid user_id FK
+    text token UK
+    text platform
+    text device_name
+    text model
+    text os_version
+    text app_version
+    uuid session_id FK
+    timestamptz created_at
+    timestamptz last_seen_at
   }
 ```

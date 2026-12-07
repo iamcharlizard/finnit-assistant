@@ -1,3 +1,4 @@
+import { clientInfo } from '@/lib/device/client-info';
 import type { GraphqlRunner } from '@/lib/offline/sync-service';
 import { readItem, writeItem } from '@/lib/session/storage';
 
@@ -118,8 +119,11 @@ async function register(run: GraphqlRunner, androidChannelName: string): Promise
     }
     const { data: token } = await mod.getExpoPushTokenAsync({ projectId });
     const previous = readItem('pushToken');
+    // Which phone it is (Ajustes → Desarrolladores on the web lists it); sent
+    // on every registration, so a new name or app/OS version reaches the API.
+    const { client, deviceName, model, osVersion, appVersion } = clientInfo();
     await run(REGISTER_MUTATION, {
-      input: { token, platform: process.env.EXPO_OS === 'ios' ? 'ios' : 'android' },
+      input: { token, platform: client, deviceName, model, osVersion, appVersion },
     });
     // A new token (reinstall, restore): the old one stops getting this user's pushes.
     if (previous && previous !== token) await run(UNREGISTER_MUTATION, { token: previous }).catch(() => undefined);

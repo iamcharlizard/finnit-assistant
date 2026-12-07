@@ -10,7 +10,7 @@ Screen and tab names are the app's own labels (in Spanish).
 - **Reviewed** — **you** mark it, with the date (`✅ 2026-12-05`), when you test it on the device or the browser and you're happy with it. Claude doesn't touch it. If a screen changes a lot after being reviewed, Claude adds "review again" to its pending items.
 - **Pending** — what's missing or the bugs you find on that screen, separated by `·`. What isn't about a single screen goes in [General pending items](#general-pending-items).
 
-Last updated: December 3, 2026 (push notifications, account deletion on the web, pending deletions in the admin panel, help and support page with its admin screen).
+Last updated: December 6, 2026 (Desarrolladores on the web: API keys, sessions with their phones and test pushes).
 
 ## Mobile app (`apps/finnit-app`)
 
@@ -72,6 +72,7 @@ Last updated: December 3, 2026 (push notifications, account deletion on the web,
 | Notifications | ✅ | ⏳ | — |
 | Settings (profile, appearance, PIN, display options, Cuenta: privacy notice, help and support, delete account) | ✅ | ⏳ | Delete account and the "cuenta restaurada" toast untested in the browser |
 | Reset privacy PIN | ✅ | ⏳ | — |
+| Desarrolladores (`/settings/developers`: API keys, sessions with their phones, "Enviar prueba", "Cerrar sesión" on other sessions, curl examples) | ✅ | ⏳ | Untested in the browser · Test push untested on a real phone |
 | Categories | ✅ | ⏳ | — |
 | Automatic names | ✅ | ⏳ | — |
 | Banks and connect bank | ✅ | ⏳ | — |

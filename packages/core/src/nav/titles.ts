@@ -20,6 +20,7 @@ export type PageTitleKey =
   | 'banks'
   | 'aliases'
   | 'connectBank'
+  | 'developers'
   | 'admin'
   | 'adminUsers'
   | 'adminWaitlist'
@@ -49,6 +50,7 @@ export const PAGE_TITLES: ReadonlyArray<
   ['/settings/banks/connect', 'connectBank'],
   ['/settings/aliases', 'aliases'],
   ['/settings/categories', 'categories'],
+  ['/settings/developers', 'developers'],
   ['/admin/users', 'adminUsers'],
   ['/admin/waitlist', 'adminWaitlist'],
   ['/admin/settings/ai', 'adminAi'],

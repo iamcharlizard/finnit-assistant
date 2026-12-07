@@ -1,4 +1,4 @@
-import { Resolver, Mutation, Args, Query } from '@nestjs/graphql';
+import { Resolver, Mutation, Args, Query, Context } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import {
@@ -21,6 +21,9 @@ import {
   toUserModel,
   type UserRecord,
 } from '../../common/types/models/user.model';
+import { sessionClientOf } from '../sessions/session-client';
+
+type GqlRequest = Parameters<typeof sessionClientOf>[0];
 
 @Resolver()
 export class AuthResolver {
@@ -29,8 +32,11 @@ export class AuthResolver {
   @UseGuards(GqlThrottlerGuard)
   @Throttle(limits(10, 10))
   @Mutation(() => AuthPayload)
-  async signIn(@Args('input') input: SignInInput): Promise<AuthPayload> {
-    return this.authService.signIn(input);
+  async signIn(
+    @Args('input') input: SignInInput,
+    @Context('req') req?: GqlRequest,
+  ): Promise<AuthPayload> {
+    return this.authService.signIn(input, sessionClientOf(req));
   }
 
   @UseGuards(GqlThrottlerGuard)
@@ -41,8 +47,9 @@ export class AuthResolver {
   })
   async signInWithGoogle(
     @Args('input') input: SignInWithGoogleInput,
+    @Context('req') req?: GqlRequest,
   ): Promise<AuthPayload> {
-    return this.authService.signInWithGoogle(input);
+    return this.authService.signInWithGoogle(input, sessionClientOf(req));
   }
 
   @UseGuards(GqlThrottlerGuard)
@@ -53,8 +60,9 @@ export class AuthResolver {
   })
   async signInWithApple(
     @Args('input') input: AppleIdentityTokenInput,
+    @Context('req') req?: GqlRequest,
   ): Promise<AuthPayload> {
-    return this.authService.signInWithApple(input);
+    return this.authService.signInWithApple(input, sessionClientOf(req));
   }
 
   @UseGuards(JwtAuthGuard)
@@ -80,8 +88,9 @@ export class AuthResolver {
   @Mutation(() => AuthPayload)
   async refreshToken(
     @Args('input') input: RefreshTokenInput,
+    @Context('req') req?: GqlRequest,
   ): Promise<AuthPayload> {
-    return this.authService.refreshToken(input);
+    return this.authService.refreshToken(input, sessionClientOf(req));
   }
 
   @UseGuards(GqlThrottlerGuard)

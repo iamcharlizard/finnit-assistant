@@ -378,3 +378,58 @@ Field | Type | Req | Description | Notes
 ---|---|---|---|---
 transaction_id | uuid | ✔ | Tagged transaction | FK→transaction.id
 tag_id | uuid | ✔ | Applied tag | FK→tag.id
+
+---
+
+## Table: `user_session`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+id | uuid | ✔ | Session identifier | PK; travels in the access and refresh tokens as `sid`
+user_id | uuid | ✔ | Signed-in user | FK→user.id (cascade)
+client | varchar(10) | ✔ | Where it signed in | `web|ios|android|unknown`, from the `x-finnit-client` header
+device_name | varchar(100) | — | The phone's name | `x-finnit-device`
+user_agent | varchar(300) | — | Browser or app user agent | The web forwards the browser's in `x-finnit-user-agent` (trusted with `FINNIT_BFF_SECRET`)
+ip | varchar(64) | — | Last IP seen | —
+app_version | varchar(40) | — | App version and build | `x-finnit-app-version`
+token_version | int | ✔ | `user.token_version` when it started | Default 0; a bump (user disabled, password changed) ends the session
+created_at | timestamptz | ✔ | Sign-in | —
+last_seen_at | timestamptz | ✔ | Last sign-in or token refresh | —
+expires_at | timestamptz | ✔ | When it ends without a refresh | 7 days after the last refresh (sliding)
+revoked_at | timestamptz | — | When it was ended | `signOut`, `revokeSession`, or a `token_version` bump
+
+Index `(user_id, revoked_at)`. Not synced to devices. Ending a session deletes its push devices.
+
+---
+
+## Table: `api_key`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+id | uuid | ✔ | Identifier | PK
+user_id | uuid | ✔ | Owner | FK→user.id (cascade)
+name | varchar(60) | ✔ | Name the user gave it | —
+prefix | varchar(20) | ✔ | Start of the secret, to recognize it | e.g. `fk_live_a1B2`
+key_hash | text | ✔ | sha256 of the secret | UK; the secret itself is never stored (shown once)
+scopes | text[] | ✔ | What it may call | `me:read`, `push:test`
+expires_at | timestamptz | — | Expiry | Null = never; 30, 90 or 365 days when created
+last_used_at | timestamptz | — | Last call | Updated at most once a minute
+revoked_at | timestamptz | — | When it was revoked | —
+created_at | timestamptz | ✔ | Creation | —
+
+Index `user_id`. At most 10 active keys per user (checked in the API). Used by the developer REST API (`/v1`, see [developer-api.md](./developer-api.md)).
+
+---
+
+## Table: `push_device`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+id | uuid | ✔ | Identifier | PK
+user_id | uuid | ✔ | Owner | FK→user.id (cascade)
+token | text | ✔ | Expo push token | UK; never returned by the API
+platform | varchar(10) | ✔ | Operating system | `ios|android`
+device_name | varchar(100) | — | The phone's name | Sent with `registerPushDevice`
+model | varchar(100) | — | Model | e.g. "iPhone 17 Pro"
+os_version | varchar(40) | — | Operating system version | —
+app_version | varchar(40) | — | App version and build | e.g. "1.4.0 (52)"
+session_id | uuid | — | Session that registered it | FK→user_session.id (set null); ending that session deletes the device
+created_at | timestamptz | ✔ | First registration | —
+last_seen_at | timestamptz | ✔ | Last registration | The app registers on start and on foreground

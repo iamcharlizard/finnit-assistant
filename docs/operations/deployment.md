@@ -447,6 +447,17 @@ Files: each environment has its own S3 bucket, so attachments, statements, recei
 
 To go back: `pnpm db:refresh-testing --list` and `pnpm db:refresh-testing --rollback <base>_before_<fecha>` (testing of that moment is kept as `<base>_rolledback_<fecha>`), then restart testing's API. Phones reset again (the old database has its own id). Kept databases hold real users' data: drop them when no longer needed, `DROP DATABASE "<nombre>";` inside testing's container.
 
+## Developer API and online docs
+
+Migration `20261210090000_sessions_api_keys_push_device_info` adds `UserSession`, `ApiKey` and columns to `PushDevice` (rollback in `packages/database/scripts/rollbacks/`). It's additive: old tokens (without a session id) keep working and get a session on their next refresh, so deploying it signs nobody out. Reference: [developer-api.md](../architecture/developer-api.md).
+
+- **API: no new variables.** `FINNIT_BFF_SECRET` (already set on the API and the web) is also what lets the API trust the browser's user agent and IP the web forwards (`x-finnit-user-agent`, `x-finnit-client-ip`) for the session list.
+- **Web: `NEXT_PUBLIC_API_DOCS_URL`** (Vercel, per environment): the API's public URL, used by Ajustes → "Desarrolladores" for its curl examples and the link to `/docs/client`. Without it the page uses `FINNIT_API_URL`; set it whenever `FINNIT_API_URL` is an internal address the browser can't reach.
+- **Key prefix.** The API issues `fk_live_…` keys when `NODE_ENV=production` and `fk_test_…` otherwise. Testing also runs with `NODE_ENV=production`, so its keys are `fk_live_…` too; only local development issues `fk_test_…`. A key only works against the database it was created in.
+- **Routes.** `/v1/*` (API key) and `/docs`, `/docs/client`, `/docs/internal`, `/docs/internal/graphql` (HTTP Basic with a user's email and password; `internal` only for admins) are served by the same container, behind Dokploy's proxy as `/graphql` and `/health`; nothing to configure. To check after a deploy: `https://<environment domain>/docs` asks for an email and password.
+- **Rate limits** for `/v1` and `/docs` are in memory, per API instance (as the other limits).
+- **Test pushes** use the same Expo access (`EXPO_ACCESS_TOKEN`, optional) as the dispatcher.
+
 ## Offline sync (mobile app)
 
 The app keeps a copy of the user's data and syncs it with `syncChanges` (download) and `syncPush` (upload). What matters when operating the API:

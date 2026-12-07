@@ -2045,7 +2045,8 @@
       "tabs": {
         "details": "Details",
         "amortization": "Payments",
-        "payments": "Made",
+        "payments": "Recorded",
+        "scheduled": "Scheduled",
         "lentPersonal": "Loans received",
         "lentPurchase": "Purchases"
       },
@@ -2138,7 +2139,12 @@
         "installments": "{count, plural, one {in # payment} other {in # payments}}",
         "initialPurchase": "First purchase",
         "amountPersonal": "Lent",
-        "amountPurchase": "Cost"
+        "amountPurchase": "Cost",
+        "paid": "Paid",
+        "remaining": "{amount} left",
+        "showPaid": "Show paid ({count})",
+        "allPaidHidden": "Everything they lent you is paid. Turn on “Show paid” to see it.",
+        "allPaidHiddenPurchase": "Every purchase is paid. Turn on “Show paid” to see them."
       },
       "chargeUpdated": "Changes saved.",
       "editCharge": "Edit",
@@ -2180,7 +2186,8 @@
         "amortization": "Payments",
         "lentPurchase": "Purchases",
         "lentPersonal": "Loans",
-        "payments": "Made"
+        "payments": "Recorded",
+        "scheduled": "Scheduled"
       },
       "summaryActions": "Debt actions",
       "rowActions": "Actions for payment {number}"

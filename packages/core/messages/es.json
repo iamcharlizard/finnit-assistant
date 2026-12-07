@@ -2045,7 +2045,8 @@
       "tabs": {
         "details": "Detalles",
         "amortization": "Pagos",
-        "payments": "Realizados",
+        "payments": "Registrados",
+        "scheduled": "Programados",
         "lentPersonal": "Préstamos recibidos",
         "lentPurchase": "Compras"
       },
@@ -2138,7 +2139,12 @@
         "installments": "{count, plural, one {en # pago} other {en # pagos}}",
         "initialPurchase": "Compra inicial",
         "amountPersonal": "Te prestó",
-        "amountPurchase": "Costó"
+        "amountPurchase": "Costó",
+        "paid": "Pagado",
+        "remaining": "Falta {amount}",
+        "showPaid": "Mostrar pagados ({count})",
+        "allPaidHidden": "Todo lo que te prestó está pagado. Activa «Mostrar pagados» para verlo.",
+        "allPaidHiddenPurchase": "Todas las compras están pagadas. Activa «Mostrar pagados» para verlas."
       },
       "chargeUpdated": "Guardamos los cambios.",
       "editCharge": "Editar",
@@ -2180,7 +2186,8 @@
         "amortization": "Pagos",
         "lentPurchase": "Compras",
         "lentPersonal": "Préstamos",
-        "payments": "Realizados"
+        "payments": "Registrados",
+        "scheduled": "Programados"
       },
       "summaryActions": "Acciones de la deuda",
       "rowActions": "Acciones del pago {number}"

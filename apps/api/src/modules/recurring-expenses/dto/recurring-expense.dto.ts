@@ -253,6 +253,13 @@ export class UpcomingPayment {
   @Field(() => Float)
   expectedAmount: number;
 
+  @Field(() => Float, {
+    nullable: true,
+    description:
+      'Loans: what payments already put on it (paid in part while below expectedAmount); null for reminder-only payments',
+  })
+  paidAmount?: number;
+
   @Field(() => OccurrenceStatus, { nullable: true })
   status?: OccurrenceStatus;
 

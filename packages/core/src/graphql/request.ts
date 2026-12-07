@@ -5,7 +5,10 @@ import type { Translate } from '../i18n/translator';
  * Each app brings its own: the web's `gql` (through /api/graphql), the
  * mobile app's urql client. The `api.ts` modules only take a runner.
  */
-export type GqlRunner = <T>(query: string, variables?: Record<string, unknown>) => Promise<T>;
+export type GqlRunner = <T>(
+  query: string,
+  variables?: Record<string, unknown>,
+) => Promise<T>;
 
 export class GraphqlRequestError extends Error {
   constructor(
@@ -14,6 +17,8 @@ export class GraphqlRequestError extends Error {
     readonly code?: string,
     /** True when `message` is the API's own text (not one made up here). */
     readonly fromApi = false,
+    /** The API's `extensions.reason`, when it gives one (e.g. needsReceiver). */
+    readonly reason?: string,
   ) {
     super(message);
     this.name = 'GraphqlRequestError';

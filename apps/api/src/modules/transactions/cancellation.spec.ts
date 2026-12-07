@@ -63,7 +63,7 @@ describe('cancelBlockOf', () => {
     cancelledAt: null,
     transferFrom: null,
     transferTo: null,
-    debtPayment: null,
+    debtPayments: [],
     debtCharge: null,
     debtDisbursement: null,
     bankDifferenceOf: null,

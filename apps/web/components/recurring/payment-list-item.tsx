@@ -14,6 +14,7 @@ import {
 import { Badge } from '@finnit/ui/components/ui/badge';
 
 import { Button } from '@finnit/ui/components/ui/button';
+import { Progress } from '@finnit/ui/components/ui/progress';
 import { cn } from '@finnit/ui/lib/utils';
 
 import type { PaymentAction } from '@finnit/core/recurring/api';
@@ -71,6 +72,17 @@ export function PaymentListItem({
             </span>
           </div>
           <span className="text-xs text-on-surface-variant">{details}</span>
+          {item.paidLabel ? (
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-on-surface-variant tabular-nums">
+                {item.paidLabel}
+              </span>
+              <Progress
+                value={item.progress * 100}
+                aria-label={item.paidLabel}
+              />
+            </div>
+          ) : null}
           {item.reconcile ? (
             <Badge
               variant={item.reconcile === 'toRecord' ? 'expense' : 'highlight'}

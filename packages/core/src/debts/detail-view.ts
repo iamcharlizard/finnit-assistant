@@ -63,6 +63,11 @@ export interface ScheduleRow {
    * be changed (`updateCardInstallment`).
    */
   editOccurrenceId: string | null;
+  /**
+   * Personal loans: what "Reabrir" reopens on a row with money on it (paid,
+   * or paid in part): its scheduled payment, else its only installment.
+   */
+  reopenItemId: string | null;
   /** The movement that paid it (opens its detail). */
   transactionId: string | null;
   /** Moved by the user: the date the schedule gave it, with the year. */
@@ -353,6 +358,16 @@ export function buildLoanDetailView(
       editOccurrenceId:
         debt.loanType === 'card_installments' && item.occurrenceId
           ? item.occurrenceId
+          : null,
+      reopenItemId:
+        debt.loanType === 'personal' &&
+        (status === 'paid' ||
+          status === 'historical' ||
+          (item.paidAmount ?? 0) > 0)
+          ? (item.occurrenceId ??
+            (item.installments?.length === 1
+              ? (item.installments[0]!.id ?? null)
+              : null))
           : null,
       transactionId: item.transactionId ?? null,
       originalDateLabel: item.originalDueDate

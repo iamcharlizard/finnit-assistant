@@ -1,5 +1,6 @@
 import { useTranslations } from 'use-intl';
 
+import { chargeDueDates } from '@finnit/core/debts/charge-due';
 import { asksFirstPayment, asksPaidInstallments, chargePreview } from '@finnit/core/debts/charge-form';
 import type { ApiDebt } from '@finnit/core/debts/types';
 import { DEFAULT_CURRENCY, formatMoney } from '@finnit/core/finance/money';
@@ -11,12 +12,15 @@ import { SwitchField } from '@finnit/ui-native/components/ui/switch-field';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { ToggleGroup } from '@finnit/ui-native/components/ui/toggle-group';
 
+import { ChargeDueFields, ChargeDuePreview } from '@/components/debts/charge-due-fields';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import type { ChargeSectionProps } from './types';
 
 /**
  * A charge's own terms: installments, interest (total, or rate + VAT),
- * those already paid, the first due date and a preview.
+ * those already paid, the first due date and a preview. A personal loan's
+ * amount (no agreed payment) asks "¿Cuándo hay que pagarlo?" instead:
+ * installments and interest only at months.
  */
 export function ChargeTermsFields({ debt, form, errors, update, errorText }: ChargeSectionProps & { debt: ApiDebt }) {
   const tf = useTranslations('debts.charge');
@@ -24,20 +28,39 @@ export function ChargeTermsFields({ debt, form, errors, update, errorText }: Cha
   const purchase = debt.loanType === 'purchase_financing';
   const personal = debt.loanType === 'personal';
   const money = (n: number) => formatMoney(n, DEFAULT_CURRENCY, locale);
-  const preview = chargePreview(form, debt.paymentFrequency ?? 'monthly');
-  const withInstallments = Boolean(form.installments.trim());
+  const due = form.when !== null;
+  const months = !due || form.when === 'months';
+  const preview = chargePreview(form, due ? 'monthly' : (debt.paymentFrequency ?? 'monthly'));
+  const withInstallments = months && Boolean(form.installments.trim());
+  const count = Number(form.installments) || null;
 
   return (
     <>
-      <NumberInput
-        maxDigits={4}
-        label={purchase ? tf('installments') : tf('installmentsOptional')}
-        placeholder={tf('installmentsPlaceholder')}
-        value={form.installments}
-        onValueChange={(installments) => update({ installments })}
-        error={errorText(errors.installments)}
-      />
-      {personal && !withInstallments ? <Text className="-mt-2 text-xs text-on-surface-variant">{tf('installmentsHintPersonal')}</Text> : null}
+      {form.when ? (
+        <ChargeDueFields
+          fields={{ ...form, when: form.when }}
+          method={form.lendingMethod}
+          from={form.date}
+          onChange={update}
+          errors={{
+            when: errorText(errors.when),
+            dueDate: errorText(errors.dueDate),
+            paymentDay: errorText(errors.paymentDay),
+            firstMonth: errorText(errors.firstMonth),
+          }}
+        />
+      ) : null}
+      {months ? (
+        <NumberInput
+          maxDigits={4}
+          label={due ? t('debts.chargeDue.installments') : purchase ? tf('installments') : tf('installmentsOptional')}
+          placeholder={tf('installmentsPlaceholder')}
+          value={form.installments}
+          onValueChange={(installments) => update({ installments })}
+          error={errorText(errors.installments)}
+        />
+      ) : null}
+      {personal && !due && !withInstallments ? <Text className="-mt-2 text-xs text-on-surface-variant">{tf('installmentsHintPersonal')}</Text> : null}
       {withInstallments ? (
         <ToggleGroup
           options={[
@@ -104,7 +127,10 @@ export function ChargeTermsFields({ debt, form, errors, update, errorText }: Cha
           </Text>
         </TwView>
       ) : null}
-      {preview ? (
+      {due && form.when === 'months' ? (
+        <ChargeDuePreview dates={chargeDueDates({ ...form, when: 'months' }, count)} amount={preview?.installmentAmount ?? null} />
+      ) : null}
+      {preview && !due ? (
         <Text accessibilityLiveRegion="polite" className="rounded-input bg-income-10 p-3 text-sm">
           {tf('preview', { count: Number(form.installments), amount: money(preview.installmentAmount), total: money(preview.totalToRepay) })}
         </Text>

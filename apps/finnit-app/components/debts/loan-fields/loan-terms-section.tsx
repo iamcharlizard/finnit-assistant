@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
-import { isFixedTerm, loanPreview } from '@finnit/core/debts/loan-form';
+import { asksInitialDue, isFixedTerm, loanPreview } from '@finnit/core/debts/loan-form';
 import { LOAN_FREQUENCIES, LOAN_INTEREST_MODES } from '@finnit/core/debts/types';
 import { DEFAULT_CURRENCY, formatMoney } from '@finnit/core/finance/money';
 import { TwView } from '@finnit/ui-native/lib/tw';
@@ -13,6 +13,7 @@ import { SwitchField } from '@finnit/ui-native/components/ui/switch-field';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { LoanDueFields } from './loan-due-fields';
 import type { LoanSectionProps } from './types';
 
 /**
@@ -27,6 +28,8 @@ export function LoanTermsSection({ form, errors, update, errorText }: LoanSectio
   const fixed = isFixedTerm(form.loanType);
   const scheduled = fixed || form.hasSchedule;
   const preview = loanPreview(form);
+  // A personal loan at months by rate: the total comes from the rate.
+  const byRate = !fixed && asksInitialDue(form) && form.when === 'months' && form.interestMode === 'rate';
   const frequencies = LOAN_FREQUENCIES.map((f) => ({
     value: f,
     label: t(`debts.loanFrequencies.${f}`),
@@ -103,13 +106,15 @@ export function LoanTermsSection({ form, errors, update, errorText }: LoanSectio
         </>
       ) : (
         <>
-          <MoneyInput
-            label={tf('personalTotal')}
-            placeholder={tf('personalTotalPlaceholder')}
-            value={form.totalToRepay}
-            onValueChange={(totalToRepay) => update({ totalToRepay })}
-            error={errorText(errors.totalToRepay)}
-          />
+          {byRate ? null : (
+            <MoneyInput
+              label={tf('personalTotal')}
+              placeholder={tf('personalTotalPlaceholder')}
+              value={form.totalToRepay}
+              onValueChange={(totalToRepay) => update({ totalToRepay })}
+              error={errorText(errors.totalToRepay)}
+            />
+          )}
           <SwitchField
             label={tf('hasSchedule')}
             hint={tf('hasScheduleHint')}
@@ -133,6 +138,7 @@ export function LoanTermsSection({ form, errors, update, errorText }: LoanSectio
               />
             </>
           ) : null}
+          <LoanDueFields form={form} errors={errors} update={update} errorText={errorText} />
         </>
       )}
       {scheduled ? (

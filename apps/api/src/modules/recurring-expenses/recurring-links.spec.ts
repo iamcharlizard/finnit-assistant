@@ -177,7 +177,7 @@ describe('RecurringLinksService', () => {
     merchantName: 'MICROSOFT*MINECRAFT 800',
     description: null,
     recurringPayment: null,
-    debtPayment: null,
+    debtPayments: [],
   };
   const expense = (
     id: string,

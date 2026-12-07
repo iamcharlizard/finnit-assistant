@@ -2,6 +2,8 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
 import { debtErrorMessage } from '@finnit/core/debts/api';
+import { lenderPaymentErrorKey } from '@finnit/core/debts/lender-payment';
+import type { DayKey } from '@finnit/core/finance/dates';
 import {
   buildLinkOptionsView,
   initialPaymentOf,
@@ -29,20 +31,32 @@ const STATE_BADGE: Record<LinkTargetState, BadgeVariant> = {
 
 type State = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; view: LinkOptionsView };
 
+/** A personal loan's payment the movement can't simply pay (another amount). */
+export interface LenderLinkTarget {
+  debtId: string;
+  occurrenceId: string;
+  dueDate: DayKey;
+  loanName: string;
+}
+
 /**
  * "Ligar a préstamo" from a movement (the web's LinkLoanDialog): the loan
  * and the payment the expense covers; the one due that day comes selected.
+ * A personal loan's payment that owes another amount answers
+ * needsReceiver: `onNeedsLender` opens "Pagar a …" with this movement.
  */
 export function LinkLoanSheet({
   transactionId,
   amountLabel,
   onClose,
   onLinked,
+  onNeedsLender,
 }: {
   transactionId: string;
   amountLabel: string;
   onClose: () => void;
   onLinked: (loanName: string) => void;
+  onNeedsLender?: (target: LenderLinkTarget) => void;
 }) {
   const l = useLocalizer();
   const gql = useGql();
@@ -83,6 +97,10 @@ export function LinkLoanSheet({
       await linkLoanPayment(payment.occurrenceId, transactionId, gql);
       onLinked(loan.label);
     } catch (e) {
+      if (onNeedsLender && lenderPaymentErrorKey(e) === 'debts.lenderPayment.errors.needsReceiver') {
+        onNeedsLender({ debtId: loan.debtId, occurrenceId: payment.occurrenceId, dueDate: payment.dueDate, loanName: loan.label });
+        return;
+      }
       setError(debtErrorMessage(e, l.t));
       setSaving(false);
     }

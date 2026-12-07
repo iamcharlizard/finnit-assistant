@@ -7,8 +7,8 @@
  */
 import { financedCharges, isScheduledByCharges } from '@finnit/rules/debt-ledger';
 import { RecurringTrackingMode, type RecurringFrequency, type RecurringExpenseKind } from '@finnit/rules/enums';
-import { purchaseFinancingSchedule } from '@finnit/rules/loan-math';
 import { dueDatesBetween, monthlyEquivalent, toDateOnly, type ScheduleRule } from '@finnit/rules/schedule';
+import { loanDueDatesBetween, purchaseFinancingSchedule } from '@finnit/rules/loan-math';
 
 import { readerOf, type Reader, type Row } from '../draft';
 import type { LocalContext, RootResolver } from '../local-graphql';
@@ -184,8 +184,9 @@ export async function missingOccurrences(
   const have = new Set(existing.map((o) => dateOf(o.dueDate)!.getTime()));
   const moved = new Set(existing.flatMap((o) => (o.originalDueDate ? [dateOf(o.originalDueDate)!.getTime()] : [])));
   const amounts = await loanAmounts(reader, expense);
-  return dueDatesBetween(ruleOf(expense), from, to)
-    .filter((date) => (!amounts || amounts.has(date.getTime())) && !moved.has(date.getTime()) && !have.has(date.getTime()))
+  // A loan scheduled by its charges: the dates its installments fall on.
+  return loanDueDatesBetween(ruleOf(expense), amounts, from, to)
+    .filter((date) => !moved.has(date.getTime()) && !have.has(date.getTime()))
     .map((dueDate) => ({
       id: virtualOccurrenceId(expense.id, dueDate),
       dueDate,
@@ -292,7 +293,7 @@ export const recurringQueries: Record<string, RootResolver> = {
       accountId: args.accountId,
       excludeCardInstallments: args.excludeCardInstallments,
     });
-    type Payment = { dueDate: Date; expectedAmount: number; occurrenceId: string | null; status: string | null; recurringExpense: ReturnType<typeof mapExpense>; transactionId?: string | null; paidAt?: unknown; matchedBy?: string | null; matchSuggestion?: unknown };
+    type Payment = { dueDate: Date; expectedAmount: number; paidAmount?: number | null; occurrenceId: string | null; status: string | null; recurringExpense: ReturnType<typeof mapExpense>; transactionId?: string | null; paidAt?: unknown; matchedBy?: string | null; matchSuggestion?: unknown };
     const payments: Payment[] = [];
     let pendingMatches: Row[] | undefined;
     for (const expense of expenses) {
@@ -328,6 +329,7 @@ export const recurringQueries: Record<string, RootResolver> = {
         payments.push({
           dueDate: due,
           expectedAmount: num(o.expectedAmount),
+          paidAmount: num(o.paidAmount ?? 0),
           occurrenceId: o.id,
           status: String(o.status),
           recurringExpense: mapped,
@@ -338,7 +340,7 @@ export const recurringQueries: Record<string, RootResolver> = {
         });
       }
       for (const v of await missingOccurrences(reader, expense, from, to, all)) {
-        payments.push({ dueDate: v.dueDate, expectedAmount: v.expectedAmount, occurrenceId: v.id, status: 'upcoming', recurringExpense: mapped });
+        payments.push({ dueDate: v.dueDate, expectedAmount: v.expectedAmount, paidAmount: 0, occurrenceId: v.id, status: 'upcoming', recurringExpense: mapped });
       }
     }
     return payments

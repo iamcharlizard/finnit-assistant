@@ -264,6 +264,7 @@ destination | enum | ✔ | Where the money went | `deposit|purchase`
 transaction_id | uuid | — | Deposit into an account | FK→transaction.id, unique
 purpose_category_id | uuid | — | What this money was for | FK→category.id (set null); informative only
 lending_method | enum | — | Personal loans: how it was lent | `cash|transfer|credit_card|debit_card|other`
+payment_day | smallint | — | Personal loans at months: the lender card's payment day | CHECK 1–31 (clamped to the month's end); installments fall on it every month from `first_payment_date`'s month. A single deadline is `installments` = 1 + `first_payment_date`, without payment day
 
 ---
 
@@ -272,11 +273,35 @@ Field | Type | Req | Description | Notes
 ---|---|---|---|---
 id | uuid | ✔ | Identifier | PK
 debt_id | uuid | ✔ | Paid debt | FK→debt.id
-transaction_id | uuid | — | Payment transaction | FK→transaction.id; null for historical payments
+transaction_id | uuid | — | Payment transaction | FK→transaction.id; null for historical payments. UK (`transaction_id`, `debt_id`): one movement may pay several loans of the same lender, one row each
 is_historical | boolean | ✔ | Made before the debt was registered | Outside income/expense totals
 amount | numeric | ✔ | Payment amount | —
 date | date | ✔ | Payment date | —
 charge_id | uuid | — | Charge whose installment this historical payment is | FK→debt_charge.id (set null); rewritten from `installments_paid`
+
+---
+
+## Table: `debt_charge_installment`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+id | text | ✔ | Identifier | PK, deterministic `<charge_id>#<number>`
+charge_id | uuid | ✔ | Charge it belongs to | FK→debt_charge.id (cascade)
+number | smallint | ✔ | Installment number | 1…N
+due_date | date | — | When it is due | Null = a personal loan's amount without a deadline
+amount | numeric | ✔ | Installment amount | —
+paid_amount | numeric | ✔ | What payments put on it (personal loans) | Default 0; the whole amount when paid before the charge was registered
+edited_at | timestamptz | — | The user changed its date or amount | —
+
+---
+
+## Table: `debt_payment_allocation`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+id | uuid | ✔ | Identifier | PK
+payment_id | uuid | ✔ | Debt payment split | FK→debt_payment.id (cascade)
+occurrence_id | uuid | — | Scheduled payment it goes to | FK→recurring_occurrence.id (cascade); loans with an agreed payment
+installment_id | text | — | Charge installment it goes to | FK→debt_charge_installment.id (cascade); personal loans' debts
+amount | numeric | ✔ | Part of the payment | CHECK: exactly one of `occurrence_id` / `installment_id`; UK (`payment_id`, `occurrence_id`) and (`payment_id`, `installment_id`)
 
 ---
 

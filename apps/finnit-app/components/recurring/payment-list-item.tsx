@@ -7,6 +7,7 @@ import { cn } from '@finnit/ui-native/lib/utils';
 import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
+import { Progress } from '@finnit/ui-native/components/ui/progress';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
@@ -71,6 +72,12 @@ export function PaymentListItem({
             </Text>
           </TwView>
           <Text className="text-xs text-on-surface-variant">{details}</Text>
+          {item.paidLabel ? (
+            <TwView className="gap-1">
+              <Text className="text-xs text-on-surface-variant">{item.paidLabel}</Text>
+              <Progress value={item.progress * 100} className="h-1.5" accessibilityLabel={item.paidLabel} />
+            </TwView>
+          ) : null}
           {item.reconcile ? (
             <ReconcileBadge state={item.reconcile} />
           ) : (

@@ -125,7 +125,7 @@ export class LoanTrackingService {
               MATCH_DATE_WINDOW_DAYS,
             ),
           },
-          debtPayment: { is: null },
+          debtPayments: { none: {} },
           recurringPayment: { is: null },
           transferFrom: { is: null },
           transferTo: { is: null },
@@ -227,12 +227,12 @@ export class LoanTrackingService {
     const transaction = await this.prisma.transaction.findFirst({
       where: { id: transactionId, userId },
       include: {
-        debtPayment: { select: { id: true } },
+        debtPayments: { select: { id: true } },
         recurringPayment: { select: { id: true } },
       },
     });
     if (!transaction) throw new NotFoundError('Transaction not found');
-    if (transaction.debtPayment || transaction.recurringPayment) {
+    if (transaction.debtPayments.length > 0 || transaction.recurringPayment) {
       throw new ConflictError('This movement already pays something else');
     }
 

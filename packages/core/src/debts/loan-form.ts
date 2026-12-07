@@ -9,6 +9,14 @@ import {
   type LoanTermsPreview,
 } from './loan-terms';
 import {
+  chargeDueDates,
+  chargeDueInput,
+  monthAfter,
+  validateChargeDue,
+  type ChargeDueErrorCode,
+  type ChargeWhen,
+} from './charge-due';
+import {
   LOAN_FREQUENCIES,
   type ApiLoanDraft,
   type DebtDestination,
@@ -89,6 +97,19 @@ export interface LoanForm {
   categoryId: string;
   /** What the money was for (informative); '' = not said. */
   purposeCategoryId: string;
+  /**
+   * Personal loans without an agreed payment: when the first amount has to
+   * be paid. `months` (lender's credit card) uses `installments`,
+   * `interestMode` (rate or total_amount), `rate`, `includesVat` and
+   * `totalToRepay`.
+   */
+  when: ChargeWhen;
+  /** when = 'date': the deadline. */
+  dueDate: string;
+  /** when = 'months': the lender card's payment day ('1'–'31'). */
+  paymentDay: string;
+  /** when = 'months': the first installment's month, 'YYYY-MM'. */
+  firstMonth: string;
 }
 
 export type LoanField = keyof LoanForm;
@@ -117,7 +138,8 @@ export type LoanErrorCode =
   | 'paidBelowDetected'
   | 'depositAccountRequired'
   | 'historicalInvalid'
-  | 'historicalTooMuch';
+  | 'historicalTooMuch'
+  | ChargeDueErrorCode;
 
 export type LoanFormErrors = Partial<Record<LoanField, LoanErrorCode>>;
 
@@ -126,7 +148,10 @@ export function isFixedTerm(type: LoanType): boolean {
   return type !== 'personal';
 }
 
-export function newLoanForm(loanType: LoanType = 'institutional'): LoanForm {
+export function newLoanForm(
+  loanType: LoanType = 'institutional',
+  today?: DayKey,
+): LoanForm {
   return {
     loanType,
     name: '',
@@ -139,7 +164,11 @@ export function newLoanForm(loanType: LoanType = 'institutional'): LoanForm {
     hasSchedule: false,
     frequency: loanType === 'purchase_financing' ? 'semimonthly' : 'monthly',
     installments: '',
-    interestMode: loanType === 'purchase_financing' ? 'total_amount' : 'rate',
+    // Personal loans at months: the total unless a rate is chosen.
+    interestMode:
+      loanType === 'purchase_financing' || loanType === 'personal'
+        ? 'total_amount'
+        : 'rate',
     rate: '',
     includesVat: loanType === 'institutional',
     openingFee: '',
@@ -159,7 +188,25 @@ export function newLoanForm(loanType: LoanType = 'institutional'): LoanForm {
     paymentAccountId: '',
     categoryId: '',
     purposeCategoryId: '',
+    when: 'none',
+    dueDate: '',
+    paymentDay: '',
+    firstMonth: today ? monthAfter(today) : '',
   };
+}
+
+/**
+ * A personal loan's first amount takes a "when" (no agreed payment, and
+ * something lent).
+ */
+export function asksInitialDue(form: LoanForm): boolean {
+  return form.loanType === 'personal' && !form.hasSchedule && !startsEmpty(form);
+}
+
+/** The first amount's due dates ('YYYY-MM-DD'): the deadline or its installments. */
+export function initialDueDates(form: LoanForm): DayKey[] {
+  if (!asksInitialDue(form)) return [];
+  return chargeDueDates(form, parseCount(form.installments));
 }
 
 /** Default categories of loan payments (API: default-categories.ts). */
@@ -300,6 +347,22 @@ export function loanPreview(form: LoanForm): LoanTermsPreview | null {
   const principal = parseAmount(form.principal);
   const installments = parseCount(form.installments);
   if (principal === null) return null;
+  if (asksInitialDue(form) && form.when === 'months') {
+    if (installments === null) return null;
+    return previewLoanTerms({
+      mode: form.interestMode === 'rate' ? 'rate' : 'total_amount',
+      principal,
+      installments,
+      frequency: 'monthly',
+      annualRate: form.rate.trim() ? parseRate(form.rate) : null,
+      includesVat: form.includesVat,
+      totalToRepay: form.totalToRepay.trim()
+        ? parseAmount(form.totalToRepay)
+        : principal,
+      installmentAmount: null,
+      periodicFee: 0,
+    });
+  }
   if (!isFixedTerm(form.loanType)) {
     const total = form.totalToRepay.trim()
       ? parseAmount(form.totalToRepay)
@@ -425,6 +488,32 @@ export function validateLoanForm(
     else if (paid < detectedPayments)
       errors.installmentsPaid = 'paidBelowDetected';
   } else {
+    if (asksInitialDue(form)) {
+      Object.assign(
+        errors,
+        validateChargeDue(form, {
+          date: isDayKey(form.startDate) ? form.startDate : today,
+          method: form.lendingMethod,
+        }),
+      );
+      if (form.when === 'months') {
+        const installments = parseCount(form.installments);
+        if (!form.installments.trim())
+          errors.installments = 'installmentsRequired';
+        else if (
+          installments === null ||
+          installments < 1 ||
+          installments > MAX_INSTALLMENTS
+        )
+          errors.installments = 'installmentsInvalid';
+        if (form.interestMode === 'rate') {
+          const rate = parseRate(form.rate);
+          if (!form.rate.trim()) errors.rate = 'rateRequired';
+          else if (rate === null || rate > MAX_ANNUAL_RATE)
+            errors.rate = 'rateInvalid';
+        }
+      }
+    }
     if (form.totalToRepay.trim()) {
       if (!validAmount(form.totalToRepay)) errors.totalToRepay = 'totalInvalid';
       else if ((parseAmount(form.totalToRepay) ?? 0) < principal)
@@ -544,6 +633,27 @@ export function buildLoanInput(form: LoanForm): Input {
     );
     if (form.hasSchedule)
       input.installmentAmount = parseAmount(form.installmentAmount);
+    if (asksInitialDue(form) && form.when !== 'none') {
+      const months = form.when === 'months';
+      const byRate = months && form.interestMode === 'rate';
+      input.initialTerms = {
+        ...chargeDueInput(form),
+        ...(months && { installments: parseCount(form.installments) }),
+        ...(byRate
+          ? {
+              interestMode: 'rate',
+              interestRateAnnual: parseRate(form.rate),
+              includesVat: form.includesVat,
+            }
+          : months && { interestMode: 'total_amount' }),
+        ...(!byRate &&
+          form.totalToRepay.trim() && {
+            totalToRepay: parseAmount(form.totalToRepay),
+          }),
+      };
+      // By rate the charge works its total out.
+      if (byRate) delete input.totalToRepay;
+    }
     if (form.historical.length > 0) {
       input.historicalPayments = form.historical.map((row) => ({
         amount: parseAmount(row.amount),

@@ -21,7 +21,7 @@ export const DIRECTION_SELECT = {
   categoryId: true,
   transferFrom: { select: { id: true } },
   transferTo: { select: { id: true } },
-  debtPayment: { select: { id: true } },
+  debtPayments: { select: { id: true } },
   debtCharge: { select: { id: true } },
   debtDisbursement: { select: { id: true } },
   debtPurchase: { select: { id: true } },
@@ -56,7 +56,7 @@ export function directionBlockOf(movement: DirectionMovement): DirectionBlock {
   if (movement.bankDifferenceOf) return 'type';
   if (movement.transferFrom || movement.transferTo) return 'transfer';
   if (
-    movement.debtPayment ||
+    movement.debtPayments.length > 0 ||
     movement.debtCharge ||
     movement.debtDisbursement ||
     movement.debtPurchase

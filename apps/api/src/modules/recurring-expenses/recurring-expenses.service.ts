@@ -17,6 +17,7 @@ import {
   ConflictError,
   NotFoundError,
   ValidationError,
+  LenderReopenRequiredError,
 } from '../../common/exceptions/graphql-error.exception';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 import {
@@ -44,12 +45,16 @@ import {
   toDateOnly,
 } from './schedule.util';
 import {
+  deriveLoanOccurrences,
   ensureDebtInstallments,
   financedCharges,
   isScheduledByCharges,
   syncDebtStatus,
 } from '../debts/debt-ledger';
-import { purchaseFinancingSchedule } from '../debts/loan-math';
+import {
+  loanDueDatesBetween,
+  purchaseFinancingSchedule,
+} from '../debts/loan-math';
 import {
   debtPaymentCategoryKey,
   defaultCategoryId,
@@ -459,6 +464,7 @@ export class RecurringExpensesService {
       recurringExpense: byId.get(occurrence.recurringExpenseId)!,
       dueDate: occurrence.dueDate,
       expectedAmount: Number(occurrence.expectedAmount),
+      paidAmount: Number(occurrence.paidAmount),
       status: occurrence.status,
       transactionId: occurrence.transactionId ?? undefined,
       paidAt: occurrence.paidAt ?? undefined,
@@ -721,7 +727,7 @@ export class RecurringExpensesService {
     transactionId: string,
     categoryId: string | null,
   ) {
-    const existing = await tx.debtPayment.findUnique({
+    const existing = await tx.debtPayment.findFirst({
       where: { transactionId },
       select: { id: true },
     });
@@ -797,9 +803,22 @@ export class RecurringExpensesService {
   async reopenOccurrence(
     occurrenceId: string,
     userId: string,
+    options: { allowLender?: boolean } = {},
   ): Promise<RecurringOccurrence> {
     const occurrence = await this.getOwnedOccurrence(occurrenceId, userId);
     const expense = occurrence.recurringExpense;
+    // A personal loan's money on it moves to another payment instead.
+    if (
+      !options.allowLender &&
+      expense.debtId &&
+      (occurrence.status === OccurrenceStatus.paid ||
+        Number(occurrence.paidAmount) > 0) &&
+      (await this.prisma.debt.count({
+        where: { id: expense.debtId, loanType: LoanType.personal },
+      })) > 0
+    ) {
+      throw new LenderReopenRequiredError();
+    }
 
     const row = await this.prisma.$transaction(async (tx) => {
       if (
@@ -847,6 +866,45 @@ export class RecurringExpensesService {
   }
 
   /**
+   * A loan's scheduled payment back to open inside the caller's transaction
+   * (its allocations are the caller's: the money moves elsewhere), with
+   * the installments it counted.
+   */
+  async reopenInTransaction(
+    tx: Prisma.TransactionClient,
+    occurrenceId: string,
+  ): Promise<void> {
+    const occurrence = await tx.recurringOccurrence.findUniqueOrThrow({
+      where: { id: occurrenceId },
+      include: { recurringExpense: true },
+    });
+    const expense = occurrence.recurringExpense;
+    if (
+      occurrence.status === OccurrenceStatus.paid &&
+      this.countsInstallments(expense) &&
+      expense.installmentsPaid > 0
+    ) {
+      await tx.recurringExpense.update({
+        where: { id: expense.id },
+        data: { installmentsPaid: expense.installmentsPaid - 1, active: true },
+      });
+    }
+    await tx.recurringOccurrence.update({
+      where: { id: occurrenceId },
+      data: {
+        status:
+          occurrence.dueDate < this.today()
+            ? OccurrenceStatus.missed
+            : OccurrenceStatus.upcoming,
+        paidAt: null,
+        matchedBy: null,
+        transactionId: null,
+        paidAmount: 0,
+      },
+    });
+  }
+
+  /**
    * Creates the missing occurrences of a tracked expense in [from, to].
    * Idempotent: existing occurrences (any status) are left untouched.
    */
@@ -873,9 +931,9 @@ export class RecurringExpensesService {
     }
     const amounts = await this.loanAmounts(this.prisma, expense);
     const moved = await this.movedDates(this.prisma, expense.id);
-    const dueDates = dueDatesBetween(expense, from, to).filter(
-      (date) =>
-        (!amounts || amounts.has(date.getTime())) && !moved.has(date.getTime()),
+    // A loan scheduled by its charges: the dates its installments fall on.
+    const dueDates = loanDueDatesBetween(expense, amounts, from, to).filter(
+      (date) => !moved.has(date.getTime()),
     );
     if (dueDates.length === 0) return 0;
 
@@ -1023,7 +1081,15 @@ export class RecurringExpensesService {
     const open = await tx.recurringOccurrence.findMany({
       where: {
         recurringExpenseId: expense.id,
-        status: OccurrenceStatus.upcoming,
+        OR: [
+          { status: OccurrenceStatus.upcoming },
+          // Overdue with nothing on it: it goes too when its date does.
+          {
+            status: OccurrenceStatus.missed,
+            transactionId: null,
+            paidAmount: 0,
+          },
+        ],
       },
     });
     for (const occurrence of open) {
@@ -1042,13 +1108,12 @@ export class RecurringExpensesService {
 
     const today = this.today();
     const moved = await this.movedDates(tx, expense.id);
-    const window = dueDatesBetween(
+    const window = loanDueDatesBetween(
       expense,
+      amounts,
       addDays(today, -OCCURRENCE_LOOKBACK_DAYS),
       addDays(today, OCCURRENCE_HORIZON_DAYS),
-    ).filter(
-      (date) => amounts.has(date.getTime()) && !moved.has(date.getTime()),
-    );
+    ).filter((date) => !moved.has(date.getTime()));
     if (window.length > 0) {
       await tx.recurringOccurrence.createMany({
         data: window.map((dueDate) => ({
@@ -1070,6 +1135,8 @@ export class RecurringExpensesService {
     });
     // A moved payment may come before the schedule's next date.
     await this.refreshNextDueDate(tx, expense.id);
+    // A personal loan's scheduled payments follow their installments.
+    await deriveLoanOccurrences(tx, debtId);
   }
 
   /**
@@ -1092,7 +1159,16 @@ export class RecurringExpensesService {
     let generated = 0;
     for (const expense of expenses) {
       generated += await this.syncOccurrences(expense);
-      const next = nextDueDate(expense, today);
+      // A loan scheduled by its charges: its next installment date.
+      const amounts = await this.loanAmounts(this.prisma, expense);
+      const next = amounts
+        ? (() => {
+            const time = [...amounts.keys()]
+              .sort((a, b) => a - b)
+              .find((t) => t >= today.getTime());
+            return time === undefined ? null : new Date(time);
+          })()
+        : nextDueDate(expense, today);
       if (next?.getTime() !== expense.nextDueDate?.getTime()) {
         await this.prisma.recurringExpense.update({
           where: { id: expense.id },
@@ -1111,9 +1187,37 @@ export class RecurringExpensesService {
       },
       data: { status: OccurrenceStatus.missed },
     });
+    // A personal loan's payments are overdue the day after (no grace).
+    const { count: missedLoans } =
+      await this.prisma.recurringOccurrence.updateMany({
+        where: {
+          status: OccurrenceStatus.upcoming,
+          dueDate: { lt: today },
+          recurringExpense: {
+            trackingMode: RecurringTrackingMode.manual,
+            debt: { loanType: LoanType.personal },
+          },
+        },
+        data: { status: OccurrenceStatus.missed },
+      });
 
-    const notified = await this.createReminders(expenses, today);
-    return { generated, missed, notified };
+    // Personal loans have their own reminders (LoanRemindersService).
+    const debtIds = expenses.flatMap((e) => (e.debtId ? [e.debtId] : []));
+    const personal = new Set(
+      debtIds.length === 0
+        ? []
+        : (
+            await this.prisma.debt.findMany({
+              where: { loanType: LoanType.personal, id: { in: debtIds } },
+              select: { id: true },
+            })
+          ).map((d) => d.id),
+    );
+    const notified = await this.createReminders(
+      expenses.filter((e) => !e.debtId || !personal.has(e.debtId)),
+      today,
+    );
+    return { generated, missed: missed + missedLoans, notified };
   }
 
   private async createReminders(

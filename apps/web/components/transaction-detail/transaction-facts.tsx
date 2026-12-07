@@ -1,5 +1,6 @@
 'use client';
 
+import type * as React from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Link2 } from 'lucide-react';
@@ -7,6 +8,7 @@ import { Link2 } from 'lucide-react';
 import { Card } from '@finnit/ui/components/ui/card';
 
 import type { TransactionDetailView } from '@finnit/core/transaction-detail/view';
+import { TransactionLoanPayments } from './transaction-loan-payments';
 
 interface Fact {
   label: string;
@@ -14,11 +16,14 @@ interface Fact {
   href?: string;
   /** Opens another movement's detail. */
   transactionId?: string;
+  /** Rendered instead of `value` (e.g. the loans it pays). */
+  content?: React.ReactNode;
 }
 
 /**
  * Account, category, source, status, the transfer's other side (opens its
- * detail here), the loan or recurring payment and the notes.
+ * detail here), the loans it pays ("Pago a Oscar", each loan's
+ * installments), the recurring payment and the notes.
  */
 export function TransactionFacts({
   view,
@@ -56,12 +61,12 @@ export function TransactionFacts({
           },
         ]
       : []),
-    ...(view.loan
+    ...(view.loanPayments
       ? [
           {
-            label: t('fields.loan'),
-            value: view.loan.label,
-            href: view.loan.href,
+            label: view.loanPayments.title,
+            value: view.loanPayments.title,
+            content: <TransactionLoanPayments payments={view.loanPayments} />,
           },
         ]
       : []),
@@ -104,7 +109,9 @@ export function TransactionFacts({
           >
             <dt className="shrink-0 text-on-surface-variant">{fact.label}</dt>
             <dd className="min-w-0 font-medium break-words whitespace-pre-line text-on-background sm:text-right">
-              {fact.transactionId ? (
+              {fact.content ? (
+                fact.content
+              ) : fact.transactionId ? (
                 <button
                   type="button"
                   onClick={() => onOpenTransaction(fact.transactionId!)}

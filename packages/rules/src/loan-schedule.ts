@@ -147,7 +147,16 @@ export function loanSchedule(debt: ScheduleDebt): LoanScheduleRow[] {
     );
     const generated = occurrences.map((o) => (o.originalDueDate ?? o.dueDate).getTime());
     const last = generated.length > 0 ? new Date(Math.max(...generated)) : addDays(expense.startDate, -1);
-    const dates = dueDatesAfter(expense, last, MAX_PROJECTED);
+    // Loans scheduled by their charges: the dates their installments fall
+    // on (a personal loan's deadlines and card payment days need not be on
+    // the rule).
+    const dates = amounts
+      ? [...amounts.keys()]
+          .filter((time) => time > last.getTime())
+          .sort((a, b) => a - b)
+          .slice(0, MAX_PROJECTED)
+          .map((time) => new Date(time))
+      : dueDatesAfter(expense, last, MAX_PROJECTED);
     for (const dueDate of dates) {
       if (left <= 0) break;
       // Charges scheduled this way end: nothing is projected past them.

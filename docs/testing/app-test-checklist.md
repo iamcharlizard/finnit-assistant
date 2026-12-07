@@ -163,6 +163,33 @@ A Metro reload is enough (no new native libraries).
 - [ ] Coming from "Marcar pagado" (`?pays=`), a receipt or a screenshot, the prefilled fields are never replaced.
 - [ ] After saving an expense where a payment was proposed or undone, "¿Es el pago de…?" doesn't ask again; with nothing proposed, it still asks when it looks like a pending payment.
 
+## 15. Personal loans: deadlines and paying a lender (branch `feat/personal-loan-payments`)
+
+A Metro reload is enough (no new native libraries). The API must have migration `20261212090000_personal_loan_deadlines_and_lender_payments` (testing, or `pnpm dev:local`).
+
+- [ ] Nueva deuda → Personal asks **"¿Cómo te prestó?"** and **"¿Cuándo hay que pagarlo?"** with "Sin fecha límite", "En una fecha" and "A meses"; "A meses" only with "Su tarjeta de crédito" ("A meses solo con su tarjeta de crédito.").
+- [ ] Create "Oscar" with $2,000 **"Sin fecha límite"** ("No te avisaremos de ningún vencimiento."). In the loan, **"Agregar dinero"** $1,000 **"En una fecha"** (the 15th of next month; with their card the field says "Fecha límite de pago de su tarjeta"), and a "Lavadora" purchase with their card **"A meses"**: 6 months, "Día de pago de su tarjeta" 2, "Primer mes" next month. The preview reads "6 pagos de … del … al …".
+- [ ] A payment day of 31 falls on the last day of shorter months (e.g. Feb 28).
+- [ ] The dated debts show in Pagos on their dates; the undated $2,000 doesn't.
+- [ ] **"Registrar pago"** in the loan opens **"Pagar a Oscar"** with "Te falta $…" (everything owed to Oscar, also his other personal loans), grouped by loan: each row with its date or "Sin fecha límite", the concept ("Lavadora 01/06") and "Falta $X".
+- [ ] Pay $3,000 ticking the first "Lavadora" installment: "Sobran $X. ¿A qué pago lo aplicamos?" asks for a payment; pick the $1,000 one → it shows its resulting bar. If the leftover doesn't fit there, it asks for another ("Aún sobran …").
+- [ ] Save: one expense in Movimientos ("Pago a Oscar"), the paid installment drops from the list, and the receiving debt shows **"Pagado $X de $1,000"** with a bar in the loan's table, in Pagos and the next time the sheet opens.
+- [ ] Pay less than the ticked items: "Faltan $X: el último pago marcado queda pagado en parte."; the last one stays partly paid.
+- [ ] Pay without ticking anything: "Se abona al saldo, empezando por lo más antiguo." — it fills the oldest dated debt first, undated last.
+- [ ] An amount above what's owed is rejected ("Es más de lo que debes (…).").
+- [ ] With two personal loans from Oscar, one payment ticking items of both: one expense, both loans' balances go down.
+- [ ] In Pagos, tapping a personal loan's payment opens "Pagar a Oscar" with that payment ticked (not only the loan's screen).
+- [ ] The same payment in airplane mode: shows right away and uploads when the connection comes back (one movement, same split).
+- [ ] Reminders: a debt due tomorrow gets "Oscar: mañana vence tu pago" (07:00), and on the day "Oscar: hoy vence tu pago" (also as a push if "Pagos" is on); never twice.
+- [ ] The day after its due date, an unpaid one shows as overdue ("Vencido") in Pagos and in the sheet.
+- [ ] On the web, the same: the loan and "Agregar dinero" dialogs, "Pagar a Oscar" from the loan, the debt list and Pagos, the bars.
+- [ ] Pagos → "Marcar pagado" on a personal-loan payment asks "Registrar pago" or "Ligar un gasto que ya registré" (no "Solo marcar").
+- [ ] "Ligar gasto" with an expense of exactly what that payment owes: linked at once. With another amount: "Pagar a Oscar" opens with that expense (amount fixed, "Ligar gasto"), pick where the difference goes; also from the loan detail and from the movement's "Ligar a préstamo".
+- [ ] New expense with "Es el pago de…" a personal-loan payment: exact amount saves it; another amount closes the form and opens "Pagar a Oscar" filled in, saving nothing until confirmed there.
+- [ ] "Reabrir" a paid (or part-paid) payment in the loan detail or Pagos: the sheet shows the money it frees and the other open payments; pick one (or none: oldest first) → that payment shows the money, the reopened one is open again, the movement and the total owed to Oscar don't change.
+- [ ] The movement of a payment that covered two of Oscar's loans shows "Pago a Oscar" with both loans, their amounts and rows ("Lavadora 02/06 · $458.33"); tapping one opens that loan.
+- [ ] With money left and no payment picked, "Registrar pago" highlights and scrolls to the picker.
+
 ## What isn't visible in the app
 
 - The API no longer corrects a connected account's balance with an old bank balance (#45). It can be tested when bank sync is turned on again in production.

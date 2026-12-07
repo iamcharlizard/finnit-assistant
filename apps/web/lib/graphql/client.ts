@@ -1,4 +1,3 @@
-
 import {
   GraphqlRequestError,
   NETWORK_ERROR,
@@ -36,7 +35,10 @@ export async function gql<T>(
 
   const json = (await response.json().catch(() => null)) as {
     data?: T;
-    errors?: { message: string; extensions?: { code?: string } }[];
+    errors?: {
+      message: string;
+      extensions?: { code?: string; reason?: string };
+    }[];
   } | null;
   const error = json?.errors?.[0];
   if (error || !json?.data) {
@@ -44,6 +46,7 @@ export async function gql<T>(
       error?.message ?? 'Unexpected response',
       error?.extensions?.code,
       Boolean(error?.message),
+      error?.extensions?.reason,
     );
   }
   return json.data;

@@ -59,6 +59,7 @@ export function PaymentsTab({
             onParts={(row) =>
               dialogs.setPanel({ kind: 'parts', rowKey: row.key })
             }
+            onReopen={dialogs.reopen}
           />
         </section>
       ) : null}

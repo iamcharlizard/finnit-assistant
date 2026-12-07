@@ -14,7 +14,7 @@ import {
   type ChargeFormErrors,
 } from '@finnit/core/debts/charge-form';
 import { hasErrors } from '@finnit/core/debts/form';
-import type { ApiDebt, ApiDebtCharge } from '@finnit/core/debts/types';
+import { destinationOfMethod, type ApiDebt, type ApiDebtCharge, type LendingMethod } from '@finnit/core/debts/types';
 import type { DayKey } from '@finnit/core/finance/dates';
 import type { ApiAccount } from '@finnit/core/finance/types';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -27,6 +27,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { LendingMethodSelect } from './lending-method-select';
 import { ChargeDestinationFields } from './charge/charge-destination-fields';
 import { ChargeTermsFields } from './charge/charge-terms-fields';
 
@@ -63,7 +64,7 @@ export function ChargeSheet({
   const gql = useGql();
   const purchase = debt.loanType === 'purchase_financing';
   const personal = debt.loanType === 'personal';
-  const [form, setForm] = React.useState<ChargeForm>(() => (charge ? chargeFormOf(charge) : newChargeForm(debt, today)));
+  const [form, setForm] = React.useState<ChargeForm>(() => (charge ? chargeFormOf(charge, debt) : newChargeForm(debt, today)));
   const [errors, setErrors] = React.useState<ChargeFormErrors>({});
   const [saving, setSaving] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
@@ -95,6 +96,15 @@ export function ChargeSheet({
   }
 
   const section = { form, errors, update, errorText };
+
+  // Their card decides the destination (a purchase) and allows "A meses".
+  function setMethod(lendingMethod: LendingMethod | '') {
+    update({
+      lendingMethod,
+      ...(lendingMethod && { destination: destinationOfMethod(lendingMethod) }),
+      ...(form.when === 'months' && lendingMethod !== 'credit_card' && { when: 'none' as const }),
+    });
+  }
 
   async function save() {
     const found = validateChargeForm(form, { today, needsInstallments: purchase });
@@ -155,6 +165,7 @@ export function ChargeSheet({
           error={errorText(errors.date)}
           closeLabel={t('common.close')}
         />
+        {personal ? <LendingMethodSelect value={form.lendingMethod} onChange={setMethod} /> : null}
         <ChargeTermsFields {...section} debt={debt} />
         <Select
           label={tf('purpose')}
@@ -168,7 +179,7 @@ export function ChargeSheet({
           emptyLabel={tf('noResults')}
           closeLabel={t('common.close')}
         />
-        <ChargeDestinationFields {...section} personal={personal} accounts={accounts} />
+        <ChargeDestinationFields {...section} accounts={accounts} />
         {submitError ? (
           <Text accessibilityRole="alert" className="text-[13px] text-expense">
             {submitError}

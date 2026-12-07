@@ -72,7 +72,10 @@ export function buildChargeScheduleView(
   { locale, t }: Localizer,
 ): ChargeScheduleView {
   const money = (n: number) => formatMoney(n, DEFAULT_CURRENCY, locale);
-  const stored = charge.schedule ?? [];
+  // An amount without a deadline has no row on the schedule.
+  const stored = (charge.schedule ?? []).filter(
+    (row): row is typeof row & { dueDate: string } => row.dueDate !== null,
+  );
   const status = (number: number, id: string | null, day: DayKey): ChargeInstallmentStatus => {
     if (number <= charge.installmentsPaid) return 'historical';
     const item = holder(schedule, charge.id, id, number);

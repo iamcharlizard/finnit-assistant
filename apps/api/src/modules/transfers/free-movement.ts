@@ -8,7 +8,7 @@ export const FREE_MOVEMENT: Prisma.TransactionWhereInput = {
   transferFrom: { is: null },
   transferTo: { is: null },
   bankDifferenceOf: { is: null },
-  debtPayment: { is: null },
+  debtPayments: { none: {} },
   debtCharge: { is: null },
   debtDisbursement: { is: null },
 };

@@ -31,9 +31,9 @@ import {
 } from '@finnit/core/new-entry/graphql';
 import { payWithExpense } from '@finnit/core/recurring/api';
 import {
-  createPaymentExpense,
   linkExpenseToPayment,
   paymentMatchFor,
+  payWithNewExpense,
   type PayableOption,
 } from '@finnit/core/recurring/pay';
 import {
@@ -47,11 +47,13 @@ import {
 } from '@finnit/core/transfers/legs';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { openLenderPaymentAfterClose } from '@/components/debts/lender-payment/lender-payment-host';
 import type { LegPicks } from '@/components/new-entry/transfer-form';
 import { useGql } from '@/lib/graphql/runner';
 import { fileQueue } from '@/lib/offline/file-queue';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
 import { requestWidgetSync } from '@/lib/widget/sync';
+import { lenderInsteadOfLink } from './lender-redirect';
 import type { Busy, Step } from './new-entry-steps';
 
 /**
@@ -97,6 +99,13 @@ export function useNewEntrySubmit({
     router.back();
   };
 
+  /** Closes the form without a toast ("Pagar a …" takes over). */
+  const leave = () => {
+    setBusy(null);
+    emitTransactionsChanged();
+    router.back();
+  };
+
   /** Runs a save; a failure shows under the form. */
   async function saving(action: () => Promise<void>, onError?: () => void) {
     setBusy('saving');
@@ -116,8 +125,22 @@ export function useNewEntrySubmit({
   const createEntry = (payload: CreateTransactionPayload) =>
     saving(async () => {
       if (paying && payload.type === 'expense') {
-        await createPaymentExpense(paying, payload, gql);
+        const result = await payWithNewExpense(paying, payload, gql);
         setBusy(null);
+        if (result.kind === 'needsLenderDialog') {
+          // A personal loan's payment with another amount: nothing was
+          // saved; the user splits it in "Pagar a …", which rises once
+          // this form has gone.
+          const { prefill } = result;
+          router.back();
+          openLenderPaymentAfterClose({
+            target: prefill.target,
+            name: prefill.lenderName,
+            prefill,
+            from: { debtId: paying.debtId!, dueDate: paying.day, occurrenceId: paying.occurrenceId, accountId: prefill.accountId },
+          });
+          return;
+        }
         requestWidgetSync();
         finish(t('newEntry.toasts.paymentLinked', { name: paying.name }));
         return;
@@ -192,8 +215,13 @@ export function useNewEntrySubmit({
   const linkExisting = (option: PayableOption, transactionId: string) =>
     saving(
       async () => {
-        if (option.debtId) await linkLoanPayment(option.occurrenceId, transactionId, gql);
-        else await payWithExpense(option.occurrenceId, transactionId, gql);
+        try {
+          if (option.debtId) await linkLoanPayment(option.occurrenceId, transactionId, gql);
+          else await payWithExpense(option.occurrenceId, transactionId, gql);
+        } catch (error) {
+          if (await lenderInsteadOfLink(error, option, transactionId, { gql, close: leave })) return;
+          throw error;
+        }
         setBusy(null);
         requestWidgetSync();
         finish(t('newEntry.toasts.alreadyRegisteredLinked', { name: option.name }));
@@ -217,7 +245,13 @@ export function useNewEntrySubmit({
     if (!link) return finish(step.saved);
     const { option, transactionId } = step;
     await saving(async () => {
-      await linkExpenseToPayment(option, transactionId, gql);
+      try {
+        await linkExpenseToPayment(option, transactionId, gql);
+      } catch (error) {
+        // The expense is saved; another amount than the payment's is split in "Pagar a …".
+        if (await lenderInsteadOfLink(error, option, transactionId, { gql, close: leave })) return;
+        throw error;
+      }
       setBusy(null);
       requestWidgetSync();
       finish(t('newEntry.toasts.paymentLinked', { name: option.name }));

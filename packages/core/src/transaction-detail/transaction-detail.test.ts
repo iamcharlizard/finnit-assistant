@@ -455,6 +455,88 @@ describe('transaction detail: loan payments', () => {
       label: 'Pago de Préstamo DiDi del 3 de octubre',
       occurrenceId: 'occ-1',
     });
+    // Older answers without loanPayments: one row per loan.
+    assert.equal(view.loanPayments?.loans.length, 1);
+  });
+
+  it('lists what one movement paid on each loan of the lender', () => {
+    const view = toTransactionDetailView(
+      tx({
+        amount: 1458.33,
+        loanPayment: {
+          debtId: 'a',
+          debtName: 'Préstamo de Oscar',
+          occurrenceId: null,
+          dueDate: null,
+        },
+        loanPayments: [
+          {
+            debtId: 'a',
+            debtName: 'Préstamo de Oscar',
+            lenderName: 'Oscar',
+            amount: 1000,
+            occurrenceId: null,
+            dueDate: null,
+            items: [
+              {
+                id: 'first#1',
+                kind: 'installment',
+                description: null,
+                number: 1,
+                of: 1,
+                dueDate: null,
+                amount: 1000,
+              },
+            ],
+          },
+          {
+            debtId: 'b',
+            debtName: 'Tarjeta de Oscar',
+            lenderName: 'Oscar',
+            amount: 458.33,
+            occurrenceId: null,
+            dueDate: null,
+            items: [
+              {
+                id: 'lav#2',
+                kind: 'installment',
+                description: 'Lavadora',
+                number: 2,
+                of: 6,
+                dueDate: '2026-06-02T00:00:00.000Z',
+                amount: 458.33,
+              },
+            ],
+          },
+          {
+            debtId: 'c',
+            debtName: 'Préstamo viejo',
+            lenderName: 'Oscar',
+            amount: 50,
+            occurrenceId: null,
+            dueDate: null,
+            items: [],
+          },
+        ],
+      }),
+      today,
+      es,
+    );
+    const paid = view.loanPayments!;
+    assert.equal(paid.title, 'Pago a Oscar');
+    assert.deepEqual(
+      paid.rows.map((r) => [r.label, r.dateLabel, r.href]),
+      [
+        [
+          'Préstamo de Oscar · $1,000.00',
+          'Sin fecha límite',
+          '/planning/debts/a',
+        ],
+        ['Lavadora 02/06 · $458.33', '2 jun', '/planning/debts/b'],
+        ['Abono al saldo · $50.00', null, '/planning/debts/c'],
+      ],
+    );
+    assert.equal(paid.loans[1]!.amountLabel, '$458.33');
   });
 });
 

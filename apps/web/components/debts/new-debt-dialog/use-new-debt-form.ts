@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 
+import { chargeWhenChoices } from '@finnit/core/debts/charge-due';
 import type { BudgetCategory } from '@finnit/core/budgets/types';
 import {
   createOtherDebt,
@@ -98,7 +99,10 @@ export function useNewDebtForm({
   );
   const [form, setForm] = React.useState<LoanForm>(() =>
     withDefaultPaymentCategory(
-      newLoanForm(isLoanKind(initialKind) ? initialKind : 'institutional'),
+      newLoanForm(
+        isLoanKind(initialKind) ? initialKind : 'institutional',
+        today,
+      ),
       categories,
     ),
   );
@@ -178,6 +182,12 @@ export function useNewDebtForm({
   const balanceChosen = React.useRef(false);
 
   function update(patch: Partial<LoanForm>) {
+    // At months needs the lender's card: another way of lending drops it.
+    if (
+      patch.lendingMethod !== undefined &&
+      !chargeWhenChoices(patch.lendingMethod).includes(form.when)
+    )
+      patch = { ...patch, when: 'none' };
     if (patch.depositAddsToBalance !== undefined) balanceChosen.current = true;
     else if (patch.startDate !== undefined && !balanceChosen.current)
       patch = {

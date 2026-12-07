@@ -88,8 +88,14 @@ export function notificationHref(
     }
     case 'budget':
       return '/planning/budgets';
-    case 'debt_due':
-      return '/planning/debts';
+    case 'debt_due': {
+      // A personal loan's reminder: "<debt id>:<due day>:<before|today>".
+      const debt =
+        n.relatedEntityType === 'debt' ? n.relatedEntityId?.split(':')[0] : null;
+      return debt
+        ? `/planning/debts/${encodeURIComponent(debt)}`
+        : '/planning/debts';
+    }
     case 'balance_mismatch': {
       // relatedEntityId is "<account id>:<day>".
       const account = n.relatedEntityId?.split(':')[0];

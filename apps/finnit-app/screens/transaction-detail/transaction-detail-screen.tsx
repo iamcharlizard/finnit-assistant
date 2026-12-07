@@ -18,6 +18,7 @@ import {
   BodySkeleton,
   SummarySkeleton,
 } from '@/components/transaction-detail/detail-skeleton';
+import { LoanPaymentsSection } from '@/components/transaction-detail/loan-payments-section';
 import { TransactionFacts } from '@/components/transaction-detail/transaction-facts';
 import { TransactionSummary } from '@/components/transaction-detail/transaction-summary';
 import { useView } from '@/lib/graphql/use-view';
@@ -155,6 +156,7 @@ export function TransactionDetailScreen() {
             merchant={data.form.merchantName}
             description={data.form.description}
           />
+          {view.loanPayments ? <LoanPaymentsSection view={view.loanPayments} /> : null}
           <ActionsList title={t('actionsTitle')} actions={actions} />
           {view.deleteBlock ? (
             <Text className="-mt-2 px-1 text-xs text-on-surface-variant">
@@ -173,6 +175,7 @@ export function TransactionDetailScreen() {
             onClose={() => setSheet(null)}
             changed={changed}
             refresh={refresh}
+            open={setSheet}
           />
         </TwView>
       ) : null}

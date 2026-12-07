@@ -94,6 +94,10 @@ export interface PaymentItem {
   match: PaymentMatchItem | null;
   /** Set for a loan's payment. */
   debtId: string | null;
+  /** A loan's payment paid in part: "Pagado $300.00 de $1,000.00"; else null. */
+  paidLabel: string | null;
+  /** Paid share of a loan's payment, 0–1 (a bar when `paidLabel` is set). */
+  progress: number;
   accountId: string | null;
   categoryId: string | null;
   actions: PaymentAction[];
@@ -231,6 +235,12 @@ export function toPaymentItem(
   const suggestion =
     reconcile === 'toConfirm' ? payment.matchSuggestion! : null;
   const amount = formatMoney(payment.expectedAmount, expense.currency, locale);
+  const paid = payment.paidAmount ?? 0;
+  const partlyPaid =
+    paid > 0 &&
+    paid < payment.expectedAmount &&
+    status !== 'paid' &&
+    status !== 'skipped';
   const account = expense.accountId
     ? accountsById.get(expense.accountId)
     : undefined;
@@ -271,6 +281,16 @@ export function toPaymentItem(
         }
       : null,
     debtId: expense.debtId ?? null,
+    paidLabel: partlyPaid
+      ? t('debts.lenderPayment.paidOf', {
+          paid: formatMoney(paid, expense.currency, locale),
+          amount,
+        })
+      : null,
+    progress:
+      payment.expectedAmount > 0
+        ? Math.min(1, Math.max(0, paid / payment.expectedAmount))
+        : 0,
     accountId: expense.accountId ?? null,
     categoryId: expense.categoryId ?? null,
     actions: paymentActions(

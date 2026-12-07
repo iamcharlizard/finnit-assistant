@@ -23,13 +23,16 @@ import {
   recurringErrorMessage,
 } from '@finnit/core/recurring/api';
 import type { DayKey } from '@finnit/core/finance/dates';
+import { needsLenderSplit } from '@/lib/debts/lender-movement';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
 import { ExpensePicker } from './expense-picker';
 
 /**
  * "Ligar gasto" on a payment (open, or paid without a movement) of a loan
- * or a recurring expense: pick the expense that paid it. Mounted while open.
+ * or a recurring expense: pick the expense that paid it. A personal loan's
+ * payment the expense doesn't pay exactly closes this and hands the
+ * expense to `onNeedsLender` ("Pagar a …" with it). Mounted while open.
  */
 export function LinkExpenseDialog({
   source = 'loan',
@@ -39,6 +42,7 @@ export function LinkExpenseDialog({
   today,
   onClose,
   onLinked,
+  onNeedsLender,
 }: {
   source?: PaymentSource;
   occurrenceId: string;
@@ -47,6 +51,8 @@ export function LinkExpenseDialog({
   today: DayKey;
   onClose: () => void;
   onLinked: () => void;
+  /** A personal loan's payment with another amount: split that expense. */
+  onNeedsLender?: (transactionId: string) => void;
 }) {
   const exit = useDialogExit();
   const { t } = useLocalizer();
@@ -68,6 +74,10 @@ export function LinkExpenseDialog({
       }
       exit.after(onLinked)();
     } catch (e) {
+      if (source === 'loan' && onNeedsLender && needsLenderSplit(e)) {
+        exit.after(() => onNeedsLender(transactionId))();
+        return;
+      }
       setError(
         source === 'loan'
           ? debtErrorMessage(e, t)

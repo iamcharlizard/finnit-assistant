@@ -3,6 +3,8 @@ import {
   CreateDebtInput,
   CreateDebtPaymentInput,
   RecordDebtPaymentInput,
+  RecordLenderPaymentInput,
+  ReopenLenderPaymentInput,
   UpdateDebtInput,
   UpdateLoanInput,
 } from '../../debts/dto/debt.dto';
@@ -14,6 +16,7 @@ import {
   required,
   restore,
   text,
+  type Handler,
   type HandlerDeps,
   type Handlers,
 } from './shared';
@@ -22,6 +25,31 @@ import {
 export function debtHandlers(deps: HandlerDeps): Handlers {
   const { prisma, debts, loans } = deps;
   const checked = checkedBy(prisma);
+  /** One payment to a lender (all their loans, or one loan). */
+  const recordLenderPayment: Handler = async (userId, op, sync) => {
+    const value = await input(RecordLenderPaymentInput, op.args?.input);
+    value.contactId = await contactRef(prisma, userId, value.contactId);
+    // Installment ids are the same on both sides; payments may be virtual.
+    const ref = (id: string) =>
+      id.includes('#') ? Promise.resolve(id) : occurrenceRef(deps, userId, id);
+    value.itemIds = await Promise.all((value.itemIds ?? []).map(ref));
+    if (value.receiverId) value.receiverId = await ref(value.receiverId);
+    const paymentIds = op.args?.paymentIds as
+      | Record<string, unknown>
+      | undefined;
+    return deps.lenderPayments.record(userId, value, {
+      transactionId: optionalId(op.args?.transactionId),
+      paymentIds: paymentIds
+        ? Object.fromEntries(
+            Object.entries(paymentIds).flatMap(([debtId, id]) => {
+              const own = optionalId(id);
+              return own ? [[debtId, own]] : [];
+            }),
+          )
+        : undefined,
+      clientWrittenAt: sync.clientWrittenAt,
+    });
+  };
   return {
     'Debt.restore': restore(async (row, related, userId, newId, sync) => {
       const charges = related.charges ?? [];
@@ -166,6 +194,19 @@ export function debtHandlers(deps: HandlerDeps): Handlers {
         clientWrittenAt: sync.clientWrittenAt,
       });
     },
+    'Debt.recordLenderPayment': recordLenderPayment,
+    'Debt.reopenLenderPayment': async (userId, op) => {
+      const value = await input(ReopenLenderPaymentInput, op.args?.input);
+      const ref = (id: string) =>
+        id.includes('#')
+          ? Promise.resolve(id)
+          : occurrenceRef(deps, userId, id);
+      value.itemId = await ref(value.itemId);
+      value.itemIds = await Promise.all((value.itemIds ?? []).map(ref));
+      if (value.receiverId) value.receiverId = await ref(value.receiverId);
+      return deps.lenderPayments.reopen(userId, value);
+    },
+    'Contact.recordLenderPayment': recordLenderPayment,
     'Debt.createPayment': async (userId, op) =>
       debts.createPayment(
         userId,

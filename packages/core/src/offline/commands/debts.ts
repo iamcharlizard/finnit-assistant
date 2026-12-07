@@ -10,16 +10,22 @@ import { opLabel, type OpLabel } from '../labels';
 import { appliedEffect, effectOf, notCounted } from '@finnit/rules/balance-effect';
 import { allocatePayment } from '@finnit/rules/loan-math';
 import {
+  defaultFirstMonth,
   installmentDateFits,
   installmentsTotal,
   isInstallmentPaid,
   moveInstallment,
+  onPaymentDay,
   planInstallments,
+  planPersonalInstallments,
   rebuildInstallments,
   spreadDifference,
   type InstallmentRow,
-  type PlannedInstallment,
+  type StoredPlan,
 } from '@finnit/rules/charge-installments';
+import { paysByInstallments } from '@finnit/rules/lender-payment';
+import { lenderItems } from '../resolvers/lender';
+import { splitLenderPayment, writeLenderPayment } from './lender';
 import { isScheduledByCharges } from '@finnit/rules/debt-ledger';
 import { addDays, dueDatesAfter, dueDatesBetween, toDateOnly } from '@finnit/rules/schedule';
 
@@ -184,11 +190,27 @@ function chargeFields(input: Input): RowData {
     'depositAddsToBalance',
     'purposeCategoryId',
     'lendingMethod',
+    'paymentDay',
   ]) {
     if (input[field] !== undefined) set[field] = input[field];
   }
   if (input.date) set.date = dayIso(input.date);
   if (input.firstPaymentDate) set.firstPaymentDate = dayIso(input.firstPaymentDate);
+  // A personal loan's deadline is one installment due on it; at months on
+  // the card's payment day, the first is that day of the first month.
+  if (input.dueDate) {
+    set.installments = 1;
+    set.firstPaymentDate = dayIso(input.dueDate);
+    set.paymentDay = null;
+  } else if (input.paymentDay && input.installments) {
+    const month = input.firstPaymentDate
+      ? toDateOnly(new Date(String(input.firstPaymentDate)))
+      : defaultFirstMonth(toDateOnly(new Date(String(input.date))));
+    set.paymentDay = num(input.paymentDay);
+    set.firstPaymentDate = onPaymentDay(month, num(input.paymentDay)).toISOString();
+  } else if (input.installments !== undefined) {
+    set.paymentDay = null;
+  }
   if (input.totalToRepay !== undefined && input.totalToRepay !== null) set.totalToRepay = num(input.totalToRepay);
   else if (input.installmentAmount && input.installments) set.totalToRepay = cents(num(input.installmentAmount) * num(input.installments));
   else if (input.principal !== undefined) set.totalToRepay = num(input.principal);
@@ -230,7 +252,7 @@ async function writeInstallments(
   draft: Draft,
   ctx: LocalContext,
   chargeId: string,
-  rows: PlannedInstallment[],
+  rows: StoredPlan[],
   remove: string[] = [],
   editedAt?: string | null,
 ) {
@@ -238,19 +260,20 @@ async function writeInstallments(
   const now = ctx.now.toISOString();
   for (const row of rows) {
     const current = await draft.get('DebtChargeInstallment', row.id);
-    const values = { number: row.number, dueDate: row.dueDate.toISOString(), amount: row.amount };
+    const values = { number: row.number, dueDate: row.dueDate ? row.dueDate.toISOString() : null, amount: row.amount };
     if (!current) {
       draft.put('DebtChargeInstallment', row.id, {
         id: row.id,
         chargeId,
         ...values,
+        paidAmount: row.paidAmount ?? 0,
         editedAt: editedAt ?? null,
         createdAt: now,
         updatedAt: now,
         version: 1,
       });
     } else if (
-      dateOf(current.dueDate)!.getTime() !== row.dueDate.getTime() ||
+      (dateOf(current.dueDate)?.getTime() ?? null) !== (row.dueDate?.getTime() ?? null) ||
       num(current.amount) !== row.amount ||
       num(current.number) !== row.number ||
       (editedAt === null && current.editedAt)
@@ -275,6 +298,29 @@ async function syncChargeInstallments(draft: Draft, ctx: LocalContext, ledger: D
   const installmentAmount =
     ledger.row.installmentAmount === null || ledger.row.installmentAmount === undefined ? null : num(ledger.row.installmentAmount);
   const scheduled = isScheduledByCharges({ loanType: ledger.row.loanType === undefined ? null : (ledger.row.loanType as string | null), installmentAmount });
+  if (ledger.row.loanType === 'personal' && paysByInstallments({ installmentAmount })) {
+    // A personal loan's debts: undated, one deadline, or on the card's day.
+    const planned = planPersonalInstallments(ledger.expense ? ruleOf(ledger.expense) : null, chargeId, {
+      date: dateOf(charge.date)!,
+      firstPaymentDate: dateOf(charge.firstPaymentDate),
+      totalToRepay: num(charge.totalToRepay),
+      installments: charge.installments === null || charge.installments === undefined ? null : num(charge.installments),
+      installmentsPaid: num(charge.installmentsPaid),
+      paymentDay: charge.paymentDay === null || charge.paymentDay === undefined ? null : num(charge.paymentDay),
+    });
+    if (existing.length > 0 && !rebuild) return;
+    const keep = new Set(planned.map((row) => row.id));
+    // What was paid on them comes back from the server.
+    await writeInstallments(
+      draft,
+      ctx,
+      chargeId,
+      planned,
+      existing.filter((row) => !keep.has(row.id)).map((row) => row.id),
+      existing.length > 0 ? null : undefined,
+    );
+    return;
+  }
   if (!ledger.expense || !charge.installments || !scheduled) {
     for (const row of existing) draft.delete('DebtChargeInstallment', row.id);
     return;
@@ -316,6 +362,7 @@ function termsChanged(before: Row, after: RowData): boolean {
     same('totalToRepay', (v) => (v === null || v === undefined ? null : num(v))) &&
     same('installments', (v) => (v === null || v === undefined ? null : num(v))) &&
     same('installmentsPaid', (v) => num(v ?? 0)) &&
+    same('paymentDay', (v) => (v === null || v === undefined ? null : num(v))) &&
     same('firstPaymentDate', time)
   );
 }
@@ -333,6 +380,31 @@ export const debtCommands: Record<string, RootResolver> = {
     const account = await draft.get('Account', String(input.accountId));
     if (!account || account.userId !== ctx.userId) throw new LocalNotFoundError('Account not found');
 
+    const installmentAmount = debt.installmentAmount === null || debt.installmentAmount === undefined ? null : num(debt.installmentAmount);
+    if (debt.loanType === 'personal' && paysByInstallments({ installmentAmount })) {
+      // Its payments go to its debts' installments (the API maps it the same way).
+      const chosen = [...((input.occurrenceIds as string[] | undefined) ?? []), ...(input.occurrenceId ? [String(input.occurrenceId)] : [])];
+      const preferDates = await Promise.all(
+        chosen.map(async (id) => {
+          const { occurrence, expense } = await occurrenceById(draft, ctx, id);
+          if (expense.debtId !== debt.id) throw new LocalNotFoundError('Scheduled payment not found');
+          return String(occurrence.originalDueDate ?? occurrence.dueDate).slice(0, 10);
+        }),
+      );
+      const loans = await lenderItems(draft, ctx, [ledger]);
+      const split = splitLenderPayment(loans, { amount }, { fill: true, preferDates });
+      const ids = { transactionId: ctx.uuid(), paymentIds: { [debt.id]: ctx.uuid() } };
+      await writeLenderPayment(ctx, draft, [ledger], loans, split, input, ids);
+      await record(ctx, draft, {
+        entity: 'Debt',
+        kind: 'recordPayment',
+        entityId: debt.id,
+        args: { input, transactionId: ids.transactionId, paymentId: ids.paymentIds[debt.id] },
+        label: opLabel('debtPayment', { name: String(debt.name) }),
+        dependsOn: [debt.id, account.id, input.categoryId, input.occurrenceId, ...chosen],
+      });
+      return showDebt(readerOf(ctx), ctx, debt.id);
+    }
     const date = dayIso(input.date);
     const categoryId =
       (input.categoryId as string | undefined) ??
@@ -734,10 +806,13 @@ export const debtCommands: Record<string, RootResolver> = {
     const charge = row ? await draft.get('DebtCharge', String(row.chargeId)) : null;
     if (!row || !charge) throw new LocalNotFoundError('Installment not found');
     const ledger = await requireDebt(draft, ctx, String(charge.debtId));
+    // A personal loan's debts have their own dates: the server moves them.
+    if (ledger.row.loanType === 'personal') throw new Error('OFFLINE_UNSUPPORTED');
     if (!ledger.expense) throw new LocalRuleError('The loan has no schedule');
     const rule = ruleOf(ledger.expense);
-    const rows: InstallmentRow[] = storedSchedule(ledger.schedules.get(charge.id));
-    const current = rows.find((r) => r.id === row.id)!;
+    const rows = storedSchedule(ledger.schedules.get(charge.id)).flatMap((r) => (r.dueDate ? [{ ...r, dueDate: r.dueDate }] : []));
+    const current = rows.find((r) => r.id === row.id);
+    if (!current) throw new Error('OFFLINE_UNSUPPORTED');
     const paid = await paidDueDates(draft, ledger.expense.id);
     if (isInstallmentPaid(current, num(charge.installmentsPaid), paid)) throw new LocalRuleError('A paid installment cannot change');
     const dueDate = input.dueDate ? toDateOnly(new Date(String(input.dueDate))) : current.dueDate;
@@ -778,6 +853,7 @@ export const debtCommands: Record<string, RootResolver> = {
     const ledger = await requireDebt(draft, ctx, String(charge.debtId));
     const rows: InstallmentRow[] = storedSchedule(ledger.schedules.get(chargeId));
     if (rows.length === 0) throw new LocalRuleError('The purchase has no installments');
+    if (ledger.row.loanType === 'personal') throw new Error('OFFLINE_UNSUPPORTED');
     if (input.mode === 'total') {
       const sum = installmentsTotal(rows);
       if (sum + CENT / 2 < num(charge.principal)) throw new LocalRuleError('The installments add up to less than the purchase');

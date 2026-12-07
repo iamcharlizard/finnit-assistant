@@ -6,6 +6,7 @@ import { MoneyInput } from '@finnit/ui/components/ui/money-input';
 
 import { SwitchField } from '@/components/finance/switch-field';
 import { SelectField } from '@/components/recurring/select-field';
+import { asksInitialDue } from '@finnit/core/debts/loan-form';
 import { LOAN_FREQUENCIES } from '@finnit/core/debts/types';
 import { useLocalizer } from '@/lib/i18n/client';
 import {
@@ -21,10 +22,15 @@ export function OpenTermsFields({ form, errors, update }: LoanSectionProps) {
   const { t } = useLocalizer();
   const tf = useTranslations('debts.loan');
   const errorText = useLoanErrorText();
+  // At months by rate the installments work the total out.
+  const byRate =
+    asksInitialDue(form) &&
+    form.when === 'months' &&
+    form.interestMode === 'rate';
 
   return (
     <>
-      <div className="flex flex-col gap-1">
+      <div className={byRate ? 'hidden' : 'flex flex-col gap-1'}>
         <MoneyInput
           label={tf('personalTotal')}
           placeholder={tf('personalTotalPlaceholder')}

@@ -445,7 +445,7 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
       where: { id: transactionId, userId },
       include: {
         debtPurchase: { select: { id: true } },
-        debtPayment: { select: { id: true } },
+        debtPayments: { select: { id: true } },
         recurringPayment: { select: { id: true } },
       },
     });
@@ -460,7 +460,7 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
     }
     if (
       movement.debtPurchase ||
-      movement.debtPayment ||
+      movement.debtPayments.length > 0 ||
       movement.recurringPayment
     ) {
       throw new ConflictError('This movement already pays something else');
@@ -581,7 +581,7 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
         type: TransactionType.expense,
         account: { type: AccountType.credit },
         debtPurchase: { is: null },
-        debtPayment: { is: null },
+        debtPayments: { none: {} },
         recurringPayment: { is: null },
       },
     });

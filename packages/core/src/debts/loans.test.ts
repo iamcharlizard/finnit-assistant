@@ -420,8 +420,9 @@ describe('personal loan in installments', () => {
   });
 
   it('sends the first payment after the date, and checks it', () => {
+    // Amounts on the loan's own dates (purchase financing): no "when".
     const form = {
-      ...newChargeForm({ loanType: 'personal' }, today),
+      ...newChargeForm({ loanType: 'purchase_financing' }, today),
       principal: '3000',
       installments: '3',
       destination: 'purchase' as const,
@@ -1103,5 +1104,33 @@ describe('loan detail view', () => {
     assert.deepEqual(row?.concepts, ['Pantalla 01/02', 'Audífonos 01/02']);
     assert.equal(row?.dueAmount, 500);
     assert.match(row?.partialLabel ?? '', /300\.00.*800\.00/);
+    // Only personal loans reopen by moving the money.
+    assert.equal(row?.reopenItemId, null);
+  });
+
+  it('gives a personal loan\'s paid or part-paid rows what "Reabrir" reopens', () => {
+    const view = buildLoanDetailView(
+      { ...debt, loanType: 'personal', charges: [] },
+      [
+        item('2026-10-15', { status: 'paid', amount: 500, paidAmount: 500 }),
+        item('2026-11-15', { amount: 500, paidAmount: 200 }),
+        item('2026-12-15', { amount: 500 }),
+        item('2027-01-15', {
+          occurrenceId: null,
+          projected: true,
+          amount: 500,
+          paidAmount: 100,
+          installments: [
+            { id: 'c1#4', number: 4, of: 4, amount: 500, description: 'Lavadora' },
+          ],
+        }),
+      ],
+      { today },
+      es,
+    );
+    assert.deepEqual(
+      view.schedule.map((r) => r.reopenItemId),
+      ['occ-2026-10-15', 'occ-2026-11-15', null, 'c1#4'],
+    );
   });
 });

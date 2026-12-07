@@ -54,7 +54,8 @@ export function TransactionFacts({
       label: t('fields.status'),
       value: view.pending ? tf('pending') : view.inProcess ? tf('inProcess') : tf('completed'),
     },
-    ...(view.loan ? [{ label: t('fields.loan'), value: view.loan.label, href: view.loan.href, wide: true }] : []),
+    // "Pago a Oscar" (LoanPaymentsSection) lists the loans when there are any.
+    ...(view.loan && !view.loanPayments ? [{ label: t('fields.loan'), value: view.loan.label, href: view.loan.href, wide: true }] : []),
     ...(view.recurring ? [{ label: t('fields.recurring'), value: view.recurring.label, href: view.recurring.href, wide: true }] : []),
     ...(!view.isPrivate && merchant ? [{ label: t('fields.merchant'), value: merchant }] : []),
     ...(!view.isPrivate && description && description !== merchant && !/^Transfer to .+/i.test(description)

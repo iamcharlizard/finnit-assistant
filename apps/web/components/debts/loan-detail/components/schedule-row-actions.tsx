@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   Pencil,
   Receipt,
+  RotateCcw,
   Unlink,
 } from 'lucide-react';
 
@@ -23,10 +24,15 @@ import {
 
 import type { ScheduleRow } from '@finnit/core/debts/detail-view';
 
+/** What "Reabrir" reopens on a personal loan's row (core's `reopenItemId`). */
+function reopenItemOf(row: ScheduleRow): string | null {
+  return row.reopenItemId;
+}
+
 /**
  * One "⋮" with what can be done with a payment: pay it, see what it covers,
  * edit a card installment, move it, link an expense, open or unlink its
- * movement. Nothing to do: no button.
+ * movement, and (personal loans) reopen it. Nothing to do: no button.
  */
 export function ScheduleRowActions({
   row,
@@ -37,6 +43,7 @@ export function ScheduleRowActions({
   onOpenMovement,
   onEditInstallment,
   onParts,
+  onReopen,
 }: {
   row: ScheduleRow;
   onPay: (row: ScheduleRow) => void;
@@ -46,13 +53,17 @@ export function ScheduleRowActions({
   onOpenMovement: (transactionId: string) => void;
   onEditInstallment?: (row: ScheduleRow) => void;
   onParts: (row: ScheduleRow) => void;
+  /** Personal loans: "Reabrir pago" of the installment or payment id. */
+  onReopen?: (itemId: string) => void;
 }) {
+  const tr = useTranslations('recurring.actions');
   const td = useTranslations('debts.detail');
   const tl = useTranslations('debts.links');
   const tc = useTranslations('debts.chargeSchedule');
   // A card purchase's installment is billed by the card: it is edited, or
   // linked to its charge, not paid or moved from here.
   const card = Boolean(row.editOccurrenceId);
+  const reopenId = onReopen ? reopenItemOf(row) : null;
   const items = [
     !card && row.occurrenceId
       ? {
@@ -100,6 +111,14 @@ export function ScheduleRowActions({
           icon: Receipt,
           label: tl('viewMovement'),
           run: () => onOpenMovement(row.transactionId!),
+        }
+      : null,
+    reopenId && onReopen
+      ? {
+          key: 'reopen',
+          icon: RotateCcw,
+          label: tr('reopen'),
+          run: () => onReopen(reopenId),
         }
       : null,
   ].filter((item) => item !== null);

@@ -11,6 +11,7 @@ export function toRequestError(error: CombinedError): GraphqlRequestError {
     first?.message ?? error.message,
     first?.extensions?.code as string | undefined,
     Boolean(first?.message),
+    first?.extensions?.reason as string | undefined,
   );
 }
 

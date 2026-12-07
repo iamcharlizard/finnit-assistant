@@ -44,16 +44,44 @@ export interface TransactionDetail extends ApiTransaction {
   } | null;
   /** "Diferencia con el banco" of a bank-linked account (recalculated on each sync). */
   bankDifference?: boolean | null;
-  /** The loan payment it is (with its scheduled payment, when there is one). */
+  /** The loan payment it is (with its scheduled payment, when there is one). Deprecated: the first of `loanPayments`. */
   loanPayment?: {
     debtId: string;
     debtName: string;
     occurrenceId: string | null;
     dueDate: string | null;
   } | null;
+  /** Every loan it pays (one movement may pay several loans of one lender). */
+  loanPayments?: ApiTransactionLoanPayment[] | null;
 }
 
-export const TRANSACTION_DETAIL_FIELDS = `${TRANSACTION_FIELDS} originalDescription originalLocked notes categorySource attachments { id fileName fileType fileSize downloadPath uploadedAt } transferCounterpart { transferId converted transactionId accountId accountName direction keptOnDelete } recurringPayment { occurrenceId recurringExpenseId name dueDate } loanPayment { debtId debtName occurrenceId dueDate } bankDifference`;
+/** What a movement's payment put on one installment or scheduled payment. */
+export interface ApiTransactionLoanPaymentItem {
+  id: string;
+  kind: 'installment' | 'occurrence';
+  description: string | null;
+  /** 0 for scheduled payments. */
+  number: number;
+  of: number;
+  /** Null: without a deadline. */
+  dueDate: string | null;
+  amount: number;
+}
+
+export interface ApiTransactionLoanPayment {
+  debtId: string;
+  debtName: string;
+  lenderName: string | null;
+  amount: number | null;
+  items: ApiTransactionLoanPaymentItem[] | null;
+  occurrenceId: string | null;
+  dueDate: string | null;
+}
+
+export const TRANSACTION_LOAN_PAYMENTS_FIELDS =
+  'loanPayments { debtId debtName lenderName amount occurrenceId dueDate items { id kind description number of dueDate amount } }';
+
+export const TRANSACTION_DETAIL_FIELDS = `${TRANSACTION_FIELDS} originalDescription originalLocked notes categorySource attachments { id fileName fileType fileSize downloadPath uploadedAt } transferCounterpart { transferId converted transactionId accountId accountName direction keptOnDelete } recurringPayment { occurrenceId recurringExpenseId name dueDate } loanPayment { debtId debtName occurrenceId dueDate } ${TRANSACTION_LOAN_PAYMENTS_FIELDS} bankDifference`;
 
 /** Where the editor's suggested category comes from (never AI). */
 export type SimilarCategorySource = 'rule' | 'automatic_name' | 'history';

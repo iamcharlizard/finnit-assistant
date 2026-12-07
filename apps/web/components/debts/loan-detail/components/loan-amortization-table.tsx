@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 
 import { Badge } from '@finnit/ui/components/ui/badge';
 import { DataTable, type ColumnDef } from '@finnit/ui/components/ui/data-table';
+import { Progress } from '@finnit/ui/components/ui/progress';
 
 import { useTableLabels } from '@/components/use-table-labels';
 import type {
@@ -47,6 +48,7 @@ export function LoanAmortizationTable({
   onOpenMovement,
   onEditInstallment,
   onParts,
+  onReopen,
 }: {
   rows: ScheduleRow[];
   hasBreakdown: boolean;
@@ -63,6 +65,8 @@ export function LoanAmortizationTable({
   onEditInstallment?: (row: ScheduleRow) => void;
   /** What a payment covers (its purchases' installments, each editable). */
   onParts: (row: ScheduleRow) => void;
+  /** Personal loans: reopens a paid payment, moving its money. */
+  onReopen?: (itemId: string) => void;
 }) {
   const td = useTranslations('debts.detail');
   const labels = useTableLabels();
@@ -135,6 +139,11 @@ export function LoanAmortizationTable({
               <span className="text-xs font-normal text-on-surface-variant">
                 {row.original.partialLabel}
               </span>
+              <Progress
+                value={(row.original.paidAmount / row.original.amount) * 100}
+                aria-label={row.original.partialLabel}
+                className="mt-1 w-24"
+              />
             </span>
           ) : (
             row.original.amountLabel
@@ -174,6 +183,7 @@ export function LoanAmortizationTable({
             onOpenMovement={onOpenMovement}
             onEditInstallment={onEditInstallment}
             onParts={onParts}
+            onReopen={onReopen}
           />
         ),
         meta: right,
@@ -189,6 +199,7 @@ export function LoanAmortizationTable({
     onUnlink,
     onOpenMovement,
     onEditInstallment,
+    onReopen,
     td,
   ]);
 

@@ -380,14 +380,14 @@ export class RecurringLinksService {
       where: { id: transactionId, userId },
       include: {
         recurringPayment: { select: { id: true } },
-        debtPayment: { select: { id: true } },
+        debtPayments: { select: { id: true } },
       },
     });
     if (!movement) throw new NotFoundError('Transaction not found');
     if (movement.type !== TransactionType.expense) {
       throw new ValidationError('Only expenses pay a recurring expense');
     }
-    if (movement.recurringPayment || movement.debtPayment) {
+    if (movement.recurringPayment || movement.debtPayments.length > 0) {
       throw new ConflictError(
         'This transaction already pays another recurring expense',
       );

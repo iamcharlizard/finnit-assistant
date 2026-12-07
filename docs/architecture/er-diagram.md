@@ -34,6 +34,10 @@
 %% API_KEY.scopes: me:read|push:test
 %% API_KEY.key_hash: sha256 of the secret (never stored)
 %% PUSH_DEVICE.platform: ios|android
+%% DEBT_PAYMENT: unique (transaction_id, debt_id), one movement may pay several loans of one lender
+%% DEBT_CHARGE.payment_day: 1-31, lender card's payment day (personal loans at months)
+%% DEBT_CHARGE_INSTALLMENT.id: <charge_id>#<number>; due_date null = no deadline
+%% DEBT_PAYMENT_ALLOCATION: exactly one of occurrence_id / installment_id (check)
 
 erDiagram
   USER ||--o{ ACCOUNT : owns
@@ -61,7 +65,7 @@ erDiagram
   TRANSACTION ||--o{ ATTACHMENT : has
   TRANSACTION ||--o| TRANSFER : may_be_part_of
   TRANSACTION ||--o{ TRANSACTION_TAG : labeled_by
-  TRANSACTION ||--o| DEBT_PAYMENT : can_represent_debt
+  TRANSACTION ||--o{ DEBT_PAYMENT : can_represent_debts
   TRANSACTION ||--o| GOAL_CONTRIBUTION : can_represent_goal
 
   TRANSFER ||--|| TRANSACTION : from_txn
@@ -78,6 +82,12 @@ erDiagram
   IMPORTED_TRANSACTION ||--o| TRANSACTION : matches
 
   RECONCILIATION_SESSION ||--o{ RECONCILIATION_ITEM : includes
+
+  DEBT ||--o{ DEBT_CHARGE : adds
+  DEBT ||--o{ DEBT_PAYMENT : receives
+  DEBT_CHARGE ||--o{ DEBT_CHARGE_INSTALLMENT : due_in
+  DEBT_PAYMENT ||--o{ DEBT_PAYMENT_ALLOCATION : split_into
+  DEBT_CHARGE_INSTALLMENT ||--o{ DEBT_PAYMENT_ALLOCATION : paid_by
 
   TAG ||--o{ TRANSACTION_TAG : links
 
@@ -234,8 +244,39 @@ erDiagram
     uuid id PK
     uuid debt_id FK
     uuid transaction_id FK
+    uuid charge_id FK
+    boolean is_historical
     numeric amount
     date date
+  }
+
+  DEBT_CHARGE {
+    uuid id PK
+    uuid debt_id FK
+    date date
+    numeric principal
+    numeric total_to_repay
+    smallint installments
+    date first_payment_date
+    smallint payment_day
+    text lending_method
+  }
+
+  DEBT_CHARGE_INSTALLMENT {
+    text id PK
+    uuid charge_id FK
+    smallint number
+    date due_date
+    numeric amount
+    numeric paid_amount
+  }
+
+  DEBT_PAYMENT_ALLOCATION {
+    uuid id PK
+    uuid payment_id FK
+    uuid occurrence_id FK
+    text installment_id FK
+    numeric amount
   }
 
   NOTIFICATION {

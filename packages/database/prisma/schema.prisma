@@ -660,7 +660,8 @@ model Transaction {
   transferTo   Transfer? @relation("transfer_to")
 
   attachments               Attachment[]
-  debtPayment               DebtPayment?
+  // A payment to a lender may pay several of their loans: one row per loan.
+  debtPayments              DebtPayment[]
   debtCharge                DebtCharge?
   debtDisbursement          Debt?                      @relation("debt_disbursement")
   debtPurchase              Debt?                      @relation("debt_purchase")
@@ -1291,6 +1292,11 @@ model DebtCharge {
   purposeCategoryId    String?
   // Personal loans: how it was lent (cash, transfer, their card…).
   lendingMethod        LendingMethod?
+  // Personal loans at months on the lender's card: the card's payment day
+  // (1–31, clamped to the month's end); its installments fall on that day
+  // every month from `firstPaymentDate`'s month. A single deadline is
+  // `installments` = 1 with `firstPaymentDate` and no payment day.
+  paymentDay           Int?                  @db.SmallInt
   createdAt            DateTime              @default(now())
 
   debt            Debt                    @relation(fields: [debtId], references: [id], onDelete: Cascade)
@@ -1333,7 +1339,8 @@ model DebtPayment {
   clientUpdatedAt DateTime?
   updatedAt       DateTime  @default(now()) @updatedAt
 
-  @@unique([transactionId])
+  // One movement may pay several loans of the same lender: one row each.
+  @@unique([transactionId, debtId])
   @@index([debtId, date])
   @@index([chargeId])
   @@index([syncTxid])
@@ -1348,17 +1355,22 @@ model DebtPayment {
 /// are deterministic (`<chargeId>#<number>`), so the API and a device
 /// offline build the same rows.
 model DebtChargeInstallment {
-  id        String    @id
-  chargeId  String
-  number    Int       @db.SmallInt
-  dueDate   DateTime  @db.Date
-  amount    Decimal   @db.Decimal(18, 2)
+  id         String    @id
+  chargeId   String
+  number     Int       @db.SmallInt
+  // Null: a personal loan's amount without a deadline.
+  dueDate    DateTime? @db.Date
+  amount     Decimal   @db.Decimal(18, 2)
+  // Personal loans: what payments put on it (DebtPaymentAllocation), or the
+  // whole amount when paid before the charge was registered.
+  paidAmount Decimal   @default(0) @db.Decimal(18, 2)
   // Set when the user changed its date or amount (rebuilding the terms
   // warns before dropping such edits).
   editedAt  DateTime?
   createdAt DateTime  @default(now())
 
-  charge DebtCharge @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  charge      DebtCharge              @relation(fields: [chargeId], references: [id], onDelete: Cascade)
+  allocations DebtPaymentAllocation[]
 
   // Offline sync: bumped by database triggers on every change.
   version         Int       @default(1)
@@ -1371,14 +1383,18 @@ model DebtChargeInstallment {
 }
 
 model DebtPaymentAllocation {
-  id           String   @id @default(uuid())
-  paymentId    String
-  occurrenceId String
-  amount       Decimal  @db.Decimal(18, 2)
-  createdAt    DateTime @default(now())
+  id            String   @id @default(uuid())
+  paymentId     String
+  // Exactly one of them (check constraint): a scheduled payment (loans with
+  // an agreed payment) or a charge's installment (personal loans' debts).
+  occurrenceId  String?
+  installmentId String?
+  amount        Decimal  @db.Decimal(18, 2)
+  createdAt     DateTime @default(now())
 
-  payment    DebtPayment         @relation(fields: [paymentId], references: [id], onDelete: Cascade)
-  occurrence RecurringOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+  payment     DebtPayment            @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  occurrence  RecurringOccurrence?   @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+  installment DebtChargeInstallment? @relation(fields: [installmentId], references: [id], onDelete: Cascade)
 
   // Offline sync: bumped by database triggers on every change.
   version         Int       @default(1)
@@ -1387,7 +1403,9 @@ model DebtPaymentAllocation {
   updatedAt       DateTime  @default(now()) @updatedAt
 
   @@unique([paymentId, occurrenceId])
+  @@unique([paymentId, installmentId])
   @@index([occurrenceId])
+  @@index([installmentId])
   @@index([syncTxid])
 }
 

@@ -21,6 +21,7 @@ import { LoanExpenseCandidate, LoanLinkOptions } from './dto/loan-link.dto';
 import { syncDebtStatus } from './debt-ledger';
 import { DebtsService } from './debts.service';
 import { LoanTrackingService } from './loan-tracking.service';
+import { LenderPaymentsService } from './lender-payments.service';
 import {
   rankLoansForMovement,
   suggestedLoan,
@@ -55,6 +56,7 @@ export class LoanLinksService {
     private readonly debts: DebtsService,
     private readonly recurring: RecurringExpensesService,
     private readonly tracking: LoanTrackingService,
+    private readonly lenderPayments: LenderPaymentsService,
   ) {}
 
   async linkOptions(
@@ -175,6 +177,15 @@ export class LoanLinksService {
     occurrenceId: string,
     transactionId: string,
   ): Promise<Debt> {
+    // A personal loan's open payment (or installment) goes through its
+    // lender's rules: the expense pays exactly that item, or the user
+    // splits it in "Pagar a …" (LENDER_PAYMENT_SPLIT needsReceiver).
+    const lender = await this.lenderPayments.linkExpense(
+      userId,
+      occurrenceId,
+      transactionId,
+    );
+    if (lender) return this.debts.findById(lender.debtId, userId);
     const occurrence = await this.linkableOccurrence(userId, occurrenceId);
     const movement = await this.linkableMovement(userId, transactionId);
     const expense = occurrence.recurringExpense;
@@ -268,7 +279,9 @@ export class LoanLinksService {
     }
 
     if (!keepPaid) {
-      await this.recurring.reopenOccurrence(occurrenceId, userId);
+      await this.recurring.reopenOccurrence(occurrenceId, userId, {
+        allowLender: true,
+      });
       return this.debts.findById(debtId, userId);
     }
 
@@ -321,7 +334,7 @@ export class LoanLinksService {
     const movement = await this.prisma.transaction.findFirst({
       where: { id: transactionId, userId },
       include: {
-        debtPayment: { select: { id: true } },
+        debtPayments: { select: { id: true } },
         recurringPayment: { select: { id: true } },
         category: { select: { key: true } },
       },
@@ -330,7 +343,7 @@ export class LoanLinksService {
     if (movement.type !== TransactionType.expense) {
       throw new ValidationError('Only an expense can pay a loan');
     }
-    if (movement.debtPayment || movement.recurringPayment) {
+    if (movement.debtPayments.length > 0 || movement.recurringPayment) {
       throw new ConflictError('This movement already pays something else');
     }
     return movement;

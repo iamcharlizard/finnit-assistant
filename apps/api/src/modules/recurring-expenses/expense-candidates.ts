@@ -62,7 +62,7 @@ export async function findExpenseCandidates(
     type: TransactionType.expense,
     isPending: false,
     cancelledAt: null,
-    debtPayment: { is: null },
+    debtPayments: { none: {} },
     recurringPayment: { is: null },
     ...(text
       ? {

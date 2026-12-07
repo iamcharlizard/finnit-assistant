@@ -17,6 +17,7 @@ import {
   type DebtDestination,
 } from './types';
 import { formatRate } from './view';
+import { buildChargeScheduleView } from './charge-schedule-view';
 
 /** Status of one schedule row as the loan page shows it. */
 export type ScheduleRowStatus =
@@ -246,6 +247,12 @@ export interface LentRow {
   total: string | null;
   /** Paid in installments: how many, else null. */
   installments: number | null;
+  /** Everything on it is paid (hidden unless "Mostrar pagados"). */
+  paidOff: boolean;
+  /** Of what is repaid, how much is paid (0–100). */
+  paidPercent: number;
+  /** "Falta $X" while partly paid, else null. */
+  remainingLabel: string | null;
 }
 
 export interface PaymentRow {
@@ -500,7 +507,7 @@ export function buildLoanDetailView(
       destination: charge.destination,
       purpose: categoryName(charge.purposeCategoryId),
     })),
-    lent: lentRows(debt, { money, categoryName, locale, t }),
+    lent: lentRows(debt, schedule, today, { money, categoryName, locale, t }),
     payments: debt.payments.map((payment) => ({
       id: payment.id,
       date: dayKeyOf(payment.date),
@@ -525,8 +532,70 @@ export function installmentsConcepts(
   );
 }
 
+/**
+ * How much of an amount lent (or a purchase) is paid: a personal loan paid
+ * by installments keeps it on each one (`paidAmount`, partial payments
+ * too); other loans count the installments their schedule marks paid.
+ */
+function chargePaid(
+  debt: ApiDebtDetail,
+  charge: ApiDebtDetail['charges'][number],
+  schedule: ApiLoanScheduleItem[],
+  today: DayKey,
+  localizer: Localizer,
+): number {
+  const stored = charge.schedule ?? [];
+  if (
+    debt.loanType === 'personal' &&
+    !debt.installmentAmount &&
+    stored.length > 0
+  ) {
+    return roundCents(
+      stored.reduce(
+        (sum, row) => sum + Math.min(row.paidAmount ?? 0, row.amount),
+        0,
+      ),
+    );
+  }
+  const view = buildChargeScheduleView(
+    debt,
+    charge,
+    schedule,
+    { today },
+    localizer,
+  );
+  return roundCents(
+    view.rows
+      .filter((row) => row.status === 'paid' || row.status === 'historical')
+      .reduce((sum, row) => sum + row.amount, 0),
+  );
+}
+
+function paidState(
+  paid: number,
+  owed: number,
+  allPaid: boolean,
+  money: (n: number) => string,
+  t: Localizer['t'],
+): Pick<LentRow, 'paidOff' | 'paidPercent' | 'remainingLabel'> {
+  const left = roundCents(owed - paid);
+  if (allPaid || owed <= 0 || left <= 0.005) {
+    return { paidOff: true, paidPercent: 100, remainingLabel: null };
+  }
+  return {
+    paidOff: false,
+    paidPercent: Math.min(100, Math.max(0, Math.round((paid / owed) * 100))),
+    remainingLabel:
+      paid > 0
+        ? t('debts.detail.lent.remaining', { amount: money(left) })
+        : null,
+  };
+}
+
 function lentRows(
   debt: ApiDebtDetail,
+  schedule: ApiLoanScheduleItem[],
+  today: DayKey,
   {
     money,
     categoryName,
@@ -541,6 +610,8 @@ function lentRows(
 ): LentRow[] {
   const method = (m: ApiDebtDetail['lendingMethod']) =>
     m ? t(`debts.lending.methods.${m}`) : null;
+  // A loan paid off has every amount paid, whatever its rows say.
+  const allPaid = debt.status === 'paid_off' || debt.remainingBalance <= 0;
   const initialTotal = debt.totalToRepay ?? debt.principal;
   const start = debt.startDate ? dayKeyOf(debt.startDate) : '';
   const initial: LentRow = {
@@ -561,9 +632,14 @@ function lentRows(
     amount: money(debt.principal),
     total: initialTotal !== debt.principal ? money(initialTotal) : null,
     installments: null,
+    // Only the loan as a whole says whether its first amount is paid.
+    paidOff: allPaid,
+    paidPercent: allPaid ? 100 : 0,
+    remainingLabel: null,
   };
   const added = debt.charges.map((charge): LentRow => {
     const day = dayKeyOf(charge.date);
+    const paid = chargePaid(debt, charge, schedule, today, { locale, t });
     return {
       key: charge.id,
       chargeId: charge.id,
@@ -579,10 +655,21 @@ function lentRows(
           ? money(charge.totalToRepay)
           : null,
       installments: charge.installments,
+      ...paidState(paid, charge.totalToRepay, allPaid, money, t),
     };
   });
   // A personal loan started at 0 only lists what was added.
   return debt.principal > 0 ? [...added, initial] : added;
+}
+
+/** "Mostrar pagados": the amounts shown (paid ones hidden by default). */
+export function visibleLent(rows: LentRow[], showPaid: boolean): LentRow[] {
+  return showPaid ? rows : rows.filter((row) => !row.paidOff);
+}
+
+/** How many amounts are paid off (the toggle's count). */
+export function paidLentCount(rows: LentRow[]): number {
+  return rows.filter((row) => row.paidOff).length;
 }
 
 function loanFacts(

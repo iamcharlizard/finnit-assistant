@@ -2,7 +2,6 @@ import { useTranslations } from 'use-intl';
 
 import type { ChargeScheduleView } from '@finnit/core/debts/charge-schedule-view';
 import type { LentRow } from '@finnit/core/debts/detail-view';
-import { cn } from '@finnit/ui-native/lib/utils';
 import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
 import { Progress } from '@finnit/ui-native/components/ui/progress';
@@ -34,8 +33,11 @@ export function PurchaseCard({
 }) {
   const t = useTranslations('debts.detail');
   const tc = useTranslations('debts.chargeSchedule');
-  const paid = schedule ? schedule.rows.filter((r) => r.status === 'paid' || r.status === 'historical').length : 0;
-  const percent = schedule && schedule.rows.length > 0 ? Math.round((paid / schedule.rows.length) * 100) : 0;
+  const scheduled = schedule !== null && schedule.rows.length > 0;
+  // A bar when it has payments, is partly paid (even one payment with no
+  // schedule) or is paid off; the amount repaid sets it.
+  const progressLabel = scheduled ? schedule.progressLabel : row.remainingLabel;
+  const showProgress = scheduled || row.remainingLabel !== null || row.paidOff;
   const actions: MenuAction[] = [
     ...(onPayments ? [{ key: 'payments', label: tc('actions.viewPayments'), icon: 'list.bullet' as const, onPress: onPayments }] : []),
     ...(onEdit ? [{ key: 'edit', label: tc('actions.edit'), icon: 'pencil' as const, onPress: onEdit }] : []),
@@ -49,6 +51,7 @@ export function PurchaseCard({
       disabled={!onPayments}
       onPress={onPayments}
       className="gap-3 rounded-card border border-outline bg-surface p-4 active:bg-accent"
+      style={row.paidOff ? { opacity: 0.7 } : undefined}
     >
       <TwView className="flex-row items-start gap-2">
         <TwView className="min-w-0 flex-1 gap-0.5">
@@ -56,6 +59,11 @@ export function PurchaseCard({
             {row.description}
           </Text>
           <Text className="text-xs text-on-surface-variant">{facts}</Text>
+          {row.paidOff ? (
+            <TwView className="mt-1 flex-row">
+              <Badge variant="income" label={t('lent.paid')} />
+            </TwView>
+          ) : null}
           {schedule?.mismatch ? (
             <TwView className="mt-1 flex-row">
               <Badge variant="expense" label={tc(schedule.mismatch.difference > 0 ? 'mismatchMore' : 'mismatchLess', { amount: schedule.mismatch.differenceLabel })} />
@@ -80,10 +88,15 @@ export function PurchaseCard({
           </TwView>
         ) : null}
       </TwView>
-      {schedule && schedule.rows.length > 0 ? (
-        <TwView className={cn('gap-1 border-t border-outline pt-2')}>
-          <Progress value={percent} indicatorColor="var(--income)" accessibilityLabel={schedule.progressLabel} />
-          <Text className="text-xs text-on-surface-variant">{schedule.progressLabel}</Text>
+      {showProgress ? (
+        <TwView className="gap-1 border-t border-outline pt-2">
+          <Progress value={row.paidOff ? 100 : row.paidPercent} indicatorColor="var(--income)" accessibilityLabel={progressLabel ?? t('lent.paid')} />
+          {progressLabel || (scheduled && row.remainingLabel) ? (
+            <TwView className="flex-row justify-between gap-3">
+              {progressLabel ? <Text className="text-xs text-on-surface-variant">{progressLabel}</Text> : null}
+              {scheduled && row.remainingLabel ? <Text className="text-xs text-on-surface-variant">{row.remainingLabel}</Text> : null}
+            </TwView>
+          ) : null}
         </TwView>
       ) : null}
     </TwPressable>

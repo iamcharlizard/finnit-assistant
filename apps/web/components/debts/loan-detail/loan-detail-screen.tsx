@@ -6,12 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Banknote, Plus } from 'lucide-react';
 
 import { Button } from '@finnit/ui/components/ui/button';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@finnit/ui/components/ui/tabs';
+import { Tabs, TabsContent } from '@finnit/ui/components/ui/tabs';
 import { cn } from '@finnit/ui/lib/utils';
 
 import { ConfirmDialog } from '@/components/admin/confirm-dialog';
@@ -29,21 +24,24 @@ import type { LoanDetailData } from '@/lib/debts/load';
 import { useLocalizer } from '@/lib/i18n/client';
 import { CardPurchaseNote } from './components/card-purchase-note';
 import { LoanDialogs } from './components/loan-dialogs';
+import { LoanTabList } from './components/loan-tab-list';
 import { LoanProgress } from './components/loan-progress';
 import { AmortizationTab } from './tabs/amortization-tab';
 import { DetailsTab } from './tabs/details-tab';
 import { LentTab } from './tabs/lent-tab';
 import { PaymentsTab } from './tabs/payments-tab';
+import { ScheduledTab } from './tabs/scheduled-tab';
 import { useLoanActions } from './use-loan-actions';
 import { useLoanDialogs } from './use-loan-dialogs';
+import { useLoanTabs } from './use-loan-tabs';
 
 /**
  * One loan: what is left on top, then tabs: its details (editable), the
  * amortization table (paid, open and projected payments; not for personal
  * loans), each amount lent (personal loans and purchase financing,
- * editable), and the payments: scheduled ones for personal loans bought in
- * installments, the bank movements that look like its payments and those
- * already made.
+ * editable), a personal loan's scheduled payments ("Programados", when it
+ * has them), and "Registrados": the bank movements that look like its
+ * payments and those already made. The tab is kept in `?tab=`.
  */
 export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
   const { view, today, loanSchedule } = data;
@@ -53,7 +51,6 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
   const { t } = l;
   const td = useTranslations('debts.detail');
   const [pending, startTransition] = React.useTransition();
-  const [tab, setTab] = React.useState('details');
   const [filters, setFilters] = React.useState<ScheduleFilters>(
     DEFAULT_SCHEDULE_FILTERS,
   );
@@ -62,6 +59,11 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
   const cardPurchase = isCardInstallments(debt);
   // Personal loans and purchase financing list each amount in its own tab.
   const lentTab = personal || debt.loanType === 'purchase_financing';
+  const { tabs, tab, setTab, has } = useLoanTabs({
+    personal,
+    lent: lentTab,
+    scheduled: view.schedule.length > 0,
+  });
   const drawer = useTransactionDrawer();
 
   const refresh = () => startTransition(() => router.refresh());
@@ -163,24 +165,12 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
         ) : null}
 
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList className="self-start">
-            <TabsTrigger value="details">{td('tabs.details')}</TabsTrigger>
-            {personal ? null : (
-              <TabsTrigger value="amortization">
-                {td('tabs.amortization')}
-              </TabsTrigger>
-            )}
-            {lentTab ? (
-              <TabsTrigger value="lent">
-                {td(personal ? 'tabs.lentPersonal' : 'tabs.lentPurchase')} (
-                {view.lent.length})
-              </TabsTrigger>
-            ) : null}
-            <TabsTrigger value="payments">
-              {td('tabs.payments')}
-              {view.payments.length > 0 ? ` (${view.payments.length})` : ''}
-            </TabsTrigger>
-          </TabsList>
+          <LoanTabList
+            tabs={tabs}
+            personal={personal}
+            lentCount={view.lent.length}
+            paymentsCount={view.payments.length}
+          />
 
           <TabsContent value="details" className="flex flex-col gap-6">
             <DetailsTab
@@ -192,7 +182,7 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
             />
           </TabsContent>
 
-          {lentTab ? (
+          {has('lent') ? (
             <TabsContent value="lent" className="flex flex-col gap-3">
               <LentTab
                 rows={view.lent}
@@ -209,7 +199,7 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
             </TabsContent>
           ) : null}
 
-          {personal ? null : (
+          {has('amortization') ? (
             <TabsContent value="amortization" className="flex flex-col gap-3">
               <AmortizationTab
                 view={view}
@@ -220,16 +210,20 @@ export function LoanDetailScreen({ data }: { data: LoanDetailData }) {
                 cardPurchase={cardPurchase}
               />
             </TabsContent>
-          )}
+          ) : null}
+
+          {has('scheduled') ? (
+            <TabsContent value="scheduled" className="flex flex-col gap-3">
+              <ScheduledTab
+                rows={view.schedule}
+                dialogs={dialogs}
+                onOpenMovement={openMovement}
+              />
+            </TabsContent>
+          ) : null}
 
           <TabsContent value="payments" className="flex flex-col gap-6">
-            <PaymentsTab
-              view={view}
-              personal={personal}
-              actions={actions}
-              dialogs={dialogs}
-              onOpenMovement={openMovement}
-            />
+            <PaymentsTab view={view} actions={actions} />
           </TabsContent>
         </Tabs>
       </div>

@@ -1,22 +1,20 @@
+import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
-import { Trash2 } from 'lucide-react-native';
-
-import { cn } from '@finnit/ui-native/lib/utils';
 import { TwView } from '@finnit/ui-native/lib/tw';
-import { Button } from '@finnit/ui-native/components/ui/button';
-import { Card } from '@finnit/ui-native/components/ui/card';
-import { InfoHint } from '@finnit/ui-native/components/ui/info-hint';
-import { Text } from '@finnit/ui-native/components/ui/text';
+import { Segmented } from '@finnit/ui-native/components/ui/segmented';
 
-import { useLocalizer } from '@/lib/i18n/i18n-provider';
-
-import { ScheduleRows, type ScheduleRowHandlers } from '../components/schedule-rows';
+import type { ScheduleRowHandlers } from '../components/schedule-rows';
 import type { DebtDetailView } from '../use-debt-detail';
+import { RecordedPayments } from './recorded-payments';
+import { ScheduledPayments } from './scheduled-payments';
+
+type Part = 'scheduled' | 'recorded';
 
 /**
- * The payments made (those made before Finnit can be removed) and, for a
- * personal loan with a scheduled payment, its schedule.
+ * The payments made and, for a personal loan with a scheduled payment, its
+ * schedule: a small selector picks one (four tabs don't fit on a phone, so
+ * the web's "Programados" and "Registrados" share this one).
  */
 export function PaymentsTab({
   view,
@@ -30,50 +28,24 @@ export function PaymentsTab({
   onDeletePayment: (paymentId: string) => void;
 }) {
   const t = useTranslations('debts.detail');
-  const l = useLocalizer();
+  const [part, setPart] = React.useState<Part>('scheduled');
+  const scheduled = personal && Boolean(view.debt.recurringExpenseId);
+  if (!scheduled) return <RecordedPayments view={view} onDeletePayment={onDeletePayment} />;
   return (
     <TwView className="gap-4">
-      {personal && view.debt.recurringExpenseId ? (
-        <TwView className="gap-2">
-          <TwView className="flex-row items-center gap-2">
-            <Text accessibilityRole="header" weight="bold" className="text-base">
-              {t('scheduledTitle')}
-            </Text>
-            <InfoHint label={t('scheduledTitle')} text={t('scheduledHint')} closeLabel={l.t('common.close')} />
-          </TwView>
-          <Card className="gap-0 py-2">
-            <ScheduleRows rows={view.schedule} {...handlers} />
-          </Card>
-        </TwView>
-      ) : null}
-      <TwView className="gap-2">
-        <TwView className="flex-row items-center gap-2">
-          <Text accessibilityRole="header" weight="bold" className="text-base">
-            {t('paymentsTitle')}
-          </Text>
-          <InfoHint label={t('paymentsTitle')} text={t('paymentsHint')} closeLabel={l.t('common.close')} />
-        </TwView>
-        <Card className="gap-1">
-          {view.payments.length === 0 ? (
-            <Text className="text-sm text-on-surface-variant">{t('paymentsEmpty')}</Text>
-          ) : (
-            view.payments.map((payment, index) => (
-              <TwView key={payment.id} className={cn('flex-row items-center justify-between gap-3 py-2', index > 0 && 'border-t border-glass-border')}>
-                <TwView className="min-w-0 flex-1">
-                  <Text className="text-sm">{payment.dateLabel}</Text>
-                  <Text className="text-xs text-on-surface-variant">{t(payment.isHistorical ? 'historical' : 'counted')}</Text>
-                </TwView>
-                <Text weight="bold" className="text-sm" style={{ fontVariant: ['tabular-nums'] }}>
-                  {payment.amount}
-                </Text>
-                {payment.isHistorical ? (
-                  <Button size="icon-sm" variant="ghost" icon={Trash2} label={t('deletePayment')} onPress={() => onDeletePayment(payment.id)} />
-                ) : null}
-              </TwView>
-            ))
-          )}
-        </Card>
-      </TwView>
+      <Segmented
+        options={[
+          { value: 'scheduled', label: t('tabsShort.scheduled') },
+          {
+            value: 'recorded',
+            label: `${t('tabsShort.payments')} (${view.payments.length})`,
+          },
+        ]}
+        value={part}
+        onValueChange={setPart}
+        accessibilityLabel={t('tabsShort.amortization')}
+      />
+      {part === 'scheduled' ? <ScheduledPayments view={view} handlers={handlers} /> : <RecordedPayments view={view} onDeletePayment={onDeletePayment} />}
     </TwView>
   );
 }

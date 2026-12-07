@@ -13,6 +13,8 @@ import {
 import {
   buildCandidateRows,
   buildLoanDetailView,
+  paidLentCount,
+  visibleLent,
   installmentsConcepts,
   loanOutstanding,
 } from './detail-view';
@@ -1037,7 +1039,7 @@ describe('loan detail view', () => {
     assert.equal(row!.reason, 'text');
   });
 
-  it('shows only what is the loan\'s for a purchase financing, and every purchase', () => {
+  it("shows only what is the loan's for a purchase financing, and every purchase", () => {
     const charge = (id: string, description: string, principal: number) => ({
       id,
       date: '2026-10-02T00:00:00.000Z',
@@ -1108,6 +1110,82 @@ describe('loan detail view', () => {
     assert.equal(row?.reopenItemId, null);
   });
 
+  it('says which amounts of a personal loan are paid, partly or fully', () => {
+    const lent = (
+      id: string,
+      total: number,
+      paid: number[],
+      amounts: number[],
+    ) => ({
+      id,
+      date: '2026-10-02T00:00:00.000Z',
+      description: id,
+      principal: total,
+      totalToRepay: total,
+      installments: amounts.length > 1 ? amounts.length : null,
+      installmentsPaid: 0,
+      firstPaymentDate: null,
+      interestMode: null,
+      interestRateAnnual: null,
+      includesVat: false,
+      destination: 'deposit' as const,
+      transactionId: null,
+      depositAccountId: null,
+      depositCountsAsIncome: null,
+      depositAddsToBalance: true,
+      purposeCategoryId: null,
+      lendingMethod: null,
+      paymentDay: null,
+      schedule: amounts.map((amount, i) => ({
+        id: `${id}#${i + 1}`,
+        chargeId: id,
+        number: i + 1,
+        dueDate: null,
+        amount,
+        paidAmount: paid[i] ?? 0,
+        editedAt: null,
+      })),
+    });
+    const view = buildLoanDetailView(
+      {
+        ...debt,
+        loanType: 'personal',
+        principal: 0,
+        installmentAmount: null,
+        recurringExpenseId: null,
+        charges: [
+          lent('done', 450, [450], [450]),
+          lent('part', 1_000, [300], [1_000]),
+          lent('none', 600, [], [600]),
+          lent('months', 1_200, [400], [400, 400, 400]),
+        ],
+      },
+      [],
+      { today },
+      es,
+    );
+    assert.deepEqual(
+      view.lent.map((r) => [
+        r.chargeId,
+        r.paidOff,
+        r.paidPercent,
+        r.remainingLabel,
+      ]),
+      [
+        ['done', true, 100, null],
+        ['part', false, 30, 'Falta $700.00'],
+        ['none', false, 0, null],
+        ['months', false, 33, 'Falta $800.00'],
+      ],
+    );
+    assert.deepEqual(
+      visibleLent(view.lent, false).map((r) => r.chargeId),
+      ['part', 'none', 'months'],
+    );
+    assert.equal(visibleLent(view.lent, true).length, 4);
+    assert.equal(paidLentCount(view.lent), 1);
+  });
+
   it('gives a personal loan\'s paid or part-paid rows what "Reabrir" reopens', () => {
     const view = buildLoanDetailView(
       { ...debt, loanType: 'personal', charges: [] },
@@ -1121,7 +1199,13 @@ describe('loan detail view', () => {
           amount: 500,
           paidAmount: 100,
           installments: [
-            { id: 'c1#4', number: 4, of: 4, amount: 500, description: 'Lavadora' },
+            {
+              id: 'c1#4',
+              number: 4,
+              of: 4,
+              amount: 500,
+              description: 'Lavadora',
+            },
           ],
         }),
       ],

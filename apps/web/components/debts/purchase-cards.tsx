@@ -13,13 +13,15 @@ import {
   DropdownMenuTrigger,
 } from '@finnit/ui/components/ui/dropdown-menu';
 import { Progress } from '@finnit/ui/components/ui/progress';
+import { cn } from '@finnit/ui/lib/utils';
 
 import type { ChargeScheduleView } from '@finnit/core/debts/charge-schedule-view';
 import type { LentRow } from '@finnit/core/debts/detail-view';
 
 /**
  * Each purchase (or amount) of a loan as a card, like the debts': what it
- * cost and what is repaid, its payments paid, a warning when they don't
+ * cost and what is repaid, how much of it is paid (a bar by amount, what is
+ * left, "Pagado" and dimmed once paid), a warning when its payments don't
  * add up to its total, and a "⋮" (see its payments, edit, delete).
  */
 export function PurchaseCards({
@@ -47,15 +49,15 @@ export function PurchaseCards({
       {rows.map((row) => {
         const chargeId = row.chargeId;
         const schedule = chargeId ? schedules.get(chargeId) : undefined;
-        const paid = schedule
-          ? schedule.rows.filter(
-              (r) => r.status === 'paid' || r.status === 'historical',
-            ).length
-          : 0;
-        const percent =
-          schedule && schedule.rows.length > 0
-            ? Math.round((paid / schedule.rows.length) * 100)
-            : 0;
+        const scheduled = Boolean(schedule && schedule.rows.length > 0);
+        // A bar for payments in installments, for amounts paid in part (also a
+        // single payment) and for paid ones; its value is by amount.
+        const showProgress =
+          scheduled || row.paidOff || row.remainingLabel !== null;
+        const progressLabel =
+          (scheduled ? schedule?.progressLabel : null) ??
+          row.remainingLabel ??
+          td('lent.paid');
         const facts = [
           row.dateLabel,
           row.method,
@@ -69,7 +71,10 @@ export function PurchaseCards({
         return (
           <li
             key={row.key}
-            className="flex flex-col gap-3 rounded-card border border-outline bg-surface p-4"
+            className={cn(
+              'flex flex-col gap-3 rounded-card border border-outline bg-surface p-4',
+              row.paidOff && 'opacity-70',
+            )}
           >
             <div className="flex items-start gap-2">
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -77,6 +82,11 @@ export function PurchaseCards({
                   {row.description}
                 </h3>
                 <p className="text-xs text-on-surface-variant">{facts}</p>
+                {row.paidOff ? (
+                  <Badge variant="income" className="mt-1 self-start">
+                    {td('lent.paid')}
+                  </Badge>
+                ) : null}
                 {schedule?.mismatch ? (
                   <Badge variant="expense" className="mt-1 self-start">
                     {tc(
@@ -140,16 +150,21 @@ export function PurchaseCards({
                 </div>
               ) : null}
             </div>
-            {schedule && schedule.rows.length > 0 ? (
+            {showProgress ? (
               <div className="flex flex-col gap-1 border-t border-outline pt-2">
                 <Progress
-                  value={percent}
-                  aria-label={schedule.progressLabel}
+                  value={row.paidPercent}
+                  aria-label={progressLabel}
                   indicatorColor="var(--income)"
                 />
-                <p className="text-xs text-on-surface-variant">
-                  {schedule.progressLabel}
-                </p>
+                {scheduled || row.remainingLabel ? (
+                  <p className="flex flex-wrap justify-between gap-x-3 text-xs text-on-surface-variant">
+                    {scheduled ? <span>{schedule?.progressLabel}</span> : null}
+                    {row.remainingLabel ? (
+                      <span>{row.remainingLabel}</span>
+                    ) : null}
+                  </p>
+                ) : null}
               </div>
             ) : null}
           </li>

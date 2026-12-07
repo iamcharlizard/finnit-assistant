@@ -7,12 +7,19 @@ import { Button } from '@finnit/ui/components/ui/button';
 import { InfoHint } from '@finnit/ui/components/ui/info-hint';
 
 import { PurchaseCards } from '@/components/debts/purchase-cards';
+import { SwitchField } from '@/components/finance/switch-field';
+import { useUrlFlag } from '@/components/use-url-flag';
 import type { ChargeScheduleView } from '@finnit/core/debts/charge-schedule-view';
-import type { LentRow } from '@finnit/core/debts/detail-view';
+import {
+  paidLentCount,
+  visibleLent,
+  type LentRow,
+} from '@finnit/core/debts/detail-view';
 
 /**
  * Each amount lent (personal loans) or purchase financed (purchase
- * financing), with a way to add another.
+ * financing), with a way to add another. Paid ones are hidden unless
+ * "Mostrar pagados" is on (kept in the URL as `?paid=1`).
  */
 export function LentTab({
   rows,
@@ -34,6 +41,9 @@ export function LentTab({
   onDelete: (chargeId: string) => void;
 }) {
   const td = useTranslations('debts.detail');
+  const [showPaid, setShowPaid] = useUrlFlag('paid');
+  const paidCount = paidLentCount(rows);
+  const shown = visibleLent(rows, showPaid);
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -45,20 +55,35 @@ export function LentTab({
             </InfoHint>
           ) : null}
         </h2>
-        <Button type="button" variant="outline" size="sm" onClick={onAdd}>
-          <Plus aria-hidden />{' '}
-          {td(personal ? 'lent.addPersonal' : 'lent.addPurchase')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-4">
+          {paidCount > 0 ? (
+            <SwitchField
+              label={td('lent.showPaid', { count: paidCount })}
+              checked={showPaid}
+              onCheckedChange={setShowPaid}
+            />
+          ) : null}
+          <Button type="button" variant="outline" size="sm" onClick={onAdd}>
+            <Plus aria-hidden />{' '}
+            {td(personal ? 'lent.addPersonal' : 'lent.addPurchase')}
+          </Button>
+        </div>
       </div>
-      <PurchaseCards
-        rows={rows}
-        schedules={schedules}
-        personal={personal}
-        busy={busy}
-        onPayments={onPayments}
-        onEdit={onEdit}
-        onDelete={onDelete}
-      />
+      {shown.length === 0 && paidCount > 0 ? (
+        <p className="px-1 text-sm text-on-surface-variant">
+          {td(personal ? 'lent.allPaidHidden' : 'lent.allPaidHiddenPurchase')}
+        </p>
+      ) : (
+        <PurchaseCards
+          rows={shown}
+          schedules={schedules}
+          personal={personal}
+          busy={busy}
+          onPayments={onPayments}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
+      )}
     </>
   );
 }

@@ -64,7 +64,7 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Login | ✅ | ⏳ | Password recovery (no emails are sent) |
 | Inicio (with Próximos pagos in Lista / Calendario) | ✅ | ⏳ | — |
 | Inicio: financial health card | ✅ | ⏳ | Untested in the browser |
-| Asesor (`/advisor?c=`: conversation list, consent, suggestions, streamed chat through the BFF, question chips, blocks with "Ver en pantalla completa", action cards, quota hint, rename and delete) | ✅ | ⏳ | Untested in the browser with a real model · 404 when the `advisor` flag is off · No admin view of token usage |
+| Asesor (`/advisor?c=`: conversation list, consent, suggestions, streamed chat through the BFF, question chips, blocks with "Ver en pantalla completa", action cards, quota hint, rename and delete) | ✅ | ⏳ | Untested in the browser with a real model · 404 when the `advisor` flag is off |
 | Historial and Por clasificar | ✅ | ⏳ | — |
 | Movement detail (drawer / modal; edit, also its account; convert, also a bank adjustment such as a card payment; "Es el paso a meses de…" on a card's credit, "Desligar paso a meses") | ✅ | ⏳ | "Paso a meses" untested in the browser |
 | New movement (with "Es el pago de…"; amount → name → category → account → date → note → attachment, with category, account and payment suggested from the name) | ✅ | ⏳ | Suggestions untested in the browser |
@@ -91,7 +91,7 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Admin: Usuarios (pending deletions: badge, status filter, "Cancelar borrado") | ✅ | ⏳ | Pending deletions untested in the browser |
 | Admin: Lista de espera | ✅ | ⏳ | — |
 | Admin: Soporte (`/admin/support`: list, filters, detail with status and internal note) | ✅ | ⏳ | Untested in the browser · Replies are sent by hand from the admin's email client |
-| Admin: Configuración global (Inteligencia artificial, Bancos) | ✅ | ⏳ | — |
+| Admin: Configuración global (Inteligencia artificial, Bancos; IA has "Uso del asesor": the advisor's messages, calls and tokens per month, per model and per user) | ✅ | ⏳ | — |
 | Admin: Funciones (`/admin/settings/features`: mode, platforms, minimum app version, user list per flag) | ✅ | ⏳ | Untested in the browser |
 | Admin: advisor limits ("Asesor: mensajes por usuario" in Inteligencia artificial; Usuarios → "Límites del asesor") | ✅ | ⏳ | Untested in the browser |
 

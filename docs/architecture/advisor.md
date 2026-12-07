@@ -54,7 +54,7 @@ API module: `apps/api/src/modules/advisor/` (`advisor.controller.ts` SSE, `advis
 ## Providers and admin configuration
 
 - The advisor runs on the existing AI catalog: admin panel → Configuración global → "Inteligencia artificial" (`/admin/settings/ai`), feature `financial_advisor` ("Asesor financiero"). It starts **off** (`AI_FEATURE_DEFAULTS`, migration row `enabled = false, useFallbacks = true`). The AI feature switch is the global kill switch; the feature flag decides who sees the advisor.
-- The same page has "Asesor: mensajes por usuario" (the global quota, see [Quota](#quota)).
+- The same page has "Asesor: mensajes por usuario" (the global quota, see [Quota](#quota)) and "Uso del asesor" (see [Usage](#usage)).
 - `AiModelsService.converse(request, { feature })` tries the feature's model first and, when the feature allows fallbacks, the other active models in order. A failing model falls through to the next **only while it has not streamed any text** and the turn was not aborted; after the first text delta, a failure ends the turn with an error.
 - Provider-neutral `converse()` in `apps/api/src/modules/ai/providers/ai-provider.ts`, implemented by:
   - Anthropic (`anthropic.provider.ts`): Messages API `tool_use` / `tool_result`, streamed with the SDK (`messages.stream`), `cache_control: ephemeral` on the system prompt.
@@ -236,7 +236,18 @@ Verdict: `negative_balance` → `not_affordable` ("No te alcanza"); any of `heal
 - **Reset:** midnight in America/Mexico_City (day) and the 1st of the month at midnight (month); `dailyResetAt` / `monthlyResetAt` are those instants.
 - **Enforcement:** `reserve()` inside the turn's transaction with `pg_advisory_xact_lock(hashtext('advisor-quota:<userId>'))`, so concurrent turns on any instance are checked one after another; over the limit → `429 quota_exceeded { period, resetAt }` before any model call (month checked first).
 - **UI:** the composer shows "Te quedan N mensajes hoy" / "… este mes" when few are left, and is disabled at 0 with "Ya usaste tus mensajes de hoy. Podrás escribir de nuevo mañana." or "… el {date}." Every `turn.end` carries the updated quota.
-- Cost visibility: every model call is logged in `AdvisorUsage` (tokens in / out / cached, latency, provider, model, status, flags). There is no admin screen for it yet (query the table).
+- Cost visibility: every model call is logged in `AdvisorUsage` (tokens in / out / cached, latency, provider, model, status, flags); see [Usage](#usage).
+
+## Usage
+
+Admin view of what the advisor costs, per month (America/Mexico_City).
+
+- **API:** `advisorUsageSummary(month: String, first: Int = 50, after: String): AdvisorUsageSummary!` (`usage/advisor-usage.resolver.ts`, `@UseGuards(JwtAuthGuard, AdminGuard)`, not behind the `advisor` flag; service `usage/advisor-usage.service.ts`). `month` is `YYYY-MM` (default: the current one; anything else → `VALIDATION_ERROR`); the month runs from its first midnight in Mexico City to the next month's (`periodStarts` from the quota service).
+  - `totals`: `messages` (`AdvisorQuotaEntry` rows: counted user messages, so refunded failures are not in it), `calls` (`AdvisorUsage` rows), `inputTokens` / `outputTokens` / `cachedTokens`, `errors` (calls with status `error` or `timeout`; `cancelled` is the user stopping a turn and isn't one), `averageLatencyMs` (null without calls). Token sums are `Float` (they can pass 2³¹ in a month).
+  - `models`: per `provider` + `modelId`, calls, tokens and errors, most tokens first.
+  - `users`: a connection of `AdvisorUserUsage` (`userId`, `name`, `email`, `messages`, `calls`, `inputTokens`, `outputTokens`, `lastUsedAt` = the last model call), most tokens (input + output) first, ties by user id; the keyset cursor is `tokens|userId`, `first` capped by `pageSize()` (200). Users with counted messages but no logged calls are listed with zeros.
+  - Built from `aggregate` / `count` / `groupBy` queries (one `groupBy` row per user who used the advisor that month); only the page's users are looked up in `User`.
+- **Web:** Configuración global → "Inteligencia artificial" (`/admin/settings/ai`) → card "Uso del asesor" (`apps/web/components/admin/advisor-usage/`: `advisor-usage-card.tsx` loads on the client through `/api/graphql` like the rest of the screen, `usage-kpis.tsx`, `usage-models-table.tsx`, `usage-users-table.tsx` with `DataTable`). A month picker (the current month and the 11 before it), a KPI row (Mensajes, Llamadas al modelo with the average latency, Tokens de entrada with the cached ones, Tokens de salida, Errores with their share of calls), "Por modelo" and "Por usuario" (200 users per request, "Cargar más" for the rest). Query, types and mappers in `apps/web/lib/admin/advisor-usage.ts` (tested); copy under `admin.ai.usage.*`.
 
 ## Persistence and purge
 
@@ -283,7 +294,7 @@ Each case runs as a new conversation of that local user and checks: expected too
 ```bash
 pnpm --filter @finnit/rules test               # financial-health, affordability, payoff, advisor rules
 pnpm --filter @finnit/core test                # SSE decoder, request, turn state, rich text, format, views, health, nav with features
-pnpm turbo run test --filter=@finnit/api       # converse adapters, loop, context, facts, guardrails, turns, controller, quota, actions, tools, feature flags, purge, auth surface
+pnpm turbo run test --filter=@finnit/api       # converse adapters, loop, context, facts, guardrails, turns, controller, quota, usage, actions, tools, feature flags, purge, auth surface
 ```
 
 API specs live next to the code (`advisor/*.spec.ts`, `advisor/tools/tools.spec.ts`, `advisor/actions/advisor-actions.service.spec.ts`, `ai/providers/converse.spec.ts`, `feature-flags/*.spec.ts`, `financial-health/financial-health.service.spec.ts`). The web BFF routes are tested in `apps/web/lib/advisor/advisor.test.ts`. On-device and browser checklist: [advisor-test-plan.md](../testing/advisor-test-plan.md).

@@ -394,7 +394,7 @@ Architecture: [advisor.md](../architecture/advisor.md) and [feature-flags.md](..
 | Privacy | ✅ | ✅ | ✅ | Never sent: contact names, account or card numbers, emails, notes, raw bank text; private movements grouped while the PIN is locked and masked by "Ocultar montos". Privacy notice updated. |
 | Financial health on Inicio | ✅ | 🟡 | ✅ | `financialHealth` (no AI, no flag): 0–100 score, five levels ("Crítica" … "Sólida"), seven weighted factors with what would raise each (`@finnit/rules/financial-health`); `FinancialHealthChart` with the factors in an `InfoHint`; "Pregúntale al asesor" with the flag on. Mobile: online only, keeps the last value in memory; untested on a device. |
 | Evals | 🟡 | — | — | `pnpm --filter @finnit/api advisor:eval --email …` against the configured model; manual, not in CI. |
-| Admin view of token usage | ⏳ | — | ⏳ | `AdvisorUsage` logs tokens per model call; no screen yet. |
+| Admin view of token usage | ✅ | — | ✅ | `advisorUsageSummary` (admin only): a month's messages, model calls, tokens in / out / cached, errors and average latency, per model and per user (cursor-paginated, most tokens first). Web: Configuración global → "Inteligencia artificial" → "Uso del asesor" with a month picker. [advisor.md](../architecture/advisor.md#usage). |
 
 ## Platform
 

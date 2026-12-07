@@ -487,6 +487,16 @@ enum AdvisorMessageStatus {
   pending
 }
 
+type AdvisorModelUsage {
+  cachedTokens: Float!
+  calls: Int!
+  errors: Int!
+  inputTokens: Float!
+  modelId: String!
+  outputTokens: Float!
+  provider: AiProvider!
+}
+
 """The advisor for this user and client, and what's left of their quota"""
 type AdvisorStatus {
   """The financial_advisor AI feature is on and a model can answer"""
@@ -507,6 +517,59 @@ type AdvisorStatus {
 
   """The 1st of next month, midnight in Mexico City"""
   monthlyResetAt: DateTime!
+}
+
+type AdvisorUsageSummary {
+  """Most tokens first"""
+  models: [AdvisorModelUsage!]!
+
+  """YYYY-MM (Mexico City)"""
+  month: String!
+  totals: AdvisorUsageTotals!
+
+  """Most tokens (input + output) first"""
+  users: AdvisorUserUsageConnection!
+}
+
+type AdvisorUsageTotals {
+  """Null without calls"""
+  averageLatencyMs: Int
+  cachedTokens: Float!
+
+  """Model calls (one AdvisorUsage row each)"""
+  calls: Int!
+
+  """Calls that ended in error or timeout"""
+  errors: Int!
+  inputTokens: Float!
+
+  """User messages counted toward the quota"""
+  messages: Int!
+  outputTokens: Float!
+}
+
+type AdvisorUserUsage {
+  calls: Int!
+  email: String!
+  inputTokens: Float!
+  lastUsedAt: DateTime
+  messages: Int!
+
+  """Empty when the user no longer exists"""
+  name: String!
+  outputTokens: Float!
+  userId: ID!
+}
+
+type AdvisorUserUsageConnection {
+  edges: [AdvisorUserUsageEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type AdvisorUserUsageEdge {
+  cursor: String!
+  node: AdvisorUserUsage!
 }
 
 """
@@ -3563,6 +3626,11 @@ type Query {
   advisorConversations(after: String, first: Int = 20): AdvisorConversationConnection!
   advisorMessages(after: String, conversationId: ID!, first: Int = 100): AdvisorMessageConnection!
   advisorStatus: AdvisorStatus!
+
+  """
+  Admin only. The advisor's messages, model calls and tokens in a month (YYYY-MM, Mexico City; default the current one), per model and per user
+  """
+  advisorUsageSummary(after: String, first: Int = 50, month: String): AdvisorUsageSummary!
 
   """Admin only. Settings of each AI feature"""
   aiFeatures: [AiFeature!]!

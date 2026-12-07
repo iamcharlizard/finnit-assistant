@@ -15,6 +15,8 @@ import { AdvisorController } from './advisor.controller';
 import { AdvisorResolver } from './advisor.resolver';
 import { ConversationLoopService } from './conversation-loop.service';
 import { AdvisorToolRegistry } from './tools/registry';
+import { AdvisorUsageResolver } from './usage/advisor-usage.resolver';
+import { AdvisorUsageService } from './usage/advisor-usage.service';
 
 /** The AI financial advisor: chat (SSE), tools, actions with confirmation. */
 @Module({
@@ -37,6 +39,8 @@ import { AdvisorToolRegistry } from './tools/registry';
     AdvisorActionsService,
     AdvisorToolRegistry,
     ConversationLoopService,
+    AdvisorUsageResolver,
+    AdvisorUsageService,
   ],
 })
 export class AdvisorModule {}

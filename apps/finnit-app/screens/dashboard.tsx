@@ -1,3 +1,4 @@
+import * as React from 'react';
 import { useRouter } from 'expo-router';
 import { useQuery } from 'urql';
 import { useTranslations } from 'use-intl';
@@ -31,6 +32,7 @@ import { TourTarget } from '@finnit/ui-native/components/tour/tour-target';
 import { BalanceSummary } from '@/components/dashboard/balance-summary';
 import { DashboardAccounts } from '@/components/dashboard/dashboard-accounts';
 import { DashboardDebts } from '@/components/dashboard/dashboard-debts';
+import { DashboardHealth } from '@/components/dashboard/dashboard-health';
 import { DashboardStats } from '@/components/dashboard/dashboard-stats';
 import { DashboardUpcoming } from '@/components/dashboard/dashboard-upcoming';
 import { DashboardWelcome } from '@/components/dashboard/dashboard-welcome';
@@ -90,7 +92,10 @@ export function DashboardScreen() {
         )
       : null;
 
+  // Pull to refresh reloads the health card too (its own request).
+  const [healthKey, setHealthKey] = React.useState(0);
   const onRefresh = () => {
+    setHealthKey((n) => n + 1);
     if (!BUDGETS_HIDDEN) refetchBudget({ requestPolicy: 'network-only' });
     return refresh();
   };
@@ -139,6 +144,7 @@ export function DashboardScreen() {
             />
           )}
           <DashboardStats stats={view.stats} />
+          <DashboardHealth refreshKey={healthKey} />
           {view.accounts.length > 0 ? (
             <DashboardAccounts
               accounts={view.accounts}

@@ -23,14 +23,17 @@ export function DonutChart({
   centerValue,
   countLabel,
   emptyLabel,
+  plain = false,
 }: {
   title: string;
   slices: PieSlice[];
   centerLabel: string;
   centerValue: string;
-  /** "4 pagos" */
-  countLabel: (count: number) => string;
+  /** "4 pagos"; without it the legend shows no count. */
+  countLabel?: (count: number) => string;
   emptyLabel: string;
+  /** Without its own card and heading (inside another card, e.g. the advisor's blocks). */
+  plain?: boolean;
 }) {
   const color = useColor();
   const surface = useToken('--surface');
@@ -42,10 +45,12 @@ export function DonutChart({
   const shown = slices.find((s) => s.key === active);
 
   return (
-    <TwView className="gap-3 rounded-card border border-outline bg-surface p-4">
-      <Text accessibilityRole="header" weight="bold" className="text-sm">
-        {title}
-      </Text>
+    <TwView className={cn('gap-3', !plain && 'rounded-card border border-outline bg-surface p-4')}>
+      {plain ? null : (
+        <Text accessibilityRole="header" weight="bold" className="text-sm">
+          {title}
+        </Text>
+      )}
       {slices.length === 0 ? (
         <Text className="text-sm text-on-surface-variant">{emptyLabel}</Text>
       ) : (
@@ -91,7 +96,9 @@ export function DonutChart({
                 <TwView className="size-2.5 rounded-full" style={{ backgroundColor: color(slice.color) }} />
                 <Text numberOfLines={1} className="min-w-0 flex-1 text-xs">
                   {slice.label}
-                  <Text className="text-xs text-on-surface-variant">{`  ${countLabel(slice.count)}`}</Text>
+                  {countLabel ? (
+                    <Text className="text-xs text-on-surface-variant">{`  ${countLabel(slice.count)}`}</Text>
+                  ) : null}
                 </Text>
                 <Text weight="medium" className="text-xs" style={tabular}>
                   {slice.amount}

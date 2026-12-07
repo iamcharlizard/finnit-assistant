@@ -23,6 +23,8 @@ const PUSHED_ROUTES = [
   'settings/aliases',
   'notifications',
   'connect-bank',
+  'advisor/index',
+  'advisor/[id]',
 ] as const;
 
 /**
@@ -149,6 +151,14 @@ export default function AppLayout() {
                 sheetGrabberVisible: true,
                 sheetCornerRadius: FIT_SHEET_RADIUS,
                 contentStyle: { backgroundColor: fitSheetBackground },
+              }}
+            />
+            <Stack.Screen
+              name="advisor-block"
+              options={{
+                // An advisor block full screen (the block comes from lib/advisor/block-store).
+                presentation: 'fullScreenModal',
+                animation: 'slide_from_bottom',
               }}
             />
             <Stack.Screen

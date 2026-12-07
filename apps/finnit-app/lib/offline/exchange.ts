@@ -9,6 +9,7 @@ import {
 } from 'urql';
 import { filter, fromPromise, makeSubject, merge, mergeMap, pipe, share } from 'wonka';
 
+import { ADVISOR_ROOT_FIELDS } from '@finnit/core/advisor/request';
 import { todayKey } from '@finnit/core/finance/dates';
 import { executeLocal, type LocalContext } from '@finnit/core/offline/local-graphql';
 import { LOCAL_ROOTS, operationCoverage } from '@finnit/core/offline/roots';
@@ -59,6 +60,21 @@ function textOf(operation: Operation): string {
   return text;
 }
 
+/**
+ * Root fields that are online only: their answers are never kept on the
+ * device nor answered from it (the advisor's private conversations, the
+ * financial health computed by the server, the feature flags, which the
+ * FeaturesProvider keeps itself). Without a connection they fail as such.
+ */
+const ONLINE_ONLY_ROOTS: ReadonlySet<string> = new Set<string>([
+  ...ADVISOR_ROOT_FIELDS,
+  'financialHealth',
+  'myFeatures',
+]);
+
+const isOnlineOnly = (operation: Operation) =>
+  operationCoverage(textOf(operation)).fields.some((field) => ONLINE_ONLY_ROOTS.has(field));
+
 /** A local write the API would refuse, as the API's error (screens show the same message). */
 function localError(operation: Operation, error: unknown): OperationResult {
   const message = error instanceof Error ? error.message : String(error);
@@ -94,6 +110,7 @@ export const offlineExchange: Exchange = ({ forward }) => (operations$) => {
     operation.kind !== 'teardown' &&
     operation.kind !== 'subscription' &&
     !SYNC_OPERATIONS.has(operationName(operation)) &&
+    !isOnlineOnly(operation) &&
     Boolean(offlineSync.store) &&
     offlineSync.getStatus().bootstrapped &&
     operationCoverage(textOf(operation)).local;
@@ -154,7 +171,12 @@ export const offlineExchange: Exchange = ({ forward }) => (operations$) => {
     mergeMap((result) => {
       const { operation } = result;
       const store = offlineSync.store;
-      if (!store || operation.kind !== 'query' || SYNC_OPERATIONS.has(operationName(operation))) {
+      if (
+        !store ||
+        operation.kind !== 'query' ||
+        SYNC_OPERATIONS.has(operationName(operation)) ||
+        isOnlineOnly(operation)
+      ) {
         return fromPromise(Promise.resolve(result));
       }
       const key = cacheKey(operation, textOf(operation));

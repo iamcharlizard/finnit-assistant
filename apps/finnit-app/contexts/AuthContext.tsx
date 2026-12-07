@@ -15,6 +15,7 @@ import {
 } from '@/lib/graphql/client';
 import { useLocale } from '@/lib/i18n/i18n-provider';
 import { clearWidget } from '@/lib/widget/sync';
+import { clearAdvisorBlocks } from '@/lib/advisor/block-store';
 import { offlineSync, type GraphqlRunner } from '@/lib/offline/sync-service';
 import { localResetPending, resetLocalDataIfAsked } from '@/lib/offline/reset-local-data';
 import { rawRunner } from '@/lib/graphql/raw-runner';
@@ -235,6 +236,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await clearSession();
       // The home screen widget must not keep showing this user's payments.
       clearWidget();
+      // Nor the advisor's blocks opened full screen.
+      clearAdvisorBlocks();
       setUser(null);
       setStatus('signedOut');
       setClient(resetGraphqlClient());

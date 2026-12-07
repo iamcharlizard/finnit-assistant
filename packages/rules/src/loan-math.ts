@@ -2,6 +2,7 @@ import { LoanInterestMode, RecurringFrequency } from './enums';
 import {
   addDays,
   dueDatesAfter,
+  dueDatesBetween,
   periodsPerYear,
   ScheduleRule,
 } from './schedule';
@@ -219,7 +220,8 @@ export interface FinancedCharge {
 export interface StoredInstallment {
   id: string;
   number: number;
-  dueDate: Date;
+  /** Null: a personal loan's amount without a deadline (never scheduled). */
+  dueDate: Date | null;
   amount: number | string | { toString(): string };
 }
 
@@ -281,6 +283,7 @@ export function chargeInstallments(
       const rows = [...charge.schedule].sort((a, b) => a.number - b.number);
       const of = Math.max(charge.installments, rows.length);
       for (const row of rows) {
+        if (!row.dueDate) continue;
         add(row.dueDate, {
           number: row.number,
           of,
@@ -405,4 +408,23 @@ export function allocatePayment(
     shortfall: Math.max(0, owed - given) / 100,
     surplus: left / 100,
   };
+}
+
+/**
+ * The due dates of a loan's schedule in [from, to]: for a loan scheduled
+ * by its charges (`amounts`: what each date owes), the dates its
+ * installments fall on (a personal loan's deadlines and card payment days
+ * need not be on the schedule's rule); else the rule's dates.
+ */
+export function loanDueDatesBetween(
+  rule: ScheduleRule,
+  amounts: ReadonlyMap<number, number> | null,
+  from: Date,
+  to: Date,
+): Date[] {
+  if (!amounts) return dueDatesBetween(rule, from, to);
+  return [...amounts.keys()]
+    .filter((time) => time >= from.getTime() && time <= to.getTime())
+    .sort((a, b) => a - b)
+    .map((time) => new Date(time));
 }

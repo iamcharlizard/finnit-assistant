@@ -1888,7 +1888,14 @@
       "historicalTooMuch": "Los pagos suman más de lo que debías.",
       "openingFeeInvalid": "La comisión debe ser menor al monto prestado.",
       "depositMismatch": "No cuadra: monto prestado − comisión = {expected}, pero el monto depositado es {typed}. Corrige la comisión o el depósito para poder guardar.",
-      "periodicFeeInvalid": "Escribe una comisión válida."
+      "periodicFeeInvalid": "Escribe una comisión válida.",
+      "dueDateRequired": "Elige la fecha límite.",
+      "dueDateBeforeDate": "La fecha límite no puede ser antes de la fecha del préstamo.",
+      "paymentDayRequired": "Escribe el día de pago de su tarjeta.",
+      "paymentDayInvalid": "Escribe un día del 1 al 31.",
+      "firstMonthRequired": "Elige el primer mes.",
+      "firstMonthBeforeDate": "El primer pago no puede ser antes de la fecha del préstamo.",
+      "monthsNeedCard": "A meses solo con su tarjeta de crédito."
     },
     "charge": {
       "title": "Agregar al préstamo",
@@ -1950,7 +1957,14 @@
       "rateInvalid": "La tasa debe estar entre 0 y 1000%.",
       "depositAccountRequired": "Elige la cuenta donde recibiste el dinero.",
       "firstPaymentBeforeDate": "El primer pago no puede ser antes de la fecha.",
-      "installmentsPaidInvalid": "No pueden ser más que el número de pagos."
+      "installmentsPaidInvalid": "No pueden ser más que el número de pagos.",
+      "dueDateRequired": "Elige la fecha límite.",
+      "dueDateBeforeDate": "La fecha límite no puede ser antes de la fecha del préstamo.",
+      "paymentDayRequired": "Escribe el día de pago de su tarjeta.",
+      "paymentDayInvalid": "Escribe un día del 1 al 31.",
+      "firstMonthRequired": "Elige el primer mes.",
+      "firstMonthBeforeDate": "El primer pago no puede ser antes de la fecha del préstamo.",
+      "monthsNeedCard": "A meses solo con su tarjeta de crédito."
     },
     "detail": {
       "back": "Deudas",
@@ -2476,6 +2490,56 @@
       "apply": "Ver pagos",
       "empty": "Ningún pago coincide con los filtros.",
       "showing": "{shown} de {count} pagos"
+    },
+    "lenderPayment": {
+      "title": "Pagar a {name}",
+      "owed": "Te falta {amount}",
+      "itemsTitle": "¿Qué pagos cubre?",
+      "itemsHint": "Marca lo que pagas. Si no marcas nada, se abona al saldo.",
+      "noDeadline": "Sin fecha límite",
+      "due": "Falta {amount}",
+      "paidOf": "Pagado {paid} de {amount}",
+      "overdue": "Vencido",
+      "covers": "Cubre {amount}",
+      "abono": "Se abona al saldo, empezando por lo más antiguo.",
+      "surplus": "Sobran {amount}. ¿A qué pago lo aplicamos?",
+      "stillLeft": "Aún sobran {amount}. Elige otro pago para aplicarlos.",
+      "shortfall": "Faltan {amount}: el último pago marcado queda pagado en parte.",
+      "toReceiver": "Los {amount} que sobran se aplican al pago que elegiste.",
+      "overBalance": "Es más de lo que debes ({amount}).",
+      "receiver": "Aplicar lo que sobra a",
+      "receiverPlaceholder": "Elige un pago",
+      "amount": "Monto",
+      "date": "Fecha del pago",
+      "account": "¿De qué cuenta salió?",
+      "category": "Categoría (opcional)",
+      "saving": "Registrando…",
+      "submit": "Registrar pago",
+      "empty": "No le debes nada a {name}.",
+      "errors": {
+        "needsReceiver": "Sobra dinero: elige a qué pago aplicarlo.",
+        "receiverOverflow": "Ese pago no alcanza para lo que sobra: elige otro también.",
+        "invalidReceiver": "Elige un pago pendiente que no esté marcado.",
+        "invalidItem": "Uno de los pagos marcados ya no está pendiente. Recarga la lista.",
+        "overBalance": "El pago es mayor que lo que le debes.",
+        "generic": "No pudimos registrar el pago."
+      }
+    },
+    "chargeDue": {
+      "label": "¿Cuándo hay que pagarlo?",
+      "none": "Sin fecha límite",
+      "date": "En una fecha",
+      "months": "A meses",
+      "dueDate": "Fecha límite",
+      "cardDueDate": "Fecha límite de pago de su tarjeta",
+      "paymentDay": "Día de pago de su tarjeta",
+      "paymentDayPlaceholder": "Ej. 2",
+      "paymentDayHint": "Si el mes es más corto, se paga el último día.",
+      "firstMonth": "Primer mes",
+      "installments": "Número de meses",
+      "noneHint": "No te avisaremos de ningún vencimiento.",
+      "dateHint": "Te avisamos un día antes y el mismo día.",
+      "monthsPreview": "{count, plural, one {# pago} other {# pagos}} de {amount}: del {first} al {last}"
     }
   },
   "analytics": {
@@ -5239,7 +5303,8 @@
       "completesOnSync": "se completa al sincronizar",
       "unknown": "Cambio sin descripción",
       "recurringMatchAccepted": "Pago confirmado · {name}",
-      "recurringMatchDismissed": "Coincidencia descartada · {name}"
+      "recurringMatchDismissed": "Coincidencia descartada · {name}",
+      "lenderPayment": "Pago a {name}"
     },
     "errors": {
       "RETRY_LIMIT": "No se pudo subir después de varios intentos. Edítalo o descártalo.",

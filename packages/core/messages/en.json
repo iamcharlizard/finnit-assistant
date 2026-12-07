@@ -1888,7 +1888,14 @@
       "historicalTooMuch": "The payments add up to more than you owed.",
       "openingFeeInvalid": "The fee must be less than the amount borrowed.",
       "depositMismatch": "It doesn't add up: amount borrowed − fee = {expected}, but the amount deposited is {typed}. Fix the fee or the deposit to save.",
-      "periodicFeeInvalid": "Enter a valid fee."
+      "periodicFeeInvalid": "Enter a valid fee.",
+      "dueDateRequired": "Choose the deadline.",
+      "dueDateBeforeDate": "The deadline can't be before the loan's date.",
+      "paymentDayRequired": "Type their card's payment day.",
+      "paymentDayInvalid": "Type a day from 1 to 31.",
+      "firstMonthRequired": "Choose the first month.",
+      "firstMonthBeforeDate": "The first payment can't be before the loan's date.",
+      "monthsNeedCard": "Monthly installments only with their credit card."
     },
     "charge": {
       "title": "Add to the loan",
@@ -1950,7 +1957,14 @@
       "rateInvalid": "The rate must be between 0 and 1000%.",
       "depositAccountRequired": "Choose the account that received the money.",
       "firstPaymentBeforeDate": "The first payment cannot be before the date.",
-      "installmentsPaidInvalid": "Cannot be more than the number of payments."
+      "installmentsPaidInvalid": "Cannot be more than the number of payments.",
+      "dueDateRequired": "Choose the deadline.",
+      "dueDateBeforeDate": "The deadline can't be before the loan's date.",
+      "paymentDayRequired": "Type their card's payment day.",
+      "paymentDayInvalid": "Type a day from 1 to 31.",
+      "firstMonthRequired": "Choose the first month.",
+      "firstMonthBeforeDate": "The first payment can't be before the loan's date.",
+      "monthsNeedCard": "Monthly installments only with their credit card."
     },
     "detail": {
       "back": "Debts",
@@ -2476,6 +2490,56 @@
       "apply": "Show payments",
       "empty": "No payment matches the filters.",
       "showing": "{shown} of {count} payments"
+    },
+    "lenderPayment": {
+      "title": "Pay {name}",
+      "owed": "You owe {amount}",
+      "itemsTitle": "What does it pay?",
+      "itemsHint": "Tick what you are paying. Without ticking anything, it goes to the balance.",
+      "noDeadline": "No deadline",
+      "due": "{amount} left",
+      "paidOf": "Paid {paid} of {amount}",
+      "overdue": "Overdue",
+      "covers": "Covers {amount}",
+      "abono": "It goes to the balance, oldest first.",
+      "surplus": "{amount} left over. Which payment should get it?",
+      "stillLeft": "{amount} still left over. Choose another payment for it.",
+      "shortfall": "{amount} short: the last ticked payment stays partly paid.",
+      "toReceiver": "The {amount} left over goes to the payment you chose.",
+      "overBalance": "That is more than you owe ({amount}).",
+      "receiver": "Apply what is left to",
+      "receiverPlaceholder": "Choose a payment",
+      "amount": "Amount",
+      "date": "Payment date",
+      "account": "Which account did it come from?",
+      "category": "Category (optional)",
+      "saving": "Saving…",
+      "submit": "Record payment",
+      "empty": "You don't owe {name} anything.",
+      "errors": {
+        "needsReceiver": "There is money left over: choose which payment gets it.",
+        "receiverOverflow": "That payment can't take everything left: choose another one too.",
+        "invalidReceiver": "Choose a pending payment that isn't ticked.",
+        "invalidItem": "One of the ticked payments is no longer pending. Reload the list.",
+        "overBalance": "The payment is more than you owe them.",
+        "generic": "We couldn't record the payment."
+      }
+    },
+    "chargeDue": {
+      "label": "When does it have to be paid?",
+      "none": "No deadline",
+      "date": "By a date",
+      "months": "In monthly installments",
+      "dueDate": "Deadline",
+      "cardDueDate": "Their card's payment due date",
+      "paymentDay": "Their card's payment day",
+      "paymentDayPlaceholder": "E.g. 2",
+      "paymentDayHint": "In shorter months it is due on the last day.",
+      "firstMonth": "First month",
+      "installments": "Number of months",
+      "noneHint": "We won't remind you of any due date.",
+      "dateHint": "We'll remind you the day before and on the day.",
+      "monthsPreview": "{count, plural, one {# payment} other {# payments}} of {amount}: from {first} to {last}"
     }
   },
   "analytics": {
@@ -5239,7 +5303,8 @@
       "completesOnSync": "completed when it syncs",
       "unknown": "Change without a description",
       "recurringMatchAccepted": "Payment confirmed · {name}",
-      "recurringMatchDismissed": "Match dismissed · {name}"
+      "recurringMatchDismissed": "Match dismissed · {name}",
+      "lenderPayment": "Payment to {name}"
     },
     "errors": {
       "RETRY_LIMIT": "It couldn't upload after several tries. Edit it or discard it.",

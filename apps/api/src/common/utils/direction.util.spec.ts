@@ -21,7 +21,7 @@ const movement = (
   categoryId: 'food',
   transferFrom: null,
   transferTo: null,
-  debtPayment: null,
+  debtPayments: [],
   debtCharge: null,
   debtDisbursement: null,
   debtPurchase: null,

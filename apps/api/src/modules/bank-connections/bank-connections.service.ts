@@ -1037,7 +1037,7 @@ export class BankConnectionsService {
       include: {
         transferFrom: true,
         transferTo: true,
-        debtPayment: true,
+        debtPayments: true,
         goalContributions: true,
         recurringPayment: true,
         importedMatches: { select: { id: true } },
@@ -1048,7 +1048,7 @@ export class BankConnectionsService {
       transaction.source !== TransactionSource.imported ||
       transaction.transferFrom ||
       transaction.transferTo ||
-      transaction.debtPayment ||
+      transaction.debtPayments.length > 0 ||
       transaction.goalContributions.length > 0 ||
       transaction.recurringPayment ||
       transaction.importedMatches.some((m) => m.id !== line.id)

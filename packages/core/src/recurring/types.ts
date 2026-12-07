@@ -88,6 +88,8 @@ export const RECURRING_EXPENSE_FIELDS =
 export interface ApiRecurringPayment {
   dueDate: string;
   expectedAmount: number;
+  /** Loans: what payments already put on it (paid in part below expectedAmount). */
+  paidAmount?: number | null;
   occurrenceId: string | null;
   status: OccurrenceStatus | null;
   /** The movement it was paid with; null when paid without one (or not paid). */
@@ -113,7 +115,7 @@ export interface ApiRecurringMatch {
 export const RECURRING_MATCH_FIELDS =
   'id version transactionId date amount currency description reason';
 
-export const RECURRING_PAYMENT_FIELDS = `dueDate expectedAmount occurrenceId status transactionId matchSuggestion { ${RECURRING_MATCH_FIELDS} } recurringExpense { ${RECURRING_EXPENSE_FIELDS} }`;
+export const RECURRING_PAYMENT_FIELDS = `dueDate expectedAmount paidAmount occurrenceId status transactionId matchSuggestion { ${RECURRING_MATCH_FIELDS} } recurringExpense { ${RECURRING_EXPENSE_FIELDS} }`;
 
 export interface ApiRecurringCategory {
   id: string;

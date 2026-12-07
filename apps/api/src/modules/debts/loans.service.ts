@@ -60,17 +60,21 @@ import {
   Debt,
   MAX_ANNUAL_RATE,
   DebtPaymentSurplus,
+  PersonalChargeTermsInput,
   RecordDebtPaymentInput,
   UpdateDebtChargeInput,
   UpdateLoanInput,
 } from './dto/debt.dto';
 import { DEBT_INCLUDE, DebtRow, DebtsService } from './debts.service';
+import { LenderPaymentsService } from './lender-payments.service';
 import {
   balanceOf,
   createMovement,
   defaultPurchaseDate,
   deleteDeposit,
+  initialChargeId,
   isLoanContainer,
+  isPaidByInstallments,
   isPurchaseFinancing,
   isScheduledByCharges,
   moveInitialAmountToCharge,
@@ -89,6 +93,10 @@ import {
   type ScheduleEntry,
 } from './card-installments';
 import { materializeCardSchedule } from './card-schedule';
+import {
+  defaultFirstMonth,
+  onPaymentDay,
+} from '@finnit/rules/charge-installments';
 import type { CardTerms } from '../credit-cards/credit-card-cycle';
 import { dayKey } from '../credit-cards/credit-card-cycle';
 import { localToday } from '../../common/utils/local-date.util';
@@ -146,6 +154,7 @@ export class LoansService {
     private readonly suggestions: RecurringSuggestionsService,
     private readonly transactions: TransactionsService,
     private readonly contacts: ContactsService,
+    private readonly lenderPayments: LenderPaymentsService,
   ) {}
 
   async create(
@@ -167,6 +176,15 @@ export class LoansService {
     }
 
     const loanType = input.loanType;
+    // A personal loan's first amount: when it has to be paid.
+    const initialTerms =
+      loanType === LoanType.personal &&
+      input.initialTerms &&
+      !input.installmentAmount &&
+      input.principal > 0
+        ? input.initialTerms
+        : undefined;
+    if (initialTerms) this.checkInitialTerms(input, initialTerms);
     let card: CardPlan | null = null;
     if (loanType === LoanType.card_installments) {
       card = await this.cardInstallmentsInput(userId, input);
@@ -544,7 +562,85 @@ export class LoansService {
         await syncDebtStatus(tx, debtId!);
       }
     });
+    if (initialTerms) {
+      return this.applyInitialTerms(userId, debtId!, initialTerms);
+    }
     return this.debts.findById(debtId!, userId);
+  }
+
+  /** The first amount's terms, checked before anything is written. */
+  private checkInitialTerms(
+    input: CreateDebtInput,
+    terms: PersonalChargeTermsInput,
+  ) {
+    const date = input.startDate ?? toDateOnly(new Date());
+    const charge = this.personalTerms(
+      { loanType: LoanType.personal },
+      {
+        ...terms,
+        date,
+        principal: input.principal,
+        destination: DebtChargeDestination.deposit,
+      },
+    );
+    this.assertRate(charge.interestRateAnnual);
+    if (
+      charge.firstPaymentDate &&
+      toDateOnly(new Date(charge.firstPaymentDate)) < toDateOnly(new Date(date))
+    ) {
+      throw new ValidationError('The first payment cannot be before the date');
+    }
+    this.resolveTerms({
+      principal: input.principal,
+      installments: charge.installments,
+      frequency: RecurringFrequency.monthly,
+      interestMode: charge.installments
+        ? (charge.interestMode ?? LoanInterestMode.total_amount)
+        : undefined,
+      interestRateAnnual: charge.interestRateAnnual,
+      includesVat: charge.includesVat,
+      totalToRepay:
+        charge.totalToRepay ?? input.totalToRepay ?? input.principal,
+      installmentAmount: charge.installmentAmount,
+    });
+  }
+
+  /**
+   * Gives a new personal loan's first amount (its initial charge) its
+   * deadline or its installments, the same way editing it would.
+   */
+  private async applyInitialTerms(
+    userId: string,
+    debtId: string,
+    terms: PersonalChargeTermsInput,
+  ): Promise<Debt> {
+    const charge = await this.prisma.debtCharge.findUnique({
+      where: { id: initialChargeId(debtId) },
+      include: { transaction: true },
+    });
+    if (!charge) return this.debts.findById(debtId, userId);
+    return this.updateCharge(userId, charge.id, {
+      date: charge.date,
+      description: charge.description ?? undefined,
+      principal: Number(charge.principal),
+      totalToRepay: terms.totalToRepay ?? Number(charge.totalToRepay),
+      destination: charge.destination,
+      depositAccountId: charge.transaction?.accountId,
+      depositCountsAsIncome: charge.transaction
+        ? charge.transaction.type === TransactionType.income
+        : undefined,
+      depositAddsToBalance: charge.depositAddsToBalance,
+      purposeCategoryId: charge.purposeCategoryId ?? undefined,
+      lendingMethod: charge.lendingMethod ?? undefined,
+      dueDate: terms.dueDate,
+      installments: terms.installments,
+      paymentDay: terms.paymentDay,
+      firstPaymentDate: terms.firstPaymentDate,
+      interestMode: terms.interestMode,
+      interestRateAnnual: terms.interestRateAnnual,
+      includesVat: terms.includesVat,
+      installmentAmount: terms.installmentAmount,
+    });
   }
 
   /** A recurring suggestion the user says pays a loan becomes that loan. */
@@ -647,7 +743,7 @@ export class LoansService {
     });
     if (!debt) throw new NotFoundError('Debt not found');
     const charge = await this.chargeData(userId, debt, input);
-    const scheduleName = await this.chargeScheduleName(userId, debt, input);
+    const scheduleName = await this.chargeScheduleName(userId, debt, charge);
 
     await this.prisma.$transaction(async (tx) => {
       const deposit = addsToBalance(input)
@@ -670,7 +766,7 @@ export class LoansService {
       if (scheduleName) {
         await this.createChargeSchedule(tx, userId, debt, {
           name: scheduleName,
-          startDate: this.firstPaymentDate(charge.date, input),
+          startDate: this.firstPaymentDate(charge.date, charge),
         });
       }
       await syncChargeHistory(tx, created.id);
@@ -718,7 +814,7 @@ export class LoansService {
         `Payments made (${cents(paid)}) exceed the new amount to repay (${owed})`,
       );
     }
-    const scheduleName = await this.chargeScheduleName(userId, debt, input);
+    const scheduleName = await this.chargeScheduleName(userId, debt, charge);
 
     await this.prisma.$transaction(async (tx) => {
       const old = existing.transaction;
@@ -758,7 +854,7 @@ export class LoansService {
       if (scheduleName) {
         await this.createChargeSchedule(tx, userId, debt, {
           name: scheduleName,
-          startDate: this.firstPaymentDate(charge.date, input),
+          startDate: this.firstPaymentDate(charge.date, charge),
         });
       }
       // New terms: its open installments are worked out again (paid ones
@@ -778,11 +874,12 @@ export class LoansService {
   private async chargeData(
     userId: string,
     debt: DebtRow,
-    input: UpdateDebtChargeInput,
+    rawInput: UpdateDebtChargeInput,
   ) {
     if (debt.kind !== DebtKind.loan) {
       throw new ValidationError('Only loans can get more money');
     }
+    const input = this.personalTerms(debt, rawInput);
     if (!(input.principal > 0)) {
       throw new ValidationError('The amount must be greater than 0');
     }
@@ -854,6 +951,7 @@ export class LoansService {
         input.installments && input.firstPaymentDate
           ? toDateOnly(new Date(input.firstPaymentDate))
           : null,
+      paymentDay: input.installments ? (input.paymentDay ?? null) : null,
       interestMode,
       interestRateAnnual:
         interestMode === LoanInterestMode.rate
@@ -874,6 +972,58 @@ export class LoansService {
   }
 
   /**
+   * A personal loan's "when to pay it": a deadline is one installment due
+   * on it; at months on the card's payment day, the first one is that day
+   * of the first month given (default: the month after the date). Other
+   * loans take neither.
+   */
+  private personalTerms(
+    debt: { loanType: LoanType | null },
+    input: UpdateDebtChargeInput,
+  ): UpdateDebtChargeInput {
+    const personal = debt.loanType === LoanType.personal;
+    if (!personal && (input.paymentDay || input.dueDate)) {
+      throw new ValidationError(
+        'Only personal loans have a deadline or a card payment day',
+      );
+    }
+    if (input.dueDate && (input.installments ?? 1) > 1) {
+      throw new ValidationError(
+        'A deadline is one payment: give the installments a payment day instead',
+      );
+    }
+    if (input.dueDate && input.paymentDay) {
+      throw new ValidationError('Give a deadline or a payment day, not both');
+    }
+    if (input.dueDate) {
+      const dueDate = toDateOnly(new Date(input.dueDate));
+      if (dueDate < toDateOnly(new Date(input.date))) {
+        throw new ValidationError('The deadline cannot be before the date');
+      }
+      return {
+        ...input,
+        installments: 1,
+        firstPaymentDate: dueDate,
+        paymentDay: undefined,
+        interestMode: input.interestMode ?? LoanInterestMode.total_amount,
+      };
+    }
+    if (input.paymentDay) {
+      if (!input.installments) {
+        throw new ValidationError('A payment day needs the number of payments');
+      }
+      const month = input.firstPaymentDate
+        ? toDateOnly(new Date(input.firstPaymentDate))
+        : defaultFirstMonth(toDateOnly(new Date(input.date)));
+      return {
+        ...input,
+        firstPaymentDate: onPaymentDay(month, input.paymentDay),
+      };
+    }
+    return input;
+  }
+
+  /**
    * A personal loan gets a monthly payment schedule with its first charge
    * paid in installments (its installments are what it asks for). The name
    * of that schedule, free among the user's recurring expenses, or null
@@ -882,9 +1032,9 @@ export class LoansService {
   private async chargeScheduleName(
     userId: string,
     debt: DebtRow,
-    input: UpdateDebtChargeInput,
+    charge: { installments: number | null },
   ): Promise<string | null> {
-    if (debt.recurringExpense || !input.installments) return null;
+    if (debt.recurringExpense || !charge.installments) return null;
     if (debt.loanType !== LoanType.personal) return null;
     return this.freeScheduleName(userId, debt.name);
   }
@@ -1107,6 +1257,49 @@ export class LoansService {
       },
     });
     if (!debt) throw new NotFoundError('Debt not found');
+    if (isPaidByInstallments(debt)) {
+      // A personal loan's payments go to its debts' installments: the
+      // chosen scheduled payments' dates first, then oldest first.
+      const chosen = [
+        ...(input.occurrenceIds ?? []),
+        ...(input.occurrenceId ? [input.occurrenceId] : []),
+      ];
+      const dates = chosen.length
+        ? await this.prisma.recurringOccurrence.findMany({
+            where: {
+              id: { in: chosen },
+              recurringExpense: { debtId: debt.id },
+            },
+            select: { dueDate: true, originalDueDate: true },
+          })
+        : [];
+      if (dates.length !== new Set(chosen).size) {
+        throw new NotFoundError('Scheduled payment not found');
+      }
+      await this.lenderPayments.record(
+        userId,
+        {
+          debtId: debt.id,
+          accountId: input.accountId,
+          amount: input.amount,
+          date: input.date,
+          categoryId: input.categoryId,
+          itemIds: [],
+        },
+        {
+          transactionId: ids.transactionId,
+          paymentIds: ids.paymentId ? { [debt.id]: ids.paymentId } : undefined,
+          clientWrittenAt: ids.clientWrittenAt,
+        },
+        {
+          fill: true,
+          preferDates: dates.map((o) =>
+            (o.originalDueDate ?? o.dueDate).getTime(),
+          ),
+        },
+      );
+      return this.debts.findById(debt.id, userId);
+    }
     const balance = balanceOf(debt);
     if (input.amount > balance + CENT) {
       throw new DebtOverpaymentError(
@@ -1936,6 +2129,7 @@ function termsChanged(
     installments: number | null;
     installmentsPaid: number;
     firstPaymentDate: Date | null;
+    paymentDay: number | null;
   },
   after: {
     date: Date;
@@ -1943,10 +2137,12 @@ function termsChanged(
     installments: number | null;
     installmentsPaid: number;
     firstPaymentDate: Date | null;
+    paymentDay: number | null;
   },
 ): boolean {
   return (
     before.date.getTime() !== after.date.getTime() ||
+    before.paymentDay !== after.paymentDay ||
     Number(before.totalToRepay) !== after.totalToRepay ||
     before.installments !== after.installments ||
     before.installmentsPaid !== after.installmentsPaid ||

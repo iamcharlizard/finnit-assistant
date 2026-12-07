@@ -29,7 +29,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   alias: null,
   transferFrom: null,
   transferTo: null,
-  debtPayment: null,
+  debtPayments: [],
   debtCharge: null,
   debtDisbursement: null,
   recurringPayment: null,

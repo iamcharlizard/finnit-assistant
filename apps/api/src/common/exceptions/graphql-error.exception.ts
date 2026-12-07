@@ -19,6 +19,13 @@ export enum ErrorCode {
   STALE_VERSION = 'STALE_VERSION',
   /** The row was deleted (offline sync: a create or edit of something gone). */
   DELETED = 'DELETED',
+  /**
+   * A payment to a lender can't be split as asked: `extensions.reason` is
+   * needsReceiver (money left: pick who receives it), receiverOverflow (the
+   * receiver can't take it all: pick another one too), invalidReceiver or
+   * invalidItem; `extensions.leftover` is the money not placed.
+   */
+  LENDER_PAYMENT_SPLIT = 'LENDER_PAYMENT_SPLIT',
 }
 
 export class FinnitGraphQLError extends GraphQLError {
@@ -103,6 +110,33 @@ export class DebtOverpaymentError extends FinnitGraphQLError {
     super(message, ErrorCode.DEBT_OVERPAYMENT);
   }
 }
+/** A payment to a lender that can't be split as asked (see ErrorCode.LENDER_PAYMENT_SPLIT). */
+export class LenderPaymentSplitError extends GraphQLError {
+  constructor(
+    reason:
+      | 'needsReceiver'
+      | 'receiverOverflow'
+      | 'invalidReceiver'
+      | 'invalidItem',
+    leftover: number,
+  ) {
+    const messages = {
+      needsReceiver: `${leftover} is left after the chosen payments: choose the payment that receives it`,
+      receiverOverflow: `${leftover} is still left: the receiving payment can't take it all`,
+      invalidReceiver:
+        'The receiving payment must be an open one that is not among the chosen ones',
+      invalidItem: 'A chosen payment is not open',
+    };
+    super(messages[reason], {
+      extensions: {
+        code: ErrorCode.LENDER_PAYMENT_SPLIT,
+        reason,
+        leftover,
+      },
+    });
+  }
+}
+
 /** The privacy PIN must be entered (unlockPrivacy) before this. */
 export class PrivacyLockedError extends FinnitGraphQLError {
   constructor(message = 'Enter your privacy PIN to continue') {

@@ -298,7 +298,7 @@ export class TransferConversionService {
         transferFrom: { select: { id: true } },
         transferTo: { select: { id: true } },
         bankDifferenceOf: { select: { id: true } },
-        debtPayment: { select: { id: true } },
+        debtPayments: { select: { id: true } },
         debtCharge: { select: { id: true } },
         debtDisbursement: { select: { id: true } },
       },
@@ -312,7 +312,7 @@ export class TransferConversionService {
         'Only expenses and income can become a transfer',
       );
     }
-    if (row.debtPayment || row.debtCharge || row.debtDisbursement) {
+    if (row.debtPayments.length > 0 || row.debtCharge || row.debtDisbursement) {
       throw new ValidationError(
         'This movement belongs to a loan; change it from the loan',
       );

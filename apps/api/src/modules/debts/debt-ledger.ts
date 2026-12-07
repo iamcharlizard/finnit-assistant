@@ -2,6 +2,7 @@ import {
   DebtChargeDestination,
   DebtStatus,
   LoanType,
+  OccurrenceMatchSource,
   OccurrenceStatus,
   Prisma,
   TransactionSource,
@@ -20,9 +21,12 @@ import {
 } from '../recurring-expenses/schedule.util';
 import {
   planInstallments,
+  planPersonalInstallments,
   rebuildInstallments,
-  type PlannedInstallment,
+  type StoredPlan,
 } from '@finnit/rules/charge-installments';
+import { dayOf, paysByInstallments } from '@finnit/rules/lender-payment';
+import { localToday } from '../../common/utils/local-date.util';
 import { chargeDueDates, splitInstallments } from './loan-math';
 import {
   debtStatusOf,
@@ -49,6 +53,10 @@ export {
  * active again when a charge or a reopened payment makes it owe money.
  */
 export async function syncDebtStatus(tx: Client, debtId: string) {
+  // A personal loan's payments sit on its debts' installments.
+  if (await reconcileLenderItems(tx, debtId)) {
+    await deriveLoanOccurrences(tx, debtId);
+  }
   const debt = await tx.debt.findUnique({
     where: { id: debtId },
     include: { payments: true, charges: true, recurringExpense: true },
@@ -181,7 +189,7 @@ export async function paidDueDates(
 export async function writeInstallments(
   tx: Client,
   chargeId: string,
-  rows: PlannedInstallment[],
+  rows: StoredPlan[],
   remove: string[] = [],
   /** A date: the user changed them; null: worked out again (no longer edited). */
   editedAt?: Date | null,
@@ -202,10 +210,18 @@ export async function writeInstallments(
     const current = existing.get(row.id);
     if (!current) {
       await tx.debtChargeInstallment.create({
-        data: { ...row, chargeId, editedAt: editedAt ?? null },
+        data: {
+          id: row.id,
+          number: row.number,
+          dueDate: row.dueDate,
+          amount: row.amount,
+          chargeId,
+          editedAt: editedAt ?? null,
+        },
       });
     } else if (
-      current.dueDate.getTime() !== row.dueDate.getTime() ||
+      (current.dueDate?.getTime() ?? null) !==
+        (row.dueDate?.getTime() ?? null) ||
       Number(current.amount) !== row.amount ||
       current.number !== row.number ||
       (editedAt === null && current.editedAt !== null)
@@ -246,6 +262,10 @@ export async function syncChargeInstallments(
   const rule = await tx.recurringExpense.findUnique({
     where: { debtId: charge.debtId },
   });
+  if (isPaidByInstallments(charge.debt)) {
+    await syncPersonalInstallments(tx, charge, rule, mode);
+    return;
+  }
   if (!rule || !charge.installments || !isScheduledByCharges(charge.debt)) {
     if (charge.schedule.length > 0) {
       await tx.debtChargeInstallment.deleteMany({ where: { chargeId } });
@@ -269,7 +289,9 @@ export async function syncChargeInstallments(
   }
   let rebuild = mode === 'rebuild';
   if (!rebuild) {
-    const times = charge.schedule.map((row) => row.dueDate.getTime());
+    const times = charge.schedule.flatMap((row) =>
+      row.dueDate ? [row.dueDate.getTime()] : [],
+    );
     const onSchedule = new Set(
       dueDatesBetween(
         rule,
@@ -320,7 +342,10 @@ export async function syncChargeHistory(tx: Client, chargeId: string) {
     charge.schedule.length > 0
       ? charge.schedule
           .filter((row) => row.number <= charge.installmentsPaid)
-          .map((row) => ({ date: row.dueDate, amount: Number(row.amount) }))
+          .map((row) => ({
+            date: row.dueDate ?? charge.date,
+            amount: Number(row.amount),
+          }))
       : paidInstallments(rule, {
           ...charge,
           totalToRepay: Number(charge.totalToRepay),
@@ -425,4 +450,310 @@ export async function moveInitialAmountToCharge(tx: Client, debtId: string) {
       lendingMethod: debt.lendingMethod,
     },
   });
+}
+
+// ── Personal loans: payments on their debts' installments ───────────────
+
+/**
+ * Personal loans without an agreed payment: every amount (charge) has its
+ * installments (undated, one deadline, or at months) and payments go to
+ * them (`DebtPaymentAllocation.installmentId`, `paidAmount`).
+ */
+export function isPaidByInstallments(debt: {
+  loanType: string | null;
+  installmentAmount: Prisma.Decimal | number | null;
+}): boolean {
+  return debt.loanType === LoanType.personal && paysByInstallments(debt);
+}
+
+/** A personal loan's charge: its installments from its terms (`planPersonalInstallments`). */
+async function syncPersonalInstallments(
+  tx: Client,
+  charge: {
+    id: string;
+    date: Date;
+    firstPaymentDate: Date | null;
+    totalToRepay: Prisma.Decimal;
+    installments: number | null;
+    installmentsPaid: number;
+    paymentDay: number | null;
+    schedule: { id: string; number: number; dueDate: Date | null }[];
+  },
+  rule: Parameters<typeof dueDatesBetween>[0] | null,
+  mode: 'ensure' | 'rebuild',
+) {
+  const planned = planPersonalInstallments(rule, charge.id, {
+    date: charge.date,
+    firstPaymentDate: charge.firstPaymentDate,
+    totalToRepay: Number(charge.totalToRepay),
+    installments: charge.installments,
+    installmentsPaid: charge.installmentsPaid,
+    paymentDay: charge.paymentDay,
+  });
+  if (charge.schedule.length > 0 && mode === 'ensure') return;
+  // Paid money on rows that go is put back on the others (reconcile).
+  const keep = new Set(planned.map((row) => row.id));
+  await writeInstallments(
+    tx,
+    charge.id,
+    planned,
+    charge.schedule.filter((row) => !keep.has(row.id)).map((row) => row.id),
+    charge.schedule.length > 0 ? null : undefined,
+  );
+}
+
+const toCents = (n: number) => Math.round(n * 100);
+
+/**
+ * Puts a personal loan's payments on its installments, so what is left on
+ * them adds up to its balance: installments paid before their charge was
+ * registered are paid; what payments put on a scheduled payment moves to
+ * that date's installments; allocations over an installment's amount are
+ * cut; every payment's money on no installment is applied oldest first
+ * (its own scheduled payment's date first, dated by date, undated last).
+ * Then each installment's `paidAmount` is what is on it. Returns false for
+ * other debts (nothing to do).
+ */
+export async function reconcileLenderItems(
+  tx: Client,
+  debtId: string,
+): Promise<boolean> {
+  const debt = await tx.debt.findUnique({
+    where: { id: debtId },
+    select: {
+      loanType: true,
+      installmentAmount: true,
+      recurringExpense: { select: { id: true } },
+    },
+  });
+  if (!debt || !isPaidByInstallments(debt)) return false;
+
+  const loadCharges = () =>
+    tx.debtCharge.findMany({
+      where: { debtId },
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }],
+      include: {
+        schedule: {
+          orderBy: { number: 'asc' },
+          include: { allocations: { orderBy: { createdAt: 'asc' } } },
+        },
+      },
+    });
+  let charges = await loadCharges();
+  const missing = charges.filter((c) => c.schedule.length === 0);
+  for (const charge of missing) await syncChargeInstallments(tx, charge.id);
+  if (missing.length > 0) charges = await loadCharges();
+
+  type Row = (typeof charges)[number]['schedule'][number] & {
+    chargeDate: Date;
+    historical: boolean;
+    onIt: number;
+  };
+  const rows: Row[] = charges.flatMap((charge) =>
+    charge.schedule.map((row) => ({
+      ...row,
+      chargeDate: charge.date,
+      historical: row.number <= charge.installmentsPaid,
+      onIt: 0,
+    })),
+  );
+  const allocated = new Map<string, number>(); // payment → cents on rows
+
+  // Existing allocations: none on historical rows, never over the amount.
+  for (const row of rows) {
+    const limit = row.historical ? 0 : toCents(Number(row.amount));
+    for (const a of row.allocations) {
+      const amount = toCents(Number(a.amount));
+      const fits = Math.max(0, Math.min(amount, limit - row.onIt));
+      if (fits === 0) {
+        await tx.debtPaymentAllocation.delete({ where: { id: a.id } });
+        continue;
+      }
+      if (fits < amount) {
+        await tx.debtPaymentAllocation.update({
+          where: { id: a.id },
+          data: { amount: fits / 100 },
+        });
+      }
+      row.onIt += fits;
+      allocated.set(a.paymentId, (allocated.get(a.paymentId) ?? 0) + fits);
+    }
+  }
+
+  const sorted = [...rows].sort((a, b) => {
+    const da = a.dueDate?.getTime() ?? Infinity;
+    const db = b.dueDate?.getTime() ?? Infinity;
+    return (
+      da - db ||
+      a.chargeDate.getTime() - b.chargeDate.getTime() ||
+      a.number - b.number
+    );
+  });
+  const give = async (
+    paymentId: string,
+    cents: number,
+    first: (row: Row) => boolean,
+  ) => {
+    let left = cents;
+    const order = [...sorted.filter(first), ...sorted.filter((r) => !first(r))];
+    for (const row of order) {
+      if (left <= 0) break;
+      if (row.historical) continue;
+      const due = toCents(Number(row.amount)) - row.onIt;
+      if (due <= 0) continue;
+      const part = Math.min(left, due);
+      const existing = await tx.debtPaymentAllocation.findUnique({
+        where: {
+          paymentId_installmentId: { paymentId, installmentId: row.id },
+        },
+      });
+      if (existing) {
+        await tx.debtPaymentAllocation.update({
+          where: { id: existing.id },
+          data: { amount: (toCents(Number(existing.amount)) + part) / 100 },
+        });
+      } else {
+        await tx.debtPaymentAllocation.create({
+          data: { paymentId, installmentId: row.id, amount: part / 100 },
+        });
+      }
+      row.onIt += part;
+      left -= part;
+    }
+    return cents - left;
+  };
+
+  // Split payments on scheduled payments go to that date's installments.
+  const onOccurrences = debt.recurringExpense
+    ? await tx.debtPaymentAllocation.findMany({
+        where: {
+          occurrence: { recurringExpenseId: debt.recurringExpense.id },
+        },
+        include: {
+          occurrence: { select: { dueDate: true, originalDueDate: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      })
+    : [];
+  for (const a of onOccurrences) {
+    const day = (
+      a.occurrence!.originalDueDate ?? a.occurrence!.dueDate
+    ).getTime();
+    const given = await give(
+      a.paymentId,
+      toCents(Number(a.amount)),
+      (row) => row.dueDate?.getTime() === day,
+    );
+    allocated.set(a.paymentId, (allocated.get(a.paymentId) ?? 0) + given);
+    await tx.debtPaymentAllocation.delete({ where: { id: a.id } });
+  }
+
+  // Every payment's money on no installment, oldest payment first.
+  const payments = await tx.debtPayment.findMany({
+    where: { debtId, chargeId: null },
+    orderBy: [{ date: 'asc' }, { id: 'asc' }],
+    select: { id: true, amount: true, transactionId: true },
+  });
+  for (const payment of payments) {
+    const floating =
+      toCents(Number(payment.amount)) - (allocated.get(payment.id) ?? 0);
+    if (floating <= 0) continue;
+    const own =
+      payment.transactionId && debt.recurringExpense
+        ? await tx.recurringOccurrence.findFirst({
+            where: {
+              recurringExpenseId: debt.recurringExpense.id,
+              transactionId: payment.transactionId,
+            },
+            select: { dueDate: true, originalDueDate: true },
+          })
+        : null;
+    const day = own ? (own.originalDueDate ?? own.dueDate).getTime() : null;
+    await give(payment.id, floating, (row) =>
+      day !== null ? row.dueDate?.getTime() === day : false,
+    );
+  }
+
+  for (const row of rows) {
+    const paid = row.historical ? toCents(Number(row.amount)) : row.onIt;
+    if (paid !== toCents(Number(row.paidAmount))) {
+      await tx.debtChargeInstallment.update({
+        where: { id: row.id },
+        data: { paidAmount: paid / 100 },
+      });
+    }
+  }
+  return true;
+}
+
+/**
+ * A personal loan's scheduled payments (the Pagos rows) follow their
+ * installments: what is paid on that date's installments, and paid once
+ * they are; one paid that way goes back to open (missed when past) if they
+ * no longer are. Payments linked to a movement as a whole stay paid.
+ */
+export async function deriveLoanOccurrences(tx: Client, debtId: string) {
+  const debt = await tx.debt.findUnique({
+    where: { id: debtId },
+    select: {
+      loanType: true,
+      installmentAmount: true,
+      recurringExpense: { select: { id: true } },
+    },
+  });
+  if (!debt || !isPaidByInstallments(debt)) return;
+  const expense = debt.recurringExpense;
+  if (!expense) return;
+  const rows = await tx.debtChargeInstallment.findMany({
+    where: { charge: { debtId }, dueDate: { not: null } },
+    include: { charge: { select: { installmentsPaid: true } } },
+  });
+  const byDay = new Map<string, { amount: number; paid: number }>();
+  for (const row of rows) {
+    // Paid before registering it: not part of the scheduled payment.
+    if (row.number <= row.charge.installmentsPaid) continue;
+    const key = dayOf(row.dueDate)!;
+    const sum = byDay.get(key) ?? { amount: 0, paid: 0 };
+    sum.amount += toCents(Number(row.amount));
+    sum.paid += toCents(Number(row.paidAmount));
+    byDay.set(key, sum);
+  }
+  const today = localToday().getTime();
+  const occurrences = await tx.recurringOccurrence.findMany({
+    where: {
+      recurringExpenseId: expense.id,
+      status: { not: OccurrenceStatus.skipped },
+    },
+  });
+  for (const o of occurrences) {
+    const sum = byDay.get(dayOf(o.originalDueDate ?? o.dueDate)!);
+    if (!sum) continue;
+    const expected = toCents(Number(o.expectedAmount));
+    const paid = Math.min(sum.paid, expected);
+    const settled = expected > 0 && sum.paid >= expected;
+    const open =
+      o.status === OccurrenceStatus.upcoming ||
+      o.status === OccurrenceStatus.missed;
+    const data: Prisma.RecurringOccurrenceUpdateInput = {};
+    if (paid !== toCents(Number(o.paidAmount))) data.paidAmount = paid / 100;
+    if (open && settled) {
+      data.status = OccurrenceStatus.paid;
+      data.paidAt = new Date();
+      data.matchedBy = o.matchedBy ?? OccurrenceMatchSource.manual;
+    } else if (
+      o.status === OccurrenceStatus.paid &&
+      !settled &&
+      !o.transactionId
+    ) {
+      data.status =
+        o.dueDate.getTime() < today
+          ? OccurrenceStatus.missed
+          : OccurrenceStatus.upcoming;
+      data.paidAt = null;
+      data.matchedBy = null;
+    }
+    if (Object.keys(data).length > 0) {
+      await tx.recurringOccurrence.update({ where: { id: o.id }, data });
+    }
+  }
 }

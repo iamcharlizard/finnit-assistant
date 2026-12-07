@@ -10,7 +10,10 @@ import { LoanLinksService } from './loan-links.service';
 import { CardInstallmentsService } from './card-installments.service';
 import { CardInstallmentsResolver } from './card-installments.resolver';
 import { ChargeScheduleService } from './charge-schedule.service';
+import { LenderPaymentsService } from './lender-payments.service';
+import { LoanRemindersService } from './loan-reminders.service';
 import { AiModule } from '../ai/ai.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 import { RecurringExpensesModule } from '../recurring-expenses/recurring-expenses.module';
 import { TransactionsModule } from '../transactions/transactions.module';
 
@@ -20,6 +23,7 @@ import { TransactionsModule } from '../transactions/transactions.module';
     TransactionsModule,
     AiModule,
     ContactsModule,
+    NotificationsModule,
   ],
   providers: [
     DebtsService,
@@ -32,12 +36,15 @@ import { TransactionsModule } from '../transactions/transactions.module';
     CardInstallmentsService,
     CardInstallmentsResolver,
     ChargeScheduleService,
+    LenderPaymentsService,
+    LoanRemindersService,
   ],
   exports: [
     DebtsService,
     LoansService,
     CardInstallmentsService,
     ChargeScheduleService,
+    LenderPaymentsService,
   ],
 })
 export class DebtsModule {}

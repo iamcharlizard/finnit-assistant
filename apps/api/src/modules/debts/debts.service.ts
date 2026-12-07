@@ -810,6 +810,7 @@ export class DebtsService {
       depositAddsToBalance: charge.depositAddsToBalance,
       purposeCategoryId: charge.purposeCategoryId ?? undefined,
       lendingMethod: charge.lendingMethod ?? undefined,
+      paymentDay: charge.paymentDay ?? undefined,
       // Rows read without their installments (older includes) map to none.
       schedule: (
         (charge.schedule as typeof charge.schedule | undefined) ?? []
@@ -818,8 +819,9 @@ export class DebtsService {
         version: row.version,
         chargeId: row.chargeId,
         number: row.number,
-        dueDate: row.dueDate,
+        dueDate: row.dueDate ?? undefined,
         amount: Number(row.amount),
+        paidAmount: Number(row.paidAmount),
         editedAt: row.editedAt ?? undefined,
       })),
       createdAt: charge.createdAt,

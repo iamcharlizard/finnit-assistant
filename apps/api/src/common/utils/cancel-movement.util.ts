@@ -22,7 +22,7 @@ export const CANCELLABLE_SELECT = {
   createdAt: true,
   transferFrom: { select: { id: true } },
   transferTo: { select: { id: true } },
-  debtPayment: { select: { id: true } },
+  debtPayments: { select: { id: true } },
   debtCharge: { select: { id: true } },
   debtDisbursement: { select: { id: true } },
   bankDifferenceOf: { select: { id: true } },
@@ -58,7 +58,7 @@ export function cancelBlockOf(movement: CancellableMovement): CancelBlock {
     return 'adjustment';
   }
   if (
-    movement.debtPayment ||
+    movement.debtPayments.length > 0 ||
     movement.debtCharge ||
     movement.debtDisbursement ||
     movement.debtPurchase ||

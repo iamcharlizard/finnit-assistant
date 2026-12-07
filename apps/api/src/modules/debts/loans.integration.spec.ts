@@ -1,7 +1,7 @@
 // Loan flows against a real, throwaway database (migrated with
 // `prisma migrate deploy`). Skipped unless LOANS_TEST_DATABASE_URL is set:
 //   LOANS_TEST_DATABASE_URL=postgresql://…/finnit_loans_check pnpm jest loans.integration
-import { Test } from '@nestjs/testing';
+import { Test, TestingModule } from '@nestjs/testing';
 import {
   AccountType,
   DebtChargeDestination,
@@ -21,6 +21,9 @@ import { LoanTrackingService } from './loan-tracking.service';
 import { LoanLinksService } from './loan-links.service';
 import { CardInstallmentsService } from './card-installments.service';
 import { ChargeScheduleService } from './charge-schedule.service';
+import { LenderPaymentsService } from './lender-payments.service';
+import { LoanRemindersService } from './loan-reminders.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { ChargeSettleMode } from './dto/debt.dto';
 import { billedInstallments } from './card-installments';
 import { DebtInsightsService } from './debt-insights.service';
@@ -35,6 +38,7 @@ import { MerchantRulesService } from '../categorization/merchant-rules.service';
 import {
   ConflictError,
   DebtOverpaymentError,
+  NotFoundError,
   ValidationError,
 } from '../../common/exceptions/graphql-error.exception';
 import { syncCategoryCatalog } from '../auth/default-categories';
@@ -66,10 +70,11 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
   let userId: string;
   let debitId: string;
   const ai = { extractFromText: jest.fn() };
+  let moduleRef: TestingModule;
 
   beforeAll(async () => {
     process.env.DATABASE_URL = DATABASE_URL;
-    const module = await Test.createTestingModule({
+    moduleRef = await Test.createTestingModule({
       providers: [
         PrismaService,
         DebtsService,
@@ -83,6 +88,9 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
         RecurringSuggestionsService,
         TransactionsService,
         ContactsService,
+        LenderPaymentsService,
+        LoanRemindersService,
+        NotificationsService,
         { provide: AiModelsService, useValue: ai },
         { provide: S3StorageService, useValue: {} },
         {
@@ -98,6 +106,7 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
         },
       ],
     }).compile();
+    const module = moduleRef;
     prisma = module.get(PrismaService);
     await prisma.$connect();
     loans = module.get(LoansService);
@@ -404,7 +413,7 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
         })
       ).map((r) => ({
         id: r.id,
-        date: iso(r.dueDate),
+        date: iso(r.dueDate!),
         amount: Number(r.amount),
         edited: r.editedAt !== null,
       }));
@@ -2002,36 +2011,238 @@ const DATABASE_URL = process.env.LOANS_TEST_DATABASE_URL;
         surplus: surplus as never,
       });
 
-    // A free payment (abono): only the balance goes down.
-    expect((await pay(100, [])).remainingBalance).toBe(800);
-    expect((await open()).every((o) => Number(o.paidAmount) === 0)).toBe(true);
+    const paidOn = async (id: string) =>
+      Number(
+        (await prisma.recurringOccurrence.findUniqueOrThrow({ where: { id } }))
+          .paidAmount,
+      );
 
-    // One payment over two scheduled ones, short: the second is paid in part.
+    // A free payment (abono): it goes to the oldest installment.
+    expect((await pay(100, [])).remainingBalance).toBe(800);
+    expect(await paidOn(december.id)).toBe(100);
+
+    // Over two scheduled payments: their installments first, the second
+    // stays paid in part.
     expect((await pay(450, [december.id, january.id])).remainingBalance).toBe(
       350,
     );
     const afterSplit = await open();
     expect(afterSplit.some((o) => o.id === december.id)).toBe(false);
-    const partial = afterSplit.find((o) => o.id === january.id)!;
-    expect(Number(partial.paidAmount)).toBe(150);
+    expect(await paidOn(january.id)).toBe(250);
     const row = (await tracking.schedule(userId, loan.id)).find(
       (s) => s.occurrenceId === january.id,
     );
-    expect(row?.paidAmount).toBe(150);
+    expect(row?.paidAmount).toBe(250);
 
-    // What is left over goes to the next ones when asked.
+    // What is left over goes to the next ones, oldest first.
     const more = await pay(200, [january.id], 'next');
     expect(more.remainingBalance).toBe(150);
     expect((await open()).some((o) => o.id === january.id)).toBe(false);
+    expect((await open())[0]?.paidAmount.toString()).toBe('150');
+  });
 
-    // Reopening a payment covered by a split one keeps the money as an abono.
-    await recurring.reopenOccurrence(december.id, userId);
-    const reopened = await prisma.recurringOccurrence.findUniqueOrThrow({
-      where: { id: december.id },
+  describe('paying a lender', () => {
+    let lender: LenderPaymentsService;
+    let reminders: LoanRemindersService;
+    let contactId: string;
+    let first: Awaited<ReturnType<LoansService['create']>>;
+    let second: Awaited<ReturnType<LoansService['create']>>;
+
+    beforeAll(async () => {
+      lender = moduleRef.get(LenderPaymentsService);
+      reminders = moduleRef.get(LoanRemindersService);
+      contactId = (
+        await prisma.contact.create({ data: { userId, name: 'Oscar Lender' } })
+      ).id;
+      // $2,000 without a deadline, then $1,000 by Dec 15.
+      first = await loans.create(userId, {
+        name: 'Préstamo de Oscar Lender',
+        kind: DebtKind.loan,
+        loanType: LoanType.personal,
+        lenderContactId: contactId,
+        principal: 2_000,
+        startDate: d('2026-11-01'),
+        destination: DebtChargeDestination.deposit,
+        depositAddsToBalance: false,
+      });
+      await loans.addCharge(userId, {
+        debtId: first.id,
+        date: d('2026-11-10'),
+        description: 'Renta',
+        principal: 1_000,
+        dueDate: d('2026-12-15'),
+        destination: DebtChargeDestination.deposit,
+        depositAddsToBalance: false,
+      });
+      // A washing machine on their card: 3 months on day 31 from January.
+      second = await loans.create(userId, {
+        name: 'Tarjeta de Oscar Lender',
+        kind: DebtKind.loan,
+        loanType: LoanType.personal,
+        lenderContactId: contactId,
+        principal: 600,
+        description: 'Lavadora',
+        startDate: d('2026-12-01'),
+        destination: DebtChargeDestination.purchase,
+        lendingMethod: LendingMethod.credit_card,
+        initialTerms: {
+          installments: 3,
+          paymentDay: 31,
+          firstPaymentDate: d('2027-01-01'),
+        },
+      });
     });
-    expect(reopened.status).toBe(OccurrenceStatus.upcoming);
-    expect(Number(reopened.paidAmount)).toBe(0);
-    expect((await debts.findById(loan.id, userId)).remainingBalance).toBe(150);
+
+    const items = () => lender.items(userId, { contactId });
+    const itemOf = async (
+      pred: (i: {
+        description?: string;
+        number: number;
+        dueDate?: Date;
+      }) => boolean,
+    ) => (await items()).loans.flatMap((l) => l.items).find(pred)!;
+
+    it('lists everything owed to the person, dated first, undated last', async () => {
+      const view = await items();
+      expect(view.lenderName).toBe('Oscar Lender');
+      expect(view.totalDue).toBe(3_600);
+      const all = view.loans.flatMap((l) => l.items);
+      expect(
+        all.map((i) => [
+          i.description ?? null,
+          i.dueDate ? iso(i.dueDate) : null,
+          i.due,
+        ]),
+      ).toEqual(
+        expect.arrayContaining([
+          [null, null, 2_000],
+          ['Renta', '2026-12-15', 1_000],
+          ['Lavadora', '2027-01-31', 200],
+          ['Lavadora', '2027-02-28', 200],
+          ['Lavadora', '2027-03-31', 200],
+        ]),
+      );
+      const deadline = await prisma.recurringOccurrence.findMany({
+        where: { recurringExpense: { debtId: first.id } },
+      });
+      expect(deadline.map((o) => iso(o.dueDate))).toEqual(['2026-12-15']);
+    });
+
+    it('one payment pays two loans: one movement, one debt payment each', async () => {
+      const lav1 = await itemOf(
+        (i) => i.description === 'Lavadora' && i.number === 1,
+      );
+      const renta = await itemOf((i) => i.description === 'Renta');
+      const before = await expenses();
+      const result = await lender.record(userId, {
+        contactId,
+        accountId: debitId,
+        amount: 1_200,
+        date: d('2026-12-10'),
+        itemIds: [renta.id, lav1.id],
+      });
+      expect(await expenses()).toBe(before + 1);
+      const payments = await prisma.debtPayment.findMany({
+        where: { transactionId: result.transactionId },
+      });
+      expect(payments.map((p) => [p.debtId, Number(p.amount)]).sort()).toEqual(
+        [
+          [first.id, 1_000],
+          [second.id, 200],
+        ].sort(),
+      );
+      const deadline = await prisma.recurringOccurrence.findFirstOrThrow({
+        where: { recurringExpense: { debtId: first.id } },
+      });
+      expect(deadline.status).toBe(OccurrenceStatus.paid);
+      expect((await items()).totalDue).toBe(2_400);
+    });
+
+    it('what is left goes to the chosen receiver, paid in part, picked later', async () => {
+      const lav2 = await itemOf(
+        (i) => i.description === 'Lavadora' && i.number === 2,
+      );
+      const undated = await itemOf((i) => !i.dueDate);
+      await expect(
+        lender.record(userId, {
+          contactId,
+          accountId: debitId,
+          amount: 500,
+          date: d('2026-12-11'),
+          itemIds: [lav2.id],
+        }),
+      ).rejects.toMatchObject({
+        extensions: {
+          code: 'LENDER_PAYMENT_SPLIT',
+          reason: 'needsReceiver',
+          leftover: 300,
+        },
+      });
+      await expect(
+        lender.record(userId, {
+          contactId,
+          accountId: debitId,
+          amount: 2_300,
+          date: d('2026-12-11'),
+          itemIds: [lav2.id],
+          receiverId: undated.id,
+        }),
+      ).rejects.toMatchObject({ extensions: { reason: 'receiverOverflow' } });
+
+      await lender.record(userId, {
+        contactId,
+        accountId: debitId,
+        amount: 500,
+        date: d('2026-12-11'),
+        itemIds: [lav2.id],
+        receiverId: undated.id,
+      });
+      const partial = await itemOf((i) => !i.dueDate);
+      expect([partial.paid, partial.due]).toEqual([300, 1_700]);
+
+      await lender.record(userId, {
+        contactId,
+        accountId: debitId,
+        amount: 1_700,
+        date: d('2026-12-12'),
+        itemIds: [partial.id],
+      });
+      expect(
+        (await items()).loans.flatMap((l) => l.items).map((i) => i.id),
+      ).not.toContain(partial.id);
+      expect((await debts.findById(first.id, userId)).remainingBalance).toBe(0);
+    });
+
+    it("refuses another user's lender and more than is owed", async () => {
+      const other = await prisma.user.create({
+        data: { name: 'Other', email: `other-${Date.now()}@test.local` },
+      });
+      await expect(
+        lender.items(other.id, { contactId }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(
+        lender.record(userId, {
+          contactId,
+          accountId: debitId,
+          amount: 10_000,
+          date: d('2026-12-12'),
+          itemIds: [],
+        }),
+      ).rejects.toBeInstanceOf(DebtOverpaymentError);
+    });
+
+    it('reminds the day before and on the day, once each', async () => {
+      expect(await reminders.remind('2027-03-30')).toBe(1);
+      expect(await reminders.remind('2027-03-30')).toBe(0);
+      expect(await reminders.remind('2027-03-31')).toBe(1);
+      const sent = await prisma.notification.findMany({
+        where: { userId, type: 'debt_due' },
+      });
+      expect(sent.map((n) => n.relatedEntityId).sort()).toEqual([
+        `${second.id}:2027-03-31:before`,
+        `${second.id}:2027-03-31:today`,
+      ]);
+    });
   });
 
   it('breaks down a purchase financing with one purchase by rate', async () => {

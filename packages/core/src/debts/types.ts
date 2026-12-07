@@ -151,6 +151,11 @@ export interface ApiDebtCharge {
   /** What this money was for (informative). */
   purposeCategoryId: string | null;
   lendingMethod: LendingMethod | null;
+  /**
+   * Personal loans at months: the lender card's payment day (1–31); its
+   * installments fall on it every month from `firstPaymentDate`'s month.
+   */
+  paymentDay?: number | null;
   /** Its installments in order (stored; empty until built: then worked out from the terms). */
   schedule?: ApiChargeInstallment[] | null;
 }
@@ -162,13 +167,16 @@ export interface ApiChargeInstallment {
   version?: number | null;
   chargeId: string;
   number: number;
-  dueDate: string;
+  /** Null: a personal loan's amount without a deadline. */
+  dueDate: string | null;
   amount: number;
+  /** Personal loans: what payments put on it (0 for other loans). */
+  paidAmount?: number;
   /** When the user changed its date or amount. */
   editedAt: string | null;
 }
 
-export const CHARGE_INSTALLMENT_FIELDS = 'id version chargeId number dueDate amount editedAt';
+export const CHARGE_INSTALLMENT_FIELDS = 'id version chargeId number dueDate amount paidAmount editedAt';
 
 export interface ApiDebt {
   /** The row's version when it was loaded (edits send it: a newer one elsewhere is a conflict). */
@@ -238,7 +246,7 @@ export interface ApiDebtDetail extends ApiDebt {
   charges: ApiDebtCharge[];
 }
 
-export const DEBT_DETAIL_FIELDS = `${DEBT_FIELDS} payments { id transactionId isHistorical amount date } charges { id version date description principal totalToRepay installments installmentsPaid firstPaymentDate interestMode interestRateAnnual includesVat destination transactionId depositAccountId depositCountsAsIncome depositAddsToBalance purposeCategoryId lendingMethod schedule { ${CHARGE_INSTALLMENT_FIELDS} } }`;
+export const DEBT_DETAIL_FIELDS = `${DEBT_FIELDS} payments { id transactionId isHistorical amount date } charges { id version date description principal totalToRepay installments installmentsPaid firstPaymentDate interestMode interestRateAnnual includesVat destination transactionId depositAccountId depositCountsAsIncome depositAddsToBalance purposeCategoryId lendingMethod paymentDay schedule { ${CHARGE_INSTALLMENT_FIELDS} } }`;
 
 export type ScheduleStatus = 'upcoming' | 'paid' | 'skipped' | 'missed';
 

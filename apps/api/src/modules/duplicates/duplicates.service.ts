@@ -54,7 +54,7 @@ const MERGE_SELECT = {
   alias: TRANSACTION_PRESENTATION_INCLUDE.alias,
   transferFrom: { select: { id: true } },
   transferTo: { select: { id: true } },
-  debtPayment: { select: { id: true } },
+  debtPayments: { select: { id: true } },
   debtCharge: { select: { id: true } },
   debtDisbursement: { select: { id: true } },
   recurringPayment: { select: { id: true } },
@@ -333,7 +333,7 @@ export class DuplicatesService {
     if (dropTransfer && transferOf(keep)) {
       throw new ValidationError('Both movements are already in a transfer');
     }
-    if (drop.debtPayment && keep.debtPayment) {
+    if (drop.debtPayments.length > 0 && keep.debtPayments.length > 0) {
       throw new ValidationError('Both movements already pay a loan');
     }
     if (drop.recurringPayment && keep.recurringPayment) {
@@ -350,9 +350,10 @@ export class DuplicatesService {
       });
       await becomeSide(tx, keep);
     }
-    if (drop.debtPayment) {
-      await tx.debtPayment.update({
-        where: { id: drop.debtPayment.id },
+    // Every loan it paid (a payment to a lender may pay several).
+    if (drop.debtPayments.length > 0) {
+      await tx.debtPayment.updateMany({
+        where: { id: { in: drop.debtPayments.map((p) => p.id) } },
         data: { transactionId: keep.id },
       });
     }

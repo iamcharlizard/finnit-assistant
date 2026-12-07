@@ -10,7 +10,9 @@ import {
   PartialType,
   OmitType,
 } from '@nestjs/graphql';
+import { Type } from 'class-transformer';
 import {
+  ValidateNested,
   IsString,
   IsOptional,
   IsNumber,
@@ -343,6 +345,13 @@ export class DebtCharge {
   })
   lendingMethod?: LendingMethod;
 
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      "Personal loans at months: the lender card's payment day (its installments fall on it every month from firstPaymentDate's month)",
+  })
+  paymentDay?: number;
+
   @Field(() => [DebtChargeInstallment], {
     description:
       'Its installments in order (stored; empty until they are built, then the schedule works them out from the terms)',
@@ -374,11 +383,20 @@ export class DebtChargeInstallment {
   @Field(() => Int)
   number: number;
 
-  @Field()
-  dueDate: Date;
+  @Field({
+    nullable: true,
+    description: "Null: a personal loan's amount without a deadline",
+  })
+  dueDate?: Date;
 
   @Field(() => Float)
   amount: number;
+
+  @Field(() => Float, {
+    description:
+      'Personal loans: what payments put on it (the whole amount when paid before registering the purchase); 0 for other loans',
+  })
+  paidAmount: number;
 
   @Field({
     nullable: true,
@@ -574,6 +592,81 @@ export class SettleChargeInstallmentsInput {
   @Field(() => ChargeSettleMode)
   @IsEnum(ChargeSettleMode)
   mode: ChargeSettleMode;
+}
+
+@InputType({
+  description:
+    "When a personal loan's amount has to be paid: dueDate (one deadline), installments + paymentDay (at months on the lender card's payment day, from firstPaymentDate's month), or nothing (no deadline)",
+})
+export class PersonalChargeTermsInput {
+  @Field({ nullable: true, description: 'The one date it must be paid by' })
+  @IsOptional()
+  @IsDateString()
+  dueDate?: Date;
+
+  @Field(() => Int, { nullable: true, description: 'At months: how many' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  installments?: number;
+
+  @Field(() => Int, {
+    nullable: true,
+    description: "At months: the lender card's payment day (1–31)",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  paymentDay?: number;
+
+  @Field({
+    nullable: true,
+    description:
+      'At months: any day of the first month (default: the month after the loan date)',
+  })
+  @IsOptional()
+  @IsDateString()
+  firstPaymentDate?: Date;
+
+  @Field(() => LoanInterestMode, {
+    nullable: true,
+    description: 'At months: how the interest is given (default total_amount)',
+  })
+  @IsOptional()
+  @IsEnum(LoanInterestMode)
+  interestMode?: LoanInterestMode;
+
+  @Field(() => Float, { nullable: true })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  @Max(MAX_ANNUAL_RATE)
+  interestRateAnnual?: number;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsBoolean()
+  includesVat?: boolean;
+
+  @Field(() => Float, {
+    nullable: true,
+    description: 'At months by total_amount: the total to repay',
+  })
+  @IsOptional()
+  @IsNumber()
+  @IsPositive()
+  totalToRepay?: number;
+
+  @Field(() => Float, {
+    nullable: true,
+    description: 'At months by installment_amount: each installment',
+  })
+  @IsOptional()
+  @IsNumber()
+  @IsPositive()
+  installmentAmount?: number;
 }
 
 @InputType()
@@ -841,6 +934,16 @@ export class CreateDebtInput {
   @IsOptional()
   @IsBoolean()
   depositAddsToBalance?: boolean;
+
+  @Field(() => PersonalChargeTermsInput, {
+    nullable: true,
+    description:
+      'Personal loans without an agreed payment: when the first amount has to be paid (no deadline when left out)',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => PersonalChargeTermsInput)
+  initialTerms?: PersonalChargeTermsInput;
 }
 
 @InputType()
@@ -994,11 +1097,31 @@ export class AddDebtChargeInput {
   @Field({
     nullable: true,
     description:
-      'With installments: when the first one is due (may skip due dates of the loan). Default: the first due date after the charge; for a personal loan without a schedule, a month after it',
+      'With installments: when the first one is due (may skip due dates of the loan). Default: the first due date after the charge; for a personal loan without a schedule, a month after it. With paymentDay: any day of the first month',
   })
   @IsOptional()
   @IsDateString()
   firstPaymentDate?: Date;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      "Personal loans at months (with installments): the lender card's payment day, 1–31 (clamped to the month's end); the installments fall on it every month from firstPaymentDate's month (default: the month after the date)",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  paymentDay?: number;
+
+  @Field({
+    nullable: true,
+    description:
+      'Personal loans: the one date it must be paid by (money lent, or the max payment date of the lender card). Without installments, paymentDay or dueDate it has no deadline',
+  })
+  @IsOptional()
+  @IsDateString()
+  dueDate?: Date;
 }
 
 @InputType({
@@ -1622,4 +1745,174 @@ export class DebtInsights {
 
   @Field(() => [MsiPlan])
   msi: MsiPlan[];
+}
+
+// ── One payment to a lender ─────────────────────────────────────────────
+
+export enum LenderItemKind {
+  installment = 'installment',
+  occurrence = 'occurrence',
+}
+registerEnumType(LenderItemKind, {
+  name: 'LenderItemKind',
+  description:
+    "installment: one installment of a loan's debt (DebtChargeInstallment); occurrence: an open scheduled payment of a loan with an agreed payment",
+});
+
+@ObjectType({
+  description:
+    "Something owed to the lender that a payment can cover: an installment of one of their loans' debts, or a scheduled payment",
+})
+export class LenderPaymentItem {
+  @Field(() => ID, {
+    description: 'The installment id (<chargeId>#<n>) or the occurrence id',
+  })
+  id: string;
+
+  @Field(() => LenderItemKind)
+  kind: LenderItemKind;
+
+  @Field()
+  debtId: string;
+
+  @Field({ nullable: true })
+  chargeId?: string;
+
+  @Field({
+    nullable: true,
+    description:
+      "What it is for: the debt's description (installments) or the loan's name (scheduled payments)",
+  })
+  description?: string;
+
+  @Field(() => Int, {
+    description: 'Installment number (0: scheduled payment)',
+  })
+  number: number;
+
+  @Field(() => Int, { description: 'Of how many (0: scheduled payment)' })
+  of: number;
+
+  @Field({ nullable: true, description: 'Null: without a deadline' })
+  dueDate?: Date;
+
+  @Field(() => Float)
+  amount: number;
+
+  @Field(() => Float, { description: 'Paid on it so far' })
+  paid: number;
+
+  @Field(() => Float, { description: 'Still due on it' })
+  due: number;
+
+  @Field({ description: 'Its due date passed (from the next day)' })
+  overdue: boolean;
+}
+
+@ObjectType({ description: "One of the lender's loans and what is open on it" })
+export class LenderPaymentLoan {
+  @Field(() => ID)
+  debtId: string;
+
+  @Field()
+  name: string;
+
+  @Field(() => Float)
+  balance: number;
+
+  @Field(() => Float, {
+    description:
+      'Owed beyond its items (loans with an agreed payment): only a free payment (abono) reaches it',
+  })
+  extra: number;
+
+  @Field(() => [LenderPaymentItem], {
+    description: 'Dated first (oldest first), undated last',
+  })
+  items: LenderPaymentItem[];
+}
+
+@ObjectType({
+  description:
+    'Everything owed to a person (all their personal loans) for one payment',
+})
+export class LenderPaymentItems {
+  @Field({ nullable: true })
+  contactId?: string;
+
+  @Field({ description: "The lender's name" })
+  lenderName: string;
+
+  @Field(() => Float, { description: 'What is owed on all their loans' })
+  totalDue: number;
+
+  @Field(() => [LenderPaymentLoan])
+  loans: LenderPaymentLoan[];
+}
+
+@InputType({
+  description:
+    'One payment to a lender from an account: one expense movement, one debt payment per loan it reaches',
+})
+export class RecordLenderPaymentInput {
+  @Field(() => ID, {
+    nullable: true,
+    description: 'The lender (all their personal loans); or debtId',
+  })
+  @IsOptional()
+  @IsString()
+  contactId?: string;
+
+  @Field(() => ID, {
+    nullable: true,
+    description: 'A loan whose lender is only a name (no contact)',
+  })
+  @IsOptional()
+  @IsString()
+  debtId?: string;
+
+  @Field()
+  @IsString()
+  accountId: string;
+
+  @Field(() => Float)
+  @IsNumber()
+  @IsPositive()
+  amount: number;
+
+  @Field()
+  @IsDateString()
+  date: Date;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsString()
+  categoryId?: string;
+
+  @Field(() => [ID], {
+    description:
+      'The items it covers, filled in date order (undated last; the last may stay paid in part). Empty: a free payment (abono), oldest first',
+  })
+  @IsString({ each: true })
+  itemIds: string[];
+
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      'With itemIds: the item that receives what is left after them (it may stay paid in part). Required when money is left',
+  })
+  @IsOptional()
+  @IsString()
+  receiverId?: string;
+}
+
+@ObjectType({ description: 'A recorded payment to a lender' })
+export class LenderPaymentResult {
+  @Field(() => ID, { description: 'The expense movement' })
+  transactionId: string;
+
+  @Field(() => [ID], {
+    description: 'The loans it paid (one DebtPayment each)',
+  })
+  debtIds: string[];
 }

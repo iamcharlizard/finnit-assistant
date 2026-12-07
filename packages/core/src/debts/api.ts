@@ -28,6 +28,14 @@ import {
   type LoanType,
 } from '@finnit/core/debts/types';
 
+import {
+  LENDER_PAYMENT_ITEMS_QUERY,
+  lenderPaymentErrorKey,
+  RECORD_LENDER_PAYMENT_MUTATION,
+  type ApiLenderPaymentItems,
+  type LenderTarget,
+} from '@finnit/core/debts/lender-payment';
+
 /** Debt mutations and the payoff plan, run from client components. */
 
 export const CREATE_DEBT_MUTATION = `mutation CreateDebt($input: CreateDebtInput!) { createDebt(input: $input) { id } }`;
@@ -461,4 +469,36 @@ export function debtErrorMessage(error: unknown, t: Translate): string {
     return t('debts.errors.paymentNotLinked', { reason: text });
   }
   return text;
+}
+
+/** Everything owed to a person (contact) or on one loan, for "Pagar a …". */
+export async function loadLenderPaymentItems(
+  target: LenderTarget,
+  run: GqlRunner,
+): Promise<ApiLenderPaymentItems> {
+  const data = await run<{ lenderPaymentItems: ApiLenderPaymentItems }>(
+    LENDER_PAYMENT_ITEMS_QUERY,
+    target,
+  );
+  return data.lenderPaymentItems;
+}
+
+/**
+ * Records one payment to a lender (`lenderPaymentInput` builds the input):
+ * one expense movement, one debt payment per loan it reaches.
+ */
+export async function recordLenderPayment(
+  input: Record<string, unknown>,
+  run: GqlRunner,
+): Promise<{ transactionId: string; debtIds: string[] }> {
+  const data = await run<{
+    recordLenderPayment: { transactionId: string; debtIds: string[] };
+  }>(RECORD_LENDER_PAYMENT_MUTATION, { input });
+  return data.recordLenderPayment;
+}
+
+/** Text for a failed lender payment, in the user's language. */
+export function lenderPaymentErrorMessage(error: unknown, t: Translate): string {
+  const key = lenderPaymentErrorKey(error);
+  return key ? t(key) : debtErrorMessage(error, t);
 }

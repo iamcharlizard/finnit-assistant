@@ -13,6 +13,7 @@ import { ContactsService } from '../contacts/contacts.service';
 import { CardInstallmentsService } from '../debts/card-installments.service';
 import { ChargeScheduleService } from '../debts/charge-schedule.service';
 import { DebtsService } from '../debts/debts.service';
+import { LenderPaymentsService } from '../debts/lender-payments.service';
 import { LoansService } from '../debts/loans.service';
 import { DuplicatesService } from '../duplicates/duplicates.service';
 import { GoalsService } from '../goals/goals.service';
@@ -74,6 +75,7 @@ export class SyncPushService {
     contacts: ContactsService,
     suggestions: TransferSuggestionsService,
     recurringMatches: RecurringMatchesService,
+    lenderPayments: LenderPaymentsService,
   ) {
     this.handlers = buildHandlers({
       prisma,
@@ -94,6 +96,7 @@ export class SyncPushService {
       contacts,
       suggestions,
       recurringMatches,
+      lenderPayments,
     });
   }
 

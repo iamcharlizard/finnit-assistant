@@ -62,6 +62,7 @@ export const isCreate = (kind: string) =>
   kind === 'restore' ||
   kind.startsWith('add') ||
   kind === 'recordPayment' ||
+  kind === 'recordLenderPayment' ||
   kind === 'createPayment';
 
 export function isUniqueViolation(error: unknown): boolean {

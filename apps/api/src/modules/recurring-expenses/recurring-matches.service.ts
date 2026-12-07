@@ -45,7 +45,7 @@ export class RecurringMatchesService {
         type: TransactionType.expense,
         cancelledAt: null,
         recurringPayment: { is: null },
-        debtPayment: { is: null },
+        debtPayments: { none: {} },
       },
       select: {
         id: true,

@@ -53,6 +53,11 @@ input AcceptSuggestionAsLoanInput {
 
   """Add 16% VAT to the interest"""
   includesVat: Boolean
+
+  """
+  Personal loans without an agreed payment: when the first amount has to be paid (no deadline when left out)
+  """
+  initialTerms: PersonalChargeTermsInput
   installmentAmount: Float
 
   """
@@ -317,7 +322,12 @@ input AddDebtChargeInput {
   destination: DebtChargeDestination!
 
   """
-  With installments: when the first one is due (may skip due dates of the loan). Default: the first due date after the charge; for a personal loan without a schedule, a month after it
+  Personal loans: the one date it must be paid by (money lent, or the max payment date of the lender card). Without installments, paymentDay or dueDate it has no deadline
+  """
+  dueDate: DateTime
+
+  """
+  With installments: when the first one is due (may skip due dates of the loan). Default: the first due date after the charge; for a personal loan without a schedule, a month after it. With paymentDay: any day of the first month
   """
   firstPaymentDate: DateTime
   includesVat: Boolean
@@ -337,6 +347,11 @@ input AddDebtChargeInput {
 
   """Personal loans: how it was lent (cash, transfer, their card…)"""
   lendingMethod: LendingMethod
+
+  """
+  Personal loans at months (with installments): the lender card's payment day, 1–31 (clamped to the month's end); the installments fall on it every month from firstPaymentDate's month (default: the month after the date)
+  """
+  paymentDay: Int
   principal: Float!
 
   """What the money was for (informative; the expense is the payments)"""
@@ -1130,6 +1145,11 @@ input CreateDebtInput {
 
   """Add 16% VAT to the interest"""
   includesVat: Boolean
+
+  """
+  Personal loans without an agreed payment: when the first amount has to be paid (no deadline when left out)
+  """
+  initialTerms: PersonalChargeTermsInput
   installmentAmount: Float
 
   """
@@ -1626,6 +1646,11 @@ type DebtCharge {
 
   """Personal loans: how it was lent"""
   lendingMethod: LendingMethod
+
+  """
+  Personal loans at months: the lender card's payment day (its installments fall on it every month from firstPaymentDate's month)
+  """
+  paymentDay: Int
   principal: Float!
 
   """What this money was for (informative)"""
@@ -1658,7 +1683,9 @@ One installment of a financed purchase: its due date (one of the loan's) and amo
 type DebtChargeInstallment {
   amount: Float!
   chargeId: String!
-  dueDate: DateTime!
+
+  """Null: a personal loan's amount without a deadline"""
+  dueDate: DateTime
 
   """When the user changed its date or amount"""
   editedAt: DateTime
@@ -1666,6 +1693,11 @@ type DebtChargeInstallment {
   """<chargeId>#<number>"""
   id: ID!
   number: Int!
+
+  """
+  Personal loans: what payments put on it (the whole amount when paid before registering the purchase); 0 for other loans
+  """
+  paidAmount: Float!
 
   """
   Grows on every change: send it back as expectedVersion so a stale edit is refused
@@ -2000,6 +2032,86 @@ type JoinWaitlistResult {
   Always true for a valid email, also when it was already on the list (it never tells who signed up).
   """
   ok: Boolean!
+}
+
+"""
+installment: one installment of a loan's debt (DebtChargeInstallment); occurrence: an open scheduled payment of a loan with an agreed payment
+"""
+enum LenderItemKind {
+  installment
+  occurrence
+}
+
+"""
+Something owed to the lender that a payment can cover: an installment of one of their loans' debts, or a scheduled payment
+"""
+type LenderPaymentItem {
+  amount: Float!
+  chargeId: String
+  debtId: String!
+
+  """
+  What it is for: the debt's description (installments) or the loan's name (scheduled payments)
+  """
+  description: String
+
+  """Still due on it"""
+  due: Float!
+
+  """Null: without a deadline"""
+  dueDate: DateTime
+
+  """The installment id (<chargeId>#<n>) or the occurrence id"""
+  id: ID!
+  kind: LenderItemKind!
+
+  """Installment number (0: scheduled payment)"""
+  number: Int!
+
+  """Of how many (0: scheduled payment)"""
+  of: Int!
+
+  """Its due date passed (from the next day)"""
+  overdue: Boolean!
+
+  """Paid on it so far"""
+  paid: Float!
+}
+
+"""Everything owed to a person (all their personal loans) for one payment"""
+type LenderPaymentItems {
+  contactId: String
+
+  """The lender's name"""
+  lenderName: String!
+  loans: [LenderPaymentLoan!]!
+
+  """What is owed on all their loans"""
+  totalDue: Float!
+}
+
+"""One of the lender's loans and what is open on it"""
+type LenderPaymentLoan {
+  balance: Float!
+  debtId: ID!
+
+  """
+  Owed beyond its items (loans with an agreed payment): only a free payment (abono) reaches it
+  """
+  extra: Float!
+
+  """Dated first (oldest first), undated last"""
+  items: [LenderPaymentItem!]!
+  name: String!
+}
+
+"""A recorded payment to a lender"""
+type LenderPaymentResult {
+  """The loans it paid (one DebtPayment each)"""
+  debtIds: [ID!]!
+
+  """The expense movement"""
+  transactionId: ID!
 }
 
 """
@@ -2636,6 +2748,11 @@ type Mutation {
 
   """Pays a debt from an account: creates the expense movement and links it"""
   recordDebtPayment(input: RecordDebtPaymentInput!): Debt!
+
+  """
+  Pays a lender from an account: one expense movement split over the chosen items (date order, undated last), what is left to receiverId; nothing chosen = a free payment, oldest first. Errors: LENDER_PAYMENT_SPLIT (extensions.reason: needsReceiver, receiverOverflow, invalidReceiver, invalidItem; extensions.leftover), DEBT_OVERPAYMENT, NOT_FOUND, VALIDATION_ERROR
+  """
+  recordLenderPayment(input: RecordLenderPaymentInput!): LenderPaymentResult!
   refreshToken(input: RefreshTokenInput!): AuthPayload!
   registerBankConnection(idCredential: String!): BankSyncResult!
 
@@ -3009,6 +3126,36 @@ input PayoffStrategyInput {
   strategy: String!
 }
 
+"""
+When a personal loan's amount has to be paid: dueDate (one deadline), installments + paymentDay (at months on the lender card's payment day, from firstPaymentDate's month), or nothing (no deadline)
+"""
+input PersonalChargeTermsInput {
+  """The one date it must be paid by"""
+  dueDate: DateTime
+
+  """
+  At months: any day of the first month (default: the month after the loan date)
+  """
+  firstPaymentDate: DateTime
+  includesVat: Boolean
+
+  """At months by installment_amount: each installment"""
+  installmentAmount: Float
+
+  """At months: how many"""
+  installments: Int
+
+  """At months: how the interest is given (default total_amount)"""
+  interestMode: LoanInterestMode
+  interestRateAnnual: Float
+
+  """At months: the lender card's payment day (1–31)"""
+  paymentDay: Int
+
+  """At months by total_amount: the total to repay"""
+  totalToRepay: Float
+}
+
 type PrivacyStatus {
   """The user has a privacy PIN"""
   hasPin: Boolean!
@@ -3238,6 +3385,11 @@ type Query {
   """Over all the user's goals, or only goalId when given"""
   goalRecommendations(goalId: ID): GoalRecommendations!
   goals: [Goal!]!
+
+  """
+  Everything owed to a lender for one payment: all personal loans of the contact (contactId), or one loan whose lender is only a name (debtId); each loan with its open installments or scheduled payments
+  """
+  lenderPaymentItems(contactId: ID, debtId: ID): LenderPaymentItems!
 
   """
   Expense movements that could be this loan payment: close in amount and date, those naming the loan first
@@ -3561,6 +3713,32 @@ input RecordDebtPaymentInput {
 
   """With occurrenceIds: where what is left goes (default balance)"""
   surplus: DebtPaymentSurplus
+}
+
+"""
+One payment to a lender from an account: one expense movement, one debt payment per loan it reaches
+"""
+input RecordLenderPaymentInput {
+  accountId: String!
+  amount: Float!
+  categoryId: String
+
+  """The lender (all their personal loans); or debtId"""
+  contactId: ID
+  date: DateTime!
+
+  """A loan whose lender is only a name (no contact)"""
+  debtId: ID
+
+  """
+  The items it covers, filled in date order (undated last; the last may stay paid in part). Empty: a free payment (abono), oldest first
+  """
+  itemIds: [ID!]!
+
+  """
+  With itemIds: the item that receives what is left after them (it may stay paid in part). Required when money is left
+  """
+  receiverId: ID
 }
 
 type RecurringAccountTotal {
@@ -4701,6 +4879,11 @@ type UpcomingPayment {
   matchSuggestion: RecurringMatch
   matchedBy: OccurrenceMatchSource
   occurrenceId: String
+
+  """
+  Loans: what payments already put on it (paid in part while below expectedAmount); null for reminder-only payments
+  """
+  paidAmount: Float
   paidAt: DateTime
   recurringExpense: RecurringExpense!
   status: OccurrenceStatus
@@ -4796,7 +4979,12 @@ input UpdateDebtChargeInput {
   destination: DebtChargeDestination!
 
   """
-  With installments: when the first one is due (may skip due dates of the loan). Default: the first due date after the charge; for a personal loan without a schedule, a month after it
+  Personal loans: the one date it must be paid by (money lent, or the max payment date of the lender card). Without installments, paymentDay or dueDate it has no deadline
+  """
+  dueDate: DateTime
+
+  """
+  With installments: when the first one is due (may skip due dates of the loan). Default: the first due date after the charge; for a personal loan without a schedule, a month after it. With paymentDay: any day of the first month
   """
   firstPaymentDate: DateTime
   includesVat: Boolean
@@ -4816,6 +5004,11 @@ input UpdateDebtChargeInput {
 
   """Personal loans: how it was lent (cash, transfer, their card…)"""
   lendingMethod: LendingMethod
+
+  """
+  Personal loans at months (with installments): the lender card's payment day, 1–31 (clamped to the month's end); the installments fall on it every month from firstPaymentDate's month (default: the month after the date)
+  """
+  paymentDay: Int
   principal: Float!
 
   """What the money was for (informative; the expense is the payments)"""

@@ -8,6 +8,15 @@ import { parseAmount } from '../new-entry/form';
 import { MAX_AMOUNT, parseRate } from './form';
 import { MAX_ANNUAL_RATE, MAX_INSTALLMENTS } from './loan-form';
 import { previewLoanTerms, type LoanTermsPreview } from './loan-terms';
+import {
+  asksChargeDue,
+  chargeDueInput,
+  chargeDueOf,
+  monthAfter,
+  validateChargeDue,
+  type ChargeDueErrorCode,
+  type ChargeWhen,
+} from './charge-due';
 import type {
   ApiDebt,
   ApiDebtCharge,
@@ -51,6 +60,18 @@ export interface ChargeForm {
    * date ('' = a month after the date).
    */
   firstPaymentDate: string;
+  /**
+   * Personal loans without an agreed payment: "¿Cuándo hay que pagarlo?"
+   * (null for other loans: purchases on the loan's dates, a fixed payment).
+   * `months` uses `installments` (and the interest fields).
+   */
+  when: ChargeWhen | null;
+  /** when = 'date': the deadline. */
+  dueDate: string;
+  /** when = 'months': the lender card's payment day ('1'–'31'). */
+  paymentDay: string;
+  /** when = 'months': the first installment's month, 'YYYY-MM'. */
+  firstMonth: string;
 }
 
 export type ChargeField = keyof ChargeForm;
@@ -68,12 +89,13 @@ export type ChargeErrorCode =
   | 'rateRequired'
   | 'rateInvalid'
   | 'firstPaymentBeforeDate'
-  | 'depositAccountRequired';
+  | 'depositAccountRequired'
+  | ChargeDueErrorCode;
 
 export type ChargeFormErrors = Partial<Record<ChargeField, ChargeErrorCode>>;
 
 export function newChargeForm(
-  debt: Pick<ApiDebt, 'loanType'>,
+  debt: Pick<ApiDebt, 'loanType'> & Partial<Pick<ApiDebt, 'installmentAmount'>>,
   today: DayKey,
 ): ChargeForm {
   const purchase = debt.loanType === 'purchase_financing';
@@ -94,12 +116,23 @@ export function newChargeForm(
     purposeCategoryId: '',
     lendingMethod: '',
     firstPaymentDate: '',
+    when: asksChargeDue(debt) ? 'none' : null,
+    dueDate: '',
+    paymentDay: '',
+    firstMonth: monthAfter(today),
   };
 }
 
-/** The form of a charge being edited, with its terms as they were given. */
-export function chargeFormOf(charge: ApiDebtCharge): ChargeForm {
+/**
+ * The form of a charge being edited, with its terms as they were given.
+ * Pass its loan so a personal loan's amount gets its "when".
+ */
+export function chargeFormOf(
+  charge: ApiDebtCharge,
+  debt?: Pick<ApiDebt, 'loanType' | 'installmentAmount'>,
+): ChargeForm {
   const byRate = charge.interestMode === 'rate';
+  const due = debt && asksChargeDue(debt) ? chargeDueOf(charge) : null;
   return {
     date: dayKeyOf(charge.date),
     description: charge.description ?? '',
@@ -127,6 +160,12 @@ export function chargeFormOf(charge: ApiDebtCharge): ChargeForm {
     firstPaymentDate: charge.firstPaymentDate
       ? dayKeyOf(charge.firstPaymentDate)
       : '',
+    when: due?.when ?? null,
+    dueDate: due?.dueDate ?? '',
+    paymentDay: due?.paymentDay ?? '',
+    firstMonth: due?.firstMonth ?? monthAfter(dayKeyOf(charge.date)),
+    // A deadline is one installment: the form shows no count for it.
+    ...(due && due.when !== 'months' && { installments: '', installmentsPaid: '' }),
   };
 }
 
@@ -137,8 +176,9 @@ export function chargeFormOf(charge: ApiDebtCharge): ChargeForm {
  */
 export function asksPaidInstallments(
   debt: Pick<ApiDebt, 'loanType' | 'installmentAmount'>,
-  form: Pick<ChargeForm, 'installments'>,
+  form: Pick<ChargeForm, 'installments'> & Partial<Pick<ChargeForm, 'when'>>,
 ): boolean {
+  if (form.when === 'none' || form.when === 'date') return false;
   const byCharges =
     debt.loanType === 'purchase_financing' ||
     (debt.loanType === 'personal' && debt.installmentAmount === null);
@@ -152,8 +192,10 @@ export function asksPaidInstallments(
  */
 export function asksFirstPayment(
   debt: Pick<ApiDebt, 'loanType' | 'installmentAmount'>,
-  form: Pick<ChargeForm, 'installments'>,
+  form: Pick<ChargeForm, 'installments'> & Partial<Pick<ChargeForm, 'when'>>,
 ): boolean {
+  // A personal loan's amounts ask the "when" instead (payment day, first month).
+  if (form.when) return false;
   return asksPaidInstallments(debt, form);
 }
 
@@ -186,6 +228,18 @@ export function validateChargeForm(
   { today, needsInstallments }: { today: DayKey; needsInstallments: boolean },
 ): ChargeFormErrors {
   const errors: ChargeFormErrors = {};
+  if (form.when) {
+    Object.assign(
+      errors,
+      validateChargeDue(
+        { ...form, when: form.when },
+        { date: form.date, method: form.lendingMethod },
+      ),
+    );
+    // At months it needs how many; otherwise it has none.
+    needsInstallments = form.when === 'months';
+    if (form.when !== 'months') form = { ...form, installments: '', installmentsPaid: '' };
+  }
   if (!isDayKey(form.date)) errors.date = 'dateRequired';
   else if (form.date > today) errors.date = 'dateInFuture';
 
@@ -242,6 +296,10 @@ export function buildChargeInput(
   form: ChargeForm,
   debtId?: string,
 ): Record<string, unknown> {
+  // A personal loan's amount: only at months it has installments.
+  if (form.when && form.when !== 'months') {
+    form = { ...form, installments: '', installmentsPaid: '', firstPaymentDate: '' };
+  }
   const installments = parseCount(form.installments);
   const useRate = form.interest === 'rate' && installments !== null;
   return {
@@ -259,10 +317,12 @@ export function buildChargeInput(
       parseCount(form.installmentsPaid) !== null && {
         installmentsPaid: parseCount(form.installmentsPaid),
       }),
-    ...(installments !== null &&
+    ...(!form.when &&
+      installments !== null &&
       isDayKey(form.firstPaymentDate) && {
         firstPaymentDate: form.firstPaymentDate,
       }),
+    ...(form.when && chargeDueInput({ ...form, when: form.when })),
     ...(useRate
       ? {
           interestMode: 'rate',

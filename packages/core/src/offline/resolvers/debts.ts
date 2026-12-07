@@ -41,7 +41,7 @@ export interface DebtLedger {
 
 /** A charge's stored installments as the rules take them (dates as Dates). */
 export function storedSchedule(rows: Row[] | undefined) {
-  return (rows ?? []).map((r) => ({ id: r.id, number: num(r.number), dueDate: dateOf(r.dueDate)!, amount: num(r.amount) }));
+  return (rows ?? []).map((r) => ({ id: r.id, number: num(r.number), dueDate: dateOf(r.dueDate), amount: num(r.amount) }));
 }
 
 export async function debtLedger(reader: Reader, row: Row): Promise<DebtLedger> {
@@ -229,13 +229,15 @@ export function mapDebt(ledger: DebtLedger, transactions: Map<string, Row>) {
         depositAddsToBalance: c.depositAddsToBalance === undefined ? true : Boolean(c.depositAddsToBalance),
         purposeCategoryId: str(c.purposeCategoryId),
         lendingMethod: str(c.lendingMethod),
+        paymentDay: c.paymentDay === null || c.paymentDay === undefined ? null : num(c.paymentDay),
         schedule: (ledger.schedules.get(c.id) ?? []).map((r) => ({
           id: r.id,
           version: r.version ?? null,
           chargeId: c.id,
           number: num(r.number),
-          dueDate: r.dueDate,
+          dueDate: r.dueDate ?? null,
           amount: num(r.amount),
+          paidAmount: num(r.paidAmount ?? 0),
           editedAt: r.editedAt ?? null,
         })),
         createdAt: c.createdAt,

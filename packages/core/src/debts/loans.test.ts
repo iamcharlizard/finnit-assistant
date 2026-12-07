@@ -420,8 +420,9 @@ describe('personal loan in installments', () => {
   });
 
   it('sends the first payment after the date, and checks it', () => {
+    // Amounts on the loan's own dates (purchase financing): no "when".
     const form = {
-      ...newChargeForm({ loanType: 'personal' }, today),
+      ...newChargeForm({ loanType: 'purchase_financing' }, today),
       principal: '3000',
       installments: '3',
       destination: 'purchase' as const,

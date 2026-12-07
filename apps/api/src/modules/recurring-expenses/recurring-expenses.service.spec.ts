@@ -591,7 +591,9 @@ describe('RecurringExpensesService', () => {
         }),
       ]);
       prisma.recurringOccurrence.createMany.mockResolvedValue({ count: 1 });
-      prisma.recurringOccurrence.updateMany.mockResolvedValue({ count: 2 });
+      prisma.recurringOccurrence.updateMany
+        .mockResolvedValueOnce({ count: 2 })
+        .mockResolvedValueOnce({ count: 0 });
       prisma.notification.findMany.mockResolvedValue([]);
       prisma.notification.createMany.mockResolvedValue({ count: 1 });
 
@@ -607,6 +609,18 @@ describe('RecurringExpensesService', () => {
           status: OccurrenceStatus.upcoming,
           dueDate: { lt: d('2026-10-02') },
           recurringExpense: { trackingMode: RecurringTrackingMode.manual },
+        },
+        data: { status: OccurrenceStatus.missed },
+      });
+      // A personal loan's payments are overdue the day after (no grace).
+      expect(prisma.recurringOccurrence.updateMany).toHaveBeenCalledWith({
+        where: {
+          status: OccurrenceStatus.upcoming,
+          dueDate: { lt: d('2026-10-05') },
+          recurringExpense: {
+            trackingMode: RecurringTrackingMode.manual,
+            debt: { loanType: 'personal' },
+          },
         },
         data: { status: OccurrenceStatus.missed },
       });

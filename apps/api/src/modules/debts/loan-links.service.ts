@@ -321,7 +321,7 @@ export class LoanLinksService {
     const movement = await this.prisma.transaction.findFirst({
       where: { id: transactionId, userId },
       include: {
-        debtPayment: { select: { id: true } },
+        debtPayments: { select: { id: true } },
         recurringPayment: { select: { id: true } },
         category: { select: { key: true } },
       },
@@ -330,7 +330,7 @@ export class LoanLinksService {
     if (movement.type !== TransactionType.expense) {
       throw new ValidationError('Only an expense can pay a loan');
     }
-    if (movement.debtPayment || movement.recurringPayment) {
+    if (movement.debtPayments.length > 0 || movement.recurringPayment) {
       throw new ConflictError('This movement already pays something else');
     }
     return movement;

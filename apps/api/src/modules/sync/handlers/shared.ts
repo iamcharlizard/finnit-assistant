@@ -21,6 +21,7 @@ import type { ContactsService } from '../../contacts/contacts.service';
 import type { CardInstallmentsService } from '../../debts/card-installments.service';
 import type { ChargeScheduleService } from '../../debts/charge-schedule.service';
 import type { DebtsService } from '../../debts/debts.service';
+import type { LenderPaymentsService } from '../../debts/lender-payments.service';
 import type { LoansService } from '../../debts/loans.service';
 import type { DuplicatesService } from '../../duplicates/duplicates.service';
 import type { GoalsService } from '../../goals/goals.service';
@@ -71,6 +72,7 @@ export interface HandlerDeps {
   contacts: ContactsService;
   suggestions: TransferSuggestionsService;
   recurringMatches: RecurringMatchesService;
+  lenderPayments: LenderPaymentsService;
 }
 
 /**

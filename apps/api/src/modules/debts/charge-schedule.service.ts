@@ -5,7 +5,9 @@ import {
   installmentsTotal,
   isInstallmentPaid,
   moveInstallment,
+  paymentDayDates,
   spreadDifference,
+  type StoredPlan,
 } from '@finnit/rules/charge-installments';
 import { PrismaService } from '../../services/prisma.service';
 import {
@@ -22,6 +24,7 @@ import {
 } from '../recurring-expenses/schedule.util';
 import { DebtsService } from './debts.service';
 import {
+  isPaidByInstallments,
   paidDueDates,
   syncChargeInstallments,
   syncDebtStatus,
@@ -112,12 +115,27 @@ export class ChargeScheduleService implements OnApplicationBootstrap {
     });
     if (!row) throw new NotFoundError('Installment not found');
     const { charge } = row;
+    const debt = await this.prisma.debt.findUniqueOrThrow({
+      where: { id: charge.debtId },
+      select: { loanType: true, installmentAmount: true },
+    });
+    // A personal loan's debts have their own dates (deadline, card day).
+    const ownDates = isPaidByInstallments(debt);
     const rule = await this.prisma.recurringExpense.findUnique({
       where: { debtId: charge.debtId },
     });
-    if (!rule) throw new ValidationError('The loan has no schedule');
-    const paid = await paidDueDates(this.prisma, rule.id);
-    if (isInstallmentPaid(row, charge.installmentsPaid, paid)) {
+    if (!rule && !ownDates) {
+      throw new ValidationError('The loan has no schedule');
+    }
+    const paid = rule
+      ? await paidDueDates(this.prisma, rule.id)
+      : new Set<number>();
+    if (
+      ownDates
+        ? Number(row.paidAmount) >= Number(row.amount) ||
+          row.number <= charge.installmentsPaid
+        : isInstallmentPaid(row, charge.installmentsPaid, paid)
+    ) {
       throw new ValidationError('A paid installment cannot change');
     }
 
@@ -126,9 +144,15 @@ export class ChargeScheduleService implements OnApplicationBootstrap {
       : row.dueDate;
     const amount = input.amount ?? Number(row.amount);
     const shift = input.shiftFollowing ?? false;
-    const moved = dueDate.getTime() !== row.dueDate.getTime();
-    if (moved) {
-      if (dueDatesBetween(rule, dueDate, dueDate).length !== 1) {
+    if (input.dueDate && !row.dueDate) {
+      throw new ValidationError('An amount without a deadline has no date');
+    }
+    const moved =
+      dueDate !== null &&
+      row.dueDate !== null &&
+      dueDate.getTime() !== row.dueDate.getTime();
+    if (moved && dueDate) {
+      if (!ownDates && dueDatesBetween(rule!, dueDate, dueDate).length !== 1) {
         throw new ValidationError(
           "The date is not one of the loan's due dates",
         );
@@ -138,31 +162,42 @@ export class ChargeScheduleService implements OnApplicationBootstrap {
           'The date must fall between the previous and the next installment',
         );
       }
-      if (paid.has(dueDate.getTime())) {
+      if (!ownDates && paid.has(dueDate.getTime())) {
         throw new ValidationError('That due date is already paid');
       }
     }
     const earliest = new Date(
-      Math.min(row.dueDate.getTime(), dueDate.getTime()),
+      Math.min(row.dueDate?.getTime() ?? 0, dueDate?.getTime() ?? 0),
     );
-    const dates = shift
-      ? dueDatesAfter(rule, addDays(earliest, -1), SHIFT_HORIZON)
-      : [];
-    const changed = moveInstallment(
-      charge.schedule,
-      row.number,
-      dueDate,
-      amount,
-      shift,
-      dates,
-    ).filter(
-      // The next ones that moved onto a paid due date stay where they were.
-      (next) => next.number === row.number || !paid.has(next.dueDate.getTime()),
-    );
+    // Personal loans' next installments move by months (card payment day).
+    const dates =
+      shift && moved
+        ? ownDates
+          ? paymentDayDates(earliest, earliest.getUTCDate(), SHIFT_HORIZON)
+          : dueDatesAfter(rule!, addDays(earliest, -1), SHIFT_HORIZON)
+        : [];
+    const changed: StoredPlan[] =
+      row.dueDate && dueDate
+        ? moveInstallment(
+            charge.schedule.flatMap((r) =>
+              r.dueDate ? [{ ...r, dueDate: r.dueDate }] : [],
+            ),
+            row.number,
+            dueDate,
+            amount,
+            shift,
+            dates,
+          ).filter(
+            // The next ones that moved onto a paid due date stay where they were.
+            (next) =>
+              next.number === row.number || !paid.has(next.dueDate.getTime()),
+          )
+        : [{ id: row.id, number: row.number, dueDate: null, amount }];
 
     await this.prisma.$transaction(async (tx) => {
       await writeInstallments(tx, charge.id, changed, [], new Date());
       await this.recurring.resyncLoanOccurrences(tx, charge.debtId);
+      await syncDebtStatus(tx, charge.debtId);
     });
     return this.debts.findById(charge.debtId, userId);
   }

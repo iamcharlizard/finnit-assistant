@@ -16,6 +16,7 @@ import { useLocalizer } from '@/lib/i18n/client';
 import type { AdvisorPageData } from '@/lib/advisor/load';
 import type { AdvisorBlock } from '@finnit/core/advisor/blocks';
 import { advisorGate } from '@finnit/core/advisor/consent';
+import type { AdvisorStatus } from '@finnit/core/advisor/request';
 import {
   advisorErrorText,
   canRetry,
@@ -45,7 +46,12 @@ export function AdvisorScreen({ data }: { data: AdvisorPageData }) {
   const localizer = useLocalizer();
   const format = useAdvisorFormat();
   const online = useOnline();
-  const [status, setStatus] = React.useState(data.status);
+  const [accepted, setAccepted] = React.useState<AdvisorStatus | null>(null);
+  // After "Aceptar", the server's answer wins once it knows (a refresh brings
+  // a newer one: the AI switched on, messages spent).
+  const status = data.status.consented
+    ? data.status
+    : (accepted ?? data.status);
   const chat = useAdvisorThread(data);
   const { thread } = chat;
   const [listOpen, setListOpen] = React.useState(false);
@@ -59,7 +65,7 @@ export function AdvisorScreen({ data }: { data: AdvisorPageData }) {
       <div className="flex flex-col gap-5">
         <PageHeader title={t('title')} subtitle={t('subtitle')} />
         {gate === 'consent' ? (
-          <ConsentScreen onAccepted={setStatus} />
+          <ConsentScreen onAccepted={setAccepted} />
         ) : (
           <GateMessage
             title={
@@ -119,7 +125,11 @@ export function AdvisorScreen({ data }: { data: AdvisorPageData }) {
 
         <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-4">
           <div className="flex items-center justify-between gap-2 @3xl:hidden">
-            <Button variant="outline" size="sm" onClick={() => setListOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setListOpen(true)}
+            >
               <MessagesSquare aria-hidden />
               {t('conversations.title')}
             </Button>
@@ -185,8 +195,14 @@ export function AdvisorScreen({ data }: { data: AdvisorPageData }) {
       </div>
 
       <Sheet open={listOpen} onOpenChange={setListOpen}>
-        <SheetContent side="left" closeLabel={t('blocks.close')} className="p-4 pt-14">
-          <SheetTitle className="sr-only">{t('conversations.title')}</SheetTitle>
+        <SheetContent
+          side="left"
+          closeLabel={t('blocks.close')}
+          className="p-4 pt-14"
+        >
+          <SheetTitle className="sr-only">
+            {t('conversations.title')}
+          </SheetTitle>
           <div className="overflow-y-auto">{list}</div>
         </SheetContent>
       </Sheet>

@@ -37,6 +37,8 @@ import { WaitlistModule } from './waitlist/waitlist.module';
 import { ApiKeysModule } from './api-keys/api-keys.module';
 import { DeveloperApiModule } from './developer-api/developer-api.module';
 import { FeatureFlagsModule } from './feature-flags/feature-flags.module';
+import { FinancialHealthModule } from './financial-health/financial-health.module';
+import { AdvisorModule } from './advisor/advisor.module';
 
 export const FEATURE_MODULES = [
   AuthModule,
@@ -72,4 +74,6 @@ export const FEATURE_MODULES = [
   ApiKeysModule,
   DeveloperApiModule,
   FeatureFlagsModule,
+  FinancialHealthModule,
+  AdvisorModule,
 ];

@@ -100,6 +100,14 @@ describe('AccountDeletionService', () => {
         order.push('transactions')) as never);
       prisma.category.deleteMany.mockImplementation((() =>
         order.push('categories')) as never);
+      prisma.advisorUsage.deleteMany.mockImplementation((() =>
+        order.push('advisorUsage')) as never);
+      prisma.advisorAction.deleteMany.mockImplementation((() =>
+        order.push('advisorActions')) as never);
+      prisma.advisorMessage.deleteMany.mockImplementation((() =>
+        order.push('advisorMessages')) as never);
+      prisma.advisorConversation.deleteMany.mockImplementation((() =>
+        order.push('advisorConversations')) as never);
       prisma.supportRequest.deleteMany.mockImplementation((() =>
         order.push('supportRequests')) as never);
       prisma.user.delete.mockImplementation((() =>
@@ -121,6 +129,10 @@ describe('AccountDeletionService', () => {
         'debtPayments',
         'transactions',
         'categories',
+        'advisorUsage',
+        'advisorActions',
+        'advisorMessages',
+        'advisorConversations',
         'supportRequests',
         'user',
         'tombstones',
@@ -137,6 +149,16 @@ describe('AccountDeletionService', () => {
           ],
         },
       });
+      for (const table of [
+        prisma.advisorUsage,
+        prisma.advisorAction,
+        prisma.advisorMessage,
+        prisma.advisorConversation,
+      ]) {
+        expect(table.deleteMany).toHaveBeenCalledWith({
+          where: { userId: 'u1' },
+        });
+      }
       expect(storage.delete.mock.calls.map(([key]) => key as string)).toEqual([
         'users/u1/avatars/a.jpg',
         'users/u1/attachments/b.pdf',

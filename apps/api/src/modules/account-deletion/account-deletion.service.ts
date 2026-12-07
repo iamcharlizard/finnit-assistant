@@ -125,6 +125,12 @@ export class AccountDeletionService {
         await tx.debtPayment.deleteMany({ where: { debt: own } });
         await tx.transaction.deleteMany({ where: own });
         await tx.category.deleteMany({ where: own });
+        // The advisor's rows keep RESTRICT keys to the user and to each
+        // other: usage, then actions, messages and conversations.
+        await tx.advisorUsage.deleteMany({ where: own });
+        await tx.advisorAction.deleteMany({ where: own });
+        await tx.advisorMessage.deleteMany({ where: own });
+        await tx.advisorConversation.deleteMany({ where: own });
         // Support requests are kept with SET NULL for people without an
         // account; the user's own go with it, also those sent with their
         // email before signing in (or from another account's session).

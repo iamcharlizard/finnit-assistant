@@ -15,6 +15,7 @@ import { compareMonthToDate } from './month-comparison';
 import { loadCategoryI18n } from '../categories/category-names';
 import { countedInTotalsWhere } from '../categories/category-scope';
 import { AppLocale, DEFAULT_LOCALE } from '../translation/locale';
+import { mainCurrency } from '@finnit/rules/balance-history';
 
 @Injectable()
 export class ReportsService {
@@ -203,23 +204,31 @@ export class ReportsService {
    * The current balance of the non-archived accounts and the average
    * monthly income and expenses over the last 6 months, divided by the
    * months the user actually has data for (a new user is not averaged
-   * against empty months).
+   * against empty months). Everything is in the primary currency (MXN when
+   * an included account uses it, else the one most of them use): accounts
+   * and movements in other currencies are left out and listed in
+   * `excludedCurrencies`, never added up at face value.
    */
   async getCashFlowBaseline(userId: string): Promise<CashFlowBaseline> {
     const accounts = await this.prisma.account.findMany({
       // Like the total balance on Inicio: accounts left out of it stay out.
       where: { userId, archived: false, includeInTotal: true },
     });
+    const currencies = accounts.map((a) => a.currency.toUpperCase());
+    const currency = mainCurrency(currencies) ?? 'MXN';
+    const excludedCurrencies = [...new Set(currencies)]
+      .filter((c) => c !== currency)
+      .sort();
 
-    const currentBalance = accounts.reduce(
-      (sum, account) => sum + Number(account.balanceCurrent),
-      0,
-    );
+    const currentBalance = accounts
+      .filter((account) => account.currency.toUpperCase() === currency)
+      .reduce((sum, account) => sum + Number(account.balanceCurrent), 0);
 
     const sixMonthsAgo = new Date();
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
     const window = {
       userId,
+      currency,
       isPending: false,
       cancelledAt: null,
       txnDate: { gte: sixMonthsAgo },
@@ -247,7 +256,8 @@ export class ReportsService {
       monthlyIncome: Number(income._sum.amount || 0) / months,
       monthlyExpenses: Number(expenses._sum.amount || 0) / months,
       monthsOfData: months,
-      currency: accounts[0]?.currency || 'MXN',
+      currency,
+      excludedCurrencies,
     };
   }
 

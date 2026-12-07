@@ -29,6 +29,7 @@ import { RecurringEssentialsService } from './essentials/recurring-essentials.se
     RecurringExpensesService,
     RecurringSuggestionsService,
     RecurringMatchesService,
+    RecurringEssentialsService,
   ],
 })
 export class RecurringExpensesModule {}

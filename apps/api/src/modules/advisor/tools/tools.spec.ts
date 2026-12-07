@@ -1,0 +1,421 @@
+import { financialHealth } from '@finnit/rules/financial-health';
+import type { HealthReport } from '../../financial-health/financial-health.service';
+import { FactRegistry, RefRegistry, ToolInputError } from '../facts';
+import { buildTools } from './registry';
+import type { AdvisorTool, ToolContext, ToolDeps } from './tool.types';
+import { ADVISOR_TOOL_NAMES } from '@finnit/rules/advisor-events';
+
+const baseline = {
+  monthlyIncome: 20000,
+  monthlyExpenses: 15000,
+  monthsOfData: 6,
+  currency: 'MXN',
+  excludedCurrencies: ['USD'],
+};
+
+function debtRow(over: Record<string, unknown>) {
+  return {
+    id: 'debt-1',
+    name: 'Crédito auto',
+    kind: 'loan',
+    loanType: 'institutional',
+    lenderContactId: null,
+    lenderName: null,
+    installmentAmount: null,
+    interestRateAnnual: 24,
+    charges: [],
+    recurringExpense: null,
+    ...over,
+  };
+}
+
+function report(): HealthReport {
+  const input = {
+    monthlyIncome: 20000,
+    monthlyExpenses: 15000,
+    monthlyDebtPayments: 3000,
+    liquidBalance: 30000,
+    essentialMonthlySpend: null,
+    cardUsedPct: 40,
+    overdue: { count: 0, amount: 0, maxDaysLate: 0 },
+    budgetAdherence: null,
+    projectedMinBalance: 12000,
+    bufferAmount: 7500,
+    monthsOfData: 6,
+    currency: 'MXN',
+  };
+  return {
+    result: financialHealth(input),
+    excludedCurrencies: ['USD'],
+    computedAt: new Date(),
+    inputs: {
+      today: '2026-12-07',
+      baseline,
+      liquidBalance: 30000,
+      debts: [
+        {
+          row: debtRow({}),
+          balance: 50000,
+          monthlyPayment: 2000,
+          monthlyRate: 0.02,
+        },
+        {
+          row: debtRow({
+            id: 'debt-2',
+            name: 'Préstamo de mamá',
+            loanType: 'personal',
+            lenderName: 'Mamá',
+            interestRateAnnual: null,
+          }),
+          balance: 5000,
+          monthlyPayment: 1000,
+          monthlyRate: 0,
+        },
+      ],
+      monthlyDebtPayments: 3000,
+      essentialMonthlySpend: null,
+      cards: [{ id: 'card-1', name: 'Oro 1234', used: 4000, limit: 10000 }],
+      cardUsedPct: 40,
+      overdue: { count: 0, amount: 0, maxDaysLate: 0, items: [] },
+      budgetAdherence: null,
+      projection: {
+        series: [],
+        minBalance: 12000,
+        minDate: '2026-12-20',
+        firstNegativeDate: null,
+        undated: 0,
+        largestOutflows: [],
+      },
+      bufferAmount: 7500,
+      input,
+    },
+  } as unknown as HealthReport;
+}
+
+function setup(over: Partial<ToolContext> = {}) {
+  const prisma = {
+    transaction: { findMany: jest.fn().mockResolvedValue([]) },
+    category: { findMany: jest.fn().mockResolvedValue([]) },
+    recurringExpense: {
+      findMany: jest.fn().mockResolvedValue([]),
+      findFirst: jest.fn(),
+    },
+    recurringOccurrence: { findMany: jest.fn().mockResolvedValue([]) },
+    budget: { findFirst: jest.fn().mockResolvedValue(null) },
+  };
+  const deps = {
+    prisma,
+    finance: {
+      openPayments: jest.fn().mockResolvedValue([]),
+      projectionFlows: jest.fn(),
+    },
+    health: { compute: jest.fn().mockResolvedValue(report()) },
+    recurring: {},
+    essentials: {
+      profile: jest.fn().mockResolvedValue(null),
+      saveProfile: jest.fn(),
+    },
+    cards: { period: jest.fn().mockResolvedValue(null) },
+    budgets: { getBudgetSummary: jest.fn() },
+    goals: { findMany: jest.fn().mockResolvedValue([]) },
+    actions: { propose: jest.fn() },
+  };
+  const memo = new Map<string, Promise<unknown>>();
+  const ctx: ToolContext = {
+    userId: 'u1',
+    locale: 'es',
+    today: '2026-12-07',
+    privacyUnlocked: false,
+    conversationId: 'c1',
+    messageId: 'm1',
+    facts: new FactRegistry(),
+    refs: new RefRegistry(),
+    answers: new Map(),
+    signal: new AbortController().signal,
+    memo<T>(key: string, load: () => Promise<T>) {
+      if (!memo.has(key)) memo.set(key, load());
+      return memo.get(key) as Promise<T>;
+    },
+    ...over,
+  };
+  const tools = new Map(
+    buildTools(deps as unknown as ToolDeps).map((t) => [t.name, t]),
+  );
+  const tool = (name: string) => tools.get(name as AdvisorTool['name'])!;
+  return { prisma, deps, ctx, tool, tools };
+}
+
+describe('advisor tools', () => {
+  it('registers exactly the contract tool names, with flat object schemas', () => {
+    const { tools } = setup();
+    expect([...tools.keys()].sort()).toEqual([...ADVISOR_TOOL_NAMES].sort());
+    for (const t of tools.values()) {
+      expect(t.parameters).toMatchObject({ type: 'object' });
+      const json = JSON.stringify(t.parameters);
+      expect(json).not.toMatch(/oneOf|anyOf|\$ref|"const"/);
+    }
+  });
+
+  it('get_financial_health returns the thermometer and computes once per turn', async () => {
+    const { tool, ctx, deps } = setup();
+    const out = await tool('get_financial_health').run(ctx, {});
+    await tool('get_emergency_fund').run(ctx, {});
+    expect(deps.health.compute).toHaveBeenCalledTimes(1);
+    expect(out.blocks?.[0]).toMatchObject({
+      id: 'b1',
+      kind: 'health',
+      note: {
+        key: 'advisor.blocks.notes.excludedCurrencies',
+        values: { currencies: 'USD' },
+      },
+    });
+    expect(out.data.score).toMatchObject({ f: 'f1', unit: 'points' });
+  });
+
+  it('get_spending_by_category reads the primary currency and groups private movements while locked', async () => {
+    const rows = [
+      {
+        type: 'expense',
+        amount: 500,
+        txnDate: new Date('2026-12-02'),
+        categoryId: 'cat-food',
+        isPrivate: false,
+        alias: null,
+      },
+      {
+        type: 'expense',
+        amount: 300,
+        txnDate: new Date('2026-12-03'),
+        categoryId: 'cat-gift',
+        isPrivate: true,
+        alias: null,
+      },
+      {
+        type: 'expense',
+        amount: 200,
+        txnDate: new Date('2026-12-04'),
+        categoryId: 'cat-bar',
+        isPrivate: false,
+        alias: { isPrivate: false, isProtected: true },
+      },
+    ];
+    const { tool, ctx, prisma } = setup();
+    prisma.transaction.findMany.mockResolvedValue(rows);
+    prisma.category.findMany.mockResolvedValue([
+      {
+        id: 'cat-food',
+        key: null,
+        name: 'Food',
+        translations: [{ name: 'Comida' }],
+      },
+    ]);
+
+    const out = await tool('get_spending_by_category').run(ctx, {
+      period: 'this_month',
+    });
+    const where = prisma.transaction.findMany.mock.calls[0][0].where;
+    expect(where).toMatchObject({
+      userId: 'u1',
+      currency: 'MXN',
+      isPending: false,
+      cancelledAt: null,
+    });
+    const names = (out.data.categories as { name: string }[]).map(
+      (c) => c.name,
+    );
+    expect(names.sort()).toEqual(['Comida', 'private']);
+    expect(JSON.stringify(out)).not.toContain('cat-gift');
+
+    const open = setup({ privacyUnlocked: true });
+    open.prisma.transaction.findMany.mockResolvedValue(rows);
+    const unlocked = await open
+      .tool('get_spending_by_category')
+      .run(open.ctx, { period: 'this_month' });
+    expect((unlocked.data.categories as unknown[]).length).toBe(3);
+  });
+
+  it('get_debts_overview never names a personal lender', async () => {
+    const { tool, ctx } = setup();
+    const out = await tool('get_debts_overview').run(ctx, {});
+    const text = JSON.stringify(out);
+    expect(text).not.toContain('mamá');
+    expect(text).not.toContain('Mamá');
+    expect(text).toContain('Préstamo personal 1');
+    expect(out.data.personalLoansByLender).toHaveLength(1);
+    expect((out.data.debts as { ref: string }[]).map((d) => d.ref)).toEqual([
+      'd1',
+      'd2',
+    ]);
+  });
+
+  it('compare_payoff_strategies validates its input', async () => {
+    const { tool, ctx } = setup();
+    await expect(
+      tool('compare_payoff_strategies').run(ctx, { extraMonthly: -5 }),
+    ).rejects.toThrow(ToolInputError);
+    const out = await tool('compare_payoff_strategies').run(ctx, {
+      extraMonthly: 1000,
+    });
+    expect(out.blocks?.map((b) => b.kind)).toEqual(['comparison', 'line']);
+  });
+
+  it('get_card_status hides last digits and resolves card refs', async () => {
+    const { tool, ctx } = setup();
+    const out = await tool('get_card_status').run(ctx, {});
+    expect(JSON.stringify(out)).not.toContain('1234');
+    await expect(
+      tool('get_card_status').run(ctx, { cardRef: 'c7' }),
+    ).rejects.toThrow(ToolInputError);
+    await tool('get_card_status').run(ctx, { cardRef: 'c1' });
+  });
+
+  it('list_recurring lists the primary currency without loans, with refs', async () => {
+    const { tool, ctx, prisma } = setup();
+    prisma.recurringExpense.findMany.mockResolvedValue([
+      {
+        id: 'rec-1',
+        name: 'Netflix',
+        kind: 'subscription',
+        amount: 300,
+        frequency: 'monthly',
+        interval: 1,
+        essentialLevel: 'dispensable',
+        nextDueDate: null,
+        endDate: null,
+      },
+    ]);
+    const out = await tool('list_recurring').run(ctx, { level: 'all' });
+    expect(
+      prisma.recurringExpense.findMany.mock.calls[0][0].where,
+    ).toMatchObject({ currency: 'MXN', debtId: null, active: true });
+    expect(out.data.expenses).toEqual([
+      expect.objectContaining({
+        ref: 'r1',
+        name: 'Netflix',
+        essentialLevel: 'dispensable',
+      }),
+    ]);
+  });
+
+  it('ask_user only asks catalog questions and ends the turn', async () => {
+    const { tool, ctx, prisma } = setup();
+    await expect(
+      tool('ask_user').run(ctx, { questionId: 'favorite_color' }),
+    ).rejects.toThrow(ToolInputError);
+    await expect(
+      tool('ask_user').run(ctx, { questionId: 'used_this_month' }),
+    ).rejects.toThrow('recurringRef');
+    const ref = ctx.refs.ref('r', 'rec-1');
+    prisma.recurringExpense.findFirst.mockResolvedValue({ name: 'Netflix' });
+    const out = await tool('ask_user').run(ctx, {
+      questionId: 'used_this_month',
+      recurringRef: ref,
+    });
+    expect(out.endsTurn).toBe(true);
+    expect(out.blocks?.[0]).toMatchObject({
+      kind: 'question',
+      questionId: 'used_this_month',
+      prompt: {
+        key: 'advisor.questions.used_this_month.prompt',
+        values: { name: 'Netflix' },
+      },
+    });
+    const essentials = await tool('ask_user').run(ctx, {
+      questionId: 'essentials.household',
+    });
+    expect(essentials.blocks?.[0]).toMatchObject({
+      prompt: {
+        key: 'recurring.analytics.questionnaire.questions.household.label',
+      },
+    });
+  });
+
+  it('get_essentials_questionnaire lists what is missing, then saves', async () => {
+    const { tool, ctx, deps } = setup();
+    const first = await tool('get_essentials_questionnaire').run(ctx, {});
+    expect(first.data.unanswered).toHaveLength(8);
+    for (const [k, v] of Object.entries({
+      household: 'alone',
+      dependents: 'none',
+      work: 'remote',
+      transport: 'car',
+      health: 'none',
+      entertainment: 'weekly',
+      goal: 'save',
+      cut: 'light',
+    }))
+      ctx.answers.set(`essentials.${k}`, [v]);
+    deps.essentials.saveProfile.mockResolvedValue({
+      classified: 4,
+      aiUnavailable: false,
+    });
+    const done = await tool('get_essentials_questionnaire').run(ctx, {});
+    expect(done.data).toMatchObject({
+      complete: true,
+      saved: true,
+      classified: 4,
+    });
+    expect(deps.essentials.saveProfile).toHaveBeenCalledWith(
+      'u1',
+      expect.arrayContaining([{ question: 'household', answer: 'alone' }]),
+    );
+  });
+
+  it('get_period_payments refuses long ranges', async () => {
+    const { tool, ctx } = setup();
+    await expect(
+      tool('get_period_payments').run(ctx, {
+        from: '2026-12-01',
+        to: '2027-06-01',
+      }),
+    ).rejects.toThrow(ToolInputError);
+    await expect(
+      tool('get_period_payments').run(ctx, {
+        from: '2026-12-10',
+        to: '2026-12-01',
+      }),
+    ).rejects.toThrow(ToolInputError);
+  });
+
+  it('simulate_affordability gives a verdict and the before/after', async () => {
+    const { tool, ctx } = setup();
+    const out = await tool('simulate_affordability').run(ctx, {
+      kind: 'msi',
+      amount: 12000,
+      months: 12,
+    });
+    expect(['comfortable', 'tight', 'risky', 'not_affordable']).toContain(
+      out.data.verdict,
+    );
+    expect(out.blocks?.map((b) => b.kind)).toEqual(['comparison', 'line']);
+    await expect(
+      tool('simulate_affordability').run(ctx, { kind: 'lease', amount: 1 }),
+    ).rejects.toThrow(ToolInputError);
+  });
+
+  it('app_help returns the help key and how it works', async () => {
+    const { tool, ctx } = setup();
+    const out = await tool('app_help').run(ctx, { topic: 'budgets' });
+    expect(out.data).toMatchObject({ key: 'advisor.help.budgets' });
+    expect(typeof out.data.howItWorks).toBe('string');
+  });
+
+  it('propose_action hands off to the actions service and ends the turn', async () => {
+    const { tool, ctx, deps } = setup();
+    deps.actions.propose.mockResolvedValue({
+      id: 'b1',
+      kind: 'action',
+      type: 'pause_recurring',
+    });
+    const out = await tool('propose_action').run(ctx, {
+      type: 'pause_recurring',
+      recurringRef: 'r1',
+    });
+    expect(deps.actions.propose).toHaveBeenCalledWith(
+      ctx,
+      { type: 'pause_recurring', recurringRef: 'r1' },
+      'MXN',
+    );
+    expect(out.endsTurn).toBe(true);
+  });
+});

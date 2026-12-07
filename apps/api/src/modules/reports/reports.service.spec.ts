@@ -76,8 +76,8 @@ describe('ReportsService', () => {
   it('projects with the monthly average of the months with data', async () => {
     const prisma = prismaMock();
     prisma.account.findMany.mockResolvedValue([
-      { balanceCurrent: 5000 },
-      { balanceCurrent: -1000 },
+      { balanceCurrent: 5000, currency: 'MXN' },
+      { balanceCurrent: -1000, currency: 'MXN' },
     ]);
     const twoMonthsAgo = new Date(Date.now() - 50 * 86_400_000);
     prisma.transaction.aggregate
@@ -112,13 +112,20 @@ describe('ReportsService', () => {
 
     const baseline = await service.getCashFlowBaseline('user-1');
 
+    // Only the primary currency (MXN): the USD account is left out.
     expect(baseline).toEqual({
-      currentBalance: 4000,
+      currentBalance: 5000,
       monthlyIncome: 10000,
       monthlyExpenses: 6000,
       monthsOfData: 2,
       currency: 'MXN',
+      excludedCurrencies: ['USD'],
     });
+    for (const [args] of prisma.transaction.aggregate.mock.calls as [
+      { where: Record<string, unknown> },
+    ][]) {
+      expect(args.where).toMatchObject({ currency: 'MXN' });
+    }
     expect(prisma.account.findMany).toHaveBeenCalledWith({
       where: { userId: 'user-1', archived: false, includeInTotal: true },
     });
@@ -138,6 +145,7 @@ describe('ReportsService', () => {
       monthlyExpenses: 0,
       monthsOfData: 1,
       currency: 'MXN',
+      excludedCurrencies: [],
     });
   });
 

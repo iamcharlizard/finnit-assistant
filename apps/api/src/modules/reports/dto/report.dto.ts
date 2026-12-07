@@ -58,7 +58,8 @@ export class CashFlowProjection {
 })
 export class CashFlowBaseline {
   @Field(() => Float, {
-    description: 'Sum of the balances of the non-archived accounts',
+    description:
+      'Sum of the balances of the non-archived accounts in the primary currency',
   })
   currentBalance: number;
 
@@ -75,8 +76,17 @@ export class CashFlowBaseline {
   @Field(() => Int, { description: 'Months averaged, from 1 to 6' })
   monthsOfData: number;
 
-  @Field({ description: "The user's first account currency, or MXN" })
+  @Field({
+    description:
+      'The primary currency every figure is in: MXN when an included account uses it, else the one most of them use',
+  })
   currency: string;
+
+  @Field(() => [String], {
+    description:
+      'Currencies of included accounts left out of the figures (not converted)',
+  })
+  excludedCurrencies: string[];
 }
 
 @InputType()

@@ -16,6 +16,7 @@ import {
   planForDuplicateAnswer,
 } from '@finnit/core/new-entry/duplicates';
 import { createErrorKey } from '@finnit/core/new-entry/errors';
+import { shouldAskPayment } from '@finnit/core/new-entry/entry-suggestion';
 import {
   buildTransactionInput,
   hasErrors,
@@ -90,7 +91,7 @@ export function useEntrySubmit(
       router.refresh();
       s.setBusy(null);
       const match =
-        !file && payload.type === 'expense'
+        !file && payload.type === 'expense' && shouldAskPayment(s.entry)
           ? paymentMatchFor(
               {
                 amount: payload.amount,

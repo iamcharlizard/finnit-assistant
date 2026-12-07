@@ -13,6 +13,7 @@ import {
   HistoricalNotice,
 } from '@/components/accounts/balance-day';
 import { CreditUsageCard } from '@/components/accounts/credit-usage-card';
+import { InTotalSwitch } from '@/components/accounts/in-total-switch';
 import type { BalanceTimeline } from '@finnit/core/accounts/balance-history';
 import type { CreditUsageView } from '@finnit/core/accounts/credit-usage';
 import type { AccountDetail } from '@finnit/core/accounts/view';
@@ -72,6 +73,14 @@ export function AccountDetailBody({
           historyHref={detail.historyHref}
           dayLabel={timeline && !timeline.isToday ? timeline.dayLabel : null}
         />
+        {/* "Efectivo" has no "Editar", where the others change it. */}
+        {account.defaultCash ? (
+          <InTotalSwitch
+            key={String(account.includedInTotal)}
+            accountId={account.id}
+            included={account.includedInTotal}
+          />
+        ) : null}
       </>
     );
   }

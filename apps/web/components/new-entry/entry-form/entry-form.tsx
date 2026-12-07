@@ -2,22 +2,20 @@
 
 import * as React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Sparkles } from 'lucide-react';
 
 import { Button } from '@finnit/ui/components/ui/button';
 import { Combobox } from '@finnit/ui/components/ui/combobox';
 import { DatePicker } from '@finnit/ui/components/ui/date-picker';
-import { FileDropzone } from '@finnit/ui/components/ui/file-dropzone';
 import { Input } from '@finnit/ui/components/ui/input';
-import { Label } from '@finnit/ui/components/ui/label';
 import { Textarea } from '@finnit/ui/components/ui/textarea';
 
-import { useCategorySuggestion } from '@/hooks/use-category-suggestion';
-import { MAX_UPLOAD_BYTES } from '@/lib/files/routes';
 import { todayKey } from '@finnit/core/finance/dates';
-import { ATTACHMENT_ACCEPT } from '@finnit/core/new-entry/errors';
 import {
-  applySuggestedCategory,
+  applyEntrySuggestion,
+  suggestedMarks,
+  touchEntryField,
+} from '@finnit/core/new-entry/entry-suggestion';
+import {
   currencyOf,
   type EntryDraft,
   type EntryErrors,
@@ -32,14 +30,22 @@ import {
 } from '@finnit/core/new-entry/options';
 import type { CheckField } from '@finnit/core/receipts/prefill';
 import type { PayableOption } from '@finnit/core/recurring/pay';
-import { AmountField } from './amount-field';
-import { PaysBand, PaysField } from './pays-field';
+import { AmountField } from '../amount-field';
+import { PaysBand, PaysField } from '../pays-field';
+import { AttachmentField } from './fields/attachment-field';
+import { PaymentSuggestion } from './fields/payment-suggestion';
+import { SuggestedHint } from './fields/suggested-hint';
+import { useEntrySuggestion } from './use-entry-suggestion';
 
 /** Fields to double-check after a receipt was read (amber outline). */
 const CHECK_CLASS =
   'border-amber-500 ring-[3px] ring-amber-500/25 dark:border-amber-400';
 
-/** Gasto or ingreso: amount, account, date, merchant, category, receipt. */
+/**
+ * Gasto or ingreso: amount, then the name, from which the category, the
+ * account and the payment it pays are suggested (`suggestEntryFields`);
+ * then date, note, receipt and "Avanzado" ("Es el pago de…").
+ */
 export function EntryForm({
   draft,
   onChange,
@@ -93,17 +99,18 @@ export function EntryForm({
     [categories, draft.type, locale],
   );
 
-  // Preselect the category the merchant's history suggests, unless the
-  // user already chose one.
-  const suggestedId = useCategorySuggestion(draft.merchant);
+  // Fill what the user hasn't set from the typed name (history, then AI).
+  const suggestion = useEntrySuggestion(draft);
+  const payableIds = React.useMemo(
+    () => new Set(payable.map((o) => o.occurrenceId)),
+    [payable],
+  );
   React.useEffect(() => {
-    const next = applySuggestedCategory(draft, suggestedId);
+    if (!suggestion) return;
+    const next = applyEntrySuggestion(draft, suggestion, payableIds);
     if (next !== draft) onChange(next);
-  }, [draft, suggestedId, onChange]);
-  const showSuggested =
-    !draft.categoryPicked &&
-    suggestedId !== null &&
-    draft.categoryId === suggestedId;
+  }, [draft, suggestion, payableIds, onChange]);
+  const marks = suggestedMarks(draft);
 
   const set = (patch: Partial<EntryDraft>) => onChange({ ...draft, ...patch });
   const isExpense = draft.type === 'expense';
@@ -123,7 +130,7 @@ export function EntryForm({
       }}
       className="flex flex-col gap-4"
     >
-      {paying ? <PaysBand option={paying} /> : null}
+      {paying && !marks.payment ? <PaysBand option={paying} /> : null}
       {receiptSlot}
       <AmountField
         value={draft.amount}
@@ -133,17 +140,70 @@ export function EntryForm({
         autoFocus={showAttachment}
         className={checkClass('amount')}
       />
-      <Combobox
-        label={t('fields.account')}
-        options={accountItems}
-        value={draft.accountId}
-        onChange={(accountId) => set({ accountId })}
-        placeholder={t('fields.accountPlaceholder')}
-        searchPlaceholder={t('fields.accountSearch')}
-        emptyText={t('fields.accountEmpty')}
-        error={errors.accountId && t(`validation.${errors.accountId}`)}
-        className={checkClass('accountId')}
-      />
+      <div className="flex flex-col gap-1">
+        <Input
+          label={
+            isExpense ? t('fields.merchantExpense') : t('fields.merchantIncome')
+          }
+          placeholder={
+            isExpense
+              ? t('fields.merchantExpensePlaceholder')
+              : t('fields.merchantIncomePlaceholder')
+          }
+          value={draft.merchant}
+          onChange={(e) => set({ merchant: e.target.value })}
+          maxLength={120}
+          autoComplete="off"
+          className={checkClass('merchant')}
+        />
+        {paying && marks.payment ? (
+          <PaymentSuggestion
+            option={paying}
+            onUndo={() => onChange(touchEntryField(draft, 'pays', { pays: null }))}
+          />
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <Combobox
+          label={t('fields.category')}
+          options={categoryItems}
+          value={draft.categoryId}
+          onChange={(categoryId) =>
+            onChange(touchEntryField(draft, 'category', { categoryId }))
+          }
+          placeholder={t('fields.categoryPlaceholder')}
+          searchPlaceholder={t('fields.categorySearch')}
+          emptyText={t('fields.categoryEmpty')}
+          clearable
+        />
+        {marks.category ? (
+          <SuggestedHint
+            label={t(
+              marks.category === 'ai'
+                ? 'fields.categorySuggestedAi'
+                : 'fields.categorySuggested',
+            )}
+          />
+        ) : null}
+      </div>
+      <div className="flex flex-col gap-1">
+        <Combobox
+          label={t('fields.account')}
+          options={accountItems}
+          value={draft.accountId}
+          onChange={(accountId) =>
+            onChange(touchEntryField(draft, 'account', { accountId }))
+          }
+          placeholder={t('fields.accountPlaceholder')}
+          searchPlaceholder={t('fields.accountSearch')}
+          emptyText={t('fields.accountEmpty')}
+          error={errors.accountId && t(`validation.${errors.accountId}`)}
+          className={checkClass('accountId')}
+        />
+        {marks.account ? (
+          <SuggestedHint label={t('fields.accountSuggested')} />
+        ) : null}
+      </div>
       <DatePicker
         label={t('fields.date')}
         value={draft.date}
@@ -155,39 +215,6 @@ export function EntryForm({
         error={errors.date && t(`validation.${errors.date}`)}
         className={checkClass('date')}
       />
-      <Input
-        label={
-          isExpense ? t('fields.merchantExpense') : t('fields.merchantIncome')
-        }
-        placeholder={
-          isExpense
-            ? t('fields.merchantExpensePlaceholder')
-            : t('fields.merchantIncomePlaceholder')
-        }
-        value={draft.merchant}
-        onChange={(e) => set({ merchant: e.target.value })}
-        maxLength={120}
-        autoComplete="off"
-        className={checkClass('merchant')}
-      />
-      <div className="flex flex-col gap-1">
-        <Combobox
-          label={t('fields.category')}
-          options={categoryItems}
-          value={draft.categoryId}
-          onChange={(categoryId) => set({ categoryId, categoryPicked: true })}
-          placeholder={t('fields.categoryPlaceholder')}
-          searchPlaceholder={t('fields.categorySearch')}
-          emptyText={t('fields.categoryEmpty')}
-          clearable
-        />
-        {showSuggested ? (
-          <p className="flex items-center gap-1 text-xs text-on-surface-variant">
-            <Sparkles aria-hidden className="size-3.5 text-violet-ink" />
-            {t('fields.categorySuggested')}
-          </p>
-        ) : null}
-      </div>
       <Textarea
         label={t('fields.note')}
         placeholder={t('fields.notePlaceholder')}
@@ -197,29 +224,12 @@ export function EntryForm({
         maxLength={255}
       />
       {showAttachment ? (
-        <div className="flex flex-col gap-1">
-          <Label>{t('fields.attachment')}</Label>
-          <FileDropzone
-            accept={ATTACHMENT_ACCEPT}
-            maxSizeBytes={MAX_UPLOAD_BYTES}
-            value={file ? [file] : []}
-            onChange={(files) => onFileChange(files[0] ?? null)}
-            title={t('fields.attachmentTitle')}
-            description={t('fields.attachmentHint')}
-            dragActiveText={t('fields.attachmentDragActive')}
-            removeLabel={(name) => t('fields.attachmentRemove', { name })}
-            tooLargeText={(name, max) =>
-              t('fields.attachmentTooLarge', { name, max })
-            }
-            wrongTypeText={(name) => t('fields.attachmentWrongType', { name })}
-            className="[&>button]:min-h-24 [&>button]:py-4"
-          />
-        </div>
+        <AttachmentField file={file} onFileChange={onFileChange} />
       ) : null}
       {isExpense && (payable.length > 0 || paysLocked) ? (
         <PaysField
           draft={draft}
-          onChange={onChange}
+          onChange={(next) => onChange(touchEntryField(next, 'pays'))}
           options={payable}
           locked={paysLocked}
         />

@@ -52,6 +52,7 @@ describe('credit card cycles', () => {
       view.historyHref,
       '/history?account=c1&from=2026-10-08&to=2026-11-07',
     );
+    assert.equal(view.detailHref, '/accounts/c1/periods/2026-11-07');
     assert.ok(paysLate(view.pay!, '2026-11-28'));
     assert.ok(!paysLate(view.pay!, '2026-11-27'));
   });

@@ -10,8 +10,9 @@ import type { AccountSummary } from '@finnit/core/accounts/view';
 import { BankField } from './bank-field';
 
 /**
- * "Datos de la cuenta" in the edit dialog: bank, last digits and a card's
- * limit for manual accounts; read-only for the ones a bank connection keeps.
+ * "Datos de la cuenta" in the edit dialog: bank and last digits for manual
+ * accounts (read-only for the ones a bank connection keeps) and a card's
+ * limit.
  */
 export function EditAccountDataSection({
   account,
@@ -47,25 +48,14 @@ export function EditAccountDataSection({
             }
             error={errors.bank}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <NumberInput
-              label={tw('last4')}
-              maxDigits={4}
-              value={form.last4}
-              placeholder={tw('last4Placeholder')}
-              onValueChange={(value) => onChange({ last4: value })}
-              error={errors.last4}
-            />
-            {isCredit ? (
-              <MoneyInput
-                label={tw('creditLimit')}
-                currency={account.currency}
-                value={form.creditLimit}
-                onValueChange={(value) => onChange({ creditLimit: value })}
-                error={errors.creditLimit}
-              />
-            ) : null}
-          </div>
+          <NumberInput
+            label={tw('last4')}
+            maxDigits={4}
+            value={form.last4}
+            placeholder={tw('last4Placeholder')}
+            onValueChange={(value) => onChange({ last4: value })}
+            error={errors.last4}
+          />
         </>
       ) : (
         <div className="flex flex-col gap-1 rounded-input bg-track p-3 text-sm text-on-surface-variant">
@@ -86,6 +76,23 @@ export function EditAccountDataSection({
           ) : null}
         </div>
       )}
+      {/* A card's limit, also a connected one's (the user's wins). */}
+      {isCredit ? (
+        <div className="flex flex-col gap-1">
+          <MoneyInput
+            label={tw('creditLimit')}
+            currency={account.currency}
+            value={form.creditLimit}
+            onValueChange={(value) => onChange({ creditLimit: value })}
+            error={errors.creditLimit}
+          />
+          {editable ? null : (
+            <p className="px-1 text-xs text-on-surface-variant">
+              {t('accounts.editDialog.limitHint')}
+            </p>
+          )}
+        </div>
+      ) : null}
     </section>
   );
 }

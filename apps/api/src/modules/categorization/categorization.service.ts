@@ -21,11 +21,11 @@ import {
 import {
   MerchantRulesService,
   ruleKey,
-  rulePattern,
   ruleText,
 } from './merchant-rules.service';
 import { MerchantAliasesService } from './merchant-aliases.service';
 import { buildHistoryIndex, categoryFromHistory } from './history-category';
+import { longestWord, OWN_CATEGORY_SOURCES } from './entry-category';
 import { CATEGORIZABLE_TYPES, categorizableWhere } from './categorizable';
 import {
   SimilarCategory,
@@ -52,23 +52,7 @@ const HISTORY_SAMPLE_LIMIT = 5_000;
 /** Past movements read when suggesting a category for one movement. */
 const SIMILAR_SAMPLE_LIMIT = 500;
 
-/** Categorizations that count as the user's own (not pending, not the AI's). */
-const OWN_CATEGORY_SOURCES: Prisma.TransactionWhereInput['OR'] = [
-  { categorySource: null },
-  { categorySource: { in: [CategorySource.manual, CategorySource.rule] } },
-];
-
-/**
- * The longest word of a merchant's normalized text: a cheap SQL filter
- * before comparing keys ("OXXO GAS SUC 123" → "OXXO"). Null when none
- * is long enough to narrow anything.
- */
-export function longestWord(text: string | null): string | null {
-  const pattern = rulePattern(text);
-  if (!pattern) return null;
-  const words = pattern.split(/\s+/).filter((word) => word.length >= 3);
-  return words.sort((a, b) => b.length - a.length)[0] ?? null;
-}
+export { longestWord };
 
 /** Movements waiting for a category, leaving out possible transfers. */
 export function uncategorizedWhere(
@@ -634,6 +618,35 @@ export class CategorizationService {
         return { categoryId: null, aiUnavailable: true };
       }
       throw error;
+    }
+  }
+
+  /**
+   * The AI's category for a name typed in the new expense/income form
+   * (`suggestEntryFields` with `useAi`), with the transaction
+   * categorization feature's model and switch. Null when the AI is off, has
+   * no model, fails or finds nothing: a suggestion is never an error.
+   */
+  async aiCategoryForName(
+    userId: string,
+    name: string,
+    amount: number,
+    type: TransactionType,
+  ): Promise<string | null> {
+    const text = name.trim().slice(0, MAX_AI_NAME_LENGTH);
+    if (!text || !CATEGORIZABLE_TYPES.includes(type)) return null;
+    try {
+      const found = await this.aiCategories(userId, [
+        { id: 'entry', text, amount, type },
+      ]);
+      return found.get('entry') ?? null;
+    } catch (error) {
+      if (!(error instanceof NoUsableAiModelError)) {
+        this.logger.warn(
+          `Entry category without AI: ${(error as Error).message}`,
+        );
+      }
+      return null;
     }
   }
 

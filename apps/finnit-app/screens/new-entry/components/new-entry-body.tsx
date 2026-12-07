@@ -19,7 +19,7 @@ import type { TransferLegCandidates } from '@finnit/core/transfers/legs';
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 
 import { DuplicateReview } from '@/components/new-entry/duplicate-review';
-import { EntryForm } from '@/components/new-entry/entry-form';
+import { EntryForm } from '@/components/new-entry/entry-form/entry-form';
 import { EntryKindPicker } from '@/components/new-entry/entry-kind-picker';
 import { MatchAsk } from '@/components/new-entry/match-ask';
 import { TransferForm, type LegPicks } from '@/components/new-entry/transfer-form';

@@ -19,6 +19,7 @@ Every document is in English (see the documentation rule in the root `CLAUDE.md`
 - [data-dictionary.md](./architecture/data-dictionary.md) — field-level data definitions.
 - [database-setup.md](./architecture/database-setup.md) — local PostgreSQL setup with Docker.
 - [database-monorepo-integration.md](./architecture/database-monorepo-integration.md) — how the database package plugs into the API.
+- [entry-suggestions.md](./architecture/entry-suggestions.md) — how the new-entry form suggests category, account and "Es el pago de…" (`suggestEntryFields`: history, then AI), also offline.
 - [document-ocr.md](./architecture/document-ocr.md) — receipt and statement OCR: engine comparison, design and task list.
 - [developer-api.md](./architecture/developer-api.md) — the developer REST API (`/v1`): API keys and scopes, sessions, test pushes, errors, rate limits and the online docs (`/docs`).
 

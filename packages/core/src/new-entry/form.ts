@@ -1,5 +1,6 @@
 import { isDayKey, type DayKey } from '../finance/dates';
 import { DEFAULT_CURRENCY, roundCents } from '../finance/money';
+import type { EntryField, EntrySuggested } from './entry-suggestion';
 import type { EntryAccount } from './graphql';
 
 /**
@@ -29,6 +30,10 @@ export interface EntryDraft {
    * de…", `@finnit/core/recurring/pay`): saving marks it paid with it.
    */
   pays?: string | null;
+  /** Fields holding a suggestion (`./entry-suggestion`): the "Sugerida" pills. */
+  suggested?: EntrySuggested;
+  /** Fields the user changed: suggestions leave them alone. */
+  touched?: readonly EntryField[];
 }
 
 export interface TransferDraft {

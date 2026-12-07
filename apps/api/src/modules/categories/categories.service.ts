@@ -24,6 +24,7 @@ import {
   withClientId,
   type SyncWrite,
 } from '../../common/sync/versioning';
+import { categoryForName } from '../categorization/entry-category';
 
 /** Every query loads the names per locale, so `name` resolves without N+1. */
 const translations = { select: { locale: true, name: true } } as const;
@@ -584,61 +585,27 @@ export class CategoriesService {
       .sort((a, b) => Math.abs(b.totalAmount) - Math.abs(a.totalAmount));
   }
 
+  /**
+   * The category the user's own patterns give a merchant (rules, automatic
+   * names, the clear favourite of its past movements): the same chain as
+   * the new movement form's `suggestEntryFields`. Never AI.
+   */
   async suggestCategoryForMerchant(
     userId: string,
     merchantName: string,
   ): Promise<Category | null> {
-    if (!merchantName) {
-      return null;
-    }
-
-    // Find transactions with similar merchant names and their categories
-    const similarTransactions = await this.prisma.transaction.findMany({
-      where: {
-        userId,
-        merchantName: {
-          contains: merchantName.split(' ')[0], // Match first word of merchant name
-          mode: 'insensitive',
-        },
-        categoryId: { not: null },
-      },
-      include: {
-        category: { include: { translations } },
-      },
-      orderBy: {
-        txnDate: 'desc',
-      },
-      take: 10,
-    });
-
-    if (similarTransactions.length === 0) {
-      return null;
-    }
-
-    // Count category occurrences
-    const categoryCount: Record<
-      string,
-      { category: CategoryRow; count: number }
-    > = {};
-
-    for (const txn of similarTransactions) {
-      if (txn.category) {
-        const categoryId = txn.category.id;
-        if (categoryCount[categoryId]) {
-          categoryCount[categoryId].count++;
-        } else {
-          categoryCount[categoryId] = { category: txn.category, count: 1 };
-        }
-      }
-    }
-
-    // Find the most common category
-    const mostCommon = Object.values(categoryCount).reduce(
-      (max, current) => (current.count > max.count ? current : max),
-      { category: null, count: 0 },
+    const found = await categoryForName(
+      this.prisma,
+      userId,
+      merchantName ?? '',
+      null,
     );
-
-    return mostCommon.category ? this.mapCategory(mostCommon.category) : null;
+    if (!found) return null;
+    const category = await this.prisma.category.findFirst({
+      where: { id: found.categoryId },
+      include: { translations },
+    });
+    return category ? this.mapCategory(category) : null;
   }
 
   private scope(

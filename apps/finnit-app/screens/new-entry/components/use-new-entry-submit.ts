@@ -10,6 +10,7 @@ import {
   planForDuplicateAnswer,
 } from '@finnit/core/new-entry/duplicates';
 import { createErrorKey } from '@finnit/core/new-entry/errors';
+import { shouldAskPayment } from '@finnit/core/new-entry/entry-suggestion';
 import {
   buildTransactionInput,
   buildTransferInput,
@@ -126,7 +127,7 @@ export function useNewEntrySubmit({
       const saved = t(`newEntry.toasts.${payload.type}`);
       // An expense that looks like a pending payment: ask before closing.
       const match =
-        payload.type === 'expense'
+        payload.type === 'expense' && shouldAskPayment(entry)
           ? paymentMatchFor(
               {
                 amount: payload.amount,

@@ -155,6 +155,8 @@
       "categorySearch": "Search categories",
       "categoryEmpty": "No categories found.",
       "categorySuggested": "Suggested from your past transactions.",
+      "categorySuggestedAi": "Suggested by AI: check it before saving.",
+      "accountSuggested": "Suggested: the one you use most with this merchant.",
       "attachment": "Receipt (optional)",
       "attachmentTitle": "Drag a photo or a PDF here, or click to choose",
       "attachmentHint": "Image or PDF, up to 10 MB",
@@ -278,6 +280,8 @@
       "loan": "Loan",
       "loanNote": "Recorded as a loan payment: the merchant will be the loan's."
     },
+    "paymentSuggested": "Looks like the payment of {payment}",
+    "paymentSuggestedUndo": "Not this payment",
     "matchAsk": {
       "title": "Is it the {name} payment?",
       "description": "You had {name} due {date} for {amount}. If you link it, that payment is paid with this expense.",
@@ -601,7 +605,8 @@
       "pay": "Pay card",
       "recordInterest": "Record interest",
       "interestName": "Interest",
-      "movements": "Movements of the cycle",
+      "details": "Go to cycle details",
+      "payThis": "Pay this cycle",
       "loadMore": "Earlier cycles",
       "empty": "Add your cut-off and payment days (in Edit) to see your cycles.",
       "terms": "Cut-off and payment days",
@@ -611,7 +616,6 @@
       "cash": "Regular purchases",
       "installmentsInCycle": "This cut-off's installments",
       "installmentBalance": "Installment balance",
-      "plans": "Installments of this cut-off",
       "planRow": "{name} · {number} of {total}",
       "planLeft": "{amount} left"
     }
@@ -811,7 +815,9 @@
       "title": "Edit account",
       "description": "Personalize how you see {name}.",
       "originalName": "Name in Finnit: {name}",
-      "linkedNote": "This account is imported from your bank: the bank, digits and limit come from there and can't be changed.",
+      "linkedNote": "This account is imported from your bank: the bank and digits come from there and can't be changed.",
+      "limitHint": "If you type it, it's used instead of your bank's.",
+      "saved": "Account saved",
       "accountData": "Account details",
       "readOnlyBank": "Bank: {bank}",
       "readOnlyLast4": "Ending in: {last4}",
@@ -943,7 +949,15 @@
       "paymentsHint": "Paid after the cut-off and up to {date}: they add up to \"Paid\".",
       "paymentsEmpty": "No payments to this period yet.",
       "previousNote": "Payments up to {date} pay the period before: they are in its transactions.",
-      "notFound": "We couldn't find this period."
+      "notFound": "We couldn't find this period.",
+      "tabs": {
+        "movements": "Movements",
+        "payments": "Payments to the cycle",
+        "installments": "Installments"
+      },
+      "paymentsOpen": "The cycle is still running: payments you make after its cut-off ({date}) will show here.",
+      "installmentsHint": "Installments of purchases in installments this cut-off bills.",
+      "installmentsEmpty": "This cut-off bills no installments."
     },
     "cardSummary": {
       "spendingTitle": "Charges by period",

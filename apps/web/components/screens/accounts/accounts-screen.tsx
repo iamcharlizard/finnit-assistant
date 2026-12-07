@@ -79,7 +79,6 @@ export function AccountsScreen({
     focused,
     listHref,
     onUpdateBalance: () => setDialog('balance'),
-    onEdit: () => setDialog('edit'),
   });
 
   const stack = (
@@ -211,10 +210,10 @@ export function AccountsScreen({
         >
           <AccountDetailHeading
             account={selected}
-            subtitle={subtitle}
             focused={focused}
             timeline={timeline}
             actions={actions}
+            onEdit={() => setDialog('edit')}
             onDay={showDay}
           />
           <AccountDetailBody

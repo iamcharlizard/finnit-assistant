@@ -26,22 +26,26 @@ const BADGE: Record<
 
 /**
  * A credit card's billing cycle (the web's CardPeriodSummary): status, what
- * to pay and by when, the figures and "Pagar tarjeta" / "Registrar
- * intereses", which open Nuevo movimiento filled in.
+ * to pay and by when, the figures and "Registrar intereses", which opens
+ * Nuevo movimiento filled in. Full (Periodos) it links to the cycle's page,
+ * where its installments are; compact (the history's card, the cycle's
+ * page) it also pays the cycle ("Pagar tarjeta" of the card is at the top
+ * of its page).
  */
 export function CardPeriodSummary({
   period,
   compact = false,
-  onMovements,
+  payLabel,
 }: {
   period: CardPeriodView;
   compact?: boolean;
-  /** "Movimientos del periodo": its own screen (else the history). */
-  onMovements?: () => void;
+  /** The pay button's text (compact; default "Pagar tarjeta"). */
+  payLabel?: string;
 }) {
   const t = useTranslations('cards.period');
   const router = useRouter();
-  const { pay, interest } = period;
+  const { interest } = period;
+  const pay = compact ? period.pay : null;
   const figures = [
     { label: period.balanceLabel, value: period.balance },
     ...(period.status === 'open'
@@ -106,28 +110,6 @@ export function CardPeriodSummary({
               </TwView>
             ))}
           </TwView>
-          {!compact
-            ? period.split.plans.map((plan) => (
-                <TwView
-                  key={`${plan.debtId}:${plan.label}`}
-                  className="flex-row items-baseline justify-between gap-2"
-                >
-                  <TextLink
-                    label={plan.label}
-                    onPress={() =>
-                      router.push({
-                        pathname: '/planning/debts/[id]',
-                        params: { id: plan.debtId },
-                      })
-                    }
-                  />
-                  <Text className="text-xs text-on-surface-variant">
-                    {plan.amount}
-                    {plan.left ? ` · ${plan.left}` : ''}
-                  </Text>
-                </TwView>
-              ))
-            : null}
         </TwView>
       ) : null}
       {!compact && period.pendingInstallments ? (
@@ -152,7 +134,7 @@ export function CardPeriodSummary({
           <Button
             size="sm"
             icon={Wallet}
-            label={t('pay')}
+            label={payLabel ?? t('pay')}
             onPress={() =>
               router.push({
                 pathname: '/new-entry',
@@ -189,7 +171,7 @@ export function CardPeriodSummary({
           />
         ) : null}
         {!compact ? (
-          <TextLink href={period.historyHref} onPress={onMovements} label={t('movements')} />
+          <TextLink href={period.detailHref} label={t('details')} />
         ) : null}
       </TwView>
     </TwView>

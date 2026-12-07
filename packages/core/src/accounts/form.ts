@@ -461,11 +461,12 @@ export function validateEdit(
       errors.bank = 'bankRequired';
     }
     if (form.last4 && !LAST4.test(form.last4)) errors.last4 = 'last4';
-    if (values.type === 'credit' && form.creditLimit.trim()) {
-      const limit = parseAmount(form.creditLimit);
-      if (limit === null) errors.creditLimit = 'amount';
-      else if (limit <= 0) errors.creditLimit = 'positive';
-    }
+  }
+  // A card's limit, also a connected one's (the user's wins over the bank's).
+  if (values.type === 'credit' && form.creditLimit.trim()) {
+    const limit = parseAmount(form.creditLimit);
+    if (limit === null) errors.creditLimit = 'amount';
+    else if (limit <= 0) errors.creditLimit = 'positive';
   }
   if (values.type === 'credit' && form.hasTerms) validateTerms(form, errors);
   return errors;
@@ -515,13 +516,13 @@ export function buildMetadataPatch(
 
     const last4 = form.last4.trim() || null;
     if (last4 !== (initial.last4 || null)) patch.last4 = last4;
+  }
 
-    if (initial.type === 'credit') {
-      const limit = form.creditLimit.trim()
-        ? parseAmount(form.creditLimit)
-        : null;
-      if (limit !== (initial.creditLimit ?? null)) patch.creditLimit = limit;
-    }
+  if (initial.type === 'credit') {
+    const limit = form.creditLimit.trim()
+      ? parseAmount(form.creditLimit)
+      : null;
+    if (limit !== (initial.creditLimit ?? null)) patch.creditLimit = limit;
   }
 
   return Object.keys(patch).length ? patch : null;

@@ -5,6 +5,11 @@
  * the dispensable ones would save. Loans are debts, not choices: they show
  * apart. Shared by the web and the mobile app.
  */
+import {
+  isDebtExpense,
+  recurringSavings,
+} from '@finnit/rules/recurring-savings';
+
 import { pieSlices, type PieSlice } from '../finance/pie';
 import { DEFAULT_CURRENCY, formatMoney, roundCents } from '../finance/money';
 import type { Localizer } from '../i18n/translator';
@@ -65,9 +70,6 @@ export interface RecurringAnalytics {
   };
 }
 
-const isDebt = (e: { kind: string; debtId?: string | null }) =>
-  e.kind === 'loan' || e.kind === 'installment' || Boolean(e.debtId);
-
 const LEVEL_ORDER: Record<EssentialLevel, number> = {
   dispensable: 0,
   reducible: 1,
@@ -126,22 +128,14 @@ export function buildRecurringAnalytics(
     kind.value += e.monthlyCost;
     kind.count += 1;
     byKind.set(e.kind, kind);
-    if (isDebt(e)) {
+    if (isDebtExpense(e)) {
       debtValue += e.monthlyCost;
       debtCount += 1;
     }
   }
 
-  const choices = active.filter((e) => !isDebt(e));
-  const analyzed = choices.filter((e) => e.essentialLevel);
-  const totals = Object.fromEntries(
-    ESSENTIAL_LEVELS.map((level) => [level, { value: 0, count: 0 }]),
-  ) as Record<EssentialLevel, { value: number; count: number }>;
-  for (const e of analyzed) {
-    totals[e.essentialLevel!].value += e.monthlyCost;
-    totals[e.essentialLevel!].count += 1;
-  }
-  const analyzedValue = analyzed.reduce((sum, e) => sum + e.monthlyCost, 0);
+  const analyzed = active.filter((e) => !isDebtExpense(e) && e.essentialLevel);
+  const savings = recurringSavings(active);
 
   return {
     currency,
@@ -160,16 +154,13 @@ export function buildRecurringAnalytics(
       levels: ESSENTIAL_LEVELS.map((level) => ({
         level,
         label: t(`recurring.analytics.levels.${level}`),
-        amount: money(totals[level].value),
-        value: roundCents(totals[level].value),
-        count: totals[level].count,
-        percent:
-          analyzedValue > 0
-            ? Math.round((totals[level].value / analyzedValue) * 100)
-            : 0,
+        amount: money(savings.levels[level].monthly),
+        value: savings.levels[level].monthly,
+        count: savings.levels[level].count,
+        percent: savings.levels[level].percent,
       })),
-      savings: money(totals.dispensable.value),
-      savingsValue: roundCents(totals.dispensable.value),
+      savings: money(savings.savings.dispensable.monthly),
+      savingsValue: savings.savings.dispensable.monthly,
       items: analyzed
         .map(
           (e): AnalyzedExpense => ({
@@ -189,7 +180,7 @@ export function buildRecurringAnalytics(
           (a, b) =>
             LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.value - a.value,
         ),
-      pending: choices.length - analyzed.length,
+      pending: savings.pending,
     },
   };
 }

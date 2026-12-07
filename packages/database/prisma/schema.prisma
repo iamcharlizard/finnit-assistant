@@ -220,6 +220,7 @@ enum AiFeatureKey {
   screenshot_parsing
   alias_pattern
   recurring_essentials
+  financial_advisor
 }
 
 /// How much a recurring expense is needed, as the AI judged it from the
@@ -326,6 +327,9 @@ model User {
   privacyPinVersion        Int       @default(0) // bumped when the PIN changes: ends every unlock
   privacyPinFailedAttempts Int       @default(0)
   privacyPinLockedUntil    DateTime? // too many wrong PINs: no attempts until then
+  advisorConsentAt         DateTime? // accepted that the advisor sends their finances to an AI provider
+  advisorDailyMessages     Int? // advisor quota override; null: GlobalSettings' default, 0: blocked
+  advisorMonthlyMessages   Int? // advisor quota override; null: GlobalSettings' default, 0: blocked
   invitedById              String?
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
@@ -372,6 +376,13 @@ model User {
   supportRequests SupportRequest[]
   sessions        UserSession[]
   apiKeys         ApiKey[]
+
+  featureFlags         FeatureFlagUser[]
+  featureFlagEdits     FeatureFlag[]         @relation("feature_flag_edits")
+  advisorConversations AdvisorConversation[]
+  advisorMessages      AdvisorMessage[]
+  advisorActions       AdvisorAction[]
+  advisorUsage         AdvisorUsage[]
 
   @@index([syncTxid])
   @@index([deleteAfter])
@@ -1371,8 +1382,8 @@ model DebtChargeInstallment {
   paidAmount Decimal   @default(0) @db.Decimal(18, 2)
   // Set when the user changed its date or amount (rebuilding the terms
   // warns before dropping such edits).
-  editedAt  DateTime?
-  createdAt DateTime  @default(now())
+  editedAt   DateTime?
+  createdAt  DateTime  @default(now())
 
   charge      DebtCharge              @relation(fields: [chargeId], references: [id], onDelete: Cascade)
   allocations DebtPaymentAllocation[]
@@ -1639,7 +1650,9 @@ model AiModel {
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
-  features AiFeature[]
+  features        AiFeature[]
+  advisorMessages AdvisorMessage[]
+  advisorUsage    AdvisorUsage[]
 
   @@unique([provider, modelId])
 }
@@ -1660,10 +1673,13 @@ model AiFeature {
 /// Settings for the whole platform, edited by admins in "Configuración
 /// global". One row (id = 1, enforced by a check constraint).
 model GlobalSettings {
-  id              Int      @id @default(1)
-  bankSyncEnabled Boolean  @default(true) // off: no bank syncs or new connections for anyone
-  updatedById     String?
-  updatedAt       DateTime @updatedAt
+  id                     Int      @id @default(1)
+  bankSyncEnabled        Boolean  @default(true) // off: no bank syncs or new connections for anyone
+  // Advisor quota per user (messages that got an answer), unless the user has an override.
+  advisorDailyMessages   Int      @default(30)
+  advisorMonthlyMessages Int      @default(300)
+  updatedById            String?
+  updatedAt              DateTime @updatedAt
 
   updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 }
@@ -1916,4 +1932,155 @@ enum PushDeliveryStatus {
   sent // handed to Expo
   skipped // the user turned this group off, has no device, or it was created before push existed
   failed // Expo refused it (logged)
+}
+
+/// Who sees a feature still being rolled out, per environment (each
+/// environment's database has its own rows). Keys come from the API's
+/// catalog (feature-flags.catalog.ts); a missing row means off.
+model FeatureFlag {
+  key           String          @id @db.VarChar(60)
+  mode          FeatureFlagMode @default(off)
+  platforms     String[]        @default([]) // 'web' | 'ios' | 'android'; empty: every platform
+  minAppVersion String?         @db.VarChar(20) // mobile only: oldest app version that gets it
+  updatedById   String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  updatedBy User?             @relation("feature_flag_edits", fields: [updatedById], references: [id], onDelete: SetNull)
+  users     FeatureFlagUser[]
+}
+
+enum FeatureFlagMode {
+  off
+  users // only the users listed in FeatureFlagUser
+  everyone
+}
+
+/// Pivot: users a flag in `users` mode is on for.
+model FeatureFlagUser {
+  flagKey   String   @db.VarChar(60)
+  userId    String
+  createdAt DateTime @default(now())
+
+  flag FeatureFlag @relation(fields: [flagKey], references: [key], onDelete: Cascade)
+  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([flagKey, userId])
+  @@index([userId])
+}
+
+/// A chat with the AI advisor. Online only (not synced to devices); kept
+/// until the user deletes it, purged with the account.
+model AdvisorConversation {
+  id            String   @id @default(uuid())
+  userId        String
+  title         String?  @db.VarChar(120)
+  refs          Json     @default("{}") // short ids the model sees (r1, d2) -> real ids
+  lastMessageAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Restrict)
+  messages AdvisorMessage[]
+  actions  AdvisorAction[]
+  usage    AdvisorUsage[]
+
+  @@index([userId, lastMessageAt])
+}
+
+enum AdvisorMessageRole {
+  user
+  assistant
+}
+
+enum AdvisorMessageStatus {
+  pending // the answer is being written
+  complete
+  error // the AI failed: not counted in the quota
+  cancelled
+}
+
+/// One message. An assistant message keeps the model-facing turns (tool
+/// calls and results, `parts`) for the history, plus what clients render:
+/// text with [[fact]] / [[block]] placeholders, `blocks` and `facts`.
+model AdvisorMessage {
+  id             String               @id @default(uuid())
+  conversationId String
+  userId         String
+  seq            Int
+  role           AdvisorMessageRole
+  text           String?
+  answer         Json? // user's answer to a question block: { questionId, optionIds }
+  parts          Json?
+  blocks         Json?
+  facts          Json?
+  status         AdvisorMessageStatus @default(complete)
+  counted        Boolean              @default(false) // counts toward the user's quota
+  aiModelId      String?
+  createdAt      DateTime             @default(now())
+
+  conversation AdvisorConversation @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  aiModel      AiModel?            @relation(fields: [aiModelId], references: [id], onDelete: SetNull)
+  actions      AdvisorAction[]
+
+  @@unique([conversationId, seq])
+  @@index([userId, counted, createdAt])
+}
+
+enum AdvisorActionStatus {
+  proposed
+  confirmed
+  rejected
+  expired
+  failed
+}
+
+/// A change the advisor proposed; it only runs when the user confirms it.
+model AdvisorAction {
+  id             String              @id @default(uuid())
+  userId         String
+  conversationId String
+  messageId      String?
+  type           String              @db.VarChar(40)
+  payload        Json // validated parameters
+  preview        Json // what the card shows, built by the server
+  targetId       String?
+  targetVersion  Int?
+  status         AdvisorActionStatus @default(proposed)
+  result         Json?
+  expiresAt      DateTime
+  decidedAt      DateTime?
+  createdAt      DateTime            @default(now())
+
+  user         User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  conversation AdvisorConversation @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  message      AdvisorMessage?     @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([conversationId])
+  @@index([userId, status])
+}
+
+/// Tokens and latency of each model call the advisor made (cost tracking).
+model AdvisorUsage {
+  id             String     @id @default(uuid())
+  userId         String
+  conversationId String?
+  messageId      String?
+  aiModelId      String?
+  provider       AiProvider
+  modelId        String
+  inputTokens    Int        @default(0)
+  outputTokens   Int        @default(0)
+  cachedTokens   Int        @default(0)
+  latencyMs      Int        @default(0)
+  status         String     @db.VarChar(20) // ok | error | timeout | cancelled
+  flags          Json? // guardrail findings (e.g. digits written outside placeholders)
+  createdAt      DateTime   @default(now())
+
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  conversation AdvisorConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  aiModel      AiModel?             @relation(fields: [aiModelId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
 }

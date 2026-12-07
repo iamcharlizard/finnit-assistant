@@ -63,84 +63,15 @@ export { monthlyPaymentOf };
 /** Days after a payment's date an open scheduled payment may still be its match. */
 const PAYMENT_MATCH_DAYS = 20;
 
-/** A debt as the payoff simulation sees it. */
-export interface PayoffDebt {
-  id: string;
-  balance: number;
-  minPayment: number;
-  /** Monthly rate as a fraction (24% a year → 0.02). */
-  monthlyRate: number;
-}
+import {
+  PAYOFF_MAX_MONTHS,
+  simulatePayoff,
+  type PayoffDebt,
+  type PayoffResult,
+} from '@finnit/rules/payoff';
 
-export interface PayoffResult {
-  id: string;
-  /** Months until paid off; null when it never is (within the limit). */
-  months: number | null;
-  totalInterest: number;
-}
-
-/** 50 years: beyond this a plan is "never" for practical purposes. */
-export const PAYOFF_MAX_MONTHS = 600;
-
-const cents = (amount: number) => Math.round(amount * 100) / 100;
-
-/**
- * Month by month payoff of several debts paid together, in priority order.
- * Each month every open debt accrues its interest and gets its minimum
- * payment; what is left of the monthly budget (the extra payment plus the
- * minimums of debts already paid off) goes to the first open debt in the
- * order, and on to the next when that one is paid off. The budget stays the
- * same every month (sum of minimums + extra), so paid-off minimums roll
- * over: the snowball/avalanche effect.
- */
-export function simulatePayoff(
-  debts: PayoffDebt[],
-  extraPayment: number,
-): PayoffResult[] {
-  const balances = debts.map((d) => cents(d.balance));
-  const interest = debts.map(() => 0);
-  const months: (number | null)[] = debts.map((_, i) =>
-    balances[i] > 0 ? null : 0,
-  );
-  const budget = cents(
-    debts.reduce((sum, d) => sum + Math.max(0, d.minPayment), 0) +
-      Math.max(0, extraPayment),
-  );
-  const open = () => balances.some((b) => b > 0);
-
-  for (let month = 1; month <= PAYOFF_MAX_MONTHS && open(); month++) {
-    if (budget <= 0) break; // nothing is ever paid
-    let available = budget;
-
-    debts.forEach((debt, i) => {
-      if (balances[i] <= 0) return;
-      const charge = cents(balances[i] * debt.monthlyRate);
-      balances[i] = cents(balances[i] + charge);
-      interest[i] = cents(interest[i] + charge);
-    });
-    debts.forEach((debt, i) => {
-      if (balances[i] <= 0) return;
-      const pay = Math.min(balances[i], Math.max(0, debt.minPayment));
-      balances[i] = cents(balances[i] - pay);
-      available = cents(available - pay);
-    });
-    for (let i = 0; i < debts.length && available > 0; i++) {
-      if (balances[i] <= 0) continue;
-      const pay = Math.min(balances[i], available);
-      balances[i] = cents(balances[i] - pay);
-      available = cents(available - pay);
-    }
-    balances.forEach((balance, i) => {
-      if (balance <= 0 && months[i] === null) months[i] = month;
-    });
-  }
-
-  return debts.map((debt, i) => ({
-    id: debt.id,
-    months: months[i],
-    totalInterest: interest[i],
-  }));
-}
+export { PAYOFF_MAX_MONTHS, simulatePayoff };
+export type { PayoffDebt, PayoffResult };
 
 @Injectable()
 export class DebtsService {

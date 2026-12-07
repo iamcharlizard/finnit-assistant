@@ -1,3 +1,5 @@
+import { savingsRating } from '@finnit/rules/financial-thresholds';
+
 import type { Localizer } from '../i18n/translator';
 import { spendingByCategory } from '../finance/breakdown';
 import { indexCategories, type IconKey } from '../finance/categories';
@@ -77,15 +79,6 @@ export function trendMonths(selected: MonthRef): MonthRef[] {
   return Array.from({ length: TREND_MONTHS }, (_, i) =>
     shiftMonth(selected, i - (TREND_MONTHS - 1)),
   );
-}
-
-function savingsRating(
-  rate: number,
-): 'excellent' | 'good' | 'tight' | 'negative' {
-  if (rate >= 20) return 'excellent';
-  if (rate >= 10) return 'good';
-  if (rate >= 0) return 'tight';
-  return 'negative';
 }
 
 export function buildAnalyticsView(

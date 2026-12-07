@@ -2,7 +2,9 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import { testLocalizer } from '../i18n/testing';
-import { buildDebtInsightsView, loadLevel } from './insights-view';
+import { loadLevel } from '@finnit/rules/financial-thresholds';
+
+import { buildDebtInsightsView } from './insights-view';
 import type { ApiDebtInsights } from './types';
 
 const es = testLocalizer('es');

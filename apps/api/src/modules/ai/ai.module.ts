@@ -20,7 +20,6 @@ import { AiProviderClient } from './providers/ai-provider';
     },
     AiModelsResolver,
     AiFeaturesService,
-    PrismaService,
   ],
   exports: [AiModelsService],
 })

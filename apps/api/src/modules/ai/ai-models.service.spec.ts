@@ -35,6 +35,7 @@ const fakeProvider = (
   isConfigured,
   extractFromPdf: jest.fn(),
   extractFromText: jest.fn(),
+  converse: jest.fn(),
 });
 
 describe('AiModelsService', () => {
@@ -334,6 +335,178 @@ describe('AiModelsService', () => {
       await expect(
         service.pdfCandidates({ feature: AiFeatureKey.receipt_parsing }),
       ).rejects.toThrow(AiFeatureDisabledError);
+    });
+  });
+
+  describe('converse', () => {
+    const feature = AiFeatureKey.financial_advisor;
+    const enabled = {
+      key: feature,
+      enabled: true,
+      aiModelId: null,
+      useFallbacks: true,
+      updatedById: null,
+      updatedAt: new Date(),
+    };
+    const request = {
+      system: 'You are Finnit',
+      messages: [
+        {
+          role: 'user' as const,
+          parts: [{ type: 'text' as const, text: 'Hi' }],
+        },
+      ],
+      tools: [],
+      maxTokens: 1000,
+      timeoutMs: 1000,
+    };
+    const answer = {
+      stop: 'end' as const,
+      text: 'Hello',
+      toolCalls: [],
+      parts: [{ type: 'text' as const, text: 'Hello' }],
+      usage: { inputTokens: 10, outputTokens: 2, cachedTokens: 0 },
+    };
+    const twoModels = () =>
+      prisma.aiModel.findMany.mockResolvedValue([
+        row(),
+        row({
+          id: 'm-gpt',
+          provider: AiProvider.openai,
+          modelId: 'gpt-5-mini',
+          isDefault: false,
+        }),
+      ]);
+
+    beforeEach(() => prisma.aiFeature.findUnique.mockResolvedValue(enabled));
+
+    it('answers with the first model and passes the model id', async () => {
+      twoModels();
+      anthropic.converse.mockResolvedValue(answer);
+
+      const outcome = await service.converse(request, { feature });
+
+      expect(outcome.model.id).toBe('m-haiku');
+      expect(outcome.result).toBe(answer);
+      expect(anthropic.converse).toHaveBeenCalledWith(
+        expect.objectContaining({
+          modelId: 'claude-haiku-5-5',
+          system: 'You are Finnit',
+        }),
+      );
+      expect(openai.converse).not.toHaveBeenCalled();
+    });
+
+    it('falls back to the next model before any text was streamed', async () => {
+      twoModels();
+      anthropic.converse.mockRejectedValue(
+        new AiProviderError(AiProvider.anthropic, 'overloaded'),
+      );
+      openai.converse.mockImplementation((req) => {
+        req.onTextDelta?.('Hel');
+        req.onTextDelta?.('lo');
+        return Promise.resolve(answer);
+      });
+      const deltas: string[] = [];
+
+      const outcome = await service.converse(
+        { ...request, onTextDelta: (text) => deltas.push(text) },
+        { feature },
+      );
+
+      expect(outcome.model.id).toBe('m-gpt');
+      expect(deltas).toEqual(['Hel', 'lo']);
+    });
+
+    it('rethrows once a model streamed text, without trying the next', async () => {
+      twoModels();
+      anthropic.converse.mockImplementation((req) => {
+        req.onTextDelta?.('Partial');
+        return Promise.reject(
+          new AiProviderError(AiProvider.anthropic, 'connection reset'),
+        );
+      });
+      const deltas: string[] = [];
+
+      await expect(
+        service.converse(
+          { ...request, onTextDelta: (text) => deltas.push(text) },
+          { feature },
+        ),
+      ).rejects.toThrow('connection reset');
+      expect(openai.converse).not.toHaveBeenCalled();
+      expect(deltas).toEqual(['Partial']);
+    });
+
+    it('does not fall back when the caller aborted', async () => {
+      twoModels();
+      const controller = new AbortController();
+      anthropic.converse.mockImplementation(() => {
+        controller.abort();
+        return Promise.reject(
+          new AiProviderError(AiProvider.anthropic, 'aborted'),
+        );
+      });
+
+      await expect(
+        service.converse(
+          { ...request, signal: controller.signal },
+          { feature },
+        ),
+      ).rejects.toThrow('aborted');
+      expect(openai.converse).not.toHaveBeenCalled();
+    });
+
+    it('reports every failure when all models fail', async () => {
+      twoModels();
+      anthropic.converse.mockRejectedValue(new Error('timeout'));
+      openai.converse.mockRejectedValue(
+        new AiProviderError(AiProvider.openai, 'HTTP 500'),
+      );
+
+      await expect(service.converse(request, { feature })).rejects.toThrow(
+        'every model failed (Claude Haiku 5.5: anthropic: timeout; Claude Haiku 5.5: openai: HTTP 500)',
+      );
+    });
+
+    it('never calls a provider when the feature is off (its default)', async () => {
+      prisma.aiFeature.findUnique.mockResolvedValue(null);
+      twoModels();
+
+      await expect(service.converse(request, { feature })).rejects.toThrow(
+        AiFeatureDisabledError,
+      );
+      expect(anthropic.converse).not.toHaveBeenCalled();
+    });
+
+    it('throws NoUsableAiModelError without usable models', async () => {
+      prisma.aiModel.findMany.mockResolvedValue([]);
+      await expect(service.converse(request, { feature })).rejects.toThrow(
+        NoUsableAiModelError,
+      );
+    });
+
+    describe('isAiAvailable', () => {
+      it('is true with the feature on and a usable model', async () => {
+        twoModels();
+        await expect(service.isAiAvailable(feature)).resolves.toBe(true);
+      });
+
+      it('is false when the feature is off', async () => {
+        prisma.aiFeature.findUnique.mockResolvedValue({
+          ...enabled,
+          enabled: false,
+        });
+        twoModels();
+        await expect(service.isAiAvailable(feature)).resolves.toBe(false);
+      });
+
+      it('is false without a usable model', async () => {
+        prisma.aiModel.findMany.mockResolvedValue([
+          row({ provider: AiProvider.google }),
+        ]);
+        await expect(service.isAiAvailable(feature)).resolves.toBe(false);
+      });
     });
   });
 

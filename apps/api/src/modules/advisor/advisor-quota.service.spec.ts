@@ -47,7 +47,7 @@ describe('AdvisorQuotaService', () => {
     day: number,
     month: number,
   ) =>
-    db.advisorMessage.count.mockImplementation(((args: CountArgs) =>
+    db.advisorQuotaEntry.count.mockImplementation(((args: CountArgs) =>
       Promise.resolve(
         args.where.createdAt.gte.getTime() === dayStart ? day : month,
       )) as never);
@@ -92,33 +92,32 @@ describe('AdvisorQuotaService', () => {
     });
   });
 
-  it('counts only counted user messages since the local day and month started', async () => {
+  it('counts quota entries (kept when conversations are deleted) since the local day and month started', async () => {
     limits({ daily: null, monthly: null });
     used(prisma, 0, 0);
     await service.status('u1', now);
-    const wheres = prisma.advisorMessage.count.mock.calls.map(
+    const wheres = prisma.advisorQuotaEntry.count.mock.calls.map(
       ([args]) => args?.where,
     );
     expect(wheres).toEqual([
       {
         userId: 'u1',
-        role: 'user',
-        counted: true,
         createdAt: { gte: new Date('2026-12-10T06:00:00.000Z') },
       },
       {
         userId: 'u1',
-        role: 'user',
-        counted: true,
         createdAt: { gte: new Date('2026-12-01T06:00:00.000Z') },
       },
     ]);
+    expect(prisma.advisorMessage.count).not.toHaveBeenCalled();
   });
 
   it('a user override wins; 0 blocks', async () => {
     limits({ daily: 0, monthly: 50 });
     used(tx, 0, 0);
-    await expect(service.reserve('u1', tx, now)).rejects.toMatchObject({
+    await expect(
+      service.reserve('u1', tx, { messageId: 'mu', now }),
+    ).rejects.toMatchObject({
       period: 'day',
       resetAt: '2026-12-11T06:00:00.000Z',
     });
@@ -134,17 +133,58 @@ describe('AdvisorQuotaService', () => {
   it('reserves inside the transaction with a per-user lock and returns what is left after it', async () => {
     limits({ daily: null, monthly: null });
     used(tx, 29, 100);
-    const quota = await service.reserve('u1', tx, now);
+    const quota = await service.reserve('u1', tx, { messageId: 'mu', now });
     expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
-    expect(tx.advisorMessage.count).toHaveBeenCalled();
-    expect(prisma.advisorMessage.count).not.toHaveBeenCalled();
+    expect(tx.advisorQuotaEntry.count).toHaveBeenCalled();
+    expect(prisma.advisorQuotaEntry.count).not.toHaveBeenCalled();
+    expect(tx.advisorQuotaEntry.create).toHaveBeenCalledWith({
+      data: { userId: 'u1', messageId: 'mu', createdAt: now },
+    });
     expect([quota.dailyLeft, quota.monthlyLeft]).toEqual([0, 199]);
+  });
+
+  it('records no entry when there is no room', async () => {
+    limits({ daily: null, monthly: null });
+    used(tx, 30, 100);
+    await expect(
+      service.reserve('u1', tx, { messageId: 'mu', now }),
+    ).rejects.toBeInstanceOf(AdvisorQuotaExceeded);
+    expect(tx.advisorQuotaEntry.create).not.toHaveBeenCalled();
+  });
+
+  it('ensureRoom checks under the same lock without taking a message', async () => {
+    limits({ daily: null, monthly: null });
+    used(tx, 29, 100);
+    await expect(service.ensureRoom('u1', tx, now)).resolves.toBeUndefined();
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.advisorQuotaEntry.create).not.toHaveBeenCalled();
+    used(tx, 30, 100);
+    await expect(service.ensureRoom('u1', tx, now)).rejects.toMatchObject({
+      period: 'day',
+    });
+    limits({ daily: 30, monthly: 10 });
+    used(tx, 0, 10);
+    await expect(service.ensureRoom('u1', tx, now)).rejects.toMatchObject({
+      period: 'month',
+    });
+  });
+
+  it('refund deletes the entries of those user messages', async () => {
+    await service.refund(tx, ['mu']);
+    expect(tx.advisorQuotaEntry.deleteMany).toHaveBeenCalledWith({
+      where: { messageId: { in: ['mu'] } },
+    });
+    tx.advisorQuotaEntry.deleteMany.mockClear();
+    await service.refund(tx, []);
+    expect(tx.advisorQuotaEntry.deleteMany).not.toHaveBeenCalled();
   });
 
   it('refuses at the daily limit', async () => {
     limits({ daily: null, monthly: null });
     used(tx, 30, 100);
-    const error = await service.reserve('u1', tx, now).catch((e: unknown) => e);
+    const error = await service
+      .reserve('u1', tx, { messageId: 'mu', now })
+      .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(AdvisorQuotaExceeded);
     expect(error).toMatchObject({
       period: 'day',
@@ -155,7 +195,9 @@ describe('AdvisorQuotaService', () => {
   it('reports the month when its limit is hit before the day', async () => {
     limits({ daily: 30, monthly: 10 });
     used(tx, 2, 10);
-    await expect(service.reserve('u1', tx, now)).rejects.toMatchObject({
+    await expect(
+      service.reserve('u1', tx, { messageId: 'mu', now }),
+    ).rejects.toMatchObject({
       period: 'month',
       resetAt: '2027-01-01T06:00:00.000Z',
     });

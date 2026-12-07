@@ -27,14 +27,16 @@ export class AdvisorQuotaExceeded extends Error {
   }
 }
 
-type Db = Pick<PrismaService, 'advisorMessage'>;
+type Db = Pick<PrismaService, 'advisorQuotaEntry'>;
 
 /**
  * How many advisor messages a user may send: GlobalSettings'
  * advisorDailyMessages / advisorMonthlyMessages, unless the user has an
  * override (User.advisorDailyMessages / advisorMonthlyMessages; 0 blocks).
- * A message counts when it's the user's and `counted` is true (it got an
- * answer); days and months are Mexico City's.
+ * Each counted user message leaves an AdvisorQuotaEntry, which stays when
+ * the conversation is deleted (so deleting conversations never gives
+ * messages back); a turn that fails gives its entry back (`refund`). Days
+ * and months are Mexico City's.
  */
 @Injectable()
 export class AdvisorQuotaService {
@@ -71,18 +73,56 @@ export class AdvisorQuotaService {
   }
 
   /**
-   * Checks there is room for one more message, inside the caller's
-   * transaction and holding a per-user lock until it ends (so concurrent
-   * turns, on any instance, are checked one after the other). The caller
-   * saves its user message (counted) in the same transaction. Returns what
-   * is left after this message; throws AdvisorQuotaExceeded when there is
-   * no room (the month first, its reset is the later one).
+   * Takes one message: inside the caller's transaction and holding a
+   * per-user lock until it ends (so concurrent turns, on any instance, are
+   * checked one after the other), checks there is room and records an
+   * AdvisorQuotaEntry for `messageId` (the user message the caller saves in
+   * the same transaction). Returns what is left after this message; throws
+   * AdvisorQuotaExceeded when there is no room (the month first, its reset
+   * is the later one).
    */
   async reserve(
     userId: string,
     tx: Prisma.TransactionClient,
-    now: Date = new Date(),
+    options: { messageId: string; now?: Date },
   ): Promise<AdvisorQuota> {
+    const now = options.now ?? new Date();
+    const { limits, used } = await this.checkRoom(userId, tx, now);
+    await tx.advisorQuotaEntry.create({
+      data: { userId, messageId: options.messageId, createdAt: now },
+    });
+    return quotaOf(limits, { day: used.day + 1, month: used.month + 1 }, now);
+  }
+
+  /**
+   * Same check as `reserve`, under the same lock, without taking a message:
+   * for turns that don't count (answers to a question block) but must not
+   * run once the user has nothing left.
+   */
+  async ensureRoom(
+    userId: string,
+    tx: Prisma.TransactionClient,
+    now: Date = new Date(),
+  ): Promise<void> {
+    await this.checkRoom(userId, tx, now);
+  }
+
+  /** Gives back the messages of these user message ids (their turn failed). */
+  async refund(
+    db: Pick<Prisma.TransactionClient, 'advisorQuotaEntry'>,
+    messageIds: string[],
+  ): Promise<void> {
+    if (messageIds.length === 0) return;
+    await db.advisorQuotaEntry.deleteMany({
+      where: { messageId: { in: messageIds } },
+    });
+  }
+
+  private async checkRoom(
+    userId: string,
+    tx: Prisma.TransactionClient,
+    now: Date,
+  ): Promise<{ limits: AdvisorLimits; used: { day: number; month: number } }> {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`advisor-quota:${userId}`}))`;
     const limits = await this.limits(userId);
     const used = await usedMessages(tx, userId, now);
@@ -93,7 +133,7 @@ export class AdvisorQuotaService {
     if (quota.dailyLeft <= 0) {
       throw new AdvisorQuotaExceeded('day', quota.dailyResetAt);
     }
-    return quotaOf(limits, { day: used.day + 1, month: used.month + 1 }, now);
+    return { limits, used };
   }
 }
 
@@ -103,13 +143,12 @@ async function usedMessages(
   now: Date,
 ): Promise<{ day: number; month: number }> {
   const { dayStart, monthStart } = periodStarts(now);
-  const where = { userId, role: 'user' as const, counted: true };
   const [day, month] = await Promise.all([
-    db.advisorMessage.count({
-      where: { ...where, createdAt: { gte: dayStart } },
+    db.advisorQuotaEntry.count({
+      where: { userId, createdAt: { gte: dayStart } },
     }),
-    db.advisorMessage.count({
-      where: { ...where, createdAt: { gte: monthStart } },
+    db.advisorQuotaEntry.count({
+      where: { userId, createdAt: { gte: monthStart } },
     }),
   ]);
   return { day, month };

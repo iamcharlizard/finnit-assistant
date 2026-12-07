@@ -279,6 +279,19 @@ describe('ConversationLoopService', () => {
     expect(events.some((e) => e.type === 'block')).toBe(true);
   });
 
+  it("keeps facts and blocks of the conversation's earlier messages", async () => {
+    const { ai, service, input } = setup([]);
+    ai.converse.mockResolvedValueOnce(
+      reply('Como te dije, [[f3]] y [[block:b2]]; no [[f4]] ni [[block:b5]].'),
+    );
+    const out = await service.run({
+      ...input,
+      facts: new FactRegistry(3, 2),
+      known: { facts: new Set(['f1', 'f3']), blocks: new Set(['b2']) },
+    });
+    expect(out.text).toBe('Como te dije, [[f3]] y [[block:b2]]; no  ni .');
+  });
+
   it('keeps a refusal as the answer', async () => {
     const { ai, service, input } = setup([]);
     ai.converse.mockResolvedValueOnce(

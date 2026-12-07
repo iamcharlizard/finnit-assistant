@@ -39,6 +39,10 @@
 %% DEBT_CHARGE_INSTALLMENT.id: <charge_id>#<number>; due_date null = no deadline
 %% DEBT_PAYMENT_ALLOCATION: exactly one of occurrence_id / installment_id (check)
 %% DEBT.reversal_transaction_id: card_installments, the bank's credit that reversed the purchase (paso a meses); unique, set null
+%% FEATURE_FLAG.mode: off|users|everyone; platforms: web|ios|android (empty = all)
+%% ADVISOR_MESSAGE.role: user|assistant; status: pending|complete|error|cancelled; unique (conversation_id, seq)
+%% ADVISOR_ACTION.status: proposed|confirmed|rejected|expired|failed; expires 24 h after the proposal
+%% ADVISOR_QUOTA_ENTRY.message_id: unique, no FK (outlives a deleted conversation)
 
 erDiagram
   USER ||--o{ ACCOUNT : owns
@@ -55,6 +59,15 @@ erDiagram
   USER ||--o{ API_KEY : issues
   USER ||--o{ PUSH_DEVICE : registers
   USER_SESSION ||--o{ PUSH_DEVICE : registered_from
+  USER ||--o{ FEATURE_FLAG_USER : listed_in
+  FEATURE_FLAG ||--o{ FEATURE_FLAG_USER : lists
+  USER ||--o{ ADVISOR_CONVERSATION : chats
+  ADVISOR_CONVERSATION ||--o{ ADVISOR_MESSAGE : contains
+  ADVISOR_CONVERSATION ||--o{ ADVISOR_ACTION : proposes
+  ADVISOR_MESSAGE |o--o{ ADVISOR_ACTION : shows
+  USER ||--o{ ADVISOR_USAGE : spends
+  ADVISOR_CONVERSATION |o--o{ ADVISOR_USAGE : logs
+  USER ||--o{ ADVISOR_QUOTA_ENTRY : counts
 
   ACCOUNT ||--o{ TRANSACTION : posts
   ACCOUNT ||--o| CREDIT_CARD_TERMS : has_credit_terms
@@ -97,6 +110,9 @@ erDiagram
     text name
     text email UK
     text password_hash
+    timestamptz advisor_consent_at
+    int advisor_daily_messages
+    int advisor_monthly_messages
     timestamptz created_at
     timestamptz updated_at
   }
@@ -398,5 +414,79 @@ erDiagram
     uuid session_id FK
     timestamptz created_at
     timestamptz last_seen_at
+  }
+
+  FEATURE_FLAG {
+    text key PK
+    text mode
+    text_array platforms
+    text min_app_version
+    uuid updated_by_id FK
+    timestamptz updated_at
+  }
+
+  FEATURE_FLAG_USER {
+    text flag_key PK
+    uuid user_id PK
+    timestamptz created_at
+  }
+
+  ADVISOR_CONVERSATION {
+    uuid id PK
+    uuid user_id FK
+    text title
+    jsonb refs
+    timestamptz last_message_at
+  }
+
+  ADVISOR_MESSAGE {
+    uuid id PK
+    uuid conversation_id FK
+    uuid user_id FK
+    int seq
+    text role
+    text text
+    jsonb answer
+    jsonb parts
+    jsonb blocks
+    jsonb facts
+    text status
+    bool counted
+    uuid ai_model_id FK
+  }
+
+  ADVISOR_ACTION {
+    uuid id PK
+    uuid user_id FK
+    uuid conversation_id FK
+    uuid message_id FK
+    text type
+    jsonb payload
+    jsonb preview
+    uuid target_id
+    int target_version
+    text status
+    jsonb result
+    timestamptz expires_at
+  }
+
+  ADVISOR_USAGE {
+    uuid id PK
+    uuid user_id FK
+    uuid conversation_id FK
+    uuid ai_model_id FK
+    text provider
+    text model_id
+    int input_tokens
+    int output_tokens
+    int cached_tokens
+    text status
+  }
+
+  ADVISOR_QUOTA_ENTRY {
+    uuid id PK
+    uuid user_id FK
+    uuid message_id UK
+    timestamptz created_at
   }
 ```

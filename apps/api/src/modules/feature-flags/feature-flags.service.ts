@@ -41,6 +41,13 @@ const MAX_FLAG_USERS = 500;
  * `everyone` → every user. Then `platforms` (empty: all; a client that
  * didn't say what it is only passes when empty) and `minAppVersion` (phones
  * only; a phone that didn't send its version doesn't pass).
+ *
+ * Security: `platforms` and `minAppVersion` are rollout targeting only, not
+ * access control. They are read from the x-finnit-client /
+ * x-finnit-app-version headers, which the client sets and can fake (anyone
+ * calling the API by hand can claim to be any app version). Only the mode
+ * (`off`, and `users` with its list) decides who may use a feature; a
+ * feature that must stay closed to some users needs `users` or `off`.
  */
 @Injectable()
 export class FeatureFlagsService implements OnApplicationBootstrap {

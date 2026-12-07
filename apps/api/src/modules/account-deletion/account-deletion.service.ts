@@ -126,7 +126,9 @@ export class AccountDeletionService {
         await tx.transaction.deleteMany({ where: own });
         await tx.category.deleteMany({ where: own });
         // The advisor's rows keep RESTRICT keys to the user and to each
-        // other: usage, then actions, messages and conversations.
+        // other: usage, then actions, messages and conversations. Quota
+        // entries outlive deleted conversations but not the user.
+        await tx.advisorQuotaEntry.deleteMany({ where: own });
         await tx.advisorUsage.deleteMany({ where: own });
         await tx.advisorAction.deleteMany({ where: own });
         await tx.advisorMessage.deleteMany({ where: own });

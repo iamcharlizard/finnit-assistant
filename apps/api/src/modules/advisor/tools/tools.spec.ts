@@ -259,6 +259,28 @@ describe('advisor tools', () => {
     expect(out.blocks?.map((b) => b.kind)).toEqual(['comparison', 'line']);
   });
 
+  it('compare_payoff_strategies: a minimum below the interest gives no interest saved and is pointed out', async () => {
+    const { tool, ctx, deps } = setup();
+    const r = report();
+    r.inputs.debts[0]!.monthlyPayment = 500; // 50,000 at 2% = 1,000 of interest
+    deps.health.compute.mockResolvedValue(r);
+    const out = await tool('compare_payoff_strategies').run(ctx, {
+      extraMonthly: 1000,
+    });
+    const data = out.data as {
+      interestSaved: { avalanche: unknown; snowball: unknown };
+      nonAmortizing?: string[];
+    };
+    expect(data.interestSaved).toEqual({ avalanche: null, snowball: null });
+    expect(data.nonAmortizing).toEqual(['d1']);
+    const comparison = out.blocks?.[0] as {
+      rows: { key: string; before: unknown; after: unknown }[];
+    };
+    const saved = comparison.rows.find((row) => row.key === 'saved')!;
+    expect(saved.before).toEqual(saved.after);
+    expect(saved.before).toMatchObject({ kind: 'text' });
+  });
+
   it('get_card_status hides last digits and resolves card refs', async () => {
     const { tool, ctx } = setup();
     const out = await tool('get_card_status').run(ctx, {});

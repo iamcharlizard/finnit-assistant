@@ -155,10 +155,31 @@ export interface PayoffComparison {
   snowball: PayoffPlan;
   /** Less interest wins; then fewer months; ties go to avalanche. */
   best: PayoffStrategy;
-  /** Interest saved against the baseline. */
-  interestSaved: Record<PayoffStrategy, number>;
+  /**
+   * Interest saved against the baseline; null when either never ends (the
+   * baseline's interest is then cut at PAYOFF_MAX_MONTHS, or is 0 when
+   * nothing is ever paid, so a difference would mean nothing).
+   */
+  interestSaved: Record<PayoffStrategy, number | null>;
   /** Months saved against the baseline; null when either never ends. */
   monthsSaved: Record<PayoffStrategy, number | null>;
+  /**
+   * Ids of open debts whose minimum payment doesn't cover their monthly
+   * interest (a 0 minimum included): on minimums alone they never go down.
+   */
+  nonAmortizing: string[];
+}
+
+/**
+ * True when an open debt's minimum payment doesn't cover the interest of
+ * its first month (a 0 minimum included): paying only that, the balance
+ * never goes down.
+ */
+export function isNonAmortizing(debt: PayoffDebt): boolean {
+  const balance = cents(debt.balance);
+  if (balance <= 0) return false;
+  const interest = cents(balance * Math.max(0, debt.monthlyRate));
+  return Math.max(0, debt.minPayment) <= interest;
 }
 
 function planOf(
@@ -239,15 +260,20 @@ export function comparePayoff(input: {
     p.months === null || baseline.months === null
       ? null
       : baseline.months - p.months;
+  const interestSaved = (p: PayoffPlan) =>
+    p.months === null || baseline.months === null
+      ? null
+      : cents(baseline.totalInterest - p.totalInterest);
   return {
     baseline,
     avalanche,
     snowball,
     best,
     interestSaved: {
-      avalanche: cents(baseline.totalInterest - avalanche.totalInterest),
-      snowball: cents(baseline.totalInterest - snowball.totalInterest),
+      avalanche: interestSaved(avalanche),
+      snowball: interestSaved(snowball),
     },
     monthsSaved: { avalanche: saved(avalanche), snowball: saved(snowball) },
+    nonAmortizing: debts.filter(isNonAmortizing).map((d) => d.id),
   };
 }

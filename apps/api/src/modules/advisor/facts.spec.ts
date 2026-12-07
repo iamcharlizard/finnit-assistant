@@ -1,6 +1,22 @@
-import { FactRegistry, lastIds, RefRegistry, ToolInputError } from './facts';
+import {
+  FactRegistry,
+  knownIds,
+  lastIds,
+  RefRegistry,
+  ToolInputError,
+} from './facts';
 
 describe('FactRegistry', () => {
+  it('collects the fact and block ids of stored messages', () => {
+    const ids = knownIds([
+      { facts: { f1: {}, f2: {} }, blocks: [{ id: 'b1' }, { kind: 'x' }] },
+      { facts: null, blocks: null },
+      { facts: { f5: {} }, blocks: [{ id: 'b3' }] },
+    ]);
+    expect([...ids.facts]).toEqual(['f1', 'f2', 'f5']);
+    expect([...ids.blocks]).toEqual(['b1', 'b3']);
+  });
+
   it('numbers facts and blocks after the ones already stored', () => {
     const ids = lastIds([
       { facts: { f3: {}, f12: {} }, blocks: [{ id: 'b4' }] },

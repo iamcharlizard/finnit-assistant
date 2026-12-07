@@ -44,6 +44,11 @@ export interface LoopInput {
   /** The user's new message as a model turn. */
   userTurn: ChatTurn;
   facts: FactRegistry;
+  /**
+   * Fact and block ids of the conversation's stored messages: the answer
+   * may cite them again (the client keeps every turn's facts).
+   */
+  known?: { facts: ReadonlySet<string>; blocks: ReadonlySet<string> };
   refs: RefRegistry;
   answers: Map<string, string[]>;
   /** Aborted by /cancel. */
@@ -231,8 +236,8 @@ export class ConversationLoopService {
     const blockIds = new Set(blocks.map((b) => b.id));
     const text = dropUnknownPlaceholders(
       texts.join('\n\n'),
-      (id) => input.facts.has(id),
-      (id) => blockIds.has(id),
+      (id) => input.facts.has(id) || Boolean(input.known?.facts.has(id)),
+      (id) => blockIds.has(id) || Boolean(input.known?.blocks.has(id)),
     );
     if (status === 'complete' && !text && blocks.length === 0) {
       status = 'error';

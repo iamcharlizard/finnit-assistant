@@ -45,6 +45,25 @@ export function lastIds(
   return { fact, block };
 }
 
+/** Fact and block ids of stored messages: placeholders a later turn may still cite. */
+export function knownIds(
+  messages: ReadonlyArray<{ facts: unknown; blocks: unknown }>,
+): { facts: Set<string>; blocks: Set<string> } {
+  const facts = new Set<string>();
+  const blocks = new Set<string>();
+  for (const m of messages) {
+    if (m.facts && typeof m.facts === 'object' && !Array.isArray(m.facts)) {
+      for (const id of Object.keys(m.facts)) facts.add(id);
+    }
+    if (Array.isArray(m.blocks)) {
+      for (const b of m.blocks as { id?: unknown }[]) {
+        if (typeof b?.id === 'string') blocks.add(b.id);
+      }
+    }
+  }
+  return { facts, blocks };
+}
+
 export class FactRegistry {
   private readonly facts: AdvisorFacts = {};
   private fresh: AdvisorFacts = {};

@@ -40,6 +40,8 @@ function setup() {
       update: jest.fn(),
       updateMany: jest.fn(),
     },
+    advisorQuotaEntry: { deleteMany: jest.fn() },
+    $queryRaw: jest.fn().mockResolvedValue([{ id: 'c1' }]),
     $transaction: jest.fn(),
   };
   prisma.$transaction.mockImplementation((work: unknown) =>
@@ -50,6 +52,8 @@ function setup() {
   const ai = { isAiAvailable: jest.fn().mockResolvedValue(true) };
   const quotaService = {
     reserve: jest.fn().mockResolvedValue(quota),
+    ensureRoom: jest.fn().mockResolvedValue(undefined),
+    refund: jest.fn().mockResolvedValue(undefined),
     status: jest.fn().mockResolvedValue(quota),
   };
   const loop = { run: jest.fn() };
@@ -129,10 +133,72 @@ describe('AdvisorTurnsService', () => {
     });
   });
 
-  it('refuses while this instance runs a turn of that conversation', async () => {
-    const { prepare } = setup();
-    await prepare('c1', { text: 'uno' });
+  it('refuses while this instance runs a turn of that conversation, and the refusal keeps the running one', async () => {
+    const { service, prepare } = setup();
+    const first = await prepare('c1', { text: 'uno' });
     expect((await refused(prepare('c1', { text: 'dos' }))).status).toBe(409);
+    expect(service.isRunning('c1')).toBe(true);
+    await service.cancel('u1', 'c1');
+    expect(first.controller.signal.aborted).toBe(true);
+  });
+
+  it('two requests at once on one conversation: one runs, the other is busy', async () => {
+    const { prisma, prepare } = setup();
+    const results = await Promise.allSettled([
+      prepare('c1', { text: 'uno' }),
+      prepare('c1', { text: 'dos' }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+    const rejected = results.find((r) => r.status === 'rejected') as
+      | PromiseRejectedResult
+      | undefined;
+    expect((rejected?.reason as TurnError).status).toBe(409);
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it('locks the conversation row in the transaction that saves the messages', async () => {
+    const { prisma, prepare } = setup();
+    await prepare('c1', { text: 'hola' });
+    const [strings, id] = prisma.$queryRaw.mock.calls[0] as [
+      TemplateStringsArray,
+      string,
+    ];
+    expect(strings.join('?')).toContain('FOR UPDATE');
+    expect(id).toBe('c1');
+  });
+
+  it('frees the conversation when a turn is refused after taking it', async () => {
+    const { ai, service, prepare } = setup();
+    ai.isAiAvailable.mockResolvedValueOnce(false);
+    await refused(prepare('c1', { text: 'hola' }));
+    expect(service.isRunning('c1')).toBe(false);
+  });
+
+  it('ends a pending answer left by a crash and gives its message back', async () => {
+    const { prisma, quotaService, prepare } = setup();
+    prisma.advisorMessage.findFirst
+      .mockResolvedValueOnce({
+        id: 'm-stale',
+        seq: 4,
+        createdAt: new Date(now.getTime() - 10 * 60 * 1000),
+      })
+      .mockResolvedValueOnce({ id: 'mu-old', counted: true });
+    await prepare('c1', { text: 'hola' });
+    expect(prisma.advisorMessage.update).toHaveBeenCalledWith({
+      where: { id: 'm-stale' },
+      data: { status: 'error' },
+    });
+    expect(prisma.advisorMessage.findFirst.mock.calls[1][0]).toMatchObject({
+      where: { conversationId: 'c1', seq: 3, role: 'user' },
+    });
+    expect(prisma.advisorMessage.update).toHaveBeenCalledWith({
+      where: { id: 'mu-old' },
+      data: { counted: false },
+    });
+    expect(quotaService.refund).toHaveBeenCalledWith(prisma, ['mu-old']);
   });
 
   it('answers 429 with the period when the quota is used up', async () => {
@@ -162,7 +228,13 @@ describe('AdvisorTurnsService', () => {
   it('saves a counted user message and a pending answer; a new conversation gets a title', async () => {
     const { prisma, quotaService, prepare } = setup();
     const turn = await prepare('new', { text: '¿Cómo voy este mes?' });
-    expect(quotaService.reserve).toHaveBeenCalledWith('u1', prisma, now);
+    expect(quotaService.reserve).toHaveBeenCalledWith('u1', prisma, {
+      messageId: expect.any(String),
+      now,
+    });
+    const { messageId } = quotaService.reserve.mock.calls[0][2] as {
+      messageId: string;
+    };
     expect(turn).toMatchObject({
       conversationId: 'c-new',
       title: '¿Cómo voy este mes?',
@@ -171,6 +243,7 @@ describe('AdvisorTurnsService', () => {
       messageId: 'ma',
     });
     expect(prisma.advisorMessage.create.mock.calls[0][0].data).toMatchObject({
+      id: messageId,
       seq: 5,
       role: 'user',
       counted: true,
@@ -204,10 +277,26 @@ describe('AdvisorTurnsService', () => {
     });
     expect(turn.counted).toBe(false);
     expect(quotaService.reserve).not.toHaveBeenCalled();
+    expect(quotaService.ensureRoom).toHaveBeenCalledWith('u1', prisma, now);
     expect(prisma.advisorMessage.update.mock.calls[0][0]).toMatchObject({
       where: { id: 'm4' },
       data: { blocks: [expect.objectContaining({ answered: ['msi'] })] },
     });
+  });
+
+  it('refuses an answer to a question with 429 once nothing is left', async () => {
+    const { quotaService, service, prepare } = setup();
+    quotaService.ensureRoom.mockRejectedValue(
+      new AdvisorQuotaExceeded('month', quota.monthlyResetAt),
+    );
+    const error = await refused(
+      prepare('c1', {
+        answer: { questionId: 'purchase_kind', optionIds: ['msi'] },
+      }),
+    );
+    expect(error.status).toBe(429);
+    expect(error.body).toMatchObject({ period: 'month' });
+    expect(service.isRunning('c1')).toBe(false);
   });
 
   it('refuses an answer to a question that was not asked', async () => {
@@ -224,7 +313,7 @@ describe('AdvisorTurnsService', () => {
   });
 
   it('gives the message back when the turn fails, and frees the conversation', async () => {
-    const { prisma, loop, service, prepare } = setup();
+    const { prisma, loop, quotaService, service, prepare } = setup();
     const turn: PreparedTurn = await prepare('c1', { text: 'hola' });
     loop.run.mockResolvedValue({
       status: 'error',
@@ -241,6 +330,7 @@ describe('AdvisorTurnsService', () => {
       where: { id: 'mu' },
       data: { counted: false },
     });
+    expect(quotaService.refund).toHaveBeenCalledWith(prisma, ['mu']);
     expect(events.map((e) => e.type)).toEqual([
       'turn.start',
       'error',

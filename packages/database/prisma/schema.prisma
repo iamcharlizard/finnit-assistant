@@ -383,6 +383,7 @@ model User {
   advisorMessages      AdvisorMessage[]
   advisorActions       AdvisorAction[]
   advisorUsage         AdvisorUsage[]
+  advisorQuotaEntries  AdvisorQuotaEntry[]
 
   @@index([syncTxid])
   @@index([deleteAfter])
@@ -2081,6 +2082,20 @@ model AdvisorUsage {
   user         User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
   conversation AdvisorConversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
   aiModel      AiModel?             @relation(fields: [aiModelId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
+
+/// One message counted toward the user's advisor quota. Kept apart from the
+/// messages so deleting a conversation doesn't give the quota back; removed
+/// only when the turn failed (refund) or with the account.
+model AdvisorQuotaEntry {
+  id        String   @id @default(uuid())
+  userId    String
+  messageId String?  @unique // the user message it counted (no FK: survives the conversation)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   @@index([userId, createdAt])
 }

@@ -334,12 +334,15 @@ Detailed, verified status per feature and platform: [features.md](./features.md)
 - "Paso a meses" (web and mobile, also offline): when the bank moves a card purchase to installments and returns the whole amount as a credit, that credit is linked to the purchase in installments ("Es el paso a meses de…" from the credit's detail, or by itself after a bank sync when it clearly fits one purchase). It no longer counts as a card payment, the purchase leaves totals and reports while its installments count, and each installment links to its own charge on the card; from an expense without a plan, "Crear compra a meses" opens the form prefilled.
 - Converting into a transfer also works on an adjustment the bank sent (a card payment arrives as one, "SU ABONO...GRACIAS"), from its detail; never "Diferencia con el banco", a balance set by hand, a loan's movement or a linked "paso a meses".
 - Edits made on another device: edit dialogs and deletions send the version the page loaded with; when someone else changed what the user edits, a dialog shows both and the user keeps theirs or the current one (a change only to derived values, like a balance, saves without asking).
+- AI financial advisor "Asesor" (web and mobile, behind the `advisor` feature flag): a chat limited to the user's finances and Finnit that never computes: 19 deterministic tools in the API (financial health, cash flow, spending by category, debts and payoff strategies, cards, recurring expenses and the "¿Qué podrías recortar?" questionnaire, price increases, upcoming payments, affordability of a purchase, MSI vs cash, emergency fund, cash crunch, budgets, goals, app help) give every figure as a placeholder the apps format, plus blocks (thermometer, tables, charts, comparisons, questions with chips) that open full screen. Anthropic, OpenAI or Gemini through the AI catalog (`financial_advisor`, with fallbacks), answers streamed over SSE (web through its BFF), consent before the first message, conversations kept until the user deletes them, per-user quota (30 a day / 300 a month by default, admin overrides), actions that apply only on "Confirmar" (pause, resume or end a recurring expense, create a budget, add to a goal, save the questionnaire). Online only. [advisor.md](../architecture/advisor.md).
+- Financial health on Inicio (web and mobile, everyone, no AI): a 0–100 score with five levels ("Crítica", "Frágil", "Estable", "Sana", "Sólida") from seven weighted factors and what would raise each.
+- Feature flags per environment (off / a user list / everyone, optionally by platform and minimum app version), admin page Configuración global → "Funciones"; database copies between environments keep each one's flags. [feature-flags.md](../architecture/feature-flags.md).
 
 ---
 
 ## 🔄 Out of Scope (for MVP)
 - Multi-user/shared accounts.
-- Advanced AI recommendations beyond categorization.
+- Advanced AI recommendations beyond categorization and the advisor (no proactive check-ins or nudges yet).
 - Tax reporting tools.
 - Offline mode on the web (the mobile app has it; see Scope Implemented).
 - Subscription billing.

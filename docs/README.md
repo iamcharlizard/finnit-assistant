@@ -22,6 +22,8 @@ Every document is in English (see the documentation rule in the root `CLAUDE.md`
 - [entry-suggestions.md](./architecture/entry-suggestions.md) — how the new-entry form suggests category, account and "Es el pago de…" (`suggestEntryFields`: history, then AI), also offline.
 - [document-ocr.md](./architecture/document-ocr.md) — receipt and statement OCR: engine comparison, design and task list.
 - [developer-api.md](./architecture/developer-api.md) — the developer REST API (`/v1`): API keys and scopes, sessions, test pushes, errors, rate limits and the online docs (`/docs`).
+- [advisor.md](./architecture/advisor.md) — the AI financial advisor: architecture, SSE turns, tools, financial health scoring, actions with confirmation, privacy, quota and evals.
+- [feature-flags.md](./architecture/feature-flags.md) — feature flags per environment: modes, targeting, guards, `myFeatures`, the admin "Funciones" page and adding a flag.
 
 ## operations/ — deploying and publishing
 
@@ -32,6 +34,7 @@ Every document is in English (see the documentation rule in the root `CLAUDE.md`
 
 - [app-test-checklist.md](./testing/app-test-checklist.md) — what to test in the mobile app (and the web, where a change spans both) after the latest changes.
 - [offline-test-plan.md](./testing/offline-test-plan.md) — on-device checklist for the offline mode.
+- [advisor-test-plan.md](./testing/advisor-test-plan.md) — web and on-device checklist for the AI advisor, feature flags, quota and the financial health card.
 
 ## reviews/ — pull request reviews
 

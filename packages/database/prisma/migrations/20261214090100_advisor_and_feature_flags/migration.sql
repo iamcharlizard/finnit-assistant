@@ -1,7 +1,8 @@
 -- AI financial advisor and feature flags.
 -- FeatureFlag / FeatureFlagUser: who sees a feature being rolled out, per
 -- environment (each environment's database keeps its own rows).
--- AdvisorConversation / AdvisorMessage / AdvisorAction / AdvisorUsage: the
+-- AdvisorConversation / AdvisorMessage / AdvisorAction / AdvisorUsage /
+-- AdvisorQuotaEntry (counted messages, kept when a chat is deleted): the
 -- advisor's chats (online only, not synced), the changes it proposed (run
 -- only when the user confirms) and tokens per model call.
 -- User.advisorConsentAt and the quota (GlobalSettings defaults, User overrides).
@@ -185,6 +186,25 @@ ALTER TABLE "AdvisorUsage" ADD CONSTRAINT "AdvisorUsage_conversationId_fkey" FOR
 -- AddForeignKey
 ALTER TABLE "AdvisorUsage" ADD CONSTRAINT "AdvisorUsage_aiModelId_fkey" FOREIGN KEY ("aiModelId") REFERENCES "AiModel"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
+
+-- CreateTable
+CREATE TABLE "AdvisorQuotaEntry" (
+    "id" TEXT NOT NULL,
+    "userId" TEXT NOT NULL,
+    "messageId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "AdvisorQuotaEntry_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE UNIQUE INDEX "AdvisorQuotaEntry_messageId_key" ON "AdvisorQuotaEntry"("messageId");
+
+-- CreateIndex
+CREATE INDEX "AdvisorQuotaEntry_userId_createdAt_idx" ON "AdvisorQuotaEntry"("userId", "createdAt");
+
+-- AddForeignKey
+ALTER TABLE "AdvisorQuotaEntry" ADD CONSTRAINT "AdvisorQuotaEntry_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 INSERT INTO "AiFeature" ("key", "enabled", "useFallbacks", "updatedAt")
 VALUES ('financial_advisor', false, true, CURRENT_TIMESTAMP)

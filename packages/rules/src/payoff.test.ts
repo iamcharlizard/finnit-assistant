@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import {
   comparePayoff,
+  isNonAmortizing,
   orderForStrategy,
   PAYOFF_MAX_MONTHS,
   simulatePayoff,
@@ -182,7 +183,39 @@ describe('comparePayoff', () => {
     assert.equal(result.baseline.months, null);
     assert.equal(result.avalanche.months, null);
     assert.deepEqual(result.monthsSaved, { avalanche: null, snowball: null });
+    assert.deepEqual(result.interestSaved, {
+      avalanche: null,
+      snowball: null,
+    });
     assert.equal(result.avalanche.debts[0]!.payoffMonth, null);
+    assert.deepEqual(result.nonAmortizing, ['a']); // 100 < 200 of interest
+  });
+
+  it('flags debts whose minimum does not cover the interest, and gives no interest saved against a never-ending baseline', () => {
+    const result = comparePayoff({
+      debts: [
+        debt('zero', 5000, 0, 0.02), // no minimum at all
+        debt('short', 10000, 150, 0.02), // 150 < 200 of interest
+        debt('ok', 1000, 100, 0.01),
+        debt('paid', 0, 0, 0.03),
+      ],
+      extraMonthly: 2000,
+    });
+    assert.deepEqual(result.nonAmortizing, ['zero', 'short']);
+    assert.equal(result.baseline.months, null);
+    assert.notEqual(result.avalanche.months, null);
+    assert.deepEqual(result.interestSaved, {
+      avalanche: null,
+      snowball: null,
+    });
+    assert.deepEqual(result.monthsSaved, { avalanche: null, snowball: null });
+  });
+
+  it('isNonAmortizing: a minimum equal to the interest never lowers the balance', () => {
+    assert.equal(isNonAmortizing(debt('a', 1000, 20, 0.02)), true);
+    assert.equal(isNonAmortizing(debt('a', 1000, 20.01, 0.02)), false);
+    assert.equal(isNonAmortizing(debt('a', 1000, 0, 0)), true);
+    assert.equal(isNonAmortizing(debt('a', 0, 0, 0.02)), false);
   });
 
   it('handles no debts', () => {

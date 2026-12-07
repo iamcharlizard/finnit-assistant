@@ -100,6 +100,8 @@ describe('AccountDeletionService', () => {
         order.push('transactions')) as never);
       prisma.category.deleteMany.mockImplementation((() =>
         order.push('categories')) as never);
+      prisma.advisorQuotaEntry.deleteMany.mockImplementation((() =>
+        order.push('advisorQuotaEntries')) as never);
       prisma.advisorUsage.deleteMany.mockImplementation((() =>
         order.push('advisorUsage')) as never);
       prisma.advisorAction.deleteMany.mockImplementation((() =>
@@ -129,6 +131,7 @@ describe('AccountDeletionService', () => {
         'debtPayments',
         'transactions',
         'categories',
+        'advisorQuotaEntries',
         'advisorUsage',
         'advisorActions',
         'advisorMessages',
@@ -150,6 +153,7 @@ describe('AccountDeletionService', () => {
         },
       });
       for (const table of [
+        prisma.advisorQuotaEntry,
         prisma.advisorUsage,
         prisma.advisorAction,
         prisma.advisorMessage,

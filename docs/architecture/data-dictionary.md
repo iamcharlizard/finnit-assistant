@@ -31,6 +31,9 @@ email | text | ✔ | Unique access email | UK, email format
 password_hash | text | ✔ | Password hash | Argon2/BCrypt recommended
 created_at | timestamptz | ✔ | Creation date | Set by server
 updated_at | timestamptz | ✔ | Last update | Set by server
+advisor_consent_at | timestamptz | — | When the user accepted how the AI advisor uses their data | Null = not yet; the advisor refuses messages (`consent_required`)
+advisor_daily_messages | int | — | The user's own advisor messages per day | Null = `global_settings` default; 0 = blocked
+advisor_monthly_messages | int | — | The user's own advisor messages per month | Null = default; 0 = blocked
 
 ---
 
@@ -460,3 +463,124 @@ app_version | varchar(40) | — | App version and build | e.g. "1.4.0 (52)"
 session_id | uuid | — | Session that registered it | FK→user_session.id (set null); ending that session deletes the device
 created_at | timestamptz | ✔ | First registration | —
 last_seen_at | timestamptz | ✔ | Last registration | The app registers on start and on foreground
+
+---
+
+## Table: `global_settings` (advisor columns)
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+advisor_daily_messages | int | ✔ | Advisor messages per user per day (Mexico City day) | Default 30; 0–10 000
+advisor_monthly_messages | int | ✔ | Advisor messages per user per month | Default 300; 0–10 000
+
+One row (id 1). Edited in Configuración global → Inteligencia artificial.
+
+---
+
+## Table: `feature_flag`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+key | varchar(60) | ✔ | Feature key | PK; must be in the API's catalog (`advisor`)
+mode | enum | ✔ | Who gets it | `off|users|everyone`, default `off`
+platforms | text[] | — | Clients it is targeted to | `web|ios|android`; empty = all (targeting only, from client headers)
+min_app_version | varchar(20) | — | Lowest app version on phones | e.g. `2.4.1`; ignored on the web
+updated_by_id | uuid | — | Admin who changed it last | FK→user.id (set null)
+created_at / updated_at | timestamptz | ✔ | — | —
+
+Per environment: `db:refresh-testing` / `db:promote` keep the target's rows. See [feature-flags.md](./feature-flags.md).
+
+---
+
+## Table: `feature_flag_user`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+flag_key | varchar(60) | ✔ | Flag | PK part; FK→feature_flag.key (cascade)
+user_id | uuid | ✔ | User in the list | PK part; FK→user.id (cascade, pivot table)
+created_at | timestamptz | ✔ | Added | —
+
+Index `user_id`. Counts only in `users` mode.
+
+---
+
+## Table: `advisor_conversation`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+id | uuid | ✔ | Identifier | PK
+user_id | uuid | ✔ | Owner | FK→user.id (restrict)
+title | varchar(120) | — | Name | The first question cut at 60 chars; renamed by the user
+refs | jsonb | ✔ | Short refs the model used (`r1`, `d1`, `c1`, `g1`, `a1`, `k1`) → real ids | Default `{}`
+last_message_at | timestamptz | ✔ | Last activity | Index `(user_id, last_message_at)`
+created_at / updated_at | timestamptz | ✔ | — | —
+
+Online only (not synced to devices). Kept until the user deletes it; purged with the account. See [advisor.md](./advisor.md).
+
+---
+
+## Table: `advisor_message`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+id | uuid | ✔ | Identifier | PK
+conversation_id | uuid | ✔ | Conversation | FK→advisor_conversation.id (restrict)
+user_id | uuid | ✔ | Owner | FK→user.id (restrict)
+seq | int | ✔ | Order in the conversation | UK `(conversation_id, seq)`; message cursor
+role | enum | ✔ | Who wrote it | `user|assistant`
+text | text | — | The question or the answer's text | Answers cite figures as `[[f3]]` and blocks as `[[block:b2]]`
+answer | jsonb | — | Chips answered | `{ questionId, optionIds }`
+parts | jsonb | — | Model-facing turns of the answer | Tool calls and results, replayed as history
+blocks | jsonb | — | Blocks shown with the answer | `AdvisorBlock[]`; action cards updated when decided
+facts | jsonb | — | Figures the text cites | `{ f3: AdvisorValue }`, raw values formatted by the client
+status | enum | ✔ | State | `pending|complete|error|cancelled`
+counted | bool | ✔ | Counts in the quota | Default false
+ai_model_id | uuid | — | Model that answered | FK→ai_model.id (set null)
+created_at | timestamptz | ✔ | — | Index `(user_id, counted, created_at)`
+
+---
+
+## Table: `advisor_action`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+id | uuid | ✔ | Identifier | PK
+user_id | uuid | ✔ | Owner | FK→user.id (restrict)
+conversation_id | uuid | ✔ | Conversation | FK→advisor_conversation.id (restrict)
+message_id | uuid | — | Message with the card | FK→advisor_message.id (set null)
+type | varchar(40) | ✔ | What it changes | `pause_recurring|resume_recurring|end_recurring|create_budget|add_goal_contribution|save_essentials_answers`
+payload | jsonb | ✔ | Validated parameters with real ids | Built by the server
+preview | jsonb | ✔ | The card shown | `ActionBlock`; never text from the model
+target_id | uuid | — | Row it changes | —
+target_version | int | — | That row's version when proposed | A newer version makes the confirmation fail (`stale`)
+status | enum | ✔ | State | `proposed|confirmed|rejected|expired|failed`
+result | jsonb | — | Outcome | `{ ok, failure?, message? }`
+expires_at | timestamptz | ✔ | Last moment to confirm | 24 h after the proposal
+decided_at | timestamptz | — | Confirmed, rejected or expired | —
+created_at | timestamptz | ✔ | — | Indexes `conversation_id`, `(user_id, status)`
+
+---
+
+## Table: `advisor_usage`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+id | uuid | ✔ | Identifier | PK
+user_id | uuid | ✔ | User | FK→user.id (restrict)
+conversation_id | uuid | — | Conversation | FK→advisor_conversation.id (set null: kept when the chat is deleted)
+message_id | uuid | — | Answer | No FK
+ai_model_id | uuid | — | Catalog model | FK→ai_model.id (set null)
+provider | enum | ✔ | `AiProvider` | —
+model_id | text | ✔ | Provider's model id | `unknown` when the call failed before answering
+input_tokens / output_tokens / cached_tokens | int | ✔ | Tokens of the call | Default 0
+latency_ms | int | ✔ | Duration | —
+status | varchar(20) | ✔ | `ok|error|timeout|cancelled` | —
+flags | jsonb | — | Checks on the answer | `{ strayDigits }`
+created_at | timestamptz | ✔ | — | Index `(user_id, created_at)`
+
+One row per model call. Purged with the account.
+
+---
+
+## Table: `advisor_quota_entry`
+Field | Type | Req | Description | Notes
+---|---|---|---|---
+id | uuid | ✔ | Identifier | PK
+user_id | uuid | ✔ | User | FK→user.id (restrict)
+message_id | uuid | — | The counted user message | UK; no FK, so it outlives a deleted conversation
+created_at | timestamptz | ✔ | When it was sent | Index `(user_id, created_at)`
+
+One row per counted advisor message; the quota counts these rows (deleting a chat doesn't give messages back). Deleted when its turn fails (refund). Purged with the account.

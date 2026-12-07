@@ -7,6 +7,7 @@
 -- Usage: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/rollbacks/20261214090000_advisor.sql
 
 BEGIN;
+DROP TABLE IF EXISTS "AdvisorQuotaEntry";
 DROP TABLE IF EXISTS "AdvisorUsage";
 DROP TABLE IF EXISTS "AdvisorAction";
 DROP TABLE IF EXISTS "AdvisorMessage";

@@ -38,7 +38,10 @@ export function featureClientOf(
  * Runs after JwtAuthGuard / JwtHttpAuthGuard: the route's feature
  * (@RequireFeature) must be on for this user and client. GraphQL answers
  * FEATURE_DISABLED; REST `403 { error: 'feature_disabled' }`. A route
- * without @RequireFeature is refused (fail closed).
+ * without @RequireFeature is refused (fail closed). The platform and app
+ * version come from client-controlled headers: they target a rollout, they
+ * don't protect anything (only the flag's `off` / `users` mode does; see
+ * FeatureFlagsService).
  */
 @Injectable()
 export class FeatureGuard implements CanActivate {

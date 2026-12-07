@@ -19,7 +19,7 @@ export function payoffTool(deps: ToolDeps): AdvisorTool {
   return {
     name: 'compare_payoff_strategies',
     description:
-      'Avalanche (highest rate first) vs snowball (smallest balance first) for paying off all open debts with an extra monthly amount on top of the minimums, against paying only minimums: months to be debt free, total interest, interest and months saved, and the order. extraMonthly is in the primary currency (0 allowed).',
+      'Avalanche (highest rate first) vs snowball (smallest balance first) for paying off all open debts with an extra monthly amount on top of the minimums, against paying only minimums: months to be debt free, total interest, interest and months saved, and the order. Interest and months saved are null when paying only minimums never ends; nonAmortizing lists debts whose minimum payment does not cover their monthly interest (explain that on minimums alone they never go down). extraMonthly is in the primary currency (0 allowed).',
     parameters: objectSchema({ extraMonthly: { type: 'number', minimum: 0 } }, [
       'extraMonthly',
     ]),
@@ -60,6 +60,10 @@ export function payoffTool(deps: ToolDeps): AdvisorTool {
         p.months === null
           ? textValue(key(ADVISOR_VALUE_KEYS.none))
           : count(p.months, 'months');
+      const savedValue = (amount: number | null) =>
+        amount === null
+          ? textValue(key(ADVISOR_VALUE_KEYS.none))
+          : money(amount, currency);
       const dateValue = (p: PayoffPlan) =>
         lastMonth(p)
           ? day(lastMonth(p)!)
@@ -97,8 +101,8 @@ export function payoffTool(deps: ToolDeps): AdvisorTool {
           {
             key: 'saved',
             label: key(ADVISOR_METRIC_KEYS.interestSaved),
-            before: money(result.interestSaved.avalanche, currency),
-            after: money(result.interestSaved.snowball, currency),
+            before: savedValue(result.interestSaved.avalanche),
+            after: savedValue(result.interestSaved.snowball),
             better: 'higher',
           },
         ],
@@ -147,11 +151,14 @@ export function payoffTool(deps: ToolDeps): AdvisorTool {
           snowball: planData(result.snowball),
           best: result.best,
           interestSaved: {
-            avalanche: ctx.facts.money(
-              result.interestSaved.avalanche,
-              currency,
-            ),
-            snowball: ctx.facts.money(result.interestSaved.snowball, currency),
+            avalanche:
+              result.interestSaved.avalanche === null
+                ? null
+                : ctx.facts.money(result.interestSaved.avalanche, currency),
+            snowball:
+              result.interestSaved.snowball === null
+                ? null
+                : ctx.facts.money(result.interestSaved.snowball, currency),
           },
           monthsSaved: {
             avalanche:
@@ -163,6 +170,14 @@ export function payoffTool(deps: ToolDeps): AdvisorTool {
                 ? null
                 : ctx.facts.number(result.monthsSaved.snowball, 'months'),
           },
+          ...(result.nonAmortizing.length
+            ? {
+                nonAmortizing: result.nonAmortizing.map((id) =>
+                  ctx.refs.ref('d', id),
+                ),
+                note: 'These debts have a minimum payment that does not cover their monthly interest: paying only the minimum they never go down, so there is no minimums-only payoff date or interest saved to compare.',
+              }
+            : {}),
           blocks: blocks.map((b) => b.id),
         },
         blocks,

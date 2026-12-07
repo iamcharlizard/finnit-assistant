@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   AdvisorMessageRole,
@@ -20,7 +21,7 @@ import {
 } from './advisor-quota.service';
 import { buildHistory, userTurn } from './advisor-context';
 import { ConversationLoopService } from './conversation-loop.service';
-import { FactRegistry, lastIds, RefRegistry } from './facts';
+import { FactRegistry, knownIds, lastIds, RefRegistry } from './facts';
 import { userText } from './guardrails';
 import { isValidQuestionAnswer } from './questions';
 import { todayKey } from '../financial-health/finance-inputs.service';
@@ -144,26 +145,48 @@ export class AdvisorTurnsService {
     const isNew = input.conversationId === 'new';
     if (isNew && !body.text)
       throw new TurnError(400, { error: 'invalid_request' });
+    const controller = new AbortController();
     if (!isNew) {
       const exists = await this.prisma.advisorConversation.findFirst({
         where: { id: input.conversationId, userId: user.id },
         select: { id: true },
       });
       if (!exists) throw new TurnError(404, { error: 'not_found' });
+      // Checked and taken with no await in between: a second request on
+      // this instance sees it at once.
       if (this.running.has(input.conversationId)) {
         throw new TurnError(409, { error: 'busy' });
       }
-      await this.checkPending(input.conversationId, now);
+      this.running.set(input.conversationId, controller);
     }
-    if (!(await this.ai.isAiAvailable(AiFeatureKey.financial_advisor))) {
-      throw new TurnError(503, { error: 'ai_unavailable' });
-    }
+    const release = (conversationId: string) => {
+      if (this.running.get(conversationId) === controller) {
+        this.running.delete(conversationId);
+      }
+    };
     const counted = Boolean(body.text);
-    const controller = new AbortController();
-    if (!isNew) this.running.set(input.conversationId, controller);
     try {
+      if (!(await this.ai.isAiAvailable(AiFeatureKey.financial_advisor))) {
+        throw new TurnError(503, { error: 'ai_unavailable' });
+      }
+      const userMessageId = randomUUID();
       const saved = await this.prisma.$transaction(async (tx) => {
-        if (counted) await this.quota.reserve(user.id, tx, now);
+        if (!isNew) {
+          // Other instances: the conversation row stays locked until this
+          // transaction ends, so the pending check, the seq and the inserts
+          // below run one turn at a time.
+          await tx.$queryRaw`SELECT id FROM "AdvisorConversation" WHERE id = ${input.conversationId} FOR UPDATE`;
+          await this.checkPending(tx, input.conversationId, now);
+        }
+        if (counted) {
+          await this.quota.reserve(user.id, tx, {
+            messageId: userMessageId,
+            now,
+          });
+        } else {
+          // An answer to a question doesn't use a message, but needs one left.
+          await this.quota.ensureRoom(user.id, tx, now);
+        }
         const title = isNew ? titleOf(body.text!) : undefined;
         const conversation = isNew
           ? await tx.advisorConversation.create({
@@ -182,6 +205,7 @@ export class AdvisorTurnsService {
         const seq = (last._max.seq ?? 0) + 1;
         const userMessage = await tx.advisorMessage.create({
           data: {
+            id: userMessageId,
             conversationId: conversation.id,
             userId: user.id,
             seq,
@@ -218,7 +242,7 @@ export class AdvisorTurnsService {
         controller,
       };
     } catch (error) {
-      if (!isNew) this.running.delete(input.conversationId);
+      if (!isNew) release(input.conversationId);
       if (error instanceof AdvisorQuotaExceeded) {
         throw new TurnError(429, {
           error: 'quota_exceeded',
@@ -226,25 +250,47 @@ export class AdvisorTurnsService {
           resetAt: error.resetAt,
         });
       }
-      if (error instanceof TurnError) throw error;
       throw error;
     }
   }
 
-  /** Another instance (or a crash) left an answer being written. */
-  private async checkPending(conversationId: string, now: Date): Promise<void> {
-    const pending = await this.prisma.advisorMessage.findFirst({
+  /**
+   * Another instance (or a crash) left an answer being written. A recent
+   * one blocks; an older one was left by a crash: it ends as an error and
+   * its user message is given back. Runs with the conversation row locked.
+   */
+  private async checkPending(
+    tx: Prisma.TransactionClient,
+    conversationId: string,
+    now: Date,
+  ): Promise<void> {
+    const pending = await tx.advisorMessage.findFirst({
       where: { conversationId, status: AdvisorMessageStatus.pending },
-      select: { id: true, createdAt: true },
+      select: { id: true, seq: true, createdAt: true },
     });
     if (!pending) return;
     if (now.getTime() - pending.createdAt.getTime() < STALE_PENDING_MS) {
       throw new TurnError(409, { error: 'busy' });
     }
-    await this.prisma.advisorMessage.update({
+    await tx.advisorMessage.update({
       where: { id: pending.id },
       data: { status: AdvisorMessageStatus.error },
     });
+    const asked = await tx.advisorMessage.findFirst({
+      where: {
+        conversationId,
+        seq: pending.seq - 1,
+        role: AdvisorMessageRole.user,
+      },
+      select: { id: true, counted: true },
+    });
+    if (asked?.counted) {
+      await tx.advisorMessage.update({
+        where: { id: asked.id },
+        data: { counted: false },
+      });
+      await this.quota.refund(tx, [asked.id]);
+    }
   }
 
   /** The answer must match the latest unanswered question block with that id. */
@@ -359,6 +405,7 @@ export class AdvisorTurnsService {
           parts: [{ type: 'text', text: '…' }],
         },
         facts,
+        known: knownIds(before),
         refs,
         answers,
         signal: turn.controller.signal,
@@ -382,6 +429,7 @@ export class AdvisorTurnsService {
             where: { id: turn.userMessageId },
             data: { counted: false },
           });
+          await this.quota.refund(tx, [turn.userMessageId]);
         }
         await tx.advisorConversation.update({
           where: { id: turn.conversationId },
@@ -414,6 +462,9 @@ export class AdvisorTurnsService {
           this.prisma.advisorMessage.updateMany({
             where: { id: turn.userMessageId },
             data: { counted: false },
+          }),
+          this.prisma.advisorQuotaEntry.deleteMany({
+            where: { messageId: turn.userMessageId },
           }),
         ])
         .catch(() => undefined);

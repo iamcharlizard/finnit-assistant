@@ -27,7 +27,8 @@ export type PageTitleKey =
   | 'adminAi'
   | 'adminBanks'
   | 'adminSupport'
-  | 'adminFeatures';
+  | 'adminFeatures'
+  | 'advisor';
 
 export const PAGE_TITLES: ReadonlyArray<
   [pattern: string, title: PageTitleKey]
@@ -44,6 +45,7 @@ export const PAGE_TITLES: ReadonlyArray<
   ['/planning/simulator', 'simulator'],
   ['/notifications', 'notifications'],
   ['/analytics', 'analytics'],
+  ['/advisor', 'advisor'],
   ['/statements', 'statements'],
   ['/statements/[...rest]', 'statements'],
   ['/settings', 'settings'],

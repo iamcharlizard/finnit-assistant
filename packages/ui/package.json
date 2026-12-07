@@ -12,6 +12,8 @@
     "./lib/*": "./src/lib/*.ts",
     "./components/ui/*": "./src/components/ui/*.tsx",
     "./components/finance/*": "./src/components/finance/*.tsx",
+    "./components/advisor/*": "./src/components/advisor/*.tsx",
+    "./components/charts/*": "./src/components/charts/*.tsx",
     "./components/navigation/nav-types": "./src/components/navigation/nav-types.ts",
     "./components/navigation/*": "./src/components/navigation/*.tsx",
     "./components/settings/*": "./src/components/settings/*.tsx"

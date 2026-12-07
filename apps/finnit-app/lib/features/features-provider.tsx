@@ -8,22 +8,28 @@ import { MY_FEATURES_QUERY, type MyFeaturesData } from '@finnit/core/features/re
 import { useAuth } from '@/contexts/AuthContext';
 import { readItem, writeItem } from '@/lib/session/storage';
 
-const FeaturesContext = React.createContext<readonly string[]>([]);
+interface FeaturesState {
+  keys: readonly string[];
+  /** False until the API answered or keys were saved for this user before. */
+  known: boolean;
+}
 
 const NONE: readonly string[] = [];
 
-/** The keys saved for this user last time (none for another user or unreadable). */
-function savedFeatures(userId: string | undefined): readonly string[] {
-  if (!userId) return NONE;
+const FeaturesContext = React.createContext<FeaturesState>({ keys: NONE, known: false });
+
+/** The keys saved for this user last time (null: none saved for this user, or unreadable). */
+function savedFeatures(userId: string | undefined): readonly string[] | null {
+  if (!userId) return null;
   try {
     const saved = JSON.parse(readItem('features') ?? 'null') as {
       userId?: unknown;
       keys?: unknown;
     } | null;
-    if (saved?.userId !== userId || !Array.isArray(saved.keys)) return NONE;
+    if (saved?.userId !== userId || !Array.isArray(saved.keys)) return null;
     return saved.keys.filter((key): key is string => typeof key === 'string');
   } catch {
-    return NONE;
+    return null;
   }
 }
 
@@ -45,7 +51,10 @@ export function FeaturesProvider({ children }: { children: React.ReactNode }) {
   // What this user had last time, until the API answers.
   const saved = React.useMemo(() => savedFeatures(userId), [userId]);
   const fresh = data?.myFeatures;
-  const features = fresh ?? saved;
+  const features = React.useMemo<FeaturesState>(
+    () => ({ keys: fresh ?? saved ?? NONE, known: !!(fresh ?? saved) }),
+    [fresh, saved],
+  );
 
   React.useEffect(() => {
     if (userId && fresh) void writeItem('features', JSON.stringify({ userId, keys: fresh }));
@@ -64,9 +73,19 @@ export function FeaturesProvider({ children }: { children: React.ReactNode }) {
 
 /** Every key turned on (keys this build doesn't know yet included). */
 export function useFeatures(): readonly string[] {
-  return React.useContext(FeaturesContext);
+  return React.useContext(FeaturesContext).keys;
 }
 
 export function useFeature(key: FeatureKey): boolean {
-  return hasFeature(React.useContext(FeaturesContext), key);
+  return hasFeature(React.useContext(FeaturesContext).keys, key);
+}
+
+/**
+ * `unknown` until the first answer (or a saved one) for this user, so a
+ * screen behind a flag waits instead of leaving on a deep link.
+ */
+export function useFeatureState(key: FeatureKey): 'on' | 'off' | 'unknown' {
+  const { keys, known } = React.useContext(FeaturesContext);
+  if (hasFeature(keys, key)) return 'on';
+  return known ? 'off' : 'unknown';
 }

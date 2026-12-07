@@ -14,7 +14,7 @@ import { useKeyboardHeight } from '@finnit/ui-native/lib/use-keyboard-height';
 
 import { PageHeader } from '@/components/shell/page-header';
 import { useAdvisorFormat } from '@/lib/advisor/use-advisor-format';
-import { useFeature } from '@/lib/features/features-provider';
+import { useFeatureState } from '@/lib/features/features-provider';
 
 import { BlockActionsProvider, type BlockActions } from './blocks/block-actions';
 import { Composer } from './components/composer';
@@ -42,7 +42,8 @@ const quotaOf = (s: AdvisorStatus | null): AdvisorQuota | null =>
  * above the keyboard. Before the first message, the consent.
  */
 export function AdvisorChatScreen() {
-  const enabled = useFeature('advisor');
+  const featureState = useFeatureState('advisor');
+  const enabled = featureState === 'on';
   const t = useTranslations('advisor');
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -69,7 +70,8 @@ export function AdvisorChatScreen() {
     [send, turn.updateBlock, busy],
   );
 
-  if (!enabled) return <Redirect href="/dashboard" />;
+  // Unknown (first start, flags not answered yet): wait on the loading state.
+  if (featureState === 'off') return <Redirect href="/dashboard" />;
 
   const gate = screenGate({ status, online: turn.online, fetching, failed: Boolean(error) });
   const exhausted = quotaExhausted(turn.quota);

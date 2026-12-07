@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { DashboardScreen } from '@/components/screens/dashboard-screen';
 import { loadBudgetCard } from '@/lib/budgets/load';
-import { loadDashboard } from '@/lib/dashboard/load';
+import { loadDashboard, loadFinancialHealth } from '@/lib/dashboard/load';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
@@ -11,6 +11,10 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function DashboardPage() {
-  const [view, budget] = await Promise.all([loadDashboard(), loadBudgetCard()]);
-  return <DashboardScreen view={view} budget={budget} />;
+  const [view, budget, health] = await Promise.all([
+    loadDashboard(),
+    loadBudgetCard(),
+    loadFinancialHealth(),
+  ]);
+  return <DashboardScreen view={view} budget={budget} health={health} />;
 }

@@ -115,6 +115,7 @@
     "adminBanks": "Sincronización bancaria",
     "adminSupport": "Solicitudes de soporte",
     "adminFeatures": "Funciones",
+    "advisor": "Asesor",
     "payments": "Pagos"
   },
   "newEntry": {
@@ -5753,11 +5754,22 @@
         }
       }
     },
+    "healthCard": {
+      "factors": "Qué cuenta en tu salud financiera",
+      "unavailable": "Necesitas conexión para calcularla. Toca para reintentar."
+    },
     "blocks": {
       "seeAll": "Ver todo ({count})",
+      "seeTable": "Ver como tabla",
+      "total": "Total",
+      "item": "Concepto",
+      "empty": "Sin datos para mostrar",
       "expand": "Ver en pantalla completa",
       "close": "Cerrar",
       "percentPoints": "{value} pts",
+      "total": "Total",
+      "empty": "Sin datos para mostrar",
+      "gone": "Este bloque ya no está disponible. Vuelve a la conversación.",
       "titles": {
         "health": "Salud financiera",
         "factors": "Qué compone tu salud financiera",

@@ -115,6 +115,7 @@
     "adminBanks": "Bank sync",
     "adminSupport": "Support requests",
     "adminFeatures": "Features",
+    "advisor": "Advisor",
     "payments": "Payments"
   },
   "newEntry": {
@@ -5753,11 +5754,22 @@
         }
       }
     },
+    "healthCard": {
+      "factors": "What counts in your financial health",
+      "unavailable": "You need a connection to work it out. Tap to try again."
+    },
     "blocks": {
       "seeAll": "See all ({count})",
+      "seeTable": "See as table",
+      "total": "Total",
+      "item": "Item",
+      "empty": "No data to show",
       "expand": "View full screen",
       "close": "Close",
       "percentPoints": "{value} pts",
+      "total": "Total",
+      "empty": "No data to show",
+      "gone": "This block is no longer available. Go back to the conversation.",
       "titles": {
         "health": "Financial health",
         "factors": "What makes up your financial health",

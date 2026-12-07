@@ -20,7 +20,7 @@ import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { Screen } from '@/components/shell/screen';
-import { useFeature } from '@/lib/features/features-provider';
+import { useFeatureState } from '@/lib/features/features-provider';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useSyncState } from '@/lib/offline/use-sync-state';
@@ -35,7 +35,8 @@ const PAGE = 20;
 
 /** The advisor's home: the conversations (newest first), a new one, rename and delete. */
 export function AdvisorListScreen() {
-  const enabled = useFeature('advisor');
+  const featureState = useFeatureState('advisor');
+  const enabled = featureState === 'on';
   const t = useTranslations('advisor');
   const router = useRouter();
   const run = useGql();
@@ -57,7 +58,8 @@ export function AdvisorListScreen() {
   // Back from a chat: its new title and order.
   useFocusEffect(React.useCallback(() => refresh(), [refresh]));
 
-  if (!enabled) return <Redirect href="/dashboard" />;
+  // Unknown (first start, flags not answered yet): wait on the loading state.
+  if (featureState === 'off') return <Redirect href="/dashboard" />;
 
   const status = accepted ?? data?.advisorStatus ?? null;
   const gate = screenGate({ status, online, fetching, failed: Boolean(error) });

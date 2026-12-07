@@ -52,6 +52,12 @@ export class CardInstallmentLinkPlan {
 
   @Field({
     description:
+      'The bank reversed its purchase when it moved to installments (a linked credit): each installment links to its own charge',
+  })
+  reversed: boolean;
+
+  @Field({
+    description:
       'The movement can be its purchase: the purchase has no charge and no installment was linked to a movement',
   })
   canLinkPurchase: boolean;

@@ -196,10 +196,13 @@ export class LoanLinksService {
         loanType: true,
         linkedAccountId: true,
         purchaseTransactionId: true,
+        reversalTransactionId: true,
       },
     });
     if (debt.loanType === LoanType.card_installments) {
-      if (debt.purchaseTransactionId) {
+      // A purchase the bank reversed (moved to installments) is billed
+      // month by month: each installment takes its charge.
+      if (debt.purchaseTransactionId && !debt.reversalTransactionId) {
         throw new ConflictError(
           'The whole purchase is on the card: the card bills its installments',
         );

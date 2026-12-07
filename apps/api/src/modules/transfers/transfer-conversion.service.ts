@@ -99,6 +99,17 @@ const accountLabel = (account: {
   (account.metadata as { nickname?: string | null } | null)?.nickname?.trim() ||
   account.name;
 
+/** An adjustment from the bank that moved the balance one known way. */
+const isBankAdjustment = (row: {
+  type: TransactionType;
+  source: TransactionSource;
+  balanceEffect: Prisma.Decimal | null;
+}): boolean =>
+  row.type === TransactionType.adjustment &&
+  row.source !== TransactionSource.manual &&
+  row.balanceEffect !== null &&
+  !row.balanceEffect.isZero();
+
 /** The text of a side created by a conversion, in the user's language. */
 export function createdSideDescription(
   locale: string,
@@ -116,7 +127,7 @@ export function createdSideDescription(
 }
 
 /**
- * Turning a recorded expense or income into one side of a transfer between
+ * Turning a recorded expense or income (or the bank's adjustment) into one side of a transfer between
  * the user's own accounts (and back). The balances never change for the
  * movements that already exist: only their type does. A side created
  * because the other account had nothing moves that account's balance.
@@ -285,7 +296,11 @@ export class TransferConversionService {
     return user?.locale ?? 'es';
   }
 
-  /** The movement, checked to be an expense/income free to convert. */
+  /**
+   * The movement, checked to be free to convert: an expense, an income or an
+   * adjustment the bank sent (a card payment arrives as one), never "Diferencia
+   * con el banco", a balance set by hand or a loan's movement.
+   */
   private async convertible(
     client: Client,
     userId: string,
@@ -295,26 +310,38 @@ export class TransferConversionService {
       where: { id, userId },
       select: {
         ...MOVEMENT_SELECT,
+        source: true,
         transferFrom: { select: { id: true } },
         transferTo: { select: { id: true } },
         bankDifferenceOf: { select: { id: true } },
         debtPayments: { select: { id: true } },
         debtCharge: { select: { id: true } },
         debtDisbursement: { select: { id: true } },
+        debtReversal: { select: { id: true } },
       },
     });
     if (!row) throw new NotFoundError('Transaction not found');
     if (row.transferFrom || row.transferTo) {
       throw new ValidationError('This movement is already a transfer');
     }
-    if (!CONVERTIBLE_TYPES.includes(row.type)) {
+    if (row.bankDifferenceOf) {
       throw new ValidationError(
-        'Only expenses and income can become a transfer',
+        'The difference with the bank cannot become a transfer',
+      );
+    }
+    if (!CONVERTIBLE_TYPES.includes(row.type) && !isBankAdjustment(row)) {
+      throw new ValidationError(
+        "Only expenses, income and the bank's adjustments can become a transfer",
       );
     }
     if (row.debtPayments.length > 0 || row.debtCharge || row.debtDisbursement) {
       throw new ValidationError(
         'This movement belongs to a loan; change it from the loan',
+      );
+    }
+    if (row.debtReversal) {
+      throw new ValidationError(
+        'This credit is a purchase moving to installments; unlink it first',
       );
     }
     return row;

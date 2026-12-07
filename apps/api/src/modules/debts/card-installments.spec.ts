@@ -8,6 +8,8 @@ import {
   cycleInstallments,
   fitsInstallment,
   fitsPurchase,
+  fitsReversal,
+  pickReversals,
   firstInstallmentDay,
   installmentDays,
   planInstallments,
@@ -97,6 +99,87 @@ describe('card purchases in installments', () => {
     });
     expect(before.deferred).toBe(0);
     expect(before.inCycle).toBe(300);
+  });
+
+  describe('a purchase the bank reversed when it moved to installments', () => {
+    // 5,098 in 3 installments, bought on 20 oct; cut-offs on the 7th.
+    const plan = (reversedOn: string | null): InstallmentPlan => ({
+      debtId: 'gift',
+      name: 'Regalo mamá',
+      purchaseDay: '2026-10-20',
+      count: 3,
+      totalToRepay: 5098,
+      installmentAmount: 1699.33,
+      purchaseChargedOn: '2026-10-20',
+      purchaseReversedOn: reversedOn,
+    });
+    const cycle = { periodStart: '2026-10-08', statementDate: '2026-11-07' };
+
+    it('reversed before the cut-off: billed month by month, nothing deferred', () => {
+      const out = cycleInstallments([plan('2026-10-25')], terms, cycle);
+      expect(out.inBalance.size).toBe(0);
+      expect(out.deferred).toBe(0);
+      expect(out.inCycle).toBe(1699.33);
+      expect(out.balance).toBe(3398.67);
+    });
+
+    it('reversed on the cut-off day counts as before it', () => {
+      const out = cycleInstallments([plan('2026-11-07')], terms, cycle);
+      expect(out.deferred).toBe(0);
+    });
+
+    it('reversed after the cut-off: the whole purchase was in that balance', () => {
+      const out = cycleInstallments([plan('2026-11-10')], terms, cycle);
+      expect([...out.inBalance]).toEqual(['gift']);
+      expect(out.deferred).toBe(3398.67);
+      // The next cut-off comes after the reversal: month by month.
+      const next = cycleInstallments([plan('2026-11-10')], terms, {
+        periodStart: '2026-11-08',
+        statementDate: '2026-12-07',
+      });
+      expect(next.deferred).toBe(0);
+      expect(next.inCycle).toBe(1699.33);
+    });
+
+    it('recognizes the reversal: same amount to the cent, up to 10 days after', () => {
+      const purchase = { amount: 5098, day: '2026-10-20' };
+      expect(fitsReversal({ amount: 5098, day: '2026-10-20' }, purchase)).toBe(
+        true,
+      );
+      expect(
+        fitsReversal({ amount: 5098.01, day: '2026-10-30' }, purchase),
+      ).toBe(true);
+      expect(fitsReversal({ amount: 5098, day: '2026-10-31' }, purchase)).toBe(
+        false,
+      );
+      expect(fitsReversal({ amount: 5098, day: '2026-10-19' }, purchase)).toBe(
+        false,
+      );
+      expect(
+        fitsReversal({ amount: 5098.05, day: '2026-10-22' }, purchase),
+      ).toBe(false);
+      expect(fitsReversal({ amount: 5000, day: '2026-10-22' }, purchase)).toBe(
+        false,
+      );
+    });
+
+    it('pairs credits and plans only when unambiguous', () => {
+      const plans = [
+        { debtId: 'a', amount: 5098, day: '2026-10-20' },
+        { debtId: 'b', amount: 1200, day: '2026-10-21' },
+        { debtId: 'c', amount: 1200, day: '2026-10-22' },
+        { debtId: 'd', amount: 800, day: '2026-10-01' },
+      ];
+      const credits = [
+        { id: 'x', amount: 5098, day: '2026-10-25' },
+        // Fits both b and c: left alone.
+        { id: 'y', amount: 1200, day: '2026-10-24' },
+        // Two credits fit d: left alone.
+        { id: 'z1', amount: 800, day: '2026-10-02' },
+        { id: 'z2', amount: 800, day: '2026-10-05' },
+      ];
+      expect([...pickReversals(credits, plans)]).toEqual([['a', 'x']]);
+    });
   });
 
   it('recognizes the whole purchase and an installment by amount and date', () => {

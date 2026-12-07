@@ -3,12 +3,11 @@ import { useTranslations } from 'use-intl';
 
 import { loadDebtLender } from '@finnit/core/debts/api';
 import type { LenderTarget } from '@finnit/core/debts/lender-payment';
-import { dayKeyOf, type DayKey } from '@finnit/core/finance/dates';
+import type { DayKey } from '@finnit/core/finance/dates';
 import type { TransactionDetailData } from '@finnit/core/transaction-detail/request';
 import type { ConvertMode } from '@finnit/core/transfers/convert';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
-import { LinkCardInstallmentSheet } from '@/components/card-installments/link-card-installment-sheet';
 import { LenderPaymentSheet } from '@/components/debts/lender-payment/lender-payment-sheet';
 import { MergeDuplicateSheet } from '@/components/duplicates/merge-duplicate-sheet';
 import { LinkLoanSheet, type LenderLinkTarget } from '@/components/loan-links/link-loan-sheet';
@@ -20,6 +19,7 @@ import { ConvertTransferSheet } from '@/components/transfers/convert-transfer-sh
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { CardSheets } from './card-sheets';
 
 /** The sheet open over a movement's detail. */
 export type DetailSheet =
@@ -28,6 +28,7 @@ export type DetailSheet =
       name:
         | 'edit'
         | 'card'
+        | 'reversal'
         | 'direction'
         | 'linkLoan'
         | 'unlinkLoan'
@@ -127,27 +128,8 @@ export function DetailSheets({
         />
       ) : null;
     case 'card':
-      return (
-        <LinkCardInstallmentSheet
-          transaction={transaction}
-          onClose={onClose}
-          onChanged={done}
-          onCreate={() => {
-            onClose();
-            router.push({
-              pathname: '/new-debt',
-              params: {
-                kind: 'card_installments',
-                account: transaction.accountId,
-                amount: transaction.amount.toFixed(2),
-                date: dayKeyOf(transaction.txnDate),
-                name: view.title,
-                tx: transaction.id,
-              },
-            });
-          }}
-        />
-      );
+    case 'reversal':
+      return <CardSheets name={sheet.name} data={data} onClose={onClose} done={done} />;
     case 'linkLoan':
       return (
         <LinkLoanSheet

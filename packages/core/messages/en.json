@@ -950,8 +950,12 @@
       "paymentsEmpty": "No payments to this period yet.",
       "previousNote": "Payments up to {date} pay the period before: they are in its transactions.",
       "notFound": "We couldn't find this period.",
+      "chargesCount": "Expenses",
+      "chargesTotal": "Total charged",
+      "chargesEmpty": "No expenses in this period.",
+      "otherCreditsNote": "Refunds and adjustments of the period show here too; only payments add up to what was paid.",
       "tabs": {
-        "movements": "Movements",
+        "movements": "Expenses",
         "payments": "Payments to the cycle",
         "installments": "Installments"
       },
@@ -2161,7 +2165,9 @@
       "cardPurchase": {
         "linked": "The whole purchase is linked: the card bills each installment at its cut-off.",
         "unlinked": "Each installment is linked to its charge on the card (automatically when syncing, or from the expense in the history).",
-        "open": "See the purchase expense"
+        "reversed": "The bank returned the purchase when it moved to installments: each installment links to its charge on the card.",
+        "open": "See the purchase expense",
+        "openReversal": "View bank credit"
       },
       "editInstallment": {
         "action": "Edit installment",
@@ -3721,6 +3727,26 @@
       "done": "Unlinked from the recurring expense"
     },
     "moreActions": "More actions",
+    "installmentsReversal": {
+      "action": "It's the move to installments of…",
+      "title": "Which purchase moved to installments?",
+      "description": "The bank returned {amount} on {date} when a purchase moved to installments. Pick the purchase so it doesn't count as a card payment.",
+      "loading": "Looking for {amount} purchases…",
+      "empty": "No {amount} purchases on this card before this credit.",
+      "planMeta": "Installment purchase of {amount} from {date}",
+      "purchaseMeta": "{amount} expense from {date} · no installment plan",
+      "createHint": "Its installment plan will be created; just pick the months.",
+      "proposed": "Suggested",
+      "submit": "Link",
+      "create": "Create installment plan",
+      "linked": "It's {name} moving to installments: it doesn't count as a card payment.",
+      "unlink": "Unlink installments move",
+      "unlinkConfirm": "This credit will count as a card payment again.",
+      "done": "Linked to {name}",
+      "unlinked": "Unlinked from {name}",
+      "movedPurchase": "Moved to installments in {name}: its installments count, not this purchase.",
+      "unnamed": "Purchase"
+    },
     "linkCardInstallment": {
       "action": "Link to card installments",
       "title": "Link to card installments",
@@ -5233,6 +5259,13 @@
         "ready": "Ready to review",
         "failed": "Couldn't be done"
       },
+      "problem": {
+        "noResponse": "No response from the server · retrying",
+        "noResponseDetail": "No response from the server ({detail}) · retrying",
+        "session": "Couldn't renew the session · retrying",
+        "rateLimited": "Too many tries · retrying",
+        "server": "Server error ({status}) · retrying"
+      },
       "failed": {
         "tooLarge": "Larger than 10 MB",
         "invalid": "The file is not valid",
@@ -5316,6 +5349,8 @@
       "chargeDeleted": "Amount deleted · {name}",
       "installmentEdited": "Installment · {name}",
       "chargeInstallmentEdited": "Payment {number} · {name}",
+      "installmentsReversalLinked": "Installments move linked to {name}",
+      "installmentsReversalUnlinked": "Installments move unlinked from {name}",
       "chargeSettled": "Payments adjusted · {name}",
       "debtDeleted": "Debt deleted · {name}",
       "occurrencePaid": "Paid · {name} ({day})",

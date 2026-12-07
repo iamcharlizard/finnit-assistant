@@ -31,6 +31,12 @@ export interface ApiCardInstallmentPlan {
   installmentAmount: number;
   purchaseDate: string;
   purchaseLinked: boolean;
+  /**
+   * The bank reversed the purchase when it moved to installments (paso a
+   * meses): each installment links to its own charge even with the
+   * purchase on record.
+   */
+  reversed: boolean;
   canLinkPurchase: boolean;
   purchaseFits: boolean;
   nameMatches: boolean;
@@ -58,7 +64,7 @@ export const CARD_INSTALLMENT_LINK_OPTIONS_QUERY = `query CardInstallmentLinkOpt
   cardInstallmentLinkOptions(transactionId: $transactionId) {
     accountId suggestedDebtId suggestedOccurrenceId
     linked { debtId name purchase occurrenceId number installmentsTotal }
-    plans { debtId name principal installmentsTotal installmentAmount purchaseDate purchaseLinked canLinkPurchase purchaseFits nameMatches installments { occurrenceId number dueDate amount fits state } }
+    plans { debtId name principal installmentsTotal installmentAmount purchaseDate purchaseLinked reversed canLinkPurchase purchaseFits nameMatches installments { occurrenceId number dueDate amount fits state } }
   }
 }`;
 
@@ -235,11 +241,12 @@ export function toCardInstallmentLinkView(
         amount: money(plan.installmentAmount),
         total: money(plan.principal),
       }),
-      note: plan.purchaseLinked
-        ? t('transaction.linkCardInstallment.billedByCard')
-        : !plan.canLinkPurchase && rows.length === 0
-          ? t('transaction.linkCardInstallment.purchaseBlocked')
-          : null,
+      note:
+        plan.purchaseLinked && !plan.reversed
+          ? t('transaction.linkCardInstallment.billedByCard')
+          : !plan.canLinkPurchase && rows.length === 0
+            ? t('transaction.linkCardInstallment.purchaseBlocked')
+            : null,
       rows,
     };
   });

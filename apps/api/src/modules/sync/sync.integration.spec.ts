@@ -28,6 +28,8 @@ import { CardInstallmentsService } from '../debts/card-installments.service';
 import { ChargeScheduleService } from '../debts/charge-schedule.service';
 import { DebtsService } from '../debts/debts.service';
 import { LoansService } from '../debts/loans.service';
+import { LenderPaymentsService } from '../debts/lender-payments.service';
+import { InstallmentsReversalService } from '../debts/installments-reversal.service';
 import { RecurringExpensesService } from '../recurring-expenses/recurring-expenses.service';
 import { RecurringSuggestionsService } from '../recurring-expenses/suggestions/recurring-suggestions.service';
 import {
@@ -90,6 +92,11 @@ const DATABASE_URL = process.env.SYNC_TEST_DATABASE_URL;
         RecurringMatchesService,
         DebtsService,
         LoansService,
+        LenderPaymentsService,
+        {
+          provide: InstallmentsReversalService,
+          useValue: { linkFor: jest.fn(), linkInstallmentMovements: jest.fn() },
+        },
         CardInstallmentsService,
         ChargeScheduleService,
         BudgetsService,

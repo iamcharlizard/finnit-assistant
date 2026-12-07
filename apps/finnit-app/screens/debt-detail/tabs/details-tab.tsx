@@ -29,7 +29,9 @@ export function DetailsTab({
     <TwView className="gap-4">
       {cardPurchase ? (
         <Card className="gap-2">
-          <Text className="text-sm">{debt.purchaseTransactionId ? t('cardPurchase.linked') : t('cardPurchase.unlinked')}</Text>
+          <Text className="text-sm">
+            {view.cardPurchase?.note ?? (debt.purchaseTransactionId ? t('cardPurchase.linked') : t('cardPurchase.unlinked'))}
+          </Text>
           {debt.purchaseTransactionId ? (
             <Button
               size="sm"
@@ -37,6 +39,15 @@ export function DetailsTab({
               icon={Receipt}
               label={t('cardPurchase.open')}
               onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: debt.purchaseTransactionId! } })}
+            />
+          ) : null}
+          {view.cardPurchase?.reversalTransactionId ? (
+            <Button
+              size="sm"
+              variant="outline"
+              icon={Receipt}
+              label={t('cardPurchase.openReversal')}
+              onPress={() => router.push({ pathname: '/transaction/[id]', params: { id: view.cardPurchase!.reversalTransactionId! } })}
             />
           ) : null}
         </Card>

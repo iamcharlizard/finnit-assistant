@@ -156,6 +156,19 @@ export function debtHandlers(deps: HandlerDeps): Handlers {
         ? loans.create(userId, value, undefined, ids)
         : debts.create(userId, value, ids);
     },
+    // Paso a meses: the bank's credit that reversed the plan's purchase.
+    // Movements keep the device's ids (claimed on create).
+    'Debt.linkInstallmentsReversal': checked('Debt', (userId, op) =>
+      deps.reversals.link(
+        userId,
+        required(op.entityId),
+        required(optionalId(op.args?.transactionId)),
+        optionalId(op.args?.purchaseTransactionId) ?? null,
+      ),
+    ),
+    'Debt.unlinkInstallmentsReversal': checked('Debt', (userId, op) =>
+      deps.reversals.unlink(userId, required(op.entityId)),
+    ),
     'Debt.update': checked('Debt', async (userId, op) =>
       debts.update(
         required(op.entityId),

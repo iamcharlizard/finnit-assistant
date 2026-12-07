@@ -47,6 +47,17 @@ export class TransactionAliasRule {
   pattern: string | null;
 }
 
+@ObjectType({
+  description: 'A purchase in installments on a card (its plan), by name',
+})
+export class InstallmentsPlanRef {
+  @Field(() => ID)
+  debtId: string;
+
+  @Field()
+  debtName: string;
+}
+
 @ObjectType()
 export class Transaction {
   @Field()
@@ -118,6 +129,20 @@ export class Transaction {
       '"Diferencia con el banco": the adjustment that keeps a bank-linked account equal to the bank\'s balance; it changes with every sync and goes when they match',
   })
   bankDifference?: boolean;
+
+  @Field(() => InstallmentsPlanRef, {
+    nullable: true,
+    description:
+      "On a card's credit: the purchase in installments whose bank reversal it is (paso a meses). It never counts as a card payment",
+  })
+  installmentsReversalOf?: InstallmentsPlanRef | null;
+
+  @Field(() => InstallmentsPlanRef, {
+    nullable: true,
+    description:
+      'On a card purchase: the plan it moved to installments in, once the bank reversal is linked. It leaves totals and reports; its installments count instead',
+  })
+  movedToInstallmentsOf?: InstallmentsPlanRef | null;
 
   @Field()
   isRecurringInstance: boolean;

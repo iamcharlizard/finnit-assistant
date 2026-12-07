@@ -5,6 +5,7 @@ import {
   ArrowUpRight,
   Ban,
   CalendarClock,
+  CalendarSync,
   CheckCheck,
   CopyCheck,
   CreditCardCheck,
@@ -67,6 +68,11 @@ export function useDetailActions(
         };
       case 'linkCardInstallment':
         return { label: t('linkCardInstallment.action'), icon: CalendarClock, run: () => open({ name: 'card' }) };
+      case 'linkInstallmentsReversal':
+        return { label: t('installmentsReversal.action'), icon: CalendarSync, run: () => open({ name: 'reversal' }) };
+      case 'unlinkInstallmentsReversal':
+        // The sheet shows what it's linked to and asks before unlinking.
+        return { label: t('installmentsReversal.unlink'), icon: Unlink, run: () => open({ name: 'reversal' }) };
       case 'linkLoan':
         return { label: tl('linkAction'), icon: Landmark, run: () => open({ name: 'linkLoan' }) };
       case 'unlinkLoan':

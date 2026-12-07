@@ -223,6 +223,12 @@ export interface ApiDebt {
   purposeCategoryId: string | null;
   /** Card purchases in installments: the card's charge of the whole purchase. */
   purchaseTransactionId: string | null;
+  /**
+   * Card purchases in installments: the bank's credit that reversed the
+   * purchase when it moved to installments (paso a meses). Optional for
+   * callers that build debts by hand.
+   */
+  reversalTransactionId?: string | null;
   nextPaymentDate: string | null;
   recurringExpenseId: string | null;
   /** Initial total + charges − every payment, never negative. */
@@ -238,7 +244,7 @@ export interface ApiDebt {
 }
 
 export const DEBT_FIELDS =
-  'id version name description kind principal interestRateAnnual minPaymentAmount startDate dueDate linkedAccountId loanType status lenderName lenderContactId lendingMethod paymentFrequency installmentsTotal installmentsPaid installmentAmount totalToRepay interestMode includesVat openingFee periodicFee destination depositAddsToBalance purposeCategoryId purchaseTransactionId nextPaymentDate recurringExpenseId remainingBalance totalPaid historicalPaid totalOwed monthlyPayment createdAt';
+  'id version name description kind principal interestRateAnnual minPaymentAmount startDate dueDate linkedAccountId loanType status lenderName lenderContactId lendingMethod paymentFrequency installmentsTotal installmentsPaid installmentAmount totalToRepay interestMode includesVat openingFee periodicFee destination depositAddsToBalance purposeCategoryId purchaseTransactionId reversalTransactionId nextPaymentDate recurringExpenseId remainingBalance totalPaid historicalPaid totalOwed monthlyPayment createdAt';
 
 /** A debt with its payments and charges (the loan's page). */
 export interface ApiDebtDetail extends ApiDebt {

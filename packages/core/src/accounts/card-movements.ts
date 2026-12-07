@@ -19,13 +19,14 @@ import {
 } from '../finance/dates';
 import { indexCategories } from '../finance/categories';
 import { formatMoney, roundCents } from '../finance/money';
-import { groupByDay, type TransactionGroup } from '../finance/transactions';
+import { direction, groupByDay, type TransactionGroup } from '../finance/transactions';
 import {
   CATEGORY_FIELDS,
   type ApiCategory,
   type Connection,
 } from '../finance/types';
 import type { CategorizeTransaction } from '../categorize/types';
+import type { ApiTransaction } from '../finance/types';
 import type { Localizer } from '../i18n/translator';
 import { toHistoryRow, type HistoryRow } from '../history/view';
 import {
@@ -163,13 +164,18 @@ export function buildCardMovements(
 export const CARD_PERIOD_MOVEMENTS_QUERY = `query CardPeriodMovements($accountId: String!, $from: DateTime!, $to: DateTime!, $first: Int!) {
   transactions(first: $first, filters: { accountId: $accountId, startDate: $from, endDate: $to }) {
     totalCount
-    edges { node { ${CATEGORIZE_FIELDS} bankDifference } }
+    edges { node { ${CATEGORIZE_FIELDS} bankDifference installmentsReversalOf { debtId } } }
   }
   categories(includeHidden: true) { ${CATEGORY_FIELDS} }
 }`;
 
 export interface CardPeriodMovementsResult {
-  transactions: Connection<CategorizeTransaction & { bankDifference?: boolean | null }> & {
+  transactions: Connection<
+    CategorizeTransaction & {
+      bankDifference?: boolean | null;
+      installmentsReversalOf?: { debtId: string } | null;
+    }
+  > & {
     totalCount: number;
   };
   categories: ApiCategory[];
@@ -229,9 +235,14 @@ type PeriodMovement = {
   isPending?: boolean | null;
   cancelledAt?: string | null;
   bankDifference?: boolean | null;
+  /** The bank's credit that moved a purchase to installments: not a payment. */
+  installmentsReversalOf?: { debtId: string } | null;
 };
 
-/** A credit that pays a cycle (the rule of `creditsIn`): money in, counted, not "Diferencia con el banco". */
+/**
+ * A credit that pays a cycle (the rule of `creditsIn`): money in, counted,
+ * not "Diferencia con el banco" nor a purchase's move to installments.
+ */
 function paysACycle(tx: PeriodMovement): boolean {
   const effect = appliedEffect(
     effectOf({
@@ -241,7 +252,7 @@ function paysACycle(tx: PeriodMovement): boolean {
     }),
     notCounted(tx),
   );
-  return effect > 0 && !tx.bankDifference;
+  return effect > 0 && !tx.bankDifference && !tx.installmentsReversalOf;
 }
 
 /**
@@ -270,10 +281,22 @@ export function splitPeriodMovements<T extends PeriodMovement>(
 }
 
 export interface CardPeriodMovementsView extends CardMovementsView {
-  /** "Pagos a este periodo" (closed cycles), by day. */
+  /**
+   * "Gastos" (the cycle's first tab): only its charges, by day (see
+   * `periodTabs`); `spent` is their total.
+   */
+  charges: TransactionGroup<HistoryRow>[];
+  chargesCount: number;
+  /**
+   * "Pagos al periodo", by day: what paid it (closed cycles) and the
+   * cycle's other credits (refunds, adjustments, advances; see `periodTabs`).
+   */
   payments: TransactionGroup<HistoryRow>[];
+  /** What paid it ("Pagado"): the payments only, not the other credits. */
   paymentsTotal: string;
   paymentsCount: number;
+  /** Other credits listed with the payments (they add nothing to "Pagado"). */
+  otherCreditsCount: number;
 }
 
 export function buildCardPeriodMovements(
@@ -286,8 +309,12 @@ export function buildCardPeriodMovements(
     data.transactions.edges.map((e) => e.node),
     window,
   );
-  const listedRows = listed.map((tx) => toHistoryRow(tx, categories, l));
-  const paymentRows = payments.map((tx) => toHistoryRow(tx, categories, l));
+  const tabs = periodTabs({ listed, payments });
+  const toRow = (tx: (typeof listed)[number]) => toHistoryRow(tx, categories, l);
+  const listedRows = listed.map(toRow);
+  const paymentRows = payments.map(toRow);
+  const chargeRows = tabs.charges.map(toRow);
+  const creditRows = tabs.credits.map(toRow);
   const currency = listedRows[0]?.currency ?? paymentRows[0]?.currency ?? 'MXN';
   let spent = 0;
   let paidIn = 0;
@@ -309,9 +336,34 @@ export function buildCardPeriodMovements(
     paidIn: formatMoney(roundCents(paidIn + paymentsTotal), currency, l.locale),
     truncated: data.transactions.totalCount > data.transactions.edges.length,
     historyHref: `/history?${params.toString()}`,
-    payments: groupByDay(paymentRows, today, l.locale),
+    charges: groupByDay(chargeRows, today, l.locale),
+    chargesCount: chargeRows.length,
+    payments: groupByDay(creditRows, today, l.locale),
     paymentsTotal: formatMoney(paymentsTotal, currency, l.locale),
     paymentsCount: paymentRows.length,
+    otherCreditsCount: creditRows.length - paymentRows.length,
   };
 }
 
+/**
+ * Which of a cycle's tabs lists each of its movements (only the lists: no
+ * figure changes). "Gastos" (`charges`): the listed movements that take
+ * from the card, by their effect on the balance (the rows' "expense"
+ * variant). "Pagos al periodo" (`credits`): what pays it (`payments`, see
+ * `splitPeriodMovements`) and every other listed movement: refunds, bank
+ * adjustments ("Diferencia con el banco"), advances made during the cycle
+ * and anything of unknown direction. Every movement of `split` lands in
+ * exactly one.
+ */
+export function periodTabs<T extends PeriodMovement>(split: {
+  listed: ReadonlyArray<T>;
+  payments: ReadonlyArray<T>;
+}): { charges: T[]; credits: T[] } {
+  const charges: T[] = [];
+  const credits: T[] = [...split.payments];
+  for (const tx of split.listed) {
+    if (direction(tx as unknown as ApiTransaction) === 'out') charges.push(tx);
+    else credits.push(tx);
+  }
+  return { charges, credits };
+}

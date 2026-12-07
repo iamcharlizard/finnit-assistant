@@ -22,6 +22,7 @@ import type { CardInstallmentsService } from '../../debts/card-installments.serv
 import type { ChargeScheduleService } from '../../debts/charge-schedule.service';
 import type { DebtsService } from '../../debts/debts.service';
 import type { LenderPaymentsService } from '../../debts/lender-payments.service';
+import type { InstallmentsReversalService } from '../../debts/installments-reversal.service';
 import type { LoansService } from '../../debts/loans.service';
 import type { DuplicatesService } from '../../duplicates/duplicates.service';
 import type { GoalsService } from '../../goals/goals.service';
@@ -73,6 +74,7 @@ export interface HandlerDeps {
   suggestions: TransferSuggestionsService;
   recurringMatches: RecurringMatchesService;
   lenderPayments: LenderPaymentsService;
+  reversals: InstallmentsReversalService;
 }
 
 /**

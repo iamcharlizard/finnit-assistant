@@ -25,6 +25,7 @@ const movement = (
   debtCharge: null,
   debtDisbursement: null,
   debtPurchase: null,
+  debtReversal: null,
   bankDifferenceOf: null,
   recurringPayment: null,
   ...overrides,

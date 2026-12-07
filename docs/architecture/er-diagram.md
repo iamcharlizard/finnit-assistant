@@ -38,6 +38,7 @@
 %% DEBT_CHARGE.payment_day: 1-31, lender card's payment day (personal loans at months)
 %% DEBT_CHARGE_INSTALLMENT.id: <charge_id>#<number>; due_date null = no deadline
 %% DEBT_PAYMENT_ALLOCATION: exactly one of occurrence_id / installment_id (check)
+%% DEBT.reversal_transaction_id: card_installments, the bank's credit that reversed the purchase (paso a meses); unique, set null
 
 erDiagram
   USER ||--o{ ACCOUNT : owns
@@ -237,6 +238,7 @@ erDiagram
     date start_date
     date due_date
     uuid linked_account_id FK
+    uuid reversal_transaction_id FK
     timestamptz created_at
   }
 

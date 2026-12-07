@@ -6,45 +6,42 @@ import { useTranslations } from 'next-intl';
 import type { CardPeriodData } from '@/lib/accounts/card-period-load';
 import { DayGroups } from '../components/day-groups';
 
-/** "Movimientos": the cycle's charges by date and what was spent and paid in it. */
-export function MovementsTab({ data }: { data: CardPeriodData }) {
-  const t = useTranslations('accounts');
+/**
+ * "Gastos", the fixed part (in the toolbar): how many charges the cycle
+ * has and what they add up to. Payments to it have their own tab.
+ */
+export function MovementsHead({ data }: { data: CardPeriodData }) {
+  const t = useTranslations('accounts.cardPeriodMovements');
   const view = data.movements;
   const figures = [
     {
-      label: t('cardMovements.count'),
-      value: String(view.count),
+      label: t('chargesCount'),
+      value: String(view.chargesCount),
       tone: 'text-on-background',
     },
-    {
-      label: t('cardMovements.spent'),
-      value: view.spent,
-      tone: 'text-expense',
-    },
-    {
-      label: t('cardMovements.paidIn'),
-      value: view.paidIn,
-      tone: 'text-income',
-    },
+    { label: t('chargesTotal'), value: view.spent, tone: 'text-expense' },
   ];
   return (
+    <dl className="grid grid-cols-2 gap-3 rounded-[20px] bg-muted/50 p-3 text-sm">
+      {figures.map((f) => (
+        <div key={f.label}>
+          <dt className="text-xs text-on-surface-variant">{f.label}</dt>
+          <dd className={`font-bold tabular-nums ${f.tone}`}>{f.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** "Gastos", the list that scrolls: the cycle's charges by day. */
+export function MovementsTab({ data }: { data: CardPeriodData }) {
+  const t = useTranslations('accounts');
+  const view = data.movements;
+  return (
     <div className="flex flex-col gap-4">
-      <dl className="grid grid-cols-3 gap-3 rounded-[20px] bg-surface p-4 text-sm">
-        {figures.map((f) => (
-          <div key={f.label}>
-            <dt className="text-xs text-on-surface-variant">{f.label}</dt>
-            <dd className={`font-bold tabular-nums ${f.tone}`}>{f.value}</dd>
-          </div>
-        ))}
-      </dl>
-      {data.previousDue ? (
-        <p className="px-1 text-xs text-on-surface-variant">
-          {t('cardPeriodMovements.previousNote', { date: data.previousDue })}
-        </p>
-      ) : null}
       <DayGroups
-        groups={view.groups}
-        empty={t('cardMovements.empty')}
+        groups={view.charges}
+        empty={t('cardPeriodMovements.chargesEmpty')}
         creditCardIds={data.creditCardIds}
       />
       <Link

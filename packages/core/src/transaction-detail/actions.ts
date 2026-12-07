@@ -10,6 +10,8 @@ export type DetailMenuAction =
   | 'linkRecurring'
   | 'unlinkRecurring'
   | 'linkCardInstallment'
+  | 'linkInstallmentsReversal'
+  | 'unlinkInstallmentsReversal'
   | 'linkLoan'
   | 'unlinkLoan'
   | 'merge'
@@ -29,6 +31,8 @@ type ActionFacts = Pick<
   | 'canLinkRecurring'
   | 'recurring'
   | 'canLinkCardInstallment'
+  | 'canLinkInstallmentsReversal'
+  | 'installmentsReversal'
   | 'canLinkLoan'
   | 'loan'
   | 'mergeable'
@@ -53,6 +57,8 @@ export function detailActionKeys(view: ActionFacts): DetailMenuAction[] {
     ['linkRecurring', view.canLinkRecurring],
     ['unlinkRecurring', Boolean(view.recurring)],
     ['linkCardInstallment', view.canLinkCardInstallment],
+    ['linkInstallmentsReversal', view.canLinkInstallmentsReversal],
+    ['unlinkInstallmentsReversal', Boolean(view.installmentsReversal)],
     ['linkLoan', view.canLinkLoan],
     ['unlinkLoan', Boolean(view.loan?.occurrenceId)],
     ['merge', view.mergeable],

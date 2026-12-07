@@ -37,7 +37,11 @@ export interface CycleMovement {
   day: DayKey;
   /** Signed effect on the card's balance (a charge is negative). */
   effect: number;
-  /** Credits that are not payments (the bank difference adjustment). */
+  /**
+   * Credits that are not payments: the bank difference adjustment and the
+   * bank's reversal of a purchase moved to installments (linked to its
+   * plan). They still move the balance.
+   */
   notPayment?: boolean;
 }
 

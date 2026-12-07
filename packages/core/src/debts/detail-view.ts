@@ -10,6 +10,7 @@ import type { ApiAccount } from '../finance/types';
 import type { Localizer } from '../i18n/translator';
 import {
   isLoanContainer,
+  type ApiDebt,
   type ApiDebtDetail,
   type ApiLoanPaymentCandidate,
   type ApiLoanScheduleItem,
@@ -266,6 +267,44 @@ export interface PaymentRow {
   isHistorical: boolean;
 }
 
+/**
+ * A card purchase in installments, under its details: whether the card
+ * bills the installments (`linked`: the whole purchase is on record), the
+ * bank reversed the purchase (`reversed`: paso a meses, each installment
+ * links to its own charge) or nothing is linked (`unlinked`).
+ */
+export interface CardPurchaseView {
+  state: 'linked' | 'reversed' | 'unlinked';
+  /** debts.detail.cardPurchase.<state>. */
+  note: string;
+  /** The purchase's expense ("Ver gasto de la compra"). */
+  purchaseTransactionId: string | null;
+  /** The bank's credit that reversed it. */
+  reversalTransactionId: string | null;
+}
+
+export function cardPurchaseView(
+  debt: Pick<
+    ApiDebt,
+    'loanType' | 'purchaseTransactionId' | 'reversalTransactionId'
+  >,
+  t: Localizer['t'],
+): CardPurchaseView | null {
+  if (debt.loanType !== 'card_installments') return null;
+  const reversal = debt.reversalTransactionId ?? null;
+  const state = reversal
+    ? 'reversed'
+    : debt.purchaseTransactionId
+      ? 'linked'
+      : 'unlinked';
+  return {
+    state,
+    note: t(`debts.detail.cardPurchase.${state}`),
+    purchaseTransactionId: debt.purchaseTransactionId,
+    reversalTransactionId: reversal,
+  };
+}
+
 export interface LoanDetailView {
   id: string;
   name: string;
@@ -291,6 +330,8 @@ export interface LoanDetailView {
   periodicFeeLabel: string | null;
   next: { dateLabel: string; amountLabel: string; overdue: boolean } | null;
   schedule: ScheduleRow[];
+  /** Card purchases in installments: how its installments are charged. */
+  cardPurchase: CardPurchaseView | null;
   /** Paid vs everything owed. */
   paidShare: LoanPaidShare;
   outstanding: LoanOutstanding;
@@ -348,11 +389,12 @@ export function buildLoanDetailView(
         item.occurrenceId && (status === 'upcoming' || status === 'overdue')
           ? item.occurrenceId
           : null,
-      // A card purchase whose whole charge is linked: the card bills them.
+      // A card purchase whose whole charge is linked: the card bills them
+      // (unless the bank reversed it: then each has its own charge).
       linkOccurrenceId:
         item.occurrenceId &&
         !item.transactionId &&
-        !debt.purchaseTransactionId &&
+        (!debt.purchaseTransactionId || debt.reversalTransactionId) &&
         (status === 'upcoming' ||
           status === 'overdue' ||
           status === 'historical')
@@ -476,6 +518,7 @@ export function buildLoanDetailView(
         }
       : null,
     schedule: rows,
+    cardPurchase: cardPurchaseView(debt, t),
     paidShare: {
       paid: debt.totalPaid,
       paidLabel: money(debt.totalPaid),

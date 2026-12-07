@@ -2,28 +2,24 @@ import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
 import type { CardPeriodMovementsView } from '@finnit/core/accounts/card-movements';
-import { fullDate } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
-import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { appHref } from '@/lib/nav/app-href';
 
 import { DayGroups } from '../components/day-groups';
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
 
-/** "Movimientos": the cycle's charges by date and what was spent and paid in it. */
-export function MovementsTab({ view, previousDue }: { view: CardPeriodMovementsView; previousDue: string | null }) {
+/** "Gastos": the cycle's charges by day, how many and what they add up to. Payments have their own tab. */
+export function MovementsTab({ view }: { view: CardPeriodMovementsView }) {
   const t = useTranslations('accounts.cardPeriodMovements');
   const tm = useTranslations('accounts.cardMovements');
-  const l = useLocalizer();
   const router = useRouter();
   const figures = [
-    { label: tm('count'), value: String(view.count), className: '' },
-    { label: tm('spent'), value: view.spent, className: 'text-expense' },
-    { label: tm('paidIn'), value: view.paidIn, className: 'text-income' },
+    { label: t('chargesCount'), value: String(view.chargesCount), className: '' },
+    { label: t('chargesTotal'), value: view.spent, className: 'text-expense' },
   ];
   return (
     <TwView className="gap-4">
@@ -37,12 +33,7 @@ export function MovementsTab({ view, previousDue }: { view: CardPeriodMovementsV
           </TwView>
         ))}
       </TwView>
-      {previousDue ? (
-        <Text className="px-1 text-xs text-on-surface-variant">
-          {t('previousNote', { date: fullDate(previousDue, l.locale) })}
-        </Text>
-      ) : null}
-      <DayGroups groups={view.groups} empty={tm('empty')} />
+      <DayGroups groups={view.charges} empty={t('chargesEmpty')} />
       {view.truncated ? (
         <Button
           variant="ghost"

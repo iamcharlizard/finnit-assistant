@@ -11,7 +11,7 @@ import { toDateOnly } from '@finnit/rules/schedule';
 
 import { readerOf, type Reader, type Row } from '../draft';
 import type { LocalContext, RootResolver } from '../local-graphql';
-import { categoryIndex, connection, countsInTotals, num } from './finance';
+import { categoryIndex, connection, countsInTotals, movedPurchaseIds, num } from './finance';
 
 /** The API's NotFoundError, as a local error. */
 export class LocalNotFoundError extends Error {
@@ -196,6 +196,7 @@ export function mapDebt(ledger: DebtLedger, transactions: Map<string, Row>) {
     purposeCategoryId: str(row.purposeCategoryId),
     disbursementTransactionId: str(row.disbursementTransactionId),
     purchaseTransactionId: str(row.purchaseTransactionId),
+    reversalTransactionId: str(row.reversalTransactionId),
     depositAddsToBalance: row.depositAddsToBalance === undefined ? true : Boolean(row.depositAddsToBalance),
     recurringExpenseId: expense?.id ?? null,
     nextPaymentDate: expense?.nextDueDate ?? null,
@@ -372,6 +373,7 @@ export const debtQueries: Record<string, RootResolver> = {
 
     // Income of the months before this one, counted in totals.
     const categories = await categoryIndex(ctx);
+    const moved = await movedPurchaseIds(ctx);
     const incomeFrom = `${lastMonths(today, INCOME_MONTHS + 1)[0]}-01T00:00:00.000Z`;
     const incomeTo = `${today.toISOString().slice(0, 7)}-01T00:00:00.000Z`;
     const income = (await reader.list('Transaction', { userId: ctx.userId, type: 'income' }))
@@ -381,7 +383,7 @@ export const debtQueries: Record<string, RootResolver> = {
           !t.cancelledAt &&
           String(t.txnDate) >= incomeFrom &&
           String(t.txnDate) < incomeTo &&
-          countsInTotals(t, categories),
+          countsInTotals(t, categories, moved),
       )
       .reduce((sum, t) => sum + num(t.amount), 0);
 

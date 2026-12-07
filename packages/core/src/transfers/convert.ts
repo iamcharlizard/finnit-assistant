@@ -39,6 +39,8 @@ export const UNDO_TRANSFER_CONVERSION_MUTATION = `mutation UndoTransferConversio
 export interface ConvertSource {
   id: string;
   type: string;
+  /** Adjustments: which way it moved the balance (+ in, − out). */
+  balanceEffect?: number | null;
   accountId: string;
   currency: string;
   amount: number;
@@ -68,13 +70,44 @@ export function proposedCandidate(
   return first && isNearCandidate(source, first) ? first.id : null;
 }
 
-/** Only expenses and income become transfers. */
-export function canConvertToTransfer(tx: { type: string }): boolean {
-  return tx.type === 'expense' || tx.type === 'income';
+/**
+ * Expenses and income become transfers, and so does an adjustment the bank
+ * sent (a card payment arrives as one: "SU ABONO...GRACIAS"), as long as its
+ * direction is known. Not "Diferencia con el banco" nor a balance set by
+ * hand: `bankDifference` must be known to be false, so lists that don't
+ * load it never offer adjustments.
+ */
+export function canConvertToTransfer(tx: {
+  type: string;
+  source?: string;
+  balanceEffect?: number | null;
+  bankDifference?: boolean | null;
+}): boolean {
+  if (tx.type === 'expense' || tx.type === 'income') return true;
+  return isBankAdjustment(tx) && tx.bankDifference === false;
 }
 
-/** Money leaving (an expense) or arriving (an income). */
-export function convertDirection(tx: { type: string }): 'out' | 'in' {
+/** An adjustment from the bank that moved the balance one known way. */
+function isBankAdjustment(tx: {
+  type: string;
+  source?: string;
+  balanceEffect?: number | null;
+}): boolean {
+  return (
+    tx.type === 'adjustment' &&
+    tx.source !== undefined &&
+    tx.source !== 'manual' &&
+    Boolean(tx.balanceEffect)
+  );
+}
+
+/** Money leaving (an expense) or arriving (an income); adjustments by their effect. */
+export function convertDirection(tx: {
+  type: string;
+  balanceEffect?: number | null;
+}): 'out' | 'in' {
+  if (tx.type === 'adjustment')
+    return (tx.balanceEffect ?? 0) > 0 ? 'in' : 'out';
   return tx.type === 'income' ? 'in' : 'out';
 }
 
@@ -108,15 +141,17 @@ export function convertTargets(
 
 /**
  * Whether "Registrar como pago a tarjeta de crédito" applies: an expense
- * when the user has a credit card other than its account, or an income
- * received on a credit card (the payment as the card sees it).
+ * when the user has a credit card other than its account, or an income (or
+ * the bank's payment adjustment) received on a credit card (the payment as
+ * the card sees it).
  */
 export function canRecordCardPayment(
-  source: Pick<ConvertSource, 'type' | 'accountId'>,
+  source: Pick<ConvertSource, 'type' | 'accountId' | 'balanceEffect'>,
   accountType: string | null | undefined,
   creditCardIds: ReadonlyArray<string>,
 ): boolean {
-  if (!canConvertToTransfer(source)) return false;
+  // `source` was already found convertible (an adjustment only gets here then).
+  if (!['expense', 'income', 'adjustment'].includes(source.type)) return false;
   return convertDirection(source) === 'out'
     ? creditCardIds.some((id) => id !== source.accountId)
     : accountType === 'credit';

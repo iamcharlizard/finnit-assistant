@@ -194,6 +194,13 @@ export class Debt {
   })
   purchaseTransactionId?: string;
 
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Card installments: the bank's credit that reversed the purchase when it moved to installments (then each installment is billed with its own charge)",
+  })
+  reversalTransactionId?: string;
+
   @Field({
     description:
       'destination = deposit: the money was added to an account balance (false = already spent, only the debt was recorded)',
@@ -740,6 +747,15 @@ export class CreateDebtInput {
   @IsOptional()
   @IsString()
   purchaseTransactionId?: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "Card installments: the bank's credit on the card that reversed the purchase when it moved to installments",
+  })
+  @IsOptional()
+  @IsString()
+  reversalTransactionId?: string;
 
   @Field({ nullable: true })
   @IsOptional()

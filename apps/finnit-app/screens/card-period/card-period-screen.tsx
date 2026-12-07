@@ -40,8 +40,13 @@ type Loaded = { period: ApiCardPeriod; view: CardPeriodMovementsView; previousDu
 /**
  * One billing cycle of a credit card, opened from "Ir a detalles del
  * periodo": its summary with "Pagar este periodo", and in tabs (`?tab=`)
- * its movements as its numbers count them, the payments made to it after
- * the cut-off (what "Pagado" adds up) and the installments it bills.
+ * its charges ("Gastos"; the tab keeps the value `movements`), the
+ * payments made to it after the cut-off (what "Pagado" adds up) with its
+ * other credits, and the installments it bills.
+ *
+ * The summary and the tabs stay fixed under the header (Screen's
+ * `sticky`); only the open tab scrolls, its day titles sticking under them
+ * (StickyGroup), like the history.
  */
 export function CardPeriodScreen() {
   const params = useLocalSearchParams<{ accountId: string; statementDate: string; tab?: string }>();
@@ -100,30 +105,31 @@ export function CardPeriodScreen() {
       error={!loaded && error ? requestErrorMessage(error, l.t) : undefined}
       onRefresh={() => load().then(show, setError)}
       sticky={
-        <Segmented
-          accessibilityLabel={t('movements')}
-          options={CARD_PERIOD_TABS.map((value) => ({ value, label: t(`tabs.${value}`) }))}
-          value={tab}
-          onValueChange={(next: CardPeriodTab) => router.setParams({ tab: next === 'movements' ? undefined : next })}
-        />
+        <TwView className="gap-3">
+          {period ? <CardPeriodSummary period={period} compact payLabel={tp('payThis')} /> : null}
+          <Segmented
+            accessibilityLabel={t('tabs.movements')}
+            options={CARD_PERIOD_TABS.map((value) => ({ value, label: t(`tabs.${value}`) }))}
+            value={tab}
+            onValueChange={(next: CardPeriodTab) => router.setParams({ tab: next === 'movements' ? undefined : next })}
+          />
+        </TwView>
       }
     >
       {period && view && loaded ? (
-        <TwView className="gap-5">
-          <CardPeriodSummary period={period} compact payLabel={tp('payThis')} />
-          {tab === 'movements' ? (
-            <MovementsTab view={view} previousDue={loaded.previousDue} />
-          ) : tab === 'payments' ? (
-            <PaymentsTab
-              view={view}
-              open={period.status === 'open'}
-              statementDate={loaded.period.statementDate.slice(0, 10)}
-              paymentDueDate={loaded.period.paymentDueDate.slice(0, 10)}
-            />
-          ) : (
-            <InstallmentsTab period={period} />
-          )}
-        </TwView>
+        tab === 'movements' ? (
+          <MovementsTab view={view} />
+        ) : tab === 'payments' ? (
+          <PaymentsTab
+            view={view}
+            open={period.status === 'open'}
+            statementDate={loaded.period.statementDate.slice(0, 10)}
+            paymentDueDate={loaded.period.paymentDueDate.slice(0, 10)}
+            previousDue={loaded.previousDue}
+          />
+        ) : (
+          <InstallmentsTab period={period} />
+        )
       ) : null}
     </Screen>
   );

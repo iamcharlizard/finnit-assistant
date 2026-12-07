@@ -16,7 +16,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useLocale } from '@/lib/i18n/i18n-provider';
 import { offlineSync } from '@/lib/offline/sync-service';
-import { fileQueue, type FileJob } from '@/lib/offline/file-queue';
+import { fileQueue, type FileJob, type UploadProblem } from '@/lib/offline/file-queue';
 import { useFileJobs, useSyncState } from '@/lib/offline/use-sync-state';
 import { ConflictSheet } from './conflict-sheet';
 import { useConflictLabel, useOpLabel, useRefusal } from './use-op-labels';
@@ -44,8 +44,18 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
     if (job.kind === 'receipt') router.push({ pathname: '/new-entry', params: { receipt: job.resultId } });
     else if (job.kind === 'screenshot') router.push({ pathname: '/screenshot/[id]', params: { id: job.resultId } });
   };
-  const fileDetail = (job: FileJob) =>
-    job.status === 'failed' && job.error ? t(`files.failed.${job.error}`) : `${t(`files.status.${job.status}`)} · ${syncTime(job.createdAt, locale)}`;
+  const fileDetail = (job: FileJob) => {
+    if (job.status === 'failed' && job.error) return t(`files.failed.${job.error}`);
+    // Waiting after a try that failed: say why, not just "Esperando conexión".
+    const status = job.status === 'waiting' && job.problem ? waitingLabel(job.problem) : t(`files.status.${job.status}`);
+    return `${status} · ${syncTime(job.createdAt, locale)}`;
+  };
+  const waitingLabel = ({ status, detail }: UploadProblem) => {
+    if (status === 0) return detail ? t('files.problem.noResponseDetail', { detail }) : t('files.problem.noResponse');
+    if (status === 401) return t('files.problem.session');
+    if (status === 429) return t('files.problem.rateLimited');
+    return t('files.problem.server', { status });
+  };
 
   const openRow = (op: OutboxOp) => {
     if (op.entity !== 'Transaction' || !op.entityId) return;

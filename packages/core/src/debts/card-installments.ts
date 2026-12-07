@@ -168,6 +168,12 @@ export interface CardInstallmentForm {
   /** The card's expense of the whole purchase ('' = none). */
   purchaseTransactionId: string;
   /**
+   * The bank's credit that returned the purchase when it moved to
+   * installments (paso a meses; '' = none): each installment is then a
+   * charge of its own on the card, so none counts as billed.
+   */
+  reversalTransactionId: string;
+  /**
    * The installments as the user changed them (day and raw amount, e.g.
    * "332.66"); null = on the card's cut-offs, split evenly. Changing the
    * total, months, date, card or interest starts them over.
@@ -215,6 +221,8 @@ export interface CardInstallmentPrefill {
   principal?: string;
   purchaseDate?: string;
   purchaseTransactionId?: string;
+  /** The credit that reversed the purchase (paso a meses). */
+  reversalTransactionId?: string;
 }
 
 export function newCardInstallmentForm(
@@ -234,8 +242,11 @@ export function newCardInstallmentForm(
     installmentAmount: '',
     purchaseDate: prefill.purchaseDate ?? today,
     installmentsPaid: '0',
-    paidTouched: false,
+    // With a reversal every installment has its own charge: none is billed
+    // without one, so the count doesn't follow the dates.
+    paidTouched: Boolean(prefill.reversalTransactionId),
     purchaseTransactionId: prefill.purchaseTransactionId ?? '',
+    reversalTransactionId: prefill.reversalTransactionId ?? '',
     schedule: null,
   };
 }
@@ -537,6 +548,9 @@ export function buildCardInstallmentInput(
   };
   if (form.purchaseTransactionId) {
     input.purchaseTransactionId = form.purchaseTransactionId;
+  }
+  if (form.reversalTransactionId) {
+    input.reversalTransactionId = form.reversalTransactionId;
   }
   if (form.schedule) {
     input.installmentSchedule = form.schedule.map((r) => ({

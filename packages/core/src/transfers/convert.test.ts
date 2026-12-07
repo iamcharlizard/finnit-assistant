@@ -54,6 +54,39 @@ describe('convert to transfer', () => {
     assert.equal(convertDirection({ type: 'expense' }), 'out');
   });
 
+  it("converts the bank's adjustments when known not to be the bank difference", () => {
+    const bank = {
+      type: 'adjustment',
+      source: 'imported',
+      balanceEffect: 1300,
+      bankDifference: false,
+    };
+    assert.equal(canConvertToTransfer(bank), true);
+    assert.equal(convertDirection(bank), 'in');
+    assert.equal(convertDirection({ ...bank, balanceEffect: -50 }), 'out');
+    // "Diferencia con el banco", or a list that doesn't know.
+    assert.equal(
+      canConvertToTransfer({ ...bank, bankDifference: true }),
+      false,
+    );
+    assert.equal(
+      canConvertToTransfer({ ...bank, bankDifference: undefined }),
+      false,
+    );
+    // A balance set by hand, or one whose direction is unknown.
+    assert.equal(canConvertToTransfer({ ...bank, source: 'manual' }), false);
+    assert.equal(canConvertToTransfer({ ...bank, balanceEffect: null }), false);
+    // The card payment as the card sees it.
+    assert.equal(
+      canRecordCardPayment(
+        { ...source, type: 'adjustment', balanceEffect: 1300, accountId: 'nu' },
+        'credit',
+        ['nu'],
+      ),
+      true,
+    );
+  });
+
   it('offers the other open accounts in the same currency', () => {
     const targets = convertTargets(
       [

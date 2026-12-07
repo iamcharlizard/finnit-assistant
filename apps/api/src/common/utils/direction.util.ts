@@ -25,6 +25,7 @@ export const DIRECTION_SELECT = {
   debtCharge: { select: { id: true } },
   debtDisbursement: { select: { id: true } },
   debtPurchase: { select: { id: true } },
+  debtReversal: { select: { id: true } },
   bankDifferenceOf: { select: { id: true } },
   recurringPayment: { select: { id: true } },
 } satisfies Prisma.TransactionSelect;
@@ -59,7 +60,8 @@ export function directionBlockOf(movement: DirectionMovement): DirectionBlock {
     movement.debtPayments.length > 0 ||
     movement.debtCharge ||
     movement.debtDisbursement ||
-    movement.debtPurchase
+    movement.debtPurchase ||
+    movement.debtReversal
   ) {
     return 'loan';
   }

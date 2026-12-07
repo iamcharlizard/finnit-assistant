@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { CalendarSearch, Inbox, SearchX } from 'lucide-react';
 
 import { Button } from '@finnit/ui/components/ui/button';
-import { LabelSm } from '@finnit/ui/components/ui/typography';
+import { StickyDayHeading } from '@/components/sticky/sticky-day-heading';
 import { cn } from '@finnit/ui/lib/utils';
 
 import { EmptyState } from '@/components/finance/empty-state';
@@ -143,10 +143,7 @@ export function HistoryList({
         const net = dayNet(group.rows);
         return (
           <section key={group.day} className="mb-8">
-            <div className="glass sticky top-[var(--history-day-top,12rem)] z-10 mb-3 flex items-baseline justify-between gap-3 rounded-full border border-glass-border bg-glass px-4 py-2 shadow-elevation">
-              <LabelSm as="h2" className="block">
-                {group.heading}
-              </LabelSm>
+            <StickyDayHeading heading={group.heading}>
               {net && net.amount !== 0 ? (
                 <span
                   className={cn(
@@ -159,7 +156,7 @@ export function HistoryList({
                   })}
                 </span>
               ) : null}
-            </div>
+            </StickyDayHeading>
             <div className="flex flex-col gap-2">
               {group.items.map((item) =>
                 item.kind === 'transfer' ? (

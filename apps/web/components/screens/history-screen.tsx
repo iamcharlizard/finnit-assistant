@@ -17,7 +17,7 @@ import { HistoryFilters } from '@/components/history/history-filters/history-fil
 import { HistoryList } from '@/components/history/history-list';
 import { HistoryMonth } from '@/components/history/history-month';
 import { TopCategoriesCard } from '@/components/history/top-categories-card';
-import { useStickyTops } from '@/components/history/use-sticky-tops';
+import { useStickyTops } from '@/components/sticky/use-sticky-tops';
 import { PageHeader } from '@/components/page-header';
 import { TransferSuggestionsPanel } from '@/components/transfers/transfer-suggestions-panel';
 import {
@@ -137,7 +137,7 @@ export function HistoryScreen({
           From @3xl: the month on top of the aside (below, the toolbar has
           it), the account the list is filtered by, then the top categories.
         */}
-        <aside className="flex flex-col gap-4 empty:hidden @3xl:sticky @3xl:top-[var(--history-top,6rem)] @3xl:self-start">
+        <aside className="flex flex-col gap-4 empty:hidden @3xl:sticky @3xl:top-[var(--sticky-top,6rem)] @3xl:self-start">
           <MonthCard filters={filters} today={data.today} />
           {data.account ? (
             <div className="hidden @3xl:block">

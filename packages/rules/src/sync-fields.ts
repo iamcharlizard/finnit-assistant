@@ -48,6 +48,7 @@ export const USER_FIELDS: Record<string, readonly string[]> = {
     'periodicFee',
     'purposeCategoryId',
     'depositAddsToBalance',
+    'reversalTransactionId',
   ],
   DebtCharge: [
     'date',

@@ -23,13 +23,22 @@ export function pickableCategoryWhere(
 /**
  * Movements that count in income/expense totals, reports and charts: the
  * ones without a category or whose category the user didn't leave out
- * ("no cuenta en sumas"). Put it in an `AND`, it carries its own `OR`.
+ * ("no cuenta en sumas"), except a card purchase the bank reversed when it
+ * moved to installments (its plan has the reversal linked: the installments
+ * count instead). Put it in an `AND`, it carries its own `AND`/`OR`.
  */
 export function countedInTotalsWhere(): Prisma.TransactionWhereInput {
   return {
-    OR: [
-      { categoryId: null },
-      { category: { is: { excludeFromTotals: false } } },
+    AND: [
+      {
+        OR: [
+          { categoryId: null },
+          { category: { is: { excludeFromTotals: false } } },
+        ],
+      },
+      {
+        NOT: { debtPurchase: { is: { reversalTransactionId: { not: null } } } },
+      },
     ],
   };
 }

@@ -11,6 +11,8 @@ const plain = {
   canLinkRecurring: false,
   recurring: null,
   canLinkCardInstallment: false,
+  canLinkInstallmentsReversal: false,
+  installmentsReversal: null,
   canLinkLoan: false,
   loan: null,
   mergeable: false,
@@ -62,5 +64,21 @@ describe('a movement detail’s actions', () => {
       loan: { href: '/debts/1', label: 'Auto', occurrenceId: null },
     });
     assert.ok(!keys.includes('unlinkLoan'));
+  });
+
+  it('links a credit as a paso a meses, or unlinks it', () => {
+    assert.deepEqual(
+      detailActionKeys({
+        ...plain,
+        canLinkCardInstallment: true,
+        canLinkInstallmentsReversal: true,
+      }),
+      ['edit', 'linkCardInstallment', 'linkInstallmentsReversal', 'delete'],
+    );
+    const linked = detailActionKeys({
+      ...plain,
+      installmentsReversal: { debtId: 'd1', label: 'Regalo', href: '/x' },
+    });
+    assert.deepEqual(linked, ['edit', 'unlinkInstallmentsReversal', 'delete']);
   });
 });

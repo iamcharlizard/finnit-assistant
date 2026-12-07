@@ -48,6 +48,7 @@ const PLAN_SELECT = {
   installmentAmount: true,
   totalToRepay: true,
   purchaseTransactionId: true,
+  reversalTransactionId: true,
   linkedAccount: {
     select: {
       creditCardTerms: { select: { statementDay: true, paymentDueDay: true } },
@@ -178,6 +179,9 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
         const occurrences = plan.recurringExpense?.occurrences ?? [];
         const withMovement = occurrences.some((o) => o.transactionId);
         const purchaseLinked = Boolean(plan.purchaseTransactionId);
+        // The bank reversed the purchase (moved to installments): the card
+        // bills it month by month, each installment with its charge.
+        const reversed = Boolean(plan.reversalTransactionId);
         const purchaseFits = fitsPurchase(
           { amount, day },
           { principal: Number(plan.principal), purchaseDay },
@@ -187,36 +191,37 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
           [plan.recurringExpense?.merchantPattern, plan.name, plan.description],
           new Set(),
         );
-        const installments = purchaseLinked
-          ? []
-          : occurrences
-              .filter(
-                (o) =>
-                  !o.transactionId &&
-                  (o.status !== OccurrenceStatus.paid ||
-                    o.transactionId === null),
-              )
-              .map((o) => {
-                const due = dayKey(o.dueDate);
-                const expected = Number(o.expectedAmount);
-                return {
-                  occurrenceId: o.id,
-                  number: numberOf(plan, o.id),
-                  dueDate: o.dueDate,
-                  amount: expected,
-                  fits: fitsInstallment(
-                    { amount, day },
-                    { amount: expected, day: due },
-                  ),
-                  state:
-                    o.status === OccurrenceStatus.paid
-                      ? 'paid_without_movement'
-                      : o.status === OccurrenceStatus.missed || due < today
-                        ? 'overdue'
-                        : 'open',
-                };
-              });
-        const canLinkPurchase = !purchaseLinked && !withMovement;
+        const installments =
+          purchaseLinked && !reversed
+            ? []
+            : occurrences
+                .filter(
+                  (o) =>
+                    !o.transactionId &&
+                    (o.status !== OccurrenceStatus.paid ||
+                      o.transactionId === null),
+                )
+                .map((o) => {
+                  const due = dayKey(o.dueDate);
+                  const expected = Number(o.expectedAmount);
+                  return {
+                    occurrenceId: o.id,
+                    number: numberOf(plan, o.id),
+                    dueDate: o.dueDate,
+                    amount: expected,
+                    fits: fitsInstallment(
+                      { amount, day },
+                      { amount: expected, day: due },
+                    ),
+                    state:
+                      o.status === OccurrenceStatus.paid
+                        ? 'paid_without_movement'
+                        : o.status === OccurrenceStatus.missed || due < today
+                          ? 'overdue'
+                          : 'open',
+                  };
+                });
+        const canLinkPurchase = !purchaseLinked && (!withMovement || reversed);
         const score =
           (nameMatches ? 4 : 0) +
           (canLinkPurchase && purchaseFits ? 3 : 0) +
@@ -229,6 +234,7 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
           installmentAmount: Number(plan.installmentAmount ?? 0),
           purchaseDate: plan.startDate!,
           purchaseLinked,
+          reversed,
           canLinkPurchase,
           purchaseFits,
           nameMatches,
@@ -436,7 +442,10 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
         'This purchase already has its charge; unlink it first',
       );
     }
-    if (plan.recurringExpense?.occurrences.some((o) => o.transactionId)) {
+    if (
+      !plan.reversalTransactionId &&
+      plan.recurringExpense?.occurrences.some((o) => o.transactionId)
+    ) {
       throw new ConflictError(
         'Its installments are already linked to movements: the purchase is not on the card as a whole',
       );
@@ -471,7 +480,10 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
         where: { id: debtId },
         data: { purchaseTransactionId: movement.id },
       });
-      await this.billInstallments(tx, debtId, localToday());
+      // A reversed purchase is billed month by month, never by the card.
+      if (!plan.reversalTransactionId) {
+        await this.billInstallments(tx, debtId, localToday());
+      }
     });
     return this.debts.findById(debtId, userId);
   }
@@ -508,6 +520,8 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
         ...(debtId ? { id: debtId } : {}),
         loanType: LoanType.card_installments,
         purchaseTransactionId: { not: null },
+        // Reversed when it moved to installments: billed month by month.
+        reversalTransactionId: null,
         status: DebtStatus.active,
       },
       select: {
@@ -610,7 +624,8 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
     const plans = (await this.plansOf(this.prisma, userId, accountId)).filter(
       (p) =>
         !p.purchaseTransactionId &&
-        !p.recurringExpense?.occurrences.some((o) => o.transactionId),
+        (Boolean(p.reversalTransactionId) ||
+          !p.recurringExpense?.occurrences.some((o) => o.transactionId)),
     );
     if (plans.length === 0) return 0;
     let linked = 0;

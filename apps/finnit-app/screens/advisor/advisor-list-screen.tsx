@@ -61,7 +61,10 @@ export function AdvisorListScreen() {
   // Unknown (first start, flags not answered yet): wait on the loading state.
   if (featureState === 'off') return <Redirect href="/dashboard" />;
 
-  const status = accepted ?? data?.advisorStatus ?? null;
+  // After "Aceptar", the API's answer wins once it knows: the one kept from
+  // accepting may be older (the AI switched on or a message spent since).
+  const fetched = data?.advisorStatus ?? null;
+  const status = fetched?.consented ? fetched : (accepted ?? fetched);
   const gate = screenGate({ status, online, fetching, failed: Boolean(error) });
   const first = data ? conversationsPageOf(data.advisorConversations) : null;
   const conversations = [...(first?.conversations ?? []), ...(more?.conversations ?? [])];
@@ -122,7 +125,12 @@ export function AdvisorListScreen() {
       {gate === 'offline' || gate === 'disabled' || gate === 'ai_unavailable' ? (
         <GateState reason={gate} onRetry={gate === 'disabled' ? undefined : refresh} />
       ) : null}
-      {gate === 'consent' ? <ConsentPanel onAccepted={setAccepted} onDecline={() => router.back()} /> : null}
+      {gate === 'consent' ? <ConsentPanel
+          onAccepted={(next) => {
+            setAccepted(next);
+            refresh();
+          }}
+          onDecline={() => router.back()} /> : null}
       {ready ? (
         <TwView className="gap-2">
           <Button

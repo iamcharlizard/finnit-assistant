@@ -57,7 +57,10 @@ export function AdvisorChatScreen() {
     pause: !enabled,
   });
   const [accepted, setAccepted] = React.useState<AdvisorStatus | null>(null);
-  const status = accepted ?? data?.advisorStatus ?? null;
+  // After "Aceptar", the API's answer wins once it knows: the one kept from
+  // accepting may be older (the AI switched on or a message spent since).
+  const fetched = data?.advisorStatus ?? null;
+  const status = fetched?.consented ? fetched : (accepted ?? fetched);
   const onConversation = React.useCallback((newId: string) => router.setParams({ id: newId }), [router]);
   const turn = useAdvisorTurn({ conversationId: routeId, quota: quotaOf(status), onConversation });
   const { thread, send } = turn;
@@ -115,7 +118,12 @@ export function AdvisorChatScreen() {
           <LogoSpinner size={40} accessibilityLabel={t('thinking')} />
         </TwView>
       ) : gate === 'consent' ? (
-        centered(<ConsentPanel onAccepted={setAccepted} onDecline={() => router.back()} />)
+        centered(<ConsentPanel
+            onAccepted={(next) => {
+              setAccepted(next);
+              reexecute({ requestPolicy: 'network-only' });
+            }}
+            onDecline={() => router.back()} />)
       ) : gate === 'offline' || gate === 'disabled' || gate === 'ai_unavailable' ? (
         centered(<GateState reason={gate} onRetry={() => reexecute({ requestPolicy: 'network-only' })} />)
       ) : gate === 'error' || turn.loadError ? (

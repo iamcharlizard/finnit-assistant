@@ -14,6 +14,10 @@ export interface SessionUser {
   avatar?: UserAvatar | null;
   /** The privacy PIN: set, and unlocked in this browser right now. */
   privacy?: { hasPin: boolean; unlocked: boolean };
+  /** How the account can sign in; undefined when the API doesn't say yet. */
+  hasPassword?: boolean;
+  hasGoogle?: boolean;
+  hasApple?: boolean;
 }
 
 const SessionContext = React.createContext<SessionUser | null>(null);

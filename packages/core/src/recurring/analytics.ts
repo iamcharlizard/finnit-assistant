@@ -11,6 +11,7 @@ import {
 } from '@finnit/rules/recurring-savings';
 
 import { pieSlices, type PieSlice } from '../finance/pie';
+import { MASKED_AMOUNT, maskRowLabels } from '../finance/mask';
 import { DEFAULT_CURRENCY, formatMoney, roundCents } from '../finance/money';
 import type { Localizer } from '../i18n/translator';
 import type { EssentialLevel } from './types';
@@ -181,6 +182,32 @@ export function buildRecurringAnalytics(
             LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.value - a.value,
         ),
       pending: savings.pending,
+    },
+  };
+}
+
+/**
+ * The recurring payments' analytics with every amount hidden ("ocultar
+ * montos"): the monthly total, the donuts' and levels' amounts, the
+ * savings, each expense and the debts. Shares (percentages, the donuts'
+ * slices) stay, as on Inicio.
+ */
+export function maskRecurringAnalytics(
+  analytics: RecurringAnalytics,
+): RecurringAnalytics {
+  const m = MASKED_AMOUNT;
+  const { essentials } = analytics;
+  return {
+    ...analytics,
+    monthly: m,
+    byCategory: analytics.byCategory.map((s) => ({ ...s, amount: m })),
+    byKind: analytics.byKind.map((s) => ({ ...s, amount: m })),
+    debts: { ...analytics.debts, amount: m },
+    essentials: {
+      ...essentials,
+      levels: essentials.levels.map((level) => ({ ...level, amount: m })),
+      savings: m,
+      items: essentials.items.map(maskRowLabels),
     },
   };
 }

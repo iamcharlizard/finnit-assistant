@@ -7,12 +7,14 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { GoogleIdTokenVerifier } from './google-id-token.verifier';
 import { AppleIdTokenVerifier } from './apple-id-token.verifier';
 import { SessionsModule } from '../sessions/sessions.module';
+import { MailModule } from '../mail/mail.module';
 import { getJwtSecret } from '../../common/utils/jwt-secret.util';
 
 @Module({
   imports: [
     PassportModule,
     SessionsModule,
+    MailModule,
     JwtModule.register({
       secret: getJwtSecret(),
       signOptions: { expiresIn: '15m' },

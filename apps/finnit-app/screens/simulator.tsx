@@ -3,12 +3,13 @@ import Svg, { Path } from 'react-native-svg';
 import { useTranslations } from 'use-intl';
 import { Info, RotateCcw } from 'lucide-react-native';
 
+import { maskIf } from '@finnit/core/finance/mask';
 import { formatMoney } from '@finnit/core/finance/money';
 import { todayKey } from '@finnit/core/finance/dates';
 import { parseMoneyField, parsePercentField } from '@finnit/core/simulator/form';
 import { clampMonths, isNeutral, neutralScenario, simulate, type IncomeMode, type Scenario } from '@finnit/core/simulator/scenario';
 import { SIMULATOR_QUERY, type SimulatorResult } from '@finnit/core/simulator/request';
-import { buildSimulatorData, describeResult, type SimulatorData } from '@finnit/core/simulator/view';
+import { buildSimulatorData, describeResult, maskResultView, type SimulatorData } from '@finnit/core/simulator/view';
 import { cn } from '@finnit/ui-native/lib/utils';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { useToken } from '@finnit/ui-native/theme/theme-root';
@@ -23,6 +24,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 import { Screen } from '@/components/shell/screen';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 const PRESETS = [6, 12, 24, 36] as const;
 
@@ -84,8 +86,12 @@ function Simulator({ data }: { data: SimulatorData }) {
     months,
   };
   const result = simulate(data.baseline, scenario);
-  const view = describeResult(result, data, l);
-  const money = (n: number) => formatMoney(n, data.currency, l.locale);
+  // "Ocultar montos": every figure starts from the real balance, income and
+  // expenses, so all are masked (and the chart left out); inputs stay.
+  const { hidden } = useAmountsVisibility();
+  const described = describeResult(result, data, l);
+  const view = hidden ? maskResultView(described) : described;
+  const money = (n: number) => maskIf(hidden, formatMoney(n, data.currency, l.locale));
   const reset = () => {
     setMonths(neutral0.months);
     setMode(neutral0.incomeMode);
@@ -106,7 +112,7 @@ function Simulator({ data }: { data: SimulatorData }) {
             [t('baseline.balance'), money(data.baseline.balance)],
             [t('baseline.income'), money(data.baseline.income)],
             [t('baseline.expenses'), money(data.baseline.expenses)],
-            [t('baseline.net'), formatMoney(result.baselineNet, data.currency, l.locale, { sign: 'always' })],
+            [t('baseline.net'), maskIf(hidden, formatMoney(result.baselineNet, data.currency, l.locale, { sign: 'always' }))],
           ].map(([label, value]) => (
             <TwView key={label} style={{ width: '50%' }}>
               <Text className="text-xs text-on-surface-variant">{label}</Text>
@@ -130,7 +136,7 @@ function Simulator({ data }: { data: SimulatorData }) {
           {t('chart.title')}
         </Text>
         <Text className="text-xs text-on-surface-variant">{t('chart.net', { baseline: view.baselineNet, scenario: view.scenarioNet })}</Text>
-        <BalanceChart baseline={result.baseline} scenario={result.scenario} />
+        {hidden ? null : <BalanceChart baseline={result.baseline} scenario={result.scenario} />}
       </Card>
 
       <Card className="gap-3">

@@ -6,7 +6,7 @@ import { CalendarCheck } from 'lucide-react-native';
 import { firstDayOf, fullDate, monthOf, shiftMonth, todayKey, weekdayNames, type DayKey } from '@finnit/core/finance/dates';
 import { applyPaymentFilters, DEFAULT_PAYMENT_FILTERS } from '@finnit/core/recurring/payment-filters';
 import { RECURRING_QUERY, recurringData, recurringVariables, type RecurringResult } from '@finnit/core/recurring/request';
-import { buildRecurringView, type PaymentItem } from '@finnit/core/recurring/view';
+import { buildRecurringView, maskRecurringView, type PaymentItem } from '@finnit/core/recurring/view';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { RecurringCalendar } from '@finnit/ui-native/components/finance/recurring-calendar';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -18,6 +18,7 @@ import { PaymentListItem } from '@/components/recurring/payment-list-item';
 import { usePaymentActions } from '@/components/recurring/use-payment-actions';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
 
 /**
@@ -35,12 +36,14 @@ export function UpcomingCalendar() {
   const [month, setMonth] = React.useState<DayKey>(today);
   const [selectedDay, setSelectedDay] = React.useState<DayKey | null>(today);
   const actions = usePaymentActions({ today });
-  const { view, loading, refresh } = useView({
+  const { hidden } = useAmountsVisibility();
+  const { view: built, loading, refresh } = useView({
     query: RECURRING_QUERY,
     variables: recurringVariables('month', month),
     build: (data: RecurringResult, loc) => buildRecurringView(recurringData(data), { view: 'month', date: month, today }, loc),
   });
   useOnTransactionsChanged(() => void refresh());
+  const view = built && hidden ? maskRecurringView(built) : built;
 
   const go = (delta: number) => {
     setSelectedDay(null);

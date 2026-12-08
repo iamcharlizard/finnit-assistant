@@ -28,7 +28,6 @@ import { Toaster } from '@finnit/ui-native/components/ui/toaster';
 
 import { AnimatedSplash } from '@/components/shell/animated-splash';
 import { UpdateBanner } from '@/components/shell/update-banner';
-import { ThemeProvider } from '@/contexts/ThemeContext';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { I18nProvider } from '@/lib/i18n/i18n-provider';
 import { AppearanceProvider, useAppearance } from '@/lib/theme/appearance';
@@ -67,13 +66,10 @@ function ThemedApp() {
   return (
     <ThemeRoot theme={theme}>
       <MoneyFormatProvider country="MX">
-        {/* Legacy isDark context for the screens not migrated yet. */}
-        <ThemeProvider>
-          <Navigation />
-          {/* An OTA update downloaded meanwhile: "Reiniciar" (never automatic). */}
-          <UpdateBanner />
-          <Toaster />
-        </ThemeProvider>
+        <Navigation />
+        {/* An OTA update downloaded meanwhile: "Reiniciar" (never automatic). */}
+        <UpdateBanner />
+        <Toaster />
       </MoneyFormatProvider>
     </ThemeRoot>
   );
@@ -107,6 +103,9 @@ function Navigation() {
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="login" />
+        {/* Public: a forgotten password (the emailed link opens reset-password). */}
+        <Stack.Screen name="forgot-password" />
+        <Stack.Screen name="reset-password" />
         <Stack.Screen name="(app)" options={{ animation: 'none' }} />
         <Stack.Screen name="dev/theme-preview" />
         <Stack.Screen name="+not-found" options={{ headerShown: true }} />

@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 import { SearchCheck } from 'lucide-react-native';
 
 import type { DayKey } from '@finnit/core/finance/dates';
-import { toSuggestionCard } from '@finnit/core/recurring/suggestions';
+import { maskSuggestionCard, toSuggestionCard } from '@finnit/core/recurring/suggestions';
 import type { ApiRecurringSuggestion } from '@finnit/core/recurring/types';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -11,6 +11,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { SuggestionCard } from '@/components/recurring/suggestion-card';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 import type { RecurringActions } from '../use-recurring-actions';
 
@@ -33,6 +34,7 @@ export function SuggestionsTab({
 }) {
   const t = useTranslations();
   const l = useLocalizer();
+  const { hidden } = useAmountsVisibility();
 
   if (loading) {
     return <Text className="py-6 text-center text-on-surface-variant">{t('recurring.suggestions.loading')}</Text>;
@@ -53,7 +55,7 @@ export function SuggestionsTab({
       {suggestions.map((suggestion) => (
         <SuggestionCard
           key={suggestion.fingerprint}
-          card={toSuggestionCard(suggestion, today, l)}
+          card={hidden ? maskSuggestionCard(toSuggestionCard(suggestion, today, l)) : toSuggestionCard(suggestion, today, l)}
           busy={actions.busyKey === suggestion.fingerprint}
           onAdd={() => void actions.addSuggestion(suggestion)}
           onDismiss={() => void actions.dismiss(suggestion)}

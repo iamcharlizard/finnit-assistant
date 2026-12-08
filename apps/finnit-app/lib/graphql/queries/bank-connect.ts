@@ -22,6 +22,15 @@ export const BANK_CONNECTIONS_QUERY = `
   }
 `;
 
+/** Whether bank connections are on (admins can switch them off platform-wide). */
+export const BANK_SYNC_AVAILABLE_QUERY = `
+  query BankSyncAvailable {
+    bankSyncAvailable
+  }
+`;
+
+export type BankSyncAvailableResult = { bankSyncAvailable: boolean };
+
 export type FinnitAccountType = 'cash' | 'credit' | 'debit' | 'ewallet' | 'savings';
 
 export type FinnitAccount = {

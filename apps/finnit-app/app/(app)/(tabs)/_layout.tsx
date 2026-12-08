@@ -21,6 +21,7 @@ import {
 import { useTour } from '@finnit/ui-native/components/tour/tour-context';
 import { TourProvider } from '@finnit/ui-native/components/tour/tour-provider';
 
+import { useFeature } from '@/lib/features/features-provider';
 import { NAV_ITEM_ICONS } from '@/lib/nav/icons';
 import { useOnTourRequest } from '@/lib/onboarding/onboarding';
 import { usePushPrompt } from '@/lib/push/use-push';
@@ -61,7 +62,8 @@ export default function TabsLayout() {
     requestPolicy: 'cache-and-network',
   });
   const hasCreditCard = (cards?.accounts.totalCount ?? 0) > 0;
-  const steps = React.useMemo(() => tourSteps(t), [t]);
+  const advisor = useFeature('advisor');
+  const steps = React.useMemo(() => tourSteps(t, { advisor }), [t, advisor]);
 
   const tabs = BOTTOM_NAV_KEYS.map((key): BottomNavTab => {
     const entry = entries.find((e) => e.entry.key === key)!.entry;

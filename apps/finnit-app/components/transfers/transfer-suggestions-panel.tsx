@@ -5,6 +5,7 @@ import { ArrowLeftRight, UserRound, X } from 'lucide-react-native';
 import { requestErrorMessage } from '@finnit/core/graphql/request';
 import {
   RESOLVE_TRANSFER_SUGGESTION_MUTATION,
+  maskTransferSuggestion,
   type ResolveInput,
   type TransferSuggestionView,
 } from '@finnit/core/transfers/suggestions';
@@ -17,6 +18,7 @@ import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
 
 /**
@@ -36,6 +38,7 @@ export function TransferSuggestionsPanel({
   const l = useLocalizer();
   const gql = useGql();
   const [busy, setBusy] = React.useState<string | null>(null);
+  const { hidden } = useAmountsVisibility();
   if (suggestions.length === 0) return null;
 
   function resolve(
@@ -68,25 +71,27 @@ export function TransferSuggestionsPanel({
       </TwView>
       {suggestions.map((s) => {
         const out = s.variant === 'expense';
+        // What the card shows; the actions use the movement itself.
+        const shown = hidden ? maskTransferSuggestion(s) : s;
         return (
           <TwView key={s.id} className="gap-2 rounded-2xl bg-track p-3">
             <TwView className="flex-row items-start gap-2">
               <TwView className="flex-1">
                 <Text weight="medium" numberOfLines={1} className="text-sm">
-                  {s.title}
+                  {shown.title}
                 </Text>
                 <Text className="text-xs text-on-surface-variant">
-                  {s.meta}
+                  {shown.meta}
                 </Text>
               </TwView>
               <Text
                 weight="bold"
                 className={cn('text-sm', out ? 'text-expense' : 'text-income')}
               >
-                {s.amount}
+                {shown.amount}
               </Text>
             </TwView>
-            <Text className="text-xs text-on-surface-variant">{s.hint}</Text>
+            <Text className="text-xs text-on-surface-variant">{shown.hint}</Text>
             <TwView className="flex-row flex-wrap gap-2">
               {s.accountId ? (
                 <Button

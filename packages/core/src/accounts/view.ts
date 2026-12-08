@@ -1,3 +1,4 @@
+import { maskLabelsDeep } from '../finance/mask-deep';
 import { accountSync, type AccountSync, type SyncConnection } from './sync';
 import type { CardVariant } from '../ui/bank-card';
 
@@ -484,4 +485,14 @@ export function cardPreview(
     variant: VARIANTS[groupOf(type)][0]!,
     balance: formatMoney(Math.abs(balance), currency, locale),
   };
+}
+
+/** "Ocultar montos": an account (card in the deck, header) with its balance and available credit masked. */
+export function maskAccountSummary(account: AccountSummary): AccountSummary {
+  return maskLabelsDeep(account);
+}
+
+/** "Ocultar montos": an account's figures (balance, limit, projection, statement facts) masked. */
+export function maskAccountDetail(detail: AccountDetail): AccountDetail {
+  return maskLabelsDeep(detail);
 }

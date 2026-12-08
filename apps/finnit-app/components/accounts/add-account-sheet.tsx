@@ -27,6 +27,7 @@ import { Select } from '@finnit/ui-native/components/ui/select';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
+import { useCanConnectBank } from '@/lib/banks/bank-sync-available';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
@@ -40,7 +41,8 @@ type Mode = 'choose' | 'manual';
  * "Agregar cuenta": first the choice between connecting the bank (Syncfy's
  * flow, `onConnectBank`) and adding it by hand; then a manual debit, credit,
  * cash or savings account in one form (the web's wizard without the design
- * step: it keeps Finnit's look).
+ * step: it keeps Finnit's look). With bank sync off for the platform it
+ * goes straight to the form.
  */
 export function AddAccountSheet({
   existingNames,
@@ -58,7 +60,9 @@ export function AddAccountSheet({
   const tw = useTranslations('accounts.wizard');
   const tc = useTranslations('accounts.addChoice');
   const gql = useGql();
-  const [mode, setMode] = React.useState<Mode>('choose');
+  const canConnectBank = useCanConnectBank();
+  const [chosen, setMode] = React.useState<Mode>('choose');
+  const mode: Mode = canConnectBank ? chosen : 'manual';
   const [form, setForm] = React.useState<ManualAccountForm>(() => ({
     ...emptyManualAccountForm(),
     type: 'debit',
@@ -110,12 +114,14 @@ export function AddAccountSheet({
       footer={
         mode === 'manual' ? (
           <TwView className="flex-row justify-end gap-2">
-            <Button
-              variant="outline"
-              label={tw('back')}
-              disabled={saving}
-              onPress={() => setMode('choose')}
-            />
+            {canConnectBank ? (
+              <Button
+                variant="outline"
+                label={tw('back')}
+                disabled={saving}
+                onPress={() => setMode('choose')}
+              />
+            ) : null}
             <Button
               variant="secondary"
               label={saving ? tw('creating') : tw('create')}

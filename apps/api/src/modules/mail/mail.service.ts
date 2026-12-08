@@ -8,10 +8,9 @@ export interface MailMessage {
 }
 
 /**
- * Sends email. Finnit has no email provider yet: MAIL_TRANSPORT selects the
- * implementation, and the only one is `console`, which logs the message (in
- * development the link shows in the API log). Connect the real provider by
- * adding a transport here; callers don't change.
+ * Sends email. MAIL_TRANSPORT selects the implementation (MailModule):
+ * `console` logs the message (development and tests: the link shows in the
+ * API log), `resend` sends it through Resend (ResendMailService).
  */
 export abstract class MailService {
   abstract send(message: MailMessage): Promise<void>;

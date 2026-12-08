@@ -1,3 +1,4 @@
+import { maskLabelsDeep } from '../finance/mask-deep';
 import { dayKeyOf, type DayKey } from '../finance/dates';
 import { formatMoney } from '../finance/money';
 import type { Localizer } from '../i18n/translator';
@@ -90,5 +91,20 @@ export function buildOverviewTimeline(
       amounts: rows.map((r) => money(r.debtClosing)),
     },
     hasDebt: hasCards,
+  };
+}
+
+/**
+ * "Ocultar montos": "Todas las cuentas" with its totals masked and no
+ * chart values (a line would show the amounts' size).
+ */
+export function maskOverviewTimeline(
+  timeline: OverviewTimeline,
+): OverviewTimeline {
+  const masked = maskLabelsDeep(timeline);
+  return {
+    ...masked,
+    available: { values: [], amounts: [] },
+    debt: { values: [], amounts: [] },
   };
 }

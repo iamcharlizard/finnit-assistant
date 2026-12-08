@@ -32,6 +32,9 @@ export function appHref(href: string): Href {
   const movement = /^\/transactions\/([\w-]+)$/.exec(path);
   if (movement && movement[1] !== 'categorize') return { pathname: '/transaction/[id]', params: { id: movement[1]! } };
   if (path === '/settings/banks/connect') return '/connect-bank';
+  // Configuración's web pages the app has no screen for (API keys): Configuración itself.
+  // /settings/banks, /settings/aliases and /settings/categories are screens of the app too.
+  if (path === '/settings/developers') return '/settings';
   // The admin panel is web only (e.g. an admin's "new support request").
   if (isAdminHref(path)) return '/notifications';
   return href as Href;

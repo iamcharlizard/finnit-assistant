@@ -10,14 +10,10 @@ import {
   previewKey,
   type AliasForm,
 } from '@finnit/core/aliases/form';
-import type { AliasPreview } from '@finnit/core/aliases/types';
+import type { AliasPreviewState } from '@finnit/core/aliases/types';
 import { gql } from '@/lib/graphql/client';
 
-export type AliasPreviewState =
-  | { status: 'idle' }
-  | { status: 'loading' }
-  | { status: 'ready'; preview: AliasPreview }
-  | { status: 'error'; regexError: string | null };
+export type { AliasPreviewState };
 
 /**
  * Live "Coincide con N movimientos" for the alias being edited: asks the API

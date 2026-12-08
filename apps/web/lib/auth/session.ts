@@ -8,15 +8,17 @@ import { PRIVACY_COOKIE, privacyHeaders } from '@/lib/privacy/cookie';
 import { ACCESS_COOKIE } from './cookies';
 
 const ME_FIELDS = 'id name email role isMaster';
+const SIGN_IN_FIELDS = 'hasPassword hasGoogle hasApple';
 
-/** The API doesn't know `User.locale` yet (validation error naming it). */
-function lacksLocaleField(
+/** The API doesn't know one of `fields` yet (validation error naming it). */
+function lacksField(
   errors: { message: string; extensions?: { code?: string } }[] | undefined,
+  fields: RegExp,
 ): boolean {
   return Boolean(
     errors?.some(
       (e) =>
-        /\blocale\b/.test(e.message) &&
+        fields.test(e.message) &&
         (e.extensions?.code === 'GRAPHQL_VALIDATION_FAILED' ||
           /cannot query field/i.test(e.message)),
     ),
@@ -28,7 +30,8 @@ function lacksLocaleField(
  * cache). proxy.ts already renewed the token, so null means no session.
  *
  * `locale` is the user's language preference; an API without that field
- * still works (the query is retried without it and `locale` is null).
+ * still works (the query is retried without it and `locale` is null). The
+ * same goes for the sign-in methods (`hasPassword`…: then undefined).
  */
 export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const store = await cookies();
@@ -43,11 +46,17 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
       unlock,
     ).catch(() => null);
 
-  let result = await me(
-    `${ME_FIELDS} locale avatar { source url version }`,
-    'privacyStatus { hasPin unlocked }',
-  );
-  if (!result?.data?.me && lacksLocaleField(result?.errors)) {
+  const full = `${ME_FIELDS} locale avatar { source url version }`;
+  const privacy = 'privacyStatus { hasPin unlocked }';
+  let result = await me(`${full} ${SIGN_IN_FIELDS}`, privacy);
+  // An API without the sign-in methods yet: Ajustes hides those rows.
+  if (
+    !result?.data?.me &&
+    lacksField(result?.errors, /\b(hasPassword|hasGoogle|hasApple)\b/)
+  ) {
+    result = await me(full, privacy);
+  }
+  if (!result?.data?.me && lacksField(result?.errors, /\blocale\b/)) {
     result = await me(ME_FIELDS);
   }
   const user = result?.data?.me;

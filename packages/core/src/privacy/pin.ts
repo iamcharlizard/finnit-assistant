@@ -17,3 +17,17 @@ export function isPrivacyLocked(error: unknown): boolean {
 }
 
 export const PRIVACY_STATUS_FIELDS = 'hasPin unlocked';
+
+/** "Olvidé mi PIN": emails the signed-in user a link (always answers true). */
+export const REQUEST_PRIVACY_PIN_RESET_MUTATION =
+  'mutation RequestPrivacyPinReset { requestPrivacyPinReset }';
+
+/** A new PIN with the emailed link's token (`/settings/privacy/reset?token=`). */
+export const RESET_PRIVACY_PIN_MUTATION =
+  'mutation ResetPrivacyPin($token: String!, $pin: String!) { resetPrivacyPin(token: $token, pin: $pin) }';
+
+/** The API refused a PIN reset link: used, expired or someone else's. */
+export function isPinResetLinkInvalid(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : '';
+  return /no longer valid/i.test(message);
+}

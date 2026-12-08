@@ -4,6 +4,7 @@ import { Search } from 'lucide-react-native';
 
 import { buildExpenseCandidateRows, loadExpenseCandidates, type ExpenseCandidateRow, type PaymentSource } from '@finnit/core/debts/links';
 import type { DayKey } from '@finnit/core/finance/dates';
+import { maskMoneyText } from '@finnit/core/finance/mask';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -12,6 +13,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { ChoiceRow } from './choice-row';
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; rows: ExpenseCandidateRow[] };
@@ -38,6 +40,7 @@ export function ExpensePicker({
 }) {
   const l = useLocalizer();
   const gql = useGql();
+  const { hidden } = useAmountsVisibility();
   const t = useTranslations('debts.links');
   const [search, setSearch] = React.useState('');
   const [query, setQuery] = React.useState('');
@@ -105,7 +108,7 @@ export function ExpensePicker({
               selected={value === row.transactionId}
               title={row.description}
               meta={row.meta}
-              amount={row.amountLabel}
+              amount={hidden ? maskMoneyText(row.amountLabel) : row.amountLabel}
               badges={
                 row.nameMatch || row.exactAmount ? (
                   <>

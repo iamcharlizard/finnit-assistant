@@ -1,10 +1,6 @@
 import { accountLabel } from '../finance/accounts';
-import {
-  dayKeyOf,
-  longDate,
-  shortDate,
-  type DayKey,
-} from '../finance/dates';
+import { dayKeyOf, longDate, shortDate, type DayKey } from '../finance/dates';
+import { maskRowLabels } from '../finance/mask';
 import { formatMoney } from '../finance/money';
 import type { RecurringKind } from '../finance/types';
 import type { Localizer } from '../i18n/translator';
@@ -68,4 +64,12 @@ export function toSuggestionCard(
 export function confidencePercent(value: number): number {
   const ratio = value > 1 ? value / 100 : value;
   return Math.round(Math.min(1, Math.max(0, ratio || 0)) * 100);
+}
+
+/** A detected payment with its amounts (and its movements') hidden. */
+export function maskSuggestionCard(card: SuggestionCard): SuggestionCard {
+  return {
+    ...maskRowLabels(card),
+    evidence: card.evidence.map(maskRowLabels),
+  };
 }

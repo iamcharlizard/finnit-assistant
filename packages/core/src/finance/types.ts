@@ -166,11 +166,13 @@ export interface ApiUpcomingPayment {
     currency: string;
     accountId: string | null;
     isVariableAmount: boolean;
+    /** Set for a loan's payment (its debt). */
+    debtId?: string | null;
   };
 }
 
 export const UPCOMING_PAYMENT_FIELDS =
-  'dueDate expectedAmount occurrenceId status transactionId recurringExpense { id name kind currency accountId isVariableAmount }';
+  'dueDate expectedAmount occurrenceId status transactionId recurringExpense { id name kind currency accountId isVariableAmount debtId }';
 
 export interface ApiMonthlyReport {
   year: number;

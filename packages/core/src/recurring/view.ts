@@ -20,6 +20,7 @@ import {
   percentOf,
   roundCents,
 } from '../finance/money';
+import { MASKED_AMOUNT, maskMoneyLabel, maskRowLabels } from '../finance/mask';
 import { recurringKindIcon } from '../finance/payments';
 import type { ApiAccount, RecurringKind } from '../finance/types';
 import type { Localizer, Translate } from '../i18n/translator';
@@ -491,5 +492,42 @@ export function buildRecurringView(
     accounts: data.accounts.filter((a) => !a.archived),
     categories: data.categories,
     currency,
+  };
+}
+
+/** A payment with its amounts hidden ("ocultar montos"); its bar stays. */
+export function maskPaymentItem(item: PaymentItem): PaymentItem {
+  return {
+    ...maskRowLabels(item),
+    match: item.match ? maskRowLabels(item.match) : null,
+  };
+}
+
+/** An expense with its amounts hidden; the row it came from stays whole. */
+export function maskExpenseItem(item: ExpenseItem): ExpenseItem {
+  return maskRowLabels(item);
+}
+
+/**
+ * The payments screen with every amount hidden: the calendar's events, the
+ * payments, the recurring expenses and the totals show MASKED_AMOUNT.
+ */
+export function maskRecurringView(
+  view: RecurringScreenView,
+): RecurringScreenView {
+  return {
+    ...view,
+    events: view.events.map((event) => ({
+      ...event,
+      amountLabel: maskMoneyLabel(event.amountLabel),
+    })),
+    payments: view.payments.map(maskPaymentItem),
+    totals: {
+      ...view.totals,
+      toPay: MASKED_AMOUNT,
+      paid: MASKED_AMOUNT,
+      fixedMonthly: MASKED_AMOUNT,
+    },
+    expenses: view.expenses.map(maskExpenseItem),
   };
 }

@@ -21,6 +21,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useMaskMoney } from '@/lib/privacy/use-masked';
 import { ChoiceRow } from './choice-row';
 
 const STATE_BADGE: Record<LinkTargetState, BadgeVariant> = {
@@ -60,6 +61,7 @@ export function LinkLoanSheet({
 }) {
   const l = useLocalizer();
   const gql = useGql();
+  const money = useMaskMoney();
   const t = useTranslations('debts.links');
   const tc = useTranslations('common');
   const [state, setState] = React.useState<State>({ status: 'loading' });
@@ -111,7 +113,7 @@ export function LinkLoanSheet({
       open
       onOpenChange={(next) => !next && !saving && onClose()}
       title={t('title')}
-      description={t('description', { amount: amountLabel })}
+      description={t('description', { amount: money(amountLabel) })}
       closeLabel={tc('close')}
       footer={<Button label={saving ? t('saving') : t('submit')} onPress={save} disabled={saving || !payment} className="w-full" />}>
       <SheetBody maxHeight={520}>
@@ -157,7 +159,7 @@ export function LinkLoanSheet({
                         key={p.occurrenceId}
                         selected={occurrenceId === p.occurrenceId}
                         title={p.dateLabel}
-                        amount={p.amountLabel}
+                        amount={money(p.amountLabel)}
                         badges={
                           <>
                             {p.suggested ? <Badge variant="brand" label={t('suggested')} /> : null}

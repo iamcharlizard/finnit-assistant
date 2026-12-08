@@ -1,3 +1,4 @@
+import { maskLabelsDeep } from '../finance/mask-deep';
 import { accountLabel } from '../finance/accounts';
 import { dayKeyOf, shortDate } from '../finance/dates';
 import { formatMoney } from '../finance/money';
@@ -113,4 +114,11 @@ export function toSuggestionView(
     counterpartTransactionId: other?.id ?? null,
     categoryKind: tx.type === 'income' ? 'income' : 'expense',
   };
+}
+
+/** "Ocultar montos": a possible transfer with its amount (and hint) masked. */
+export function maskTransferSuggestion(
+  suggestion: TransferSuggestionView,
+): TransferSuggestionView {
+  return maskLabelsDeep(suggestion);
 }

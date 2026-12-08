@@ -3051,6 +3051,11 @@ type Mutation {
   linkCardInstallmentPurchase(debtId: ID!, transactionId: ID!): Debt!
 
   """
+  Links a Google account (any verified email) to the signed-in user. Refusals: VALIDATION_ERROR with extensions.reason googleLinkedElsewhere or googleUnverified.
+  """
+  linkGoogle(input: SignInWithGoogleInput!): User!
+
+  """
   Links a card's credit as the bank's reversal of a purchase in installments (and, for a plan without one, its purchase): it stops counting as a card payment, the purchase leaves the totals and each installment links to its charge
   """
   linkInstallmentsReversal(debtId: ID!, purchaseTransactionId: ID, transactionId: ID!): Debt!
@@ -3204,6 +3209,11 @@ type Mutation {
   """
   setFeatureFlagUsers(key: String!, userIds: [ID!]!): FeatureFlag!
 
+  """
+  Sets or changes the password (the current one is required when there is one). Open sessions stay, and Google/Apple stay linked. Refusals: VALIDATION_ERROR with extensions.reason currentPasswordRequired, currentPasswordInvalid, passwordTooShort or passwordTooLong; TOO_MANY_REQUESTS after 5 wrong current passwords in 15 minutes.
+  """
+  setPassword(input: SetPasswordInput!): User!
+
   """Creates or changes the privacy PIN; ends every unlock"""
   setPrivacyPin(input: SetPrivacyPinInput!): Boolean!
 
@@ -3237,7 +3247,7 @@ type Mutation {
   signInWithApple(input: AppleIdentityTokenInput!): AuthPayload!
 
   """
-  Signs in with a Google ID token. Only users an admin already added (same email) get in; it never creates accounts.
+  Signs in with a Google ID token: a linked Google account (linkGoogle, any email), or on first use one whose email matches a user an admin added; it never creates accounts.
   """
   signInWithGoogle(input: SignInWithGoogleInput!): AuthPayload!
 
@@ -3275,12 +3285,19 @@ type Mutation {
   """Gives the movements of a converted transfer their type back"""
   undoTransferConversion(transferId: ID!): Boolean!
 
-  """Unlinks the Apple account"""
+  """
+  Unlinks the Apple account. Refused (VALIDATION_ERROR, extensions.reason onlyWay) when it is the only way to sign in.
+  """
   unlinkApple: User!
   unlinkBankAccount(linkedAccountId: ID!): BankConnection!
 
   """Takes the charge off a purchase in installments"""
   unlinkCardInstallmentPurchase(debtId: ID!): Debt!
+
+  """
+  Unlinks the Google account. Refused (VALIDATION_ERROR, extensions.reason onlyWay) when it is the only way to sign in.
+  """
+  unlinkGoogle: User!
 
   """
   Unlinks a purchase in installments' reversal: the credit counts as a card payment again (installment links stay)
@@ -4601,6 +4618,21 @@ input SetAccountBalanceInput {
   Default: "Balance update"
   """
   description: String
+}
+
+"""
+Sets or changes the signed-in user password. Refusals carry extensions.reason: currentPasswordRequired, currentPasswordInvalid, passwordTooShort, passwordTooLong.
+"""
+input SetPasswordInput {
+  """
+  Required when the user already has a password; ignored when they have none (signed in with Google or Apple)
+  """
+  currentPassword: String
+
+  """
+  10 to 128 characters (checked by the service, so the refusal carries its reason)
+  """
+  newPassword: String!
 }
 
 input SetPrivacyPinInput {

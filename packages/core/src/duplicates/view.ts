@@ -1,3 +1,4 @@
+import { maskLabelsDeep } from '../finance/mask-deep';
 import { accountLabel } from '../finance/accounts';
 import { categoryLabel } from '../finance/categories';
 import { dayKeyOf, shortDate } from '../finance/dates';
@@ -89,4 +90,14 @@ export function mergePlan(
         ],
     defaultName: !sameName && keep.fromBank && !drop.fromBank ? 'drop' : 'keep',
   };
+}
+
+/** "Ocultar montos": one of two possible duplicates with its amount masked. */
+export function maskMergeSide(side: MergeSide): MergeSide {
+  return maskLabelsDeep(side);
+}
+
+/** "Ocultar montos": the merge sheet's two movements with their amounts masked. */
+export function maskMergePlan(plan: MergePlan): MergePlan {
+  return maskLabelsDeep(plan);
 }

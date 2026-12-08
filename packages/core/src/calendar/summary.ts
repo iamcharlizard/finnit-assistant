@@ -18,6 +18,7 @@ import {
   type MonthRef,
 } from '../finance/dates';
 import type { Locale } from '../i18n/locales';
+import { MASKED_AMOUNT } from '../finance/mask';
 import { formatMoney, roundCents } from '../finance/money';
 import type { RecurringKind } from '../finance/types';
 import { accountLabel, dayInMonth } from '../finance/accounts';
@@ -285,6 +286,32 @@ export function buildCalendarSummary(
       })),
       total: money(progressTotal),
       value: roundCents(progressTotal),
+    },
+  };
+}
+
+/**
+ * The summary with every amount hidden: totals, months, bars and the
+ * month's progress show MASKED_AMOUNT. Shapes stay in the numbers: the
+ * screen leaves out the charts that would draw them.
+ */
+export function maskCalendarSummary(summary: CalendarSummary): CalendarSummary {
+  const m = MASKED_AMOUNT;
+  const bar = (b: Bar): Bar => ({ ...b, amount: m });
+  return {
+    ...summary,
+    totals: { ...summary.totals, toPay: m, paid: m, fixedMonthly: m },
+    months: summary.months.map((month) => ({
+      ...month,
+      total: m,
+      segments: month.segments.map((s) => ({ ...s, amount: m })),
+    })),
+    byKind: summary.byKind.map(bar),
+    byAccount: summary.byAccount.map(bar),
+    progress: {
+      ...summary.progress,
+      total: m,
+      parts: summary.progress.parts.map((p) => ({ ...p, amount: m })),
     },
   };
 }

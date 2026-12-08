@@ -77,6 +77,13 @@ export interface AliasPreview {
   samples: AliasPreviewSample[];
 }
 
+/** The live "Coincide con N movimientos" of an alias being edited (web and app). */
+export type AliasPreviewState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; preview: AliasPreview }
+  | { status: 'error'; regexError: string | null };
+
 export const ALIAS_PREVIEW_FIELDS =
   'count withOwnName withOtherRule samples { transactionId original date amount currency }';
 

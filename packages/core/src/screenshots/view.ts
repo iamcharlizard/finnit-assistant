@@ -1,3 +1,4 @@
+import { maskLabelsDeep } from '../finance/mask-deep';
 import {
   dayKeyOf,
   isDayKey,
@@ -155,4 +156,11 @@ export function lineChangeOf(
     if (line.review.includes('amount')) change.amount = amount;
   }
   return Object.keys(change).length > 0 ? change : null;
+}
+
+/** "Ocultar montos": the movements read from a screenshot and their total, masked. */
+export function maskScreenshotReview(
+  review: ScreenshotReview,
+): ScreenshotReview {
+  return maskLabelsDeep(review);
 }

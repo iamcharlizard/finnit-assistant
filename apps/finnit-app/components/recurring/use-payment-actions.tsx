@@ -14,7 +14,7 @@ import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
 import { requestWidgetSync } from '@/lib/widget/sync';
-import { PaymentActionSheets, type LenderSheet } from './payment-action-sheets';
+import { PaymentActionSheets, type LenderSheet, type LoanPaymentRef } from './payment-action-sheets';
 
 /**
  * What a payment's buttons do, wherever payments are listed: "Marcar
@@ -62,7 +62,7 @@ export function usePaymentActions({ today }: { today: DayKey }) {
   }
 
   /** The lender of a personal loan's payment, or null (any other payment, or it can't be read). */
-  async function lenderOf(item: PaymentItem): Promise<LenderTarget | null> {
+  async function lenderOf(item: LoanPaymentRef): Promise<LenderTarget | null> {
     if (!item.debtId) return null;
     setBusyKey(item.key);
     try {
@@ -78,7 +78,7 @@ export function usePaymentActions({ today }: { today: DayKey }) {
    * An open payment of a personal loan opens the lender's payment sheet;
    * anything else (or when the loan can't be read) runs `otherwise`.
    */
-  async function openLoan(item: PaymentItem, otherwise: () => void) {
+  async function openLoan(item: LoanPaymentRef, otherwise: () => void) {
     if (!item.debtId || !item.open) return otherwise();
     const target = await lenderOf(item);
     if (target) setLender({ item, target });

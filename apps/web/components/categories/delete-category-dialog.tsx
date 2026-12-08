@@ -24,6 +24,7 @@ import {
 } from '@finnit/core/categories/api';
 import type { SettingsCategory } from '@finnit/core/categories/types';
 import {
+  categoryUses,
   isInUse,
   moveTargets,
   type CategoryReferences,
@@ -103,17 +104,7 @@ export function DeleteCategoryDialog({
     }
   }
 
-  const uses = refs
-    ? (
-        [
-          ['transactions', refs.transactions],
-          ['children', refs.children],
-          ['budgetCaps', refs.budgetCaps],
-          ['rules', refs.rules + refs.aliases],
-          ['recurring', refs.recurring],
-        ] as const
-      ).filter(([, n]) => n > 0)
-    : [];
+  const uses = refs ? categoryUses(refs) : [];
 
   return (
     <Dialog

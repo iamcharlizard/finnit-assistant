@@ -2,7 +2,8 @@ import * as React from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
-import { DEFAULT_SCHEDULE_FILTERS, type ScheduleFilters } from '@finnit/core/debts/charge-schedule-view';
+import { DEFAULT_SCHEDULE_FILTERS, maskChargeScheduleView, type ScheduleFilters } from '@finnit/core/debts/charge-schedule-view';
+import { maskLoanDetailView } from '@finnit/core/debts/detail-view';
 import { isCardInstallments, isLoanContainer } from '@finnit/core/debts/types';
 import { todayKey } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
@@ -13,6 +14,7 @@ import type { MenuAction } from '@/components/shell/actions-menu';
 import { Screen } from '@/components/shell/screen';
 import { StickyGroup } from '@/components/shell/sticky';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
 
 import { DebtSheets, type DebtSheet } from './components/debt-sheets';
@@ -31,7 +33,7 @@ type Tab = 'details' | 'amortization' | 'lent' | 'payments';
 
 /**
  * One debt (the web's /planning/debts/[id]): what's left on top (its "⋮"
- * pays it or adds a purchase), then tabs that stay under the header while
+ * pays it, adds a purchase or deletes it), then tabs that stay under the header while
  * the rest scrolls: its details (editable), its payments (filters, one "⋮"
  * per payment: pay, move, link, what it covers…), each purchase or amount
  * as a card (its payments, edit, remove) and the payments made. The screen
@@ -50,14 +52,22 @@ export function DebtDetailScreen() {
   // A purchase just added: its payments open once it shows up.
   const [openNewFrom, setOpenNewFrom] = React.useState<Set<string> | null>(null);
   const today = todayKey();
-  const { view, loading, error, refreshing, refresh, chargeViews } = useDebtDetail(id, today);
+  const detail = useDebtDetail(id, today);
+  const { loading, error, refreshing, refresh } = detail;
+  // "Ocultar montos": the page and its sheets show masked figures (inputs keep what is typed).
+  const { hidden } = useAmountsVisibility();
+  const view = React.useMemo(() => (detail.view && hidden ? maskLoanDetailView(detail.view) : detail.view), [detail.view, hidden]);
+  const chargeViews = React.useMemo(
+    () => (hidden ? new Map([...detail.chargeViews].map(([key, value]) => [key, maskChargeScheduleView(value)] as const)) : detail.chargeViews),
+    [detail.chargeViews, hidden],
+  );
 
   // Reloads this screen too (it listens) and the lists that show movements.
   const changed = (message: string) => {
     toast.success(message);
     emitTransactionsChanged(null);
   };
-  const { askDeleteCharge, askDeletePayment } = useDebtDeletes(changed);
+  const { askDeleteCharge, askDeletePayment, askDeleteDebt } = useDebtDeletes(changed);
 
   const debt = view?.debt;
   const personal = debt?.loanType === 'personal';
@@ -95,15 +105,17 @@ export function DebtDetailScreen() {
     onParts: (row) => setPanel({ kind: 'parts', rowKey: row.key }),
   };
 
-  const summaryActions: MenuAction[] =
-    view && isLoan && !cardPurchase
-      ? [
-          ...(!view.paidOff ? [{ key: 'pay', label: l.t('debts.card.pay'), icon: 'banknote' as const, onPress: () => setSheet({ kind: 'pay' }) }] : []),
-          ...(container
-            ? [{ key: 'add', label: t(purchase ? 'addPurchase' : 'addCharge'), icon: 'plus' as const, onPress: () => setSheet({ kind: 'charge' }) }]
-            : []),
-        ]
-      : [];
+  const summaryActions: MenuAction[] = view
+    ? [
+        ...(isLoan && !cardPurchase && !view.paidOff
+          ? [{ key: 'pay', label: l.t('debts.card.pay'), icon: 'banknote' as const, onPress: () => setSheet({ kind: 'pay' }) }]
+          : []),
+        ...(isLoan && !cardPurchase && container
+          ? [{ key: 'add', label: t(purchase ? 'addPurchase' : 'addCharge'), icon: 'plus' as const, onPress: () => setSheet({ kind: 'charge' }) }]
+          : []),
+        { key: 'delete', label: l.t('debts.delete.confirm'), icon: 'trash' as const, destructive: true, onPress: () => askDeleteDebt(id, view.name) },
+      ]
+    : [];
 
   return (
     <Screen

@@ -11,6 +11,7 @@ import {
 } from '../../common/exceptions/graphql-error.exception';
 import { hashPassword, verifyPassword } from '../../common/utils/password.util';
 import { MailService } from '../mail/mail.service';
+import { webAppUrl } from '../mail/mail-layout';
 import {
   PRIVACY_PIN_MAX,
   PRIVACY_PIN_MIN,
@@ -143,13 +144,9 @@ export class PrivacyService {
         expiresAt: new Date(Date.now() + RESET_LINK_MINUTES * 60_000),
       },
     });
-    const base = (process.env.WEB_APP_URL ?? 'http://localhost:3001').replace(
-      /\/$/,
-      '',
-    );
-    const link = `${base}/settings/privacy/reset?token=${token}`;
-    const { subject, text } = resetEmail(user.locale, user.name, link);
-    await this.mail.send({ to: user.email, subject, text });
+    const link = `${webAppUrl()}/settings/privacy/reset?token=${token}`;
+    const { subject, text, html } = resetEmail(user.locale, user.name, link);
+    await this.mail.send({ to: user.email, subject, text, html });
     return true;
   }
 

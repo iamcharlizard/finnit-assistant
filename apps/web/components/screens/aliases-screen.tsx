@@ -181,6 +181,7 @@ export function AliasesScreen({ data }: { data: AliasesData }) {
           <AliasDialog
             alias={dialog.alias}
             categories={data.categories}
+            accounts={data.accountNames}
             onClose={() => setDialog(null)}
             onSaved={(saved, created) => {
               setDialog(null);

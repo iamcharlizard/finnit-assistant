@@ -12,7 +12,7 @@ import { parsePaymentFilters, type PaymentFilters } from '@finnit/core/recurring
 import { RECURRING_QUERY, recurringData, recurringVariables, type RecurringResult } from '@finnit/core/recurring/request';
 import { PAYMENTS_TABS, parseTab, type PaymentsTab as PaymentsTabKey } from '@finnit/core/recurring/tabs';
 import type { ApiRecurringSuggestion } from '@finnit/core/recurring/types';
-import { buildRecurringView } from '@finnit/core/recurring/view';
+import { buildRecurringView, maskExpenseItem, maskRecurringView } from '@finnit/core/recurring/view';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Segmented } from '@finnit/ui-native/components/ui/segmented';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
@@ -22,6 +22,7 @@ import { usePaymentActions } from '@/components/recurring/use-payment-actions';
 import { HeaderAddButton } from '@/components/shell/header-add-button';
 import { Screen } from '@/components/shell/screen';
 import { useView } from '@/lib/graphql/use-view';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { emitTransactionsChanged, useOnTransactionsChanged } from '@/lib/transactions/events';
 import { requestWidgetSync } from '@/lib/widget/sync';
 
@@ -53,6 +54,7 @@ export function PaymentsScreen() {
   const [summaryKind, setSummaryKind] = React.useState(ALL);
   const [form, setForm] = React.useState<ExpenseFormSubject | null>(null);
   const paymentActions = usePaymentActions({ today });
+  const { hidden } = useAmountsVisibility();
 
   const changed = () => {
     requestWidgetSync();
@@ -123,7 +125,7 @@ export function PaymentsScreen() {
       <TwView className="gap-5">
         {tab === 'payments' && period.view ? (
           <PaymentsTab
-            view={period.view}
+            view={hidden ? maskRecurringView(period.view) : period.view}
             date={date}
             today={today}
             selectedDay={selectedDay}
@@ -137,7 +139,7 @@ export function PaymentsScreen() {
         ) : null}
         {tab === 'recurring' && list.view ? (
           <RecurringTab
-            expenses={list.view.view.expenses}
+            expenses={hidden ? list.view.view.expenses.map(maskExpenseItem) : list.view.view.expenses}
             filters={expenseFilters}
             onFiltersChange={setExpenseFilters}
             actions={recurringActions}

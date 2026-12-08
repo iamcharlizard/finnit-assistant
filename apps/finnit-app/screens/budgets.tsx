@@ -9,7 +9,7 @@ import { budgetErrorMessage, copyBudget, deleteBudget, type BudgetTarget } from 
 import { emptyBudgetForm, formOfBudget, formOfSuggestions, type BudgetForm } from '@finnit/core/budgets/form';
 import { BUDGET_SUMMARY_QUERY, budgetsData, budgetsQuery, type BudgetsResult } from '@finnit/core/budgets/request';
 import type { ApiBudgetSummary } from '@finnit/core/budgets/types';
-import { budgetOf, buildBudgetsView } from '@finnit/core/budgets/view';
+import { budgetOf, buildBudgetsView, maskBudgetsView } from '@finnit/core/budgets/view';
 import { monthOf, parseMonthParam, todayKey } from '@finnit/core/finance/dates';
 import { DEFAULT_CURRENCY } from '@finnit/core/finance/money';
 import { TwView } from '@finnit/ui-native/lib/tw';
@@ -29,6 +29,7 @@ import { Screen } from '@/components/shell/screen';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { hrefParam } from '@/lib/nav/href';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 /** Presupuestos: a month's budget against what was spent, or ways to start one. */
 export function BudgetsScreen() {
@@ -47,14 +48,16 @@ export function BudgetsScreen() {
     variables: { year: selected.year, month: selected.month },
     pause: !hasBudget,
   });
+  const { hidden } = useAmountsVisibility();
   const view = React.useMemo(() => {
     if (!result.data || (hasBudget && !summaryResult.data)) return null;
-    return buildBudgetsView(
+    const built = buildBudgetsView(
       budgetsData(result.data, selected, summaryResult.data?.budgetSummary ?? null),
       { selected, current, currency: DEFAULT_CURRENCY },
       l,
     );
-  }, [result.data, summaryResult.data, hasBudget, selected, current, l]);
+    return hidden ? maskBudgetsView(built) : built;
+  }, [result.data, summaryResult.data, hasBudget, selected, current, l, hidden]);
 
   const [dialog, setDialog] = React.useState<{ target: BudgetTarget; initial: BudgetForm } | null>(null);
   const [busy, setBusy] = React.useState(false);
@@ -63,6 +66,9 @@ export function BudgetsScreen() {
     if (hasBudget) refetchSummary({ requestPolicy: 'network-only' });
   };
   const month = view?.month;
+  // The month's budgets, or (with a budget) its summary, didn't load: the
+  // Screen's error with "Reintentar" instead of a blank screen.
+  const loadError = result.error ?? (hasBudget ? summaryResult.error : undefined);
 
   async function copy(templateBudgetId: string) {
     if (!month) return;
@@ -109,8 +115,8 @@ export function BudgetsScreen() {
     <Screen
       title={t('budgets.title')}
       help={t('budgets.subtitle')}
-      loading={!view && result.fetching}
-      error={!view ? result.error : undefined}
+      loading={!view && (!loadError || result.fetching || summaryResult.fetching)}
+      error={!view ? loadError : undefined}
       refreshing={Boolean(view) && result.fetching}
       onRefresh={refresh}
     >

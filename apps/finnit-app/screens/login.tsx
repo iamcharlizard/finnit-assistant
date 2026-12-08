@@ -20,6 +20,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 import { BodyMd, HeadlineLg } from '@finnit/ui-native/components/ui/typography';
 
 import { AppleSignInButton } from '@/components/auth/apple-sign-in-button';
+import { ForgotPasswordLink } from '@/components/auth/forgot-password-link';
 import { useAuth, type LoginError, type LoginOutcome } from '@/contexts/AuthContext';
 import { useAppearance } from '@/lib/theme/appearance';
 
@@ -164,13 +165,7 @@ export function LoginScreen() {
               <Input
                 ref={passwordRef}
                 label={t('password')}
-                labelAction={
-                  <TwPressable accessibilityRole="link" className="min-h-11 justify-center">
-                    <Text weight="medium" className="text-xs tracking-wide text-accent-neon">
-                      {t('forgotPassword')}
-                    </Text>
-                  </TwPressable>
-                }
+                labelAction={<ForgotPasswordLink email={email} />}
                 icon={Lock}
                 value={password}
                 onChangeText={setPassword}

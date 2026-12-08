@@ -7,9 +7,12 @@ import { LenderReopenSheet } from '@/components/debts/lender-payment/lender-reop
 import { LinkExpenseSheet } from '@/components/loan-links/link-expense-sheet';
 import { PayChoiceSheet } from './pay-choice-sheet';
 
+/** What "Pagar a Oscar" needs of a loan's payment (a `PaymentItem`, or Inicio's list row). */
+export type LoanPaymentRef = Pick<PaymentItem, 'key' | 'name' | 'debtId' | 'open' | 'day' | 'occurrenceId' | 'accountId'>;
+
 /** "Pagar a Oscar" from a payment: new money, or an expense already recorded (`movementId`). */
 export interface LenderSheet {
-  item: PaymentItem;
+  item: LoanPaymentRef;
   target: LenderTarget;
   movementId?: string;
 }
@@ -42,7 +45,7 @@ export function PaymentActionSheets({
   onMarkOnly: (item: PaymentItem) => void;
   onLinkWithLender: (item: PaymentItem, transactionId: string) => void;
   onLinked: (item: PaymentItem) => void;
-  onLenderSaved: (item: PaymentItem) => void;
+  onLenderSaved: (item: LoanPaymentRef) => void;
   onReopened: (item: PaymentItem) => void;
   onClose: () => void;
 }) {

@@ -7,6 +7,7 @@ import { Landmark } from 'lucide-react-native';
 import {
   BUDGETS_PATH,
   buildBudgetCard,
+  maskBudgetCard,
   budgetOf,
 } from '@finnit/core/budgets/view';
 import {
@@ -38,6 +39,7 @@ import { DashboardUpcoming } from '@/components/dashboard/dashboard-upcoming';
 import { DashboardWelcome } from '@/components/dashboard/dashboard-welcome';
 import { Screen } from '@/components/shell/screen';
 import { useAuth } from '@/contexts/AuthContext';
+import { useCanConnectBank } from '@/lib/banks/bank-sync-available';
 import { useView } from '@/lib/graphql/use-view';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
@@ -54,8 +56,11 @@ const BUDGETS_HIDDEN = HIDDEN_ON_MOBILE.has(BUDGETS_PATH);
 export function DashboardScreen() {
   const t = useTranslations('dashboard');
   const tc = useTranslations('common');
+  const ta = useTranslations('accounts');
   const router = useRouter();
   const { user } = useAuth();
+  // Bank sync off for the platform: an account is added by hand instead.
+  const canConnectBank = useCanConnectBank();
   const l = useLocalizer();
   const today = todayKey();
   const month = monthOf(today);
@@ -136,11 +141,12 @@ export function DashboardScreen() {
             <EmptyState
               icon={Landmark}
               title={t('noAccountsTitle')}
-              description={t('noAccountsDescription')}
-              action={{
-                label: tc('connectBank'),
-                onPress: () => router.push('/connect-bank'),
-              }}
+              description={t(canConnectBank ? 'noAccountsDescription' : 'noAccountsDescriptionManual')}
+              action={
+                canConnectBank
+                  ? { label: tc('connectBank'), onPress: () => router.push('/connect-bank') }
+                  : { label: ta('add'), onPress: () => router.navigate('/accounts') }
+              }
             />
           )}
           <DashboardStats stats={view.stats} />
@@ -151,7 +157,7 @@ export function DashboardScreen() {
               count={view.accountCount}
             />
           ) : null}
-          {budgetCard && !BUDGETS_HIDDEN ? <BudgetDashboardCard card={budgetCard} /> : null}
+          {budgetCard && !BUDGETS_HIDDEN ? <BudgetDashboardCard card={hidden ? maskBudgetCard(budgetCard) : budgetCard} /> : null}
           <DashboardUpcoming rows={view.upcoming} />
           {view.debts ? (
             <DashboardDebts

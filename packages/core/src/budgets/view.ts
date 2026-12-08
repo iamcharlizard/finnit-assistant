@@ -12,6 +12,7 @@ import {
   shiftMonth,
   type MonthRef,
 } from '../finance/dates';
+import { MASKED_AMOUNT, maskMoneyLabel, maskRowLabels } from '../finance/mask';
 import { formatMoney, roundCents } from '../finance/money';
 import type { ApiMonthlyReport } from '../finance/types';
 import type { Localizer } from '../i18n/translator';
@@ -408,4 +409,39 @@ export function buildBudgetCard(
     percent: usedPercent(spent, limit),
     status: capStatus(spent, limit),
   };
+}
+
+/**
+ * Presupuestos with every amount hidden ("ocultar montos"): totals, caps,
+ * alerts, what is outside the caps and the suggested caps. Percentages and
+ * statuses stay (as on Inicio). The budget it was built from is left
+ * whole, for the edit sheet.
+ */
+export function maskBudgetsView(view: BudgetsView): BudgetsView {
+  const { budget, empty } = view;
+  return {
+    ...view,
+    budget: budget
+      ? {
+          ...budget,
+          totals: maskRowLabels(budget.totals),
+          caps: budget.caps.map(maskRowLabels),
+          alerts: budget.alerts.map(maskRowLabels),
+          uncategorized: maskMoneyLabel(budget.uncategorized),
+          uncapped: maskMoneyLabel(budget.uncapped),
+        }
+      : null,
+    empty: empty
+      ? {
+          ...empty,
+          suggestions: empty.suggestions.map(maskRowLabels),
+          suggestionsTotal: MASKED_AMOUNT,
+        }
+      : null,
+  };
+}
+
+/** The dashboard's budget card with its amounts hidden. */
+export function maskBudgetCard(card: BudgetCardView): BudgetCardView {
+  return maskRowLabels(card);
 }

@@ -11,6 +11,8 @@ import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Select } from '@finnit/ui-native/components/ui/select';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
+import { useMaskMoney } from '@/lib/privacy/use-masked';
+
 const NONE = 'none';
 
 /** "Pago de Netflix · 12 dic": what the expense is paying, above the form. */
@@ -48,6 +50,7 @@ export function PaysField({
 }) {
   const t = useTranslations('newEntry.pays');
   const tc = useTranslations('common');
+  const maskMoney = useMaskMoney();
   const [open, setOpen] = React.useState(Boolean(draft.pays));
   const items = React.useMemo(
     () => [
@@ -55,12 +58,12 @@ export function PaysField({
       ...options.map((o) => ({
         value: o.occurrenceId,
         label: o.label,
-        hint: [o.amountLabel, o.debtId ? t('loan') : null, o.paidWithoutExpense ? t('paidWithoutExpense') : null]
+        hint: [maskMoney(o.amountLabel), o.debtId ? t('loan') : null, o.paidWithoutExpense ? t('paidWithoutExpense') : null]
           .filter(Boolean)
           .join(' · '),
       })),
     ],
-    [options, t],
+    [options, t, maskMoney],
   );
   return (
     <TwView>

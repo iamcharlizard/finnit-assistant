@@ -13,6 +13,8 @@
         "storybook-static/**"
       ],
       "env": [
+        "ANDROID_APP_LINKS",
+        "APPLE_APP_IDS",
         "FINNIT_API_URL",
         "FINNIT_BFF_SECRET",
         "FINNIT_SITE_URL",

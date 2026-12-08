@@ -9,6 +9,7 @@ import {
   RefreshTokenInput,
   RequestPasswordResetInput,
   ResetPasswordInput,
+  SetPasswordInput,
   TokenValidationResult,
 } from './dto/auth.dto';
 import { Throttle } from '@nestjs/throttler';
@@ -43,7 +44,7 @@ export class AuthResolver {
   @Throttle(limits(10, 20))
   @Mutation(() => AuthPayload, {
     description:
-      'Signs in with a Google ID token. Only users an admin already added (same email) get in; it never creates accounts.',
+      'Signs in with a Google ID token: a linked Google account (linkGoogle, any email), or on first use one whose email matches a user an admin added; it never creates accounts.',
   })
   async signInWithGoogle(
     @Args('input') input: SignInWithGoogleInput,
@@ -78,9 +79,46 @@ export class AuthResolver {
   }
 
   @UseGuards(JwtAuthGuard)
-  @Mutation(() => User, { description: 'Unlinks the Apple account' })
+  @Mutation(() => User, {
+    description:
+      'Unlinks the Apple account. Refused (VALIDATION_ERROR, extensions.reason onlyWay) when it is the only way to sign in.',
+  })
   async unlinkApple(@CurrentUser() user: UserRecord): Promise<User> {
     return this.authService.unlinkApple(user.id);
+  }
+
+  @UseGuards(JwtAuthGuard, GqlThrottlerGuard)
+  @Throttle(limits(10, 20))
+  @Mutation(() => User, {
+    description:
+      'Sets or changes the password (the current one is required when there is one). Open sessions stay, and Google/Apple stay linked. Refusals: VALIDATION_ERROR with extensions.reason currentPasswordRequired, currentPasswordInvalid, passwordTooShort or passwordTooLong; TOO_MANY_REQUESTS after 5 wrong current passwords in 15 minutes.',
+  })
+  async setPassword(
+    @CurrentUser() user: UserRecord,
+    @Args('input') input: SetPasswordInput,
+  ): Promise<User> {
+    return this.authService.setPassword(user.id, input);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Mutation(() => User, {
+    description:
+      'Links a Google account (any verified email) to the signed-in user. Refusals: VALIDATION_ERROR with extensions.reason googleLinkedElsewhere or googleUnverified.',
+  })
+  async linkGoogle(
+    @CurrentUser() user: UserRecord,
+    @Args('input') input: SignInWithGoogleInput,
+  ): Promise<User> {
+    return this.authService.linkGoogle(user.id, input);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Mutation(() => User, {
+    description:
+      'Unlinks the Google account. Refused (VALIDATION_ERROR, extensions.reason onlyWay) when it is the only way to sign in.',
+  })
+  async unlinkGoogle(@CurrentUser() user: UserRecord): Promise<User> {
+    return this.authService.unlinkGoogle(user.id);
   }
 
   @UseGuards(GqlThrottlerGuard)

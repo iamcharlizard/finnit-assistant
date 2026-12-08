@@ -1,20 +1,27 @@
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
-import type { HistoryRow, TransferGroup } from '@finnit/core/history/view';
+import {
+  maskTransferGroup,
+  type HistoryRow,
+  type TransferGroup,
+} from '@finnit/core/history/view';
 import {
   TransferGroupCard as TransferGroupCardView,
   type TransferSide,
 } from '@finnit/ui-native/components/finance/transfer-group-card';
 
 import { useDisplayPreferences } from '@/lib/preferences/display-preferences';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 /**
  * The history's transfer card (ui-native's TransferGroupCard): each side (or
  * the card, when compact per "Modo compacto en transferencias") opens its
  * detail, where the actions are, "Eliminar transferencia" among them.
  */
-export function TransferGroupCard({ group }: { group: TransferGroup }) {
+export function TransferGroupCard({ group: loaded }: { group: TransferGroup }) {
+  const { hidden } = useAmountsVisibility();
+  const group = hidden ? maskTransferGroup(loaded) : loaded;
   const t = useTranslations();
   const router = useRouter();
   const { compactTransfers } = useDisplayPreferences();

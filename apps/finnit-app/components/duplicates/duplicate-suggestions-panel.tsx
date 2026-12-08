@@ -9,7 +9,7 @@ import {
   type ApiDuplicateSuggestion,
   type DuplicateSuggestionsResult,
 } from '@finnit/core/duplicates/request';
-import { toMergeSide } from '@finnit/core/duplicates/view';
+import { maskMergeSide, toMergeSide } from '@finnit/core/duplicates/view';
 import { transactionErrorMessage } from '@finnit/core/transaction-detail/api';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -20,6 +20,7 @@ import { toast } from '@finnit/ui-native/components/ui/toaster';
 import { MergeDuplicateSheet } from '@/components/duplicates/merge-duplicate-sheet';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import {
   emitTransactionsChanged,
   useOnTransactionsChanged,
@@ -33,6 +34,7 @@ import {
 export function DuplicateSuggestionsPanel() {
   const t = useTranslations('duplicates');
   const l = useLocalizer();
+  const { hidden } = useAmountsVisibility();
   const gql = useGql();
   const [result, refetch] = useQuery<DuplicateSuggestionsResult>({
     query: DUPLICATE_SUGGESTIONS_QUERY,
@@ -79,8 +81,10 @@ export function DuplicateSuggestionsPanel() {
         </Text>
       </TwView>
       {rows.map((s) => {
-        const keep = toMergeSide(s.keep, l);
-        const drop = toMergeSide(s.drop, l);
+        const shown = (tx: typeof s.keep) =>
+          hidden ? maskMergeSide(toMergeSide(tx, l)) : toMergeSide(tx, l);
+        const keep = shown(s.keep);
+        const drop = shown(s.drop);
         return (
           <TwView key={s.id} className="gap-3 rounded-2xl bg-track p-3">
             {[drop, keep].map((side) => (

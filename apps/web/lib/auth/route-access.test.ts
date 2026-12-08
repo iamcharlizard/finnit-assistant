@@ -60,6 +60,10 @@ describe('routeDecision', () => {
       '/opengraph-image',
       '/api/auth/google',
       '/api/auth/google/callback',
+      '/forgot-password',
+      '/reset-password',
+      '/.well-known/apple-app-site-association',
+      '/.well-known/assetlinks.json',
     ]) {
       assert.equal(anonymous(path).kind, 'next', path);
     }
@@ -71,6 +75,8 @@ describe('routeDecision', () => {
       '/robots.txt/x',
       '/support/x',
       '/api/auth/google/x',
+      '/reset-password/x',
+      '/.well-known/other',
     ]) {
       assert.notEqual(anonymous(path).kind, 'next', path);
     }
@@ -80,5 +86,14 @@ describe('routeDecision', () => {
     assert.equal(signedIn('/').kind, 'next');
     assert.equal(signedIn('/login').kind, 'dashboard');
     assert.equal(signedIn('/dashboard').kind, 'next');
+  });
+
+  it("keeps the PIN reset link behind the session (it is the user's own)", () => {
+    assert.equal(
+      anonymous('/settings/privacy/reset', '?token=t').kind,
+      'login',
+    );
+    assert.equal(signedIn('/settings/privacy/reset').kind, 'next');
+    assert.equal(signedIn('/reset-password').kind, 'next');
   });
 });

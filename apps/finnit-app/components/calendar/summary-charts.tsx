@@ -114,8 +114,11 @@ export function MonthsChart({ months, hasCardEstimate }: { months: MonthBar[]; h
   );
 }
 
-/** Monthly fixed spending split by type or account, as one-color bars with name and amount. */
-export function SpendingBars({ title, bars }: { title: string; bars: Bar[] }) {
+/**
+ * Monthly fixed spending split by type or account, as one-color bars with
+ * name and amount. `hidden` ("Ocultar montos"): names and counts only.
+ */
+export function SpendingBars({ title, bars, hidden = false }: { title: string; bars: Bar[]; hidden?: boolean }) {
   const t = useTranslations('calendar.summary');
   const color = useColor();
   return (
@@ -136,9 +139,11 @@ export function SpendingBars({ title, bars }: { title: string; bars: Bar[] }) {
                 {bar.amount}
               </Text>
             </TwView>
-            <TwView className="h-2 rounded-full bg-track">
-              <TwView className="h-2 rounded-full" style={{ width: `${Math.max(2, bar.percent)}%`, backgroundColor: color('var(--chart-1)') }} />
-            </TwView>
+            {hidden ? null : (
+              <TwView className="h-2 rounded-full bg-track">
+                <TwView className="h-2 rounded-full" style={{ width: `${Math.max(2, bar.percent)}%`, backgroundColor: color('var(--chart-1)') }} />
+              </TwView>
+            )}
           </TwView>
         ))
       )}
@@ -152,8 +157,16 @@ const PART_STYLE: Record<ProgressPart, { color: `--${string}`; icon: LucideIcon 
   overdue: { color: '--expense', icon: CircleAlert },
 };
 
-/** This month: paid, still to pay and overdue, as one split bar. */
-export function MonthProgress({ progress, monthLabel }: { progress: CalendarSummary['progress']; monthLabel: string }) {
+/** This month: paid, still to pay and overdue, as one split bar (left out while amounts are hidden). */
+export function MonthProgress({
+  progress,
+  monthLabel,
+  hidden = false,
+}: {
+  progress: CalendarSummary['progress'];
+  monthLabel: string;
+  hidden?: boolean;
+}) {
   const t = useTranslations('calendar.summary');
   const color = useColor();
   return (
@@ -165,20 +178,22 @@ export function MonthProgress({ progress, monthLabel }: { progress: CalendarSumm
           <Text weight="bold" className="text-base" style={tabular}>
             {progress.total}
           </Text>
-          <TwView
-            accessible
-            accessibilityLabel={progress.parts.map((p) => `${t(`parts.${p.part}`)}: ${p.amount}`).join(', ')}
-            className="h-3 flex-row gap-[2px] overflow-hidden rounded-full bg-track"
-          >
-            {progress.parts
-              .filter((p) => p.value > 0)
-              .map((part) => (
-                <TwView
-                  key={part.part}
-                  style={{ flexGrow: part.value, flexBasis: 0, backgroundColor: color(`var(${PART_STYLE[part.part].color})`) }}
-                />
-              ))}
-          </TwView>
+          {hidden ? null : (
+            <TwView
+              accessible
+              accessibilityLabel={progress.parts.map((p) => `${t(`parts.${p.part}`)}: ${p.amount}`).join(', ')}
+              className="h-3 flex-row gap-[2px] overflow-hidden rounded-full bg-track"
+            >
+              {progress.parts
+                .filter((p) => p.value > 0)
+                .map((part) => (
+                  <TwView
+                    key={part.part}
+                    style={{ flexGrow: part.value, flexBasis: 0, backgroundColor: color(`var(${PART_STYLE[part.part].color})`) }}
+                  />
+                ))}
+            </TwView>
+          )}
           <TwView className="gap-2">
             {progress.parts.map((part) => {
               const { icon: Glyph, color: token } = PART_STYLE[part.part];

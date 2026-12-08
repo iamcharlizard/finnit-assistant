@@ -1,5 +1,5 @@
 import { useTranslations } from 'use-intl';
-import { Languages, Moon, Paintbrush, Type } from 'lucide-react-native';
+import { Languages, Moon, Paintbrush, Palette } from 'lucide-react-native';
 
 import { LOCALES, type Locale } from '@finnit/core/i18n/locales';
 import { TwView } from '@finnit/ui-native/lib/tw';
@@ -10,11 +10,12 @@ import { Segmented } from '@finnit/ui-native/components/ui/segmented';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { ThemePicker } from '@/components/settings/theme-picker';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocale } from '@/lib/i18n/i18n-provider';
 import { useAppearance, type AppearancePreference } from '@/lib/theme/appearance';
 
-/** Apariencia: language, Claro/Oscuro/Sistema and the font. */
+/** Apariencia: language, Claro/Oscuro/Sistema and the palette ("Tema", also in Perfil). */
 export function AppearanceSection() {
   const t = useTranslations('settings');
   const tm = useTranslations('ui.mode');
@@ -58,11 +59,13 @@ export function AppearanceSection() {
           onValueChange={setAppearance}
         />
       </TwView>
-      <SettingRow label={t('font')} icon={Type}>
-        <Text weight="medium" className="text-[13px] text-highlight">
-          Ubuntu
-        </Text>
-      </SettingRow>
+      <TwView className="gap-1 rounded-xl bg-track px-3 py-3">
+        <TwView className="flex-row items-center gap-3 pb-1">
+          <Icon icon={Palette} size={20} color="--on-surface-variant" />
+          <Text className="text-base text-on-surface-variant">{t('theme')}</Text>
+        </TwView>
+        <ThemePicker />
+      </TwView>
     </SettingsSection>
   );
 }

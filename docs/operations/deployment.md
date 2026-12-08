@@ -91,8 +91,12 @@ Repeat these steps for each environment, using the values in the table below.
    SYNCFY_API_KEY=<opcional: conexión bancaria con Syncfy; ver "Conexión bancaria (Syncfy)">
    FINNIT_BFF_SECRET=<openssl rand -hex 32, el mismo que en la web de este ambiente>
    TRUST_PROXY_HOPS=<opcional; 1 por defecto: el proxy de Dokploy. 0 si la API se expone directo>
+   MAIL_TRANSPORT=resend
+   RESEND_API_KEY=<llave de Resend del ambiente>
+   MAIL_FROM=Finnit <no-reply@finnit.app>
+   WEB_APP_URL=<la web del mismo ambiente, p. ej. https://finnit.app>
    ```
-   Meaning of each value: `AWS_REGION` the bucket's region (e.g. `us-east-2`); `S3_BUCKET` the environment's bucket (see [File storage (S3)](#file-storage-s3)); the AWS keys are the environment's IAM user's; `ANTHROPIC_WORKSPACE_ID` only if the key isn't tied to an Anthropic workspace; `GOOGLE_API_KEY` Google Cloud Translation to translate the categories users create (without it, AI translates them); `GOOGLE_CLIENT_IDS` Google Client IDs (web, iOS, Android) comma-separated, see [Sign in with Google](#sign-in-with-google); `SYNCFY_API_KEY` bank connection, see [Bank connection (Syncfy)](#bank-connection-syncfy); `FINNIT_BFF_SECRET` the same value as this environment's web; `TRUST_PROXY_HOPS` 1 by default (Dokploy's proxy), 0 if the API is exposed directly.
+   Meaning of each value: `AWS_REGION` the bucket's region (e.g. `us-east-2`); `S3_BUCKET` the environment's bucket (see [File storage (S3)](#file-storage-s3)); the AWS keys are the environment's IAM user's; `ANTHROPIC_WORKSPACE_ID` only if the key isn't tied to an Anthropic workspace; `GOOGLE_API_KEY` Google Cloud Translation to translate the categories users create (without it, AI translates them); `GOOGLE_CLIENT_IDS` Google Client IDs (web, iOS, Android) comma-separated, see [Sign in with Google](#sign-in-with-google); `SYNCFY_API_KEY` bank connection, see [Bank connection (Syncfy)](#bank-connection-syncfy); `FINNIT_BFF_SECRET` the same value as this environment's web; `TRUST_PROXY_HOPS` 1 by default (Dokploy's proxy), 0 if the API is exposed directly; `MAIL_TRANSPORT`, `RESEND_API_KEY`, `MAIL_FROM` and `WEB_APP_URL` see [Email (Resend)](#email-resend).
 
    **Rate limiting:** public operations (`signIn`, `signInWithGoogle`, `refreshToken`, `requestPasswordReset`, `resetPassword`, `validateToken`, `joinWaitlist`) are limited per IP and per email (`@nestjs/throttler`, in memory) and answer `TOO_MANY_REQUESTS`. Since the web calls the API from its server, it sends the visitor's IP in `x-finnit-client-ip`; the API only trusts it if it comes with `x-finnit-bff-secret` = `FINNIT_BFF_SECRET`. Without the secret on both sides, every web visitor counts as a single IP.
 4. **Domains**: the table's domain, *Path* `/`, *Container Port* `3000`, HTTPS with Let's Encrypt, *Strip Path* off. Create the DNS **A** record first (`api` or `api-test` → the server's IPv4).
@@ -247,6 +251,16 @@ Vercel previews with a random URL can't use Google: only registered domains.
 
 On mobile, Google sign-in needs a *development build* (`npx expo run:ios` / `run:android` or EAS); it doesn't work in Expo Go.
 
+### Email (Resend)
+
+The API sends the password reset and privacy PIN reset emails (`MailModule`, `src/modules/mail/`). `MAIL_TRANSPORT=resend` sends them through [Resend](https://resend.com)'s HTTP API; `console` (the default) only writes them to the log, for development. With `resend` and no `RESEND_API_KEY` or `MAIL_FROM`, the API refuses to start. The transport never logs the body (it carries single-use links).
+
+1. In Resend → **Domains → Add domain** (`finnit.app`, or a subdomain such as `mail.finnit.app`), and add the DNS records it shows (SPF `TXT`/`MX` on `send.<domain>`, DKIM `TXT` `resend._domainkey`; a DMARC `TXT` on `_dmarc` is recommended). Wait until it says *Verified*.
+2. **API Keys → Create API key** with *Sending access* restricted to that domain, one per environment.
+3. In the environment's API app: `MAIL_TRANSPORT=resend`, `RESEND_API_KEY=<key>`, `MAIL_FROM=Finnit <no-reply@finnit.app>` (an address on the verified domain) and `WEB_APP_URL` = that environment's web (production `https://finnit.app`). Links are `${WEB_APP_URL}/reset-password?token=…` (15 minutes, single use, ends every session) and `${WEB_APP_URL}/settings/privacy/reset?token=…` (30 minutes). The phone opens them in the app when it is installed; see [Universal links](#universal-links-reset-emails-open-the-app).
+
+`requestPasswordReset` answers `true` whether the email exists or not, also when sending fails (the error is logged without the link).
+
 ### 3. GitHub secrets
 
 In the repo: *Settings → Environments → New environment*, with the environment's exact name (`production` or `testing`). In each, add these **Environment secrets**:
@@ -365,6 +379,19 @@ Only the Next server talks to the API: the browser calls the web's own `/api/gra
 - `FINNIT_BFF_SECRET`: the same value as its environment's API (rate limiting per visitor, see [Application](#2-application)).
 - `FINNIT_THEME`: the whole site's palette: `finnit` (default), `glass`, `suave` or `mono`. Users only pick light or dark; administrators can preview another palette in their browser from the profile menu → "Vista previa de tema" (cookie `finnit-theme-preview`, changes nothing for others).
 - `FINNIT_SITE_URL`: the public domain (e.g. `https://finnit.app`) for the canonical link, the sitemap and link previews. On Vercel, without it the project's production domain is used.
+
+- `APPLE_APP_IDS`, `ANDROID_APP_LINKS`: the apps that open this web's reset links, see [Universal links](#universal-links-reset-emails-open-the-app).
+
+### Universal links (reset emails open the app)
+
+The web serves `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json` (route handlers in `apps/web/app/.well-known/`, public, `application/json`, no redirects). They say which apps may open `/reset-password*` and `/settings/privacy/reset*`; any other path stays in the browser. Each web deployment lists its own environment's apps:
+
+- `APPLE_APP_IDS`: `TEAMID.bundleId`, comma-separated (team `DBLC2KXWY6`). List every app whose API sends links to this web (that API's `WEB_APP_URL`), i.e. whose `EXPO_PUBLIC_WEB_URL` is this web. Today Finnit and Finnit Beta (`.env.preview`) use production's API and Finnit Dev (`.env.development`) uses testing's, so production's web: `DBLC2KXWY6.com.karlhub.finnitapp,DBLC2KXWY6.com.karlhub.finnitapp.beta`; testing's web: `DBLC2KXWY6.com.karlhub.finnitapp.dev` (and `EXPO_PUBLIC_WEB_URL` in `.env.development` = testing's web host). Check each env file's `EXPO_PUBLIC_GRAPHQL_URL` if that changes. If two listed apps are installed on one phone, iOS opens the first one listed.
+- `ANDROID_APP_LINKS`: `package:SHA256` pairs, comma-separated; a package may appear several times (upload key and Play's app signing key), e.g. `com.karlhub.finnitapp:AB:CD:…`. Get the fingerprint with `eas credentials -p android` (pick the build profile → *Keystore* → "SHA256 Fingerprint"); for Play-distributed builds also add *Play Console → Test and release → App integrity → App signing key certificate → SHA-256*. Local Debug builds use the debug keystore (`keytool -list -v -keystore android/app/debug.keystore -storepass android`).
+
+Without them the files list no apps (and links always open the web). Check with `curl -i https://finnit.app/.well-known/apple-app-site-association` (200, `application/json`, no redirect) and Google's [Statement List tester](https://developers.google.com/digital-asset-links/tools/generator).
+
+On the app side (`apps/finnit-app/app.config.ts`): `ios.associatedDomains: applinks:<host>` and Android `intentFilters` (`autoVerify`) for the host of `EXPO_PUBLIC_WEB_URL` (production `finnit.app`). The App ID needs the **Associated Domains** capability: EAS enables it on the next `eas build` (or turn it on in the Apple Developer portal → Identifiers → the bundle id → Associated Domains, for each of production, beta and dev). It needs a new native build (`pnpm prebuild` + install, or `eas build`), not an OTA update. Apple fetches the file through its CDN when the app is installed (and refreshes it now and then), so after changing `APPLE_APP_IDS` reinstall the app to test.
 
 ### Landing and Vercel Web Analytics
 

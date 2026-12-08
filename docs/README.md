@@ -7,6 +7,7 @@ Every document is in English (see the documentation rule in the root `CLAUDE.md`
 - [prd.md](./product/prd.md) — product requirements (MVP) and the *Scope Implemented* log.
 - [features.md](./product/features.md) — every feature's real status per platform (API, mobile, web); the source of truth for progress.
 - [screens.md](./product/screens.md) — board per screen (built, reviewed by the user, pending) and general pending items.
+- [app-sitemap.md](./product/app-sitemap.md) — every screen, sheet and overlay of the mobile app (contents, actions, states, unfinished bits) with a checklist for the pre-tester review.
 - [user-stories.md](./product/user-stories.md) — user stories and acceptance criteria by feature.
 - [requirements.md](./product/requirements.md) — functional and non-functional requirements summary.
 - [global-context.md](./product/global-context.md) — why the project exists.

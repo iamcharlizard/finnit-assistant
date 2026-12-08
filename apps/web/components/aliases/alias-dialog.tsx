@@ -32,6 +32,7 @@ import { AliasFormInvalid, useAliasEditor } from './use-alias-editor';
 export function AliasDialog({
   alias,
   categories,
+  accounts,
   initial,
   exampleIds,
   onClose,
@@ -40,6 +41,8 @@ export function AliasDialog({
   /** Null to create one. */
   alias: ApiMerchantAlias | null;
   categories: CategorizeCategory[];
+  /** Account id → name, for "Va a mi cuenta" (omit to hide it). */
+  accounts?: Record<string, string>;
   /** Starting values for a new one. */
   initial?: Partial<AliasForm>;
   /** Movements the AI uses as examples ("Sugerir con IA"). */
@@ -90,7 +93,11 @@ export function AliasDialog({
           </DialogHeader>
 
           <DialogBody>
-            <AliasFields editor={editor} categories={categories} />
+            <AliasFields
+              editor={editor}
+              categories={categories}
+              accounts={accounts}
+            />
 
             {submitError ? (
               <p role="alert" className="text-sm text-expense">

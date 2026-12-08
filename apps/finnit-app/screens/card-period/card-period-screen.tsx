@@ -6,6 +6,7 @@ import { useTranslations } from 'use-intl';
 import {
   CARD_PERIOD_MOVEMENTS_QUERY,
   buildCardPeriodMovements,
+  maskCardPeriodMovements,
   periodMovementsVariables,
   periodWindow,
   type CardPeriodMovementsResult,
@@ -13,6 +14,7 @@ import {
 } from '@finnit/core/accounts/card-movements';
 import {
   CARD_PERIOD_QUERY,
+  maskCardPeriodView,
   toCardPeriodView,
   type ApiCardPeriod,
   type CardPeriodResult,
@@ -29,6 +31,7 @@ import { CardPeriodSummary } from '@/components/accounts/card-period-summary';
 import { Screen } from '@/components/shell/screen';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useMaskedView } from '@/lib/privacy/use-masked';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
 
 import { InstallmentsTab } from './tabs/installments-tab';
@@ -93,8 +96,13 @@ export function CardPeriodScreen() {
     };
   }, [load, show, version]);
 
-  const period = loaded ? toCardPeriodView(loaded.period, todayKey(), l) : null;
-  const view = loaded?.view ?? null;
+  const built = React.useMemo(
+    () => (loaded ? toCardPeriodView(loaded.period, todayKey(), l) : null),
+    [loaded, l],
+  );
+  // "Ocultar montos": the summary, the tabs' totals and rows masked.
+  const period = useMaskedView(built, maskCardPeriodView);
+  const view = useMaskedView(loaded?.view, maskCardPeriodMovements);
 
   return (
     <Screen

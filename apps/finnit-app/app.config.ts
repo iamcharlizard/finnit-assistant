@@ -86,6 +86,30 @@ const VARIANTS: Record<AppVariant, VariantSettings> = {
 /** EAS project (app.json `extra.eas.projectId`); EAS Update serves from it. */
 const EAS_PROJECT_ID = '856b39c9-6141-4028-b31d-ada51a3acb76';
 
+/**
+ * Web paths that open the app instead of the browser (the reset emails'
+ * links). The web's /.well-known files (APPLE_APP_IDS, ANDROID_APP_LINKS)
+ * list the same paths; app/+native-intent.tsx routes them.
+ */
+const APP_LINK_PATHS = ['/reset-password', '/settings/privacy/reset'];
+
+/**
+ * The web host whose links this variant opens: EXPO_PUBLIC_WEB_URL (the web
+ * of the API this variant talks to, since that API's WEB_APP_URL builds the
+ * links), else finnit.app for production. None: no universal links.
+ */
+function webLinkHost(v: VariantSettings): string | null {
+  const url =
+    process.env.EXPO_PUBLIC_WEB_URL?.trim() ||
+    (v.variant === 'production' ? 'https://finnit.app' : '');
+  if (!url) return null;
+  try {
+    return new URL(url).host;
+  } catch {
+    throw new Error(`EXPO_PUBLIC_WEB_URL is not a URL ("${url}")`);
+  }
+}
+
 const WIDGETS_PLUGIN = 'expo-widgets';
 const WIDGETS_TARGET = 'ExpoWidgetsTarget';
 
@@ -173,6 +197,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   // Beta and Dev: the apps installed from this Mac.
   const local = v.variant !== 'production';
   const widgetBundleId = `${v.bundleIdentifier}.${WIDGETS_TARGET}`;
+  // Universal links (iOS) and App Links (Android) for the reset emails.
+  const linkHost = webLinkHost(v);
 
   const extra = config.extra ?? {};
   const appExtensions = (
@@ -201,6 +227,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ios: {
       ...config.ios,
       bundleIdentifier: v.bundleIdentifier,
+      ...(linkHost
+        ? {
+            associatedDomains: [
+              ...(config.ios?.associatedDomains ?? []),
+              `applinks:${linkHost}`,
+            ],
+          }
+        : {}),
       ...(local
         ? {
             infoPlist: {
@@ -213,6 +247,23 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     android: {
       ...config.android,
       package: v.bundleIdentifier,
+      ...(linkHost
+        ? {
+            intentFilters: [
+              ...(config.android?.intentFilters ?? []),
+              {
+                action: 'VIEW',
+                autoVerify: true,
+                data: APP_LINK_PATHS.map((pathPrefix) => ({
+                  scheme: 'https',
+                  host: linkHost,
+                  pathPrefix,
+                })),
+                category: ['BROWSABLE', 'DEFAULT'],
+              },
+            ],
+          }
+        : {}),
       adaptiveIcon: {
         ...config.android?.adaptiveIcon,
         foregroundImage: v.adaptiveIcon,

@@ -1,3 +1,4 @@
+import { maskLabelsDeep } from '../finance/mask-deep';
 import { nameSubjectOf, type NameSubject } from '../categorize/rename';
 import type { Localizer, Translate } from '../i18n/translator';
 import { accountLabel } from '../finance/accounts';
@@ -426,4 +427,17 @@ export function topCategoryRows(chart: CategoryChart): TopCategoryRow[] {
       value,
       amount,
     }));
+}
+
+/** "Ocultar montos": a transfer card (and both its sides) with the amounts masked. */
+export function maskTransferGroup(group: TransferGroup): TransferGroup {
+  return maskLabelsDeep(group);
+}
+
+/**
+ * "Ocultar montos": the spending donut with its amounts and center total
+ * masked; the slices' shares stay (they tell proportions, not amounts).
+ */
+export function maskCategoryChart(chart: CategoryChart): CategoryChart {
+  return maskLabelsDeep(chart);
 }

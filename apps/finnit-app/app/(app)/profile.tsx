@@ -2,19 +2,17 @@ import * as React from 'react';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslations } from 'use-intl';
-import { Check, LogOut, Monitor, Moon, Palette, Settings, Sun, type LucideIcon } from 'lucide-react-native';
+import { LogOut, Monitor, Moon, Settings, Sun, type LucideIcon } from 'lucide-react-native';
 
-import { APP_THEMES } from '@finnit/core/theme/app-theme';
-import { cn } from '@finnit/ui-native/lib/utils';
-import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
+import { TwView } from '@finnit/ui-native/lib/tw';
 import { Avatar } from '@finnit/ui-native/components/ui/avatar';
-import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Separator } from '@finnit/ui-native/components/ui/separator';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
+import { ThemePicker } from '@/components/settings/theme-picker';
+import { MenuRow as Row } from '@/components/shell/menu-row';
 import { useAuth } from '@/contexts/AuthContext';
 import { avatarSource } from '@/lib/profile/avatar';
-import { APP_THEME } from '@/lib/theme/app-theme';
 import { useAppearance, type AppearancePreference } from '@/lib/theme/appearance';
 import { confirmSignOut } from '@/lib/offline/confirm-sign-out';
 
@@ -23,40 +21,6 @@ const MODES: { value: AppearancePreference; icon: LucideIcon }[] = [
   { value: 'dark', icon: Moon },
   { value: 'system', icon: Monitor },
 ];
-
-function Row({
-  icon,
-  label,
-  hint,
-  selected,
-  onPress,
-  tone,
-}: {
-  icon: LucideIcon;
-  label: string;
-  hint?: string;
-  selected?: boolean;
-  onPress: () => void;
-  tone?: 'danger';
-}) {
-  return (
-    <TwPressable
-      accessibilityRole="button"
-      accessibilityState={selected === undefined ? undefined : { selected }}
-      onPress={onPress}
-      className="min-h-12 flex-row items-center gap-3 rounded-chip px-3 active:bg-accent"
-    >
-      <Icon icon={icon} color={tone === 'danger' ? '--expense' : '--on-surface-variant'} />
-      <TwView className="min-w-0 flex-1">
-        <Text weight="medium" className={cn('text-base', tone === 'danger' ? 'text-expense' : 'text-on-background')}>
-          {label}
-        </Text>
-        {hint ? <Text className="text-xs text-on-surface-variant">{hint}</Text> : null}
-      </TwView>
-      {selected ? <Icon icon={Check} size={18} color="--brand-ink" /> : null}
-    </TwPressable>
-  );
-}
 
 /**
  * The profile menu (the web's avatar dropdown): light / dark / system,
@@ -70,7 +34,7 @@ export default function ProfileSheet() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, logout } = useAuth();
-  const { appearance, setAppearance, theme, setPreviewTheme } = useAppearance();
+  const { appearance, setAppearance } = useAppearance();
   const [signingOut, setSigningOut] = React.useState(false);
   if (!user) return null;
 
@@ -102,22 +66,11 @@ export default function ProfileSheet() {
         />
       ))}
 
-      <>
-          <Separator className="my-2" />
-          <Text weight="medium" className="px-3 pb-1 text-label-sm uppercase tracking-widest text-on-surface-variant">
-            {tt('previewLabel')}
-          </Text>
-          {APP_THEMES.map((option) => (
-            <Row
-              key={option}
-              icon={Palette}
-              label={`${tt(`names.${option}`)}${option === APP_THEME ? ` · ${tt('siteBadge')}` : ''}`}
-              hint={tt(`descriptions.${option}`)}
-              selected={theme === option}
-              onPress={() => setPreviewTheme(option)}
-            />
-          ))}
-        </>
+      <Separator className="my-2" />
+      <Text weight="medium" className="px-3 pb-1 text-label-sm uppercase tracking-widest text-on-surface-variant">
+        {tt('previewLabel')}
+      </Text>
+      <ThemePicker />
 
       <Separator className="my-2" />
       <Row

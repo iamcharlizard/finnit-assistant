@@ -4,6 +4,7 @@
  * come. A purchase the bank charged whole sits in what the card owes; one
  * billed month by month adds its installments as they come (owed on top).
  */
+import { maskLabelsDeep } from '../finance/mask-deep';
 import { formatMoney, roundCents } from '../finance/money';
 import type { Localizer } from '../i18n/translator';
 
@@ -70,4 +71,9 @@ export function buildCreditUsageView(
         : null,
     plans: usage.plans,
   };
+}
+
+/** "Ocultar montos": "Crédito utilizado" with its amounts masked; the split bar's shares stay. */
+export function maskCreditUsageView(usage: CreditUsageView): CreditUsageView {
+  return maskLabelsDeep(usage);
 }

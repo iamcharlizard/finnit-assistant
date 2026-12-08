@@ -1,11 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
-import { ArrowLeftRight, Lock, LockKeyhole, Trash2 } from 'lucide-react-native';
+import { ArrowLeftRight, Lock, LockKeyhole, Pencil, Trash2 } from 'lucide-react-native';
 
 import type { ApiMerchantAlias } from '@finnit/core/aliases/types';
 import { formatMoney } from '@finnit/core/finance/money';
 import { cn } from '@finnit/ui-native/lib/utils';
-import { TwView } from '@finnit/ui-native/lib/tw';
+import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
@@ -16,7 +16,8 @@ import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
 /**
  * One automatic name: its pattern (hidden while locked), category, matches,
- * this month's and year's spending, on/off and delete (or "Desbloquear").
+ * this month's and year's spending, on/off, edit (tapping it too) and
+ * delete (or "Desbloquear").
  */
 export function AliasCard({
   alias,
@@ -24,6 +25,7 @@ export function AliasCard({
   month,
   busy,
   onToggle,
+  onEdit,
   onDelete,
 }: {
   alias: ApiMerchantAlias;
@@ -33,6 +35,7 @@ export function AliasCard({
   month: string;
   busy: boolean;
   onToggle: (active: boolean) => void;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   const t = useTranslations('aliases');
@@ -54,7 +57,15 @@ export function AliasCard({
       )}
     >
       <TwView className="flex-row items-start justify-between gap-3">
-        <TwView className="min-w-0 flex-1 gap-1">
+        <TwPressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            locked ? t('unlock') : t('editLabel', { name: alias.displayName })
+          }
+          disabled={busy}
+          onPress={() => (locked ? router.push('/privacy-unlock') : onEdit())}
+          className="min-w-0 flex-1 gap-1 active:opacity-75"
+        >
           <TwView className="flex-row flex-wrap items-center gap-2">
             {alias.isPrivate ? (
               <Icon
@@ -109,7 +120,7 @@ export function AliasCard({
               ) : null}
             </Text>
           ) : null}
-        </TwView>
+        </TwPressable>
         <Switch
           checked={alias.active}
           disabled={busy}
@@ -144,14 +155,26 @@ export function AliasCard({
             onPress={() => router.push('/privacy-unlock')}
           />
         ) : (
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={Trash2}
-            label={t('deleteLabel', { name: alias.displayName })}
-            disabled={busy}
-            onPress={onDelete}
-          />
+          <TwView className="flex-row items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Pencil}
+              label={t('edit')}
+              accessibilityLabel={t('editLabel', { name: alias.displayName })}
+              disabled={busy}
+              onPress={onEdit}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Trash2}
+              label={t('delete')}
+              accessibilityLabel={t('deleteLabel', { name: alias.displayName })}
+              disabled={busy}
+              onPress={onDelete}
+            />
+          </TwView>
         )}
       </TwView>
     </TwView>

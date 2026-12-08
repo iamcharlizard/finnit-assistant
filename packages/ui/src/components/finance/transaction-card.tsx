@@ -123,7 +123,13 @@ function TransactionCard({
         />
       ) : null}
 
-      <div className="pointer-events-none relative flex min-h-11 items-center gap-3 p-4">
+      <div
+        className={cn(
+          'pointer-events-none relative flex min-h-11 items-center gap-3 px-4',
+          // The chip is a third line: less padding keeps the card's height.
+          link ? 'py-3' : 'py-4',
+        )}
+      >
         {selectable ? (
           // The label widens the checkbox hit area to 44px.
           <label className="pointer-events-auto -my-2 -ml-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center">
@@ -152,12 +158,14 @@ function TransactionCard({
             rename={rename}
             state={nameState}
           />
-          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-on-surface-variant">
-            {link ? <LinkChip link={link} /> : null}
-            <span className="min-w-0 truncate">
-              {category} · {time}
-            </span>
+          <span className="mt-0.5 min-w-0 truncate text-xs text-on-surface-variant">
+            {category} · {time}
           </span>
+          {link ? (
+            <span className="mt-0.5 flex">
+              <LinkChip link={link} />
+            </span>
+          ) : null}
         </span>
         <span className="ml-2 flex shrink-0 flex-col items-end">
           <span

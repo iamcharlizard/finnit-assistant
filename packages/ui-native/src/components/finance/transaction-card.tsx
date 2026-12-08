@@ -164,7 +164,14 @@ function TransactionCard({
         className,
       )}
     >
-      <TwView className={cn('min-h-11 flex-row items-center gap-3 p-4', menu ? 'pr-1' : null)}>
+      <TwView
+        className={cn(
+          'min-h-11 flex-row items-center gap-3 px-4',
+          // The chip is a third line: less padding keeps the card's height.
+          link ? 'py-3' : 'py-4',
+          menu ? 'pr-1' : null,
+        )}
+      >
         {selectable ? (
           <Checkbox
             checked={selected}
@@ -224,12 +231,14 @@ function TransactionCard({
               ) : null}
             </TwView>
           )}
-          <TwView className="mt-0.5 flex-row items-center gap-1.5">
-            {link ? <LinkChip link={link} /> : null}
-            <Text numberOfLines={1} className="shrink text-xs text-on-surface-variant">
-              {category} · {time}
-            </Text>
-          </TwView>
+          <Text numberOfLines={1} className="mt-0.5 text-xs text-on-surface-variant">
+            {category} · {time}
+          </Text>
+          {link ? (
+            <TwView className="mt-0.5 flex-row">
+              <LinkChip link={link} />
+            </TwView>
+          ) : null}
         </TwView>
         <TwView className="ml-2 shrink-0 items-end">
           {/* Cancelled by the bank: shown, but it counts nowhere. */}
@@ -255,12 +264,20 @@ const LINK_ICONS: Record<CardLinkKind, LucideIcon> = {
   installments: CalendarClock,
 };
 
-/** "Recurrente" / "Préstamo" / "Meses": as tall as the line it sits on. */
+/** One hue per kind (tinted background, border and icon; the text stays readable). */
+const LINK_COLOR: Record<CardLinkKind, { chip: string; icon: `--${string}` }> = {
+  recurring: { chip: 'border-violet-ink-30 bg-violet-ink-12', icon: '--violet-ink' },
+  loan: { chip: 'border-tertiary-30 bg-tertiary-12', icon: '--tertiary' },
+  installments: { chip: 'border-chart-2-30 bg-chart-2-12', icon: '--chart-2' },
+};
+
+/** "Recurrente" / "Préstamo" / "Meses", in its own color, on a line under the category. */
 function LinkChip({ link }: { link: CardLink }) {
+  const color = LINK_COLOR[link.kind];
   return (
-    <TwView className="h-4 shrink-0 flex-row items-center gap-0.5 rounded-full border border-outline bg-surface px-1.5">
-      <Icon icon={LINK_ICONS[link.kind]} size={10} color="--on-surface-variant" />
-      <Text weight="medium" numberOfLines={1} className="text-[10px] text-on-surface-variant" style={{ lineHeight: 12 }}>
+    <TwView className={cn('h-4 shrink-0 flex-row items-center gap-0.5 rounded-full border px-1.5', color.chip)}>
+      <Icon icon={LINK_ICONS[link.kind]} size={10} color={color.icon} />
+      <Text weight="medium" numberOfLines={1} className="text-[10px] text-on-background" style={{ lineHeight: 12 }}>
         {link.label}
       </Text>
     </TwView>

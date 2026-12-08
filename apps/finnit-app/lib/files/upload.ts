@@ -1,3 +1,5 @@
+import { File } from 'expo-file-system';
+
 import { API_ORIGIN } from '@/lib/api/config';
 import { graphqlClient } from '@/lib/graphql/client';
 import { readItem } from '@/lib/session/storage';
@@ -21,11 +23,22 @@ export class UploadError extends Error {
   }
 }
 
+/**
+ * The file as a multipart part. Expo's runtime installs `expo/fetch` as the
+ * global `fetch` (SDK 58), which can't read React Native's `{ uri, name,
+ * type }` parts ("Unsupported FormDataPart implementation"); it takes any
+ * object with `bytes()`, and the part's filename and content type come from
+ * its `name` and `type`.
+ */
+export function filePart(file: LocalFile) {
+  const source = new File(file.uri);
+  return { name: file.name, type: file.mimeType, bytes: () => source.bytes() };
+}
+
 async function post(path: string, file: LocalFile, fields: Record<string, string>, headers: Record<string, string>): Promise<Response> {
   const body = new FormData();
   for (const [key, value] of Object.entries(fields)) body.append(key, value);
-  // React Native's FormData takes { uri, name, type } for files.
-  body.append('file', { uri: file.uri, name: file.name, type: file.mimeType } as unknown as Blob);
+  body.append('file', filePart(file) as unknown as Blob);
   const token = readItem('accessToken');
   return fetch(`${API_ORIGIN}${path}`, {
     method: 'POST',

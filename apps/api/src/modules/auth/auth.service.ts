@@ -436,7 +436,8 @@ export class AuthService {
       }
       throw error;
     }
-    if (input.nonce !== undefined && identity.nonce !== input.nonce) {
+    // A null nonce (GraphQL clients may send one) means none was given.
+    if (input.nonce != null && identity.nonce !== input.nonce) {
       throw new UnauthorizedError('Invalid Apple sign-in');
     }
     return identity;

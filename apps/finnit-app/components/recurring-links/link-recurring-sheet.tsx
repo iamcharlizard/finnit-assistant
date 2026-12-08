@@ -12,6 +12,7 @@ import {
   type RecurringLinkRow,
 } from '@finnit/core/recurring/links';
 import { transactionErrorMessage } from '@finnit/core/transaction-detail/api';
+import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import { TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -75,7 +76,7 @@ export function LinkRecurringSheet({
           live &&
           setState({
             status: 'error',
-            message: transactionErrorMessage(e, l.t),
+            message: linkErrorMessage(e, l.t, transactionErrorMessage),
           }),
       );
     return () => {
@@ -100,7 +101,7 @@ export function LinkRecurringSheet({
       requestWidgetSync();
       onLinked(choice.name);
     } catch (e) {
-      setError(transactionErrorMessage(e, l.t));
+      setError(linkErrorMessage(e, l.t, transactionErrorMessage));
       setSaving(false);
     }
   }

@@ -6,7 +6,8 @@ export type DetailDialog =
   | 'convert'
   | 'cardPayment'
   | 'linkLoan'
-  | 'unlinkLoan'
+  /** "Desligar del préstamo" of the scheduled payment with this id. */
+  | `unlinkLoan:${string}`
   | 'linkRecurring'
   | 'linkCardInstallment'
   | 'newCardInstallment'

@@ -30,8 +30,10 @@ import { User } from '../../common/types/models/user.model';
 import {
   Transaction,
   TransactionConnection,
+  TransactionPaymentLink,
 } from '../../common/types/models/transaction.model';
 import { TransferDirectionLoader } from './transfer-direction.loader';
+import { PaymentLinkLoader } from './payment-link.loader';
 import { PrivacyService } from '../privacy/privacy.service';
 import { DuplicatesService } from '../duplicates/duplicates.service';
 import { TransactionAliasInput } from '../categorization/dto/merchant-alias.dto';
@@ -57,6 +59,7 @@ export class TransactionsResolver {
   constructor(
     private readonly transactionsService: TransactionsService,
     private readonly transferDirections: TransferDirectionLoader,
+    private readonly paymentLinks: PaymentLinkLoader,
     private readonly privacy: PrivacyService,
     private readonly duplicates: DuplicatesService,
   ) {}
@@ -107,6 +110,19 @@ export class TransactionsResolver {
       (await this.transferDirections.loadSide(req, transaction.id))
         ?.transferId ?? null
     );
+  }
+
+  @ResolveField('paymentLink', () => TransactionPaymentLink, {
+    nullable: true,
+    description:
+      'What it pays: a recurring payment, a loan payment or a card purchase in installments (whole or an installment); null for none and for transfers (batched; for list cards)',
+  })
+  async paymentLink(
+    @Parent() transaction: Transaction,
+    @Context('req') req: object,
+  ): Promise<TransactionPaymentLink | null> {
+    if (transaction.type === 'transfer') return null;
+    return this.paymentLinks.load(req, transaction.id);
   }
 
   @ResolveField('transferCounterpart', () => TransferCounterpart, {

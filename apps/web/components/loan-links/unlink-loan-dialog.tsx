@@ -17,6 +17,7 @@ import {
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
 
 import { debtErrorMessage } from '@finnit/core/debts/api';
+import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import { unlinkLoanPayment } from '@finnit/core/debts/links';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
@@ -51,7 +52,7 @@ export function UnlinkLoanDialog({
       await unlinkLoanPayment(occurrenceId, keepPaid, gql);
       exit.after(onUnlinked)();
     } catch (e) {
-      setError(debtErrorMessage(e, t));
+      setError(linkErrorMessage(e, t, debtErrorMessage));
       setSaving(false);
     }
   }

@@ -81,7 +81,7 @@ export interface ApiTransactionLoanPayment {
 export const TRANSACTION_LOAN_PAYMENTS_FIELDS =
   'loanPayments { debtId debtName lenderName amount occurrenceId dueDate items { id kind description number of dueDate amount } }';
 
-export const TRANSACTION_DETAIL_FIELDS = `${TRANSACTION_FIELDS} originalDescription originalLocked notes categorySource attachments { id fileName fileType fileSize downloadPath uploadedAt } transferCounterpart { transferId converted transactionId accountId accountName direction keptOnDelete } recurringPayment { occurrenceId recurringExpenseId name dueDate } loanPayment { debtId debtName occurrenceId dueDate } ${TRANSACTION_LOAN_PAYMENTS_FIELDS} bankDifference installmentsReversalOf { debtId debtName } movedToInstallmentsOf { debtId debtName }`;
+export const TRANSACTION_DETAIL_FIELDS = `${TRANSACTION_FIELDS} originalDescription originalLocked notes categorySource attachments { id fileName fileType fileSize downloadPath uploadedAt } transferCounterpart { transferId converted transactionId accountId accountName direction keptOnDelete } recurringPayment { occurrenceId recurringExpenseId name dueDate } loanPayment { debtId debtName occurrenceId dueDate } ${TRANSACTION_LOAN_PAYMENTS_FIELDS} bankDifference installmentsReversalOf { debtId debtName } movedToInstallmentsOf { debtId debtName } installmentsPurchaseOf { debtId debtName }`;
 
 /** Where the editor's suggested category comes from (never AI). */
 export type SimilarCategorySource = 'rule' | 'automatic_name' | 'history';

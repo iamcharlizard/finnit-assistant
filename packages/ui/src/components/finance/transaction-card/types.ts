@@ -6,6 +6,14 @@ export type CardStatusVariant =
   | 'fallida'
   | 'cancelada';
 export type CardTone = 'income' | 'expense' | 'transfer';
+/** What the movement pays: a recurring payment, a loan's, a purchase in installments. */
+export type CardLinkKind = 'recurring' | 'loan' | 'installments';
+
+/** A chip on the card's second line ("Recurrente", "Préstamo", "Meses"). */
+export interface CardLink {
+  kind: CardLinkKind;
+  label: string;
+}
 
 export interface TransactionCardRename {
   /** Saves the new name; rejecting keeps the field open. */

@@ -257,6 +257,21 @@ export interface TransactionDetailView {
     occurrenceId: string | null;
   } | null;
   /**
+   * "Desligar del préstamo": each loan it pays on a scheduled payment, one
+   * per loan (a movement may pay several); empty when none can be unlinked
+   * (a personal loan's installments are reopened from the loan's page).
+   */
+  loanUnlinks: ReadonlyArray<{
+    occurrenceId: string;
+    debtId: string;
+    name: string;
+  }>;
+  /**
+   * The whole purchase of a purchase in installments on its card (its page):
+   * "Desligar de la compra a meses" takes it off.
+   */
+  installmentsPurchase: { debtId: string; name: string; href: string } | null;
+  /**
    * Every loan it pays ("Pago a Oscar"): each loan with what it put on each
    * installment ("Lavadora 02/06 · $458.33"); null when it pays none.
    */
@@ -331,6 +346,18 @@ export function toTransactionDetailView(
       bankDifference: Boolean(tx.bankDifference),
     });
   const movedTo = tx.movedToInstallmentsOf ?? null;
+  const purchaseOf = tx.installmentsPurchaseOf ?? movedTo;
+  const loanPaymentsList =
+    tx.loanPayments ?? (loan ? [legacyLoanPayment(loan)] : []);
+  // Paying something already: the "Ligar…" actions give way to "Desligar…".
+  const linked = Boolean(
+    recurring ||
+    loan ||
+    loanPaymentsList.length > 0 ||
+    purchaseOf ||
+    tx.paymentLink,
+  );
+  const canLink = tx.type === 'expense' && !tx.isPending && !linked;
 
   return {
     id: tx.id,
@@ -413,19 +440,31 @@ export function toTransactionDetailView(
           occurrenceId: loan.occurrenceId,
         }
       : null,
-    loanPayments: transactionLoanPaymentsView(
-      tx.loanPayments ?? (loan ? [legacyLoanPayment(loan)] : []),
-      tx.currency,
-      { locale, t },
+    loanPayments: transactionLoanPaymentsView(loanPaymentsList, tx.currency, {
+      locale,
+      t,
+    }),
+    loanUnlinks: loanPaymentsList.flatMap((payment) =>
+      payment.occurrenceId
+        ? [
+            {
+              occurrenceId: payment.occurrenceId,
+              debtId: payment.debtId,
+              name: payment.debtName,
+            },
+          ]
+        : [],
     ),
-    canLinkLoan: tx.type === 'expense' && !tx.isPending && !loan && !recurring,
-    canLinkRecurring:
-      tx.type === 'expense' && !tx.isPending && !loan && !recurring,
-    canLinkCardInstallment:
-      tx.type === 'expense' &&
-      !tx.isPending &&
-      tx.account?.type === 'credit' &&
-      !recurring,
+    installmentsPurchase: purchaseOf
+      ? {
+          debtId: purchaseOf.debtId,
+          href: debtHref({ id: purchaseOf.debtId, kind: 'loan' }),
+          name: purchaseOf.debtName ?? '',
+        }
+      : null,
+    canLinkLoan: canLink,
+    canLinkRecurring: canLink,
+    canLinkCardInstallment: canLink && tx.account?.type === 'credit',
     installmentsReversal: reversalOf
       ? {
           debtId: reversalOf.debtId,

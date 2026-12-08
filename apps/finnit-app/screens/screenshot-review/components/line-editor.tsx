@@ -4,10 +4,12 @@ import { useTranslations } from 'use-intl';
 import { todayKey } from '@finnit/core/finance/dates';
 import type { EntryCategory } from '@finnit/core/new-entry/graphql';
 import { categoryOptions } from '@finnit/core/new-entry/options';
+import type { PayableOption } from '@finnit/core/recurring/pay';
 import type {
   ScreenshotLine,
   ScreenshotLineChange,
 } from '@finnit/core/screenshots/graphql';
+import { withLinePayment } from '@finnit/core/screenshots/payments';
 import {
   lineChangeOf,
   lineDraftOf,
@@ -25,16 +27,22 @@ import { Select } from '@finnit/ui-native/components/ui/select';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Switch } from '@finnit/ui-native/components/ui/switch';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { Textarea } from '@finnit/ui-native/components/ui/textarea';
 
 import { useLocale } from '@/lib/i18n/i18n-provider';
 import { CHECK_CLASS } from './check-class';
+import { LinePaysField } from './line-pays-field';
 
-/** Fixing one read movement: name, amount, date, direction, category and "En proceso". */
+/**
+ * Fixing one read movement: name, amount, date, direction, category, "En
+ * proceso", notes and, for an expense, the payment it pays ("Avanzado").
+ */
 export function LineEditor({
   line,
   row,
   currency,
   categories,
+  payOptions,
   busy,
   onCancel,
   onSave,
@@ -43,6 +51,8 @@ export function LineEditor({
   row: ScreenshotRow;
   currency: string;
   categories: EntryCategory[];
+  /** The payments it can pay (see `linePayableOptions`). */
+  payOptions: PayableOption[];
   busy: boolean;
   onCancel: () => void;
   onSave: (change: ScreenshotLineChange) => void;
@@ -90,6 +100,11 @@ export function LineEditor({
       }
     >
       <SheetBody>
+        {row.needsCheck ? (
+          <Text className="rounded-xl border border-amber-500 px-3 py-2 text-xs text-on-surface-variant">
+            {t('review.checkEditHint')}
+          </Text>
+        ) : null}
         <Input
           label={t('review.merchant')}
           value={draft.merchant}
@@ -149,6 +164,20 @@ export function LineEditor({
             accessibilityLabel={t('review.inProcessLabel')}
           />
         </TwView>
+        <Textarea
+          label={tf('note')}
+          placeholder={tf('notePlaceholder')}
+          value={draft.notes}
+          onChangeText={(notes) => set({ notes })}
+          maxLength={1000}
+        />
+        {draft.direction === 'out' && payOptions.length > 0 ? (
+          <LinePaysField
+            value={draft.pays}
+            options={payOptions}
+            onChange={(option) => setDraft((current) => withLinePayment(current, option))}
+          />
+        ) : null}
       </SheetBody>
     </Sheet>
   );

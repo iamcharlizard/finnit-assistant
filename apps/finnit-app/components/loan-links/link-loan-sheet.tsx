@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
 import { debtErrorMessage } from '@finnit/core/debts/api';
+import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import { lenderPaymentErrorKey } from '@finnit/core/debts/lender-payment';
 import type { DayKey } from '@finnit/core/finance/dates';
 import {
@@ -81,7 +82,7 @@ export function LinkLoanSheet({
         setDebtId(view.initialDebtId);
         setOccurrenceId(view.initialOccurrenceId);
       })
-      .catch((e: unknown) => live && setState({ status: 'error', message: debtErrorMessage(e, l.t) }));
+      .catch((e: unknown) => live && setState({ status: 'error', message: linkErrorMessage(e, l.t, debtErrorMessage) }));
     return () => {
       live = false;
     };
@@ -103,7 +104,7 @@ export function LinkLoanSheet({
         onNeedsLender({ debtId: loan.debtId, occurrenceId: payment.occurrenceId, dueDate: payment.dueDate, loanName: loan.label });
         return;
       }
-      setError(debtErrorMessage(e, l.t));
+      setError(linkErrorMessage(e, l.t, debtErrorMessage));
       setSaving(false);
     }
   }

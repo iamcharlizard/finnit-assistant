@@ -45,6 +45,7 @@ import { TransactionsModule } from '../transactions/transactions.module';
   ],
   exports: [
     DebtsService,
+    LoanLinksService,
     LoansService,
     CardInstallmentsService,
     ChargeScheduleService,

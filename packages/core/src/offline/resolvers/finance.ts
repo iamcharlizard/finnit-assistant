@@ -237,7 +237,14 @@ export interface MovementCaches {
   reversals?: Map<string, PlanRef>;
   /** The purchases whose plan has its reversal linked (out of the totals). */
   movedPurchases?: Map<string, PlanRef>;
+  /** Every card plan's whole purchase, by the purchase's id. */
+  purchases?: Map<string, PlanRef>;
+  /** What each movement pays (the API's `paymentLink`), by id. */
+  paymentLinks?: Map<string, PaymentLinkKind>;
 }
+
+/** What a movement pays: the API's TransactionPaymentLink. */
+type PaymentLinkKind = 'recurring' | 'loan' | 'installments';
 
 /** A purchase in installments, by name (the API's InstallmentsPlanRef). */
 export interface PlanRef {
@@ -252,14 +259,47 @@ export interface PlanRef {
 export async function installmentsReversals(ctx: LocalContext) {
   const reversals = new Map<string, PlanRef>();
   const movedPurchases = new Map<string, PlanRef>();
+  const purchases = new Map<string, PlanRef>();
   const debts = (await ctx.store.list('Debt', { where: { userId: ctx.userId, loanType: 'card_installments' } })) as Row[];
   for (const debt of debts) {
-    if (!debt.reversalTransactionId) continue;
     const ref = { debtId: debt.id, debtName: String(debt.name) };
+    if (debt.purchaseTransactionId) purchases.set(String(debt.purchaseTransactionId), ref);
+    if (!debt.reversalTransactionId) continue;
     reversals.set(String(debt.reversalTransactionId), ref);
     if (debt.purchaseTransactionId) movedPurchases.set(String(debt.purchaseTransactionId), ref);
   }
-  return { reversals, movedPurchases };
+  return { reversals, movedPurchases, purchases };
+}
+
+/**
+ * What each movement pays, like the API's PaymentLinkLoader: a card plan's
+ * purchase or installment wins over a loan's payment, and that over a
+ * recurring expense's payment.
+ */
+export async function paymentLinks(ctx: LocalContext, purchases: ReadonlyMap<string, PlanRef>): Promise<Map<string, PaymentLinkKind>> {
+  const loanTypes = new Map<string, string | null>();
+  for (const d of (await ctx.store.list('Debt', { where: { userId: ctx.userId } })) as Row[]) loanTypes.set(d.id, str(d.loanType));
+  const expenseDebt = new Map<string, string | null>();
+  for (const e of (await ctx.store.list('RecurringExpense', { where: { userId: ctx.userId } })) as Row[]) expenseDebt.set(e.id, str(e.debtId));
+  const rank: Record<PaymentLinkKind, number> = { recurring: 1, loan: 2, installments: 3 };
+  const links = new Map<string, PaymentLinkKind>();
+  const put = (id: unknown, kind: PaymentLinkKind) => {
+    if (!id) return;
+    const key = String(id);
+    const had = links.get(key);
+    if (!had || rank[kind] > rank[had]) links.set(key, kind);
+  };
+  const ofDebt = (debtId: string): PaymentLinkKind => (loanTypes.get(debtId) === 'card_installments' ? 'installments' : 'loan');
+  for (const o of (await ctx.store.list('RecurringOccurrence')) as Row[]) {
+    if (!o.transactionId || !expenseDebt.has(String(o.recurringExpenseId))) continue;
+    const debtId = expenseDebt.get(String(o.recurringExpenseId));
+    put(o.transactionId, debtId ? ofDebt(debtId) : 'recurring');
+  }
+  for (const p of (await ctx.store.list('DebtPayment')) as Row[]) {
+    if (p.transactionId && loanTypes.has(String(p.debtId))) put(p.transactionId, ofDebt(String(p.debtId)));
+  }
+  for (const id of purchases.keys()) put(id, 'installments');
+  return links;
 }
 
 /** The purchases that moved to installments: their installments count, not them. */
@@ -278,11 +318,13 @@ export async function movementCaches(ctx: LocalContext): Promise<MovementCaches>
   for (const a of (await ctx.store.list('Account', { where: { userId: ctx.userId } })) as Row[]) {
     if (a.bankDifferenceTransactionId) bankDifferences.add(String(a.bankDifferenceTransactionId));
   }
-  const { reversals, movedPurchases } = await installmentsReversals(ctx);
+  const { reversals, movedPurchases, purchases } = await installmentsReversals(ctx);
   return {
     bankDifferences,
     reversals,
     movedPurchases,
+    purchases,
+    paymentLinks: await paymentLinks(ctx, purchases),
     accounts: await accountNodes(ctx),
     categories: await categoryIndex(ctx),
     aliases: new Map(((await ctx.store.list('MerchantAlias', { where: { userId: ctx.userId } })) as Row[]).map((a) => [a.id, a])),
@@ -320,6 +362,8 @@ export function mapMovement(row: Row, caches: MovementCaches, rowsById?: Map<str
     bankDifference: caches.bankDifferences?.has(row.id) ?? false,
     installmentsReversalOf: caches.reversals?.get(row.id) ?? null,
     movedToInstallmentsOf: caches.movedPurchases?.get(row.id) ?? null,
+    installmentsPurchaseOf: caches.purchases?.get(row.id) ?? null,
+    paymentLink: row.type === 'transfer' ? null : (caches.paymentLinks?.get(row.id) ?? null),
     ...shown,
     account: caches.accounts.get(String(row.accountId)) ?? null,
     category: row.categoryId ? (caches.categories.get(String(row.categoryId)) ?? null) : null,
@@ -341,6 +385,20 @@ export function mapMovement(row: Row, caches: MovementCaches, rowsById?: Map<str
     attachments: [],
     recurringPayment: null,
     loanPayment: null,
+  };
+}
+
+/** The scheduled payment a movement paid (the API's `recurringPayment`, a loan's too). */
+async function movementRecurringPayment(ctx: LocalContext, transactionId: string) {
+  const [occurrence] = (await ctx.store.list('RecurringOccurrence', { where: { transactionId } })) as Row[];
+  if (!occurrence) return null;
+  const expense = (await ctx.store.get('RecurringExpense', String(occurrence.recurringExpenseId))) as Row | null;
+  if (!expense || expense.userId !== ctx.userId) return null;
+  return {
+    occurrenceId: occurrence.id,
+    recurringExpenseId: expense.id,
+    name: String(expense.name),
+    dueDate: occurrence.dueDate,
   };
 }
 
@@ -528,7 +586,11 @@ export const financeQueries: Record<string, RootResolver> = {
       const other = (await ctx.store.get('Transaction', transfer.otherId)) as Row | null;
       if (other) rowsById.set(other.id, other);
     }
-    return { ...mapMovement(row, caches, rowsById), ...(await movementLoanPayments(ctx, row.id)) };
+    return {
+      ...mapMovement(row, caches, rowsById),
+      recurringPayment: await movementRecurringPayment(ctx, row.id),
+      ...(await movementLoanPayments(ctx, row.id)),
+    };
   },
 
 

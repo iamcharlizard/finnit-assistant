@@ -26,10 +26,10 @@ import {
   withClientId,
 } from '../../common/sync/versioning';
 import {
-  ConflictError,
   DebtOverpaymentError,
   NotFoundError,
   ValidationError,
+  LinkConflictError,
 } from '../../common/exceptions/graphql-error.exception';
 import {
   PaidHistoryItem,
@@ -2027,7 +2027,8 @@ export class LoansService {
         );
       }
       if (credit.debtReversal) {
-        throw new ConflictError(
+        throw new LinkConflictError(
+          'movementAlreadyLinked',
           'This credit is already the reversal of another purchase',
         );
       }
@@ -2133,7 +2134,8 @@ export class LoansService {
       );
     }
     if (purchase.debtPurchase && purchase.debtPurchase.id !== exceptDebtId) {
-      throw new ConflictError(
+      throw new LinkConflictError(
+        'movementAlreadyLinked',
         'This expense is already the purchase of another plan',
       );
     }

@@ -1,29 +1,38 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Pencil } from 'lucide-react';
+import { CalendarCheck, Pencil } from 'lucide-react';
 
 import { Badge } from '@finnit/ui/components/ui/badge';
 import { Button } from '@finnit/ui/components/ui/button';
 import { Checkbox } from '@finnit/ui/components/ui/checkbox';
 import { cn } from '@finnit/ui/lib/utils';
 
-import type { ScreenshotRow } from '@finnit/core/screenshots/view';
+import {
+  checkFieldsOf,
+  type ScreenshotRow,
+} from '@finnit/core/screenshots/view';
 import { CHECK_CLASS } from './check-class';
 
-/** One movement read from the screenshot: include it or not, and edit it. */
+/**
+ * One movement read from the screenshot: include it or not, edit it, and
+ * the payment it pays (a proposed one can be undone).
+ */
 export function ScreenshotLineRow({
   row,
   busy,
   onToggle,
   onEdit,
+  onUndoPayment,
 }: {
   row: ScreenshotRow;
   busy: boolean;
   onToggle: (include: boolean) => void;
   onEdit: () => void;
+  onUndoPayment: () => void;
 }) {
   const t = useTranslations('screenshots.review');
+  const tn = useTranslations('newEntry');
   const name = row.merchant || t('noName');
   const id = `shot-line-${row.id}`;
   return (
@@ -65,9 +74,40 @@ export function ScreenshotLineRow({
             <Badge variant="highlight">{t('inProcess')}</Badge>
           ) : null}
           {row.included && row.needsCheck ? (
-            <Badge variant="outline">{t('check')}</Badge>
+            <Badge variant="outline">
+              {t('checkWhat', {
+                fields: checkFieldsOf(row)
+                  .map((field) => t(`fields.${field}`))
+                  .join(', '),
+              })}
+            </Badge>
           ) : null}
         </div>
+        {row.payment ? (
+          <p className="flex items-center gap-1.5 text-xs text-on-surface-variant">
+            <CalendarCheck
+              aria-hidden
+              className="size-3.5 shrink-0 text-brand-ink"
+            />
+            <span className="min-w-0 truncate">
+              {row.payment.suggested
+                ? tn('paymentSuggested', { payment: row.payment.label })
+                : tn(row.payment.loan ? 'pays.bandLoan' : 'pays.band', {
+                    name: row.payment.label,
+                  })}
+            </span>
+            {row.payment.suggested ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onUndoPayment}
+                className="shrink-0 rounded-sm font-medium text-brand-ink outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              >
+                {tn('paymentSuggestedUndo')}
+              </button>
+            ) : null}
+          </p>
+        ) : null}
         {row.registered ? (
           <p className="text-xs text-on-surface-variant">
             {t('registered', {

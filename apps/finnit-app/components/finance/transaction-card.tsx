@@ -62,6 +62,7 @@ export function TransactionListCard({
       amount={amount}
       icon={CATEGORY_ICONS[row.iconKey]}
       variant={pending || cancelled || row.variant === 'neutral' ? 'pending' : row.variant}
+      link={row.link ? { kind: row.link, label: t(`finance.paymentLink.${row.link}`) } : undefined}
       status={
         showStatus || cancelled
           ? cancelled

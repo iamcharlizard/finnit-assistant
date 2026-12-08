@@ -52,6 +52,16 @@ export function DetailDialogs({
     host.refresh();
   };
 
+  if (dialog?.startsWith('unlinkLoan:')) {
+    return (
+      <UnlinkLoanDialog
+        occurrenceId={dialog.slice('unlinkLoan:'.length)}
+        onClose={close}
+        onUnlinked={() => done(tl('unlink.done'))}
+      />
+    );
+  }
+
   switch (dialog) {
     case 'edit':
       return (
@@ -156,14 +166,6 @@ export function DetailDialogs({
           today={data.today}
           onClose={close}
           onSaved={(_id, name) => done(t('debts.toasts.created', { name }))}
-        />
-      ) : null;
-    case 'unlinkLoan':
-      return view.loan?.occurrenceId ? (
-        <UnlinkLoanDialog
-          occurrenceId={view.loan.occurrenceId}
-          onClose={close}
-          onUnlinked={() => done(tl('unlink.done'))}
         />
       ) : null;
     case 'merge':

@@ -21,6 +21,21 @@ registerEnumType(CategorySource, {
   description: 'Who set the category (or proposed a pending suggestion)',
 });
 
+/** What a movement pays, for the chip on list cards. */
+export enum TransactionPaymentLink {
+  /** A recurring expense's payment (subscription, rent…). */
+  recurring = 'recurring',
+  /** A loan's payment: institutional, personal or purchase financing. */
+  loan = 'loan',
+  /** A card purchase in installments: the whole purchase or an installment. */
+  installments = 'installments',
+}
+
+registerEnumType(TransactionPaymentLink, {
+  name: 'TransactionPaymentLink',
+  description: 'What a movement pays (list cards show it as a chip)',
+});
+
 @ObjectType({
   description: 'The alias rule that gives a movement its automatic name',
 })
@@ -143,6 +158,13 @@ export class Transaction {
       'On a card purchase: the plan it moved to installments in, once the bank reversal is linked. It leaves totals and reports; its installments count instead',
   })
   movedToInstallmentsOf?: InstallmentsPlanRef | null;
+
+  @Field(() => InstallmentsPlanRef, {
+    nullable: true,
+    description:
+      'On a card expense: the purchase in installments it is the whole purchase of (unlink with unlinkCardInstallmentPurchase)',
+  })
+  installmentsPurchaseOf?: InstallmentsPlanRef | null;
 
   @Field()
   isRecurringInstance: boolean;

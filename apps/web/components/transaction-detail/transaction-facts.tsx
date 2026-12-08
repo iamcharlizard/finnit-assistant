@@ -79,6 +79,16 @@ export function TransactionFacts({
           },
         ]
       : []),
+    // A purchase that moved to installments already says it (its line).
+    ...(view.installmentsPurchase && !view.movedToInstallments
+      ? [
+          {
+            label: t('fields.installmentsPurchase'),
+            value: view.installmentsPurchase.name,
+            href: view.installmentsPurchase.href,
+          },
+        ]
+      : []),
     // A private movement's texts stay behind "Ver original".
     ...(!view.isPrivate && merchant
       ? [{ label: t('fields.merchant'), value: merchant }]

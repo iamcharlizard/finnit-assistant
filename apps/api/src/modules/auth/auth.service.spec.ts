@@ -547,6 +547,20 @@ describe('AuthService', () => {
       ).rejects.toBeInstanceOf(UnauthorizedError);
     });
 
+    it('treats a null nonce as not given (GraphQL clients may send one)', async () => {
+      apple.verify.mockResolvedValue({ ...identity, nonce: undefined });
+      prismaService.user.findUnique.mockResolvedValue(
+        userRow({ appleSubject: 'apple-sub' }),
+      );
+
+      const result = await service.signInWithApple({
+        identityToken: 'apple-token',
+        nonce: null as unknown as string,
+      });
+
+      expect(result.user.hasApple).toBe(true);
+    });
+
     it('cancels a pending account deletion and says so', async () => {
       const user = userRow({
         appleSubject: 'apple-sub',

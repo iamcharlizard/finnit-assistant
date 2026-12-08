@@ -92,6 +92,13 @@ export function useActionList({
       icon: CalendarClock,
       run: () => open('linkCardInstallment'),
     },
+    // The dialog shows the purchase it is and asks before unlinking.
+    view.installmentsPurchase && {
+      key: 'unlinkCardInstallment',
+      label: tt('unlinkCardInstallment.action'),
+      icon: Unlink,
+      run: () => open('linkCardInstallment'),
+    },
     view.canLinkInstallmentsReversal && {
       key: 'linkInstallmentsReversal',
       label: tt('installmentsReversal.action'),
@@ -110,12 +117,16 @@ export function useActionList({
       icon: Landmark,
       run: () => open('linkLoan'),
     },
-    Boolean(view.loan?.occurrenceId) && {
-      key: 'unlinkLoan',
-      label: tl('unlink.action'),
+    // "Desligar de …" once per loan when it pays several.
+    ...view.loanUnlinks.map((loan) => ({
+      key: `unlinkLoan:${loan.occurrenceId}`,
+      label:
+        view.loanUnlinks.length > 1
+          ? tl('unlink.fromNamed', { name: loan.name })
+          : tl('unlink.fromLoan'),
       icon: Unlink,
-      run: () => open('unlinkLoan'),
-    },
+      run: () => open(`unlinkLoan:${loan.occurrenceId}`),
+    })),
     view.mergeable && {
       key: 'merge',
       label: tt('markDuplicate'),

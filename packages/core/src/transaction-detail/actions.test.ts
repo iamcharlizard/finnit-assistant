@@ -15,6 +15,8 @@ const plain = {
   installmentsReversal: null,
   canLinkLoan: false,
   loan: null,
+  loanUnlinks: [],
+  installmentsPurchase: null,
   mergeable: false,
   bankDifference: null,
   turn: null,
@@ -35,6 +37,7 @@ describe('a movement detail’s actions', () => {
       cancelled: true,
       mergeable: true,
       loan: { href: '/debts/1', label: 'Auto', occurrenceId: 'o1' },
+      loanUnlinks: [{ occurrenceId: 'o1', debtId: 'd1', name: 'Auto' }],
       counterpart: {
         transactionId: 't2',
         label: 'Nu',
@@ -80,5 +83,15 @@ describe('a movement detail’s actions', () => {
       installmentsReversal: { debtId: 'd1', label: 'Regalo', href: '/x' },
     });
     assert.deepEqual(linked, ['edit', 'unlinkInstallmentsReversal', 'delete']);
+  });
+
+  it('unlinks a whole card purchase in installments instead of linking it', () => {
+    assert.deepEqual(
+      detailActionKeys({
+        ...plain,
+        installmentsPurchase: { debtId: 'd1', name: 'Tele', href: '/x' },
+      }),
+      ['edit', 'unlinkCardInstallment', 'delete'],
+    );
   });
 });

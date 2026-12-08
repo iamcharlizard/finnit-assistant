@@ -19,6 +19,7 @@ import {
 import { useDialogExit } from '@finnit/ui/lib/use-dialog-exit';
 
 import { debtErrorMessage } from '@finnit/core/debts/api';
+import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import {
   buildLinkOptionsView,
   initialPaymentOf,
@@ -88,7 +89,7 @@ export function LinkLoanDialog({
       })
       .catch((e: unknown) => {
         if (!live) return;
-        setError(debtErrorMessage(e, l.t));
+        setError(linkErrorMessage(e, l.t, debtErrorMessage));
         setState({ status: 'error' });
       });
     return () => {
@@ -124,7 +125,7 @@ export function LinkLoanDialog({
         })();
         return;
       }
-      setError(debtErrorMessage(e, t));
+      setError(linkErrorMessage(e, t, debtErrorMessage));
       setSaving(false);
     }
   }

@@ -8,9 +8,9 @@ import {
 
 import { PrismaService } from '../../services/prisma.service';
 import {
-  ConflictError,
   NotFoundError,
   ValidationError,
+  LinkConflictError,
 } from '../../common/exceptions/graphql-error.exception';
 import { RecurringExpensesService } from './recurring-expenses.service';
 import {
@@ -176,7 +176,10 @@ export class RecurringLinksService {
     });
     if (!occurrence) throw new NotFoundError('Recurring payment not found');
     if (occurrence.transactionId) {
-      throw new ConflictError('This payment is already linked to a movement');
+      throw new LinkConflictError(
+        'paymentAlreadyLinked',
+        'This payment is already linked to a movement',
+      );
     }
     if (occurrence.status === OccurrenceStatus.skipped) {
       throw new ValidationError('Reopen the payment before linking it');
@@ -242,7 +245,10 @@ export class RecurringLinksService {
     const slot = this.slot(expense, occurrences, chosen, day);
 
     if (slot.status === 'linked') {
-      throw new ConflictError("This month's payment already has its movement");
+      throw new LinkConflictError(
+        'paymentAlreadyLinked',
+        "This month's payment already has its movement",
+      );
     }
     if (slot.status === 'paid_without_movement') {
       await this.prisma.recurringOccurrence.update({
@@ -381,14 +387,20 @@ export class RecurringLinksService {
       include: {
         recurringPayment: { select: { id: true } },
         debtPayments: { select: { id: true } },
+        debtPurchase: { select: { id: true } },
       },
     });
     if (!movement) throw new NotFoundError('Transaction not found');
     if (movement.type !== TransactionType.expense) {
       throw new ValidationError('Only expenses pay a recurring expense');
     }
-    if (movement.recurringPayment || movement.debtPayments.length > 0) {
-      throw new ConflictError(
+    if (
+      movement.recurringPayment ||
+      movement.debtPayments.length > 0 ||
+      movement.debtPurchase
+    ) {
+      throw new LinkConflictError(
+        'movementAlreadyLinked',
         'This transaction already pays another recurring expense',
       );
     }

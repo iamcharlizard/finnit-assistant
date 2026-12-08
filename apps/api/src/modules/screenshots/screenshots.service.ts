@@ -46,22 +46,20 @@ import {
   UpdateScreenshotLineInput,
 } from './dto/screenshot.dto';
 import { extractScreenshotWithAi } from './screenshot-ai';
+import { lineRawOf, mayPropose, type LineRaw } from './screenshot-line-raw';
+import {
+  ScreenshotPaymentsService,
+  type PaymentToLink,
+} from './screenshot-payments.service';
 import {
   extractScreenshot,
   type ShotExtraction,
   type ShotMovement,
-  type ShotReviewField,
 } from './screenshot-rules';
 import { visibleCategoryWhere } from '../categories/category-scope';
 
 const PROCESS_FAILED_MESSAGE = 'No se pudo procesar la captura';
 const NO_MOVEMENTS_MESSAGE = 'No encontramos movimientos en la captura';
-
-/** What a line keeps in `raw`: what to check, and its place in the screenshot. */
-interface LineRaw {
-  review: ShotReviewField[];
-  index: number;
-}
 
 const LINE_INCLUDE = {
   matchedTransaction: {
@@ -113,6 +111,7 @@ export class ScreenshotsService {
     private readonly aiModels: AiModelsService,
     private readonly reconciliation: ReconciliationService,
     private readonly materializer: LineMaterializerService,
+    private readonly payments: ScreenshotPaymentsService,
   ) {}
 
   /**
@@ -403,6 +402,22 @@ export class ScreenshotsService {
       rows,
       'screenshot',
     );
+    await this.proposePayments(shot.userId, id);
+  }
+
+  /** "Es el pago de…" proposals: a convenience, never what fails a step. */
+  private async proposePayments(
+    userId: string,
+    id: string,
+    lineIds?: string[],
+  ): Promise<void> {
+    try {
+      await this.payments.suggest(userId, id, lineIds);
+    } catch (error) {
+      this.logger.warn(
+        `Screenshot ${id}: no payment proposals (${(error as Error).message})`,
+      );
+    }
   }
 
   async findById(id: string, userId: string): Promise<ScreenshotImport> {
@@ -411,7 +426,11 @@ export class ScreenshotsService {
       include: IMPORT_INCLUDE,
     });
     if (!row) throw new NotFoundError('Screenshot not found');
-    return this.map(row);
+    const payments = await this.payments.describe(
+      userId,
+      row.lines.flatMap((line) => lineRawOf(line.raw).pays?.id ?? []),
+    );
+    return this.map(row, payments);
   }
 
   /** Chooses the account the screenshot is about: its lines start over. */
@@ -448,7 +467,7 @@ export class ScreenshotsService {
     if (!line?.screenshotImport) throw new NotFoundError('Line not found');
     this.assertReviewable(line.screenshotImport);
 
-    const raw = (line.raw ?? { review: [], index: 0 }) as unknown as LineRaw;
+    const raw = lineRawOf(line.raw);
     const checked = new Set(raw.review);
     const data: Prisma.ImportedTransactionUpdateInput = {};
     if (input.date !== undefined) {
@@ -491,7 +510,22 @@ export class ScreenshotsService {
       data.status = ImportedLineStatus.pending;
       data.matchedTransaction = { disconnect: true };
     }
-    data.raw = { ...raw, review: [...checked] };
+    const nextRaw: LineRaw = { ...raw, review: [...checked] };
+    if (input.notes !== undefined) {
+      nextRaw.notes = input.notes?.trim() || null;
+    }
+    if (input.pays !== undefined) {
+      nextRaw.pays = input.pays
+        ? {
+            id: await this.payments.choose(userId, line, input.pays),
+            suggested: false,
+          }
+        : null;
+    } else if (input.direction === 'in' && raw.pays && !raw.pays.suggested) {
+      // Money in pays nothing.
+      nextRaw.pays = null;
+    }
+    data.raw = nextRaw as unknown as Prisma.InputJsonValue;
 
     const updated = await this.prisma.importedTransaction.update({
       where: { id: lineId },
@@ -511,6 +545,16 @@ export class ScreenshotsService {
         [updated],
         'screenshot',
       );
+    }
+    // What it may pay depends on its date, amount, name and direction.
+    const repropose =
+      mayPropose(nextRaw) &&
+      (rematch ||
+        input.include !== undefined ||
+        input.merchant !== undefined ||
+        input.direction !== undefined);
+    if (repropose) {
+      await this.proposePayments(userId, line.screenshotImport.id, [lineId]);
     }
     return this.findById(line.screenshotImport.id, userId);
   }
@@ -566,6 +610,7 @@ export class ScreenshotsService {
     });
     const takenBy = new Map(taken.map((t) => [t.externalId, t.id]));
 
+    const toLink: PaymentToLink[] = [];
     await this.prisma.$transaction(
       async (tx) => {
         for (const line of included) {
@@ -587,7 +632,14 @@ export class ScreenshotsService {
             status: { not: ImportedLineStatus.ignored },
           },
         });
-        await this.materializer.materialize(tx, fresh, {
+        // What a new movement pays is what the review shows (`raw.pays`),
+        // not the reconciliation's silent match (it was proposed there).
+        const toMaterialize = fresh.map((line) =>
+          line.status === ImportedLineStatus.pending
+            ? { ...line, matchedOccurrenceId: null }
+            : line,
+        );
+        await this.materializer.materialize(tx, toMaterialize, {
           userId,
           accountId,
           source: TransactionSource.ocr,
@@ -595,6 +647,34 @@ export class ScreenshotsService {
           adjustBalance: true,
           externalId: (line) => externalIds.get(line.id),
         });
+        const created = await tx.importedTransaction.findMany({
+          where: {
+            id: {
+              in: toMaterialize
+                .filter((line) => line.status === ImportedLineStatus.pending)
+                .map((line) => line.id),
+            },
+            status: ImportedLineStatus.created,
+            matchedTransactionId: { not: null },
+          },
+        });
+        for (const line of created) {
+          const raw = lineRawOf(line.raw);
+          const transactionId = line.matchedTransactionId!;
+          if (raw.notes) {
+            await tx.transaction.update({
+              where: { id: transactionId },
+              data: { notes: raw.notes },
+            });
+          }
+          if (raw.pays && DEBIT_KINDS.has(line.kind)) {
+            toLink.push({
+              lineId: line.id,
+              transactionId,
+              occurrenceId: raw.pays.id,
+            });
+          }
+        }
         await tx.screenshotImport.update({
           where: { id },
           data: { status: ReceiptStatus.confirmed },
@@ -602,6 +682,21 @@ export class ScreenshotsService {
       },
       { timeout: 60_000 },
     );
+    // Each payment on its own: one that can't be linked leaves its
+    // movement saved (the review lists it).
+    const failed = await this.payments.link(userId, toLink);
+    for (const [lineId, reason] of failed) {
+      const line = lines.find((l) => l.id === lineId);
+      await this.prisma.importedTransaction.update({
+        where: { id: lineId },
+        data: {
+          raw: {
+            ...lineRawOf(line?.raw ?? null),
+            payFailed: reason,
+          } as unknown as Prisma.InputJsonValue,
+        },
+      });
+    }
     return this.findById(id, userId);
   }
 
@@ -682,7 +777,10 @@ export class ScreenshotsService {
     return shot;
   }
 
-  private map(row: ImportRow): ScreenshotImport {
+  private map(
+    row: ImportRow,
+    payments: Awaited<ReturnType<ScreenshotPaymentsService['describe']>>,
+  ): ScreenshotImport {
     const movements =
       (row.rawExtraction as { movements?: unknown[] } | null)?.movements ?? [];
     return {
@@ -692,16 +790,20 @@ export class ScreenshotsService {
       accountHint: row.accountHint,
       last4: row.last4,
       account: row.account ? mapAccount(row.account) : null,
-      lines: row.lines.map((line) => this.mapLine(line)),
+      lines: row.lines.map((line) => this.mapLine(line, payments)),
       movementsRead: movements.length,
       errorMessage: row.errorMessage,
       createdAt: row.createdAt,
     };
   }
 
-  private mapLine(line: LineRow): ScreenshotLine {
-    const raw = (line.raw ?? { review: [] }) as unknown as LineRaw;
+  private mapLine(
+    line: LineRow,
+    payments: Awaited<ReturnType<ScreenshotPaymentsService['describe']>>,
+  ): ScreenshotLine {
+    const raw = lineRawOf(line.raw);
     const match = line.matchedTransaction;
+    const payment = raw.pays ? payments.get(raw.pays.id) : undefined;
     return {
       id: line.id,
       date: line.date,
@@ -724,6 +826,12 @@ export class ScreenshotsService {
               undefined,
           }
         : null,
+      notes: raw.notes ?? null,
+      pays:
+        payment && raw.pays
+          ? { ...payment, suggested: raw.pays.suggested }
+          : null,
+      payFailed: raw.payFailed ?? null,
     };
   }
 }

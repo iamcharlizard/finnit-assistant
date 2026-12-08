@@ -429,7 +429,12 @@
       "paid": "Pagado"
     },
     "cancelled": "Cancelado",
-    "withCancelled": "{time} · Cancelado"
+    "withCancelled": "{time} · Cancelado",
+    "paymentLink": {
+      "recurring": "Recurrente",
+      "loan": "Préstamo",
+      "installments": "Meses"
+    }
   },
   "monthSwitcher": {
     "label": "Cambiar de mes",
@@ -2390,6 +2395,8 @@
       },
       "unlink": {
         "action": "Desligar",
+        "fromLoan": "Desligar del préstamo",
+        "fromNamed": "Desligar de {name}",
         "title": "Desligar el gasto",
         "description": "El gasto se queda en tu historial como un gasto normal. ¿Qué pasa con el pago?",
         "reopen": "Volver a por pagar",
@@ -3774,7 +3781,8 @@
       "transfer": "Transferencia",
       "recurring": "Pago recurrente",
       "notes": "Notas",
-      "loan": "Préstamo"
+      "loan": "Préstamo",
+      "installmentsPurchase": "Compra a meses"
     },
     "sources": {
       "manual": "A mano",
@@ -3938,6 +3946,15 @@
     },
     "loanPaid": "Pago de {name} del {date}",
     "loanPaidUnscheduled": "Pago de {name}",
+    "unlinkCardInstallment": {
+      "action": "Desligar de la compra a meses"
+    },
+    "linkErrors": {
+      "movementAlreadyLinked": "Este movimiento ya está ligado a otro pago. Deslígalo primero.",
+      "paymentAlreadyLinked": "Ese pago ya tiene un movimiento ligado. Deslígalo primero.",
+      "purchaseAlreadyLinked": "Esa compra a meses ya tiene su cargo ligado. Deslígalo primero.",
+      "failed": "No se pudo completar. Inténtalo de nuevo."
+    },
     "deleteNotes": {
       "bank": "Vino del banco: no se volverá a importar. Si la cuenta está conectada, el banco lo sigue contando y aparecerá como «Diferencia con el banco».",
       "transferBoth": "Es una transferencia: también se elimina el movimiento en {account} y se ajusta su saldo.",
@@ -3968,7 +3985,7 @@
     "unlinkRecurring": {
       "action": "Desligar del gasto recurrente",
       "title": "¿Desligar del gasto recurrente?",
-      "description": "El pago volverá a quedar pendiente. El gasto conserva su categoría.",
+      "description": "El gasto se queda en tu historial y conserva su categoría; el pago vuelve a quedar pendiente.",
       "confirm": "Desligar",
       "done": "Se desligó del gasto recurrente"
     },
@@ -4567,6 +4584,21 @@
       "include": "Registrar {merchant}",
       "inProcess": "En proceso",
       "check": "Revisar",
+      "checkWhat": "Revisa: {fields}",
+      "checkHint": "Los movimientos marcados tienen datos que no pudimos leer con seguridad. Tócalos para confirmarlos o corregirlos; al guardar el movimiento, ya no se marca.",
+      "checkEditHint": "No estamos seguros de haber leído bien los campos marcados. Confírmalos o corrígelos.",
+      "preview": {
+        "title": "Tu captura",
+        "hint": "Tócala para verla en pantalla completa y comparar cada movimiento.",
+        "open": "Ver la captura en pantalla completa",
+        "failed": "No pudimos cargar la captura. Toca para intentar de nuevo.",
+        "openFailed": "No pudimos abrir la captura."
+      },
+      "fields": {
+        "merchant": "nombre",
+        "amount": "monto",
+        "date": "fecha"
+      },
       "save": "{count, plural, =0 {Nada que guardar} one {Guardar # movimiento} other {Guardar # movimientos}}",
       "total": "Total: {amount}",
       "blocked": "Completa el monto de los movimientos marcados o quítalos.",
@@ -4593,7 +4625,8 @@
     "toasts": {
       "saved": "{count, plural, one {# movimiento guardado} other {# movimientos guardados}}",
       "savedNone": "Todo ya estaba registrado",
-      "discarded": "Captura descartada"
+      "discarded": "Captura descartada",
+      "unlinked": "{count, plural, one {Guardamos {names}, pero no pudimos ligarlo a su pago: lígalo desde el detalle del movimiento.} other {Guardamos {names}, pero no pudimos ligarlos a sus pagos: lígalos desde el detalle de cada movimiento.}}"
     },
     "mobile": {
       "library": "Elegir de tus fotos",

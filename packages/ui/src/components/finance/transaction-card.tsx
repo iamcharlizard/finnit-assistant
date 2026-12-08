@@ -6,11 +6,14 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Checkbox } from '../ui/checkbox';
 import { CardName } from './transaction-card/card-name';
+import { LinkChip } from './transaction-card/link-chip';
 import {
   AMOUNT_COLOR,
   CARD_BG,
   ICON_BG,
   STATUS_COLOR,
+  type CardLink,
+  type CardLinkKind,
   type CardStatusVariant,
   type CardTone,
   type CardVariant,
@@ -25,6 +28,11 @@ interface TransactionCardProps {
   amount: string;
   icon: LucideIcon;
   variant: CardVariant;
+  /**
+   * What it pays (a recurring payment, a loan, a purchase in installments):
+   * a small chip at the start of the second line; the card keeps its height.
+   */
+  link?: CardLink;
   /** Small text under the amount (e.g. "Completado"). */
   status?: { label: string; variant: CardStatusVariant };
   /** Opens the movement (the whole card is the target). */
@@ -70,6 +78,7 @@ function TransactionCard({
   amount,
   icon: Icon,
   variant,
+  link,
   status,
   onOpen,
   openLabel,
@@ -143,8 +152,11 @@ function TransactionCard({
             rename={rename}
             state={nameState}
           />
-          <span className="mt-0.5 block truncate text-xs text-on-surface-variant">
-            {category} · {time}
+          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-on-surface-variant">
+            {link ? <LinkChip link={link} /> : null}
+            <span className="min-w-0 truncate">
+              {category} · {time}
+            </span>
           </span>
         </span>
         <span className="ml-2 flex shrink-0 flex-col items-end">
@@ -185,6 +197,8 @@ function TransactionCard({
 
 export {
   TransactionCard,
+  type CardLink,
+  type CardLinkKind,
   type CardTone,
   type TransactionCardProps,
   type TransactionCardRename,

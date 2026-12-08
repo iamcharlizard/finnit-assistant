@@ -31,10 +31,11 @@ export type DetailSheet =
         | 'reversal'
         | 'direction'
         | 'linkLoan'
-        | 'unlinkLoan'
         | 'merge'
         | 'recurring';
     }
+  /** "Desligar del préstamo": the loan's scheduled payment this movement paid. */
+  | { name: 'unlinkLoan'; occurrenceId: string }
   /** "Ligar a préstamo" on a personal loan's payment of another amount: "Pagar a …" with this movement. */
   | { name: 'lenderLink'; target: LenderTarget; payment: LenderLinkTarget };
 
@@ -157,13 +158,13 @@ export function DetailSheets({
         />
       );
     case 'unlinkLoan':
-      return view.loan?.occurrenceId ? (
+      return (
         <UnlinkLoanSheet
-          occurrenceId={view.loan.occurrenceId}
+          occurrenceId={sheet.occurrenceId}
           onClose={onClose}
           onUnlinked={() => done(tl('unlink.done'))}
         />
-      ) : null;
+      );
     case 'edit':
       return (
         <TransactionEditSheet

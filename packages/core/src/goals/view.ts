@@ -5,6 +5,7 @@ import {
   monthOf,
   type DayKey,
 } from '../finance/dates';
+import { maskRowLabels } from '../finance/mask';
 import { DEFAULT_CURRENCY, formatMoney, roundCents } from '../finance/money';
 import type { Localizer } from '../i18n/translator';
 import { amountText } from './form';
@@ -350,4 +351,30 @@ export function goalsHref(goalId?: string | null): string {
   return goalId
     ? `/planning/goals?goal=${encodeURIComponent(goalId)}`
     : '/planning/goals';
+}
+
+/**
+ * Metas with every amount hidden ("ocultar montos"): each card's saved,
+ * target and remaining, the totals, and the detail's projection,
+ * contributions and suggested savings. Percentages and dates stay (as on
+ * Inicio); `monthlyText` and `needed.text` fill inputs, so they stay too.
+ */
+export function maskGoalsView(view: GoalsScreenView): GoalsScreenView {
+  const { detail } = view;
+  return {
+    ...view,
+    cards: view.cards.map(maskRowLabels),
+    summary: view.summary ? maskRowLabels(view.summary) : null,
+    detail: detail
+      ? {
+          ...maskRowLabels(detail),
+          card: maskRowLabels(detail.card),
+          contributions: detail.contributions.map(maskRowLabels),
+          projection: maskRowLabels(detail.projection),
+          needed: detail.needed
+            ? { ...maskRowLabels(detail.needed), text: detail.needed.text }
+            : null,
+        }
+      : null,
+  };
 }

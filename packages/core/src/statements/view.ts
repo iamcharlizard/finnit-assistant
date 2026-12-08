@@ -1,3 +1,4 @@
+import { maskLabelsDeep } from '../finance/mask-deep';
 import type { Localizer, Translate } from '../i18n/translator';
 import { accountLabel } from '../finance/accounts';
 import { categoryLabel } from '../finance/categories';
@@ -347,4 +348,18 @@ export function categoriesById(
   categories: ReadonlyArray<StatementCategory>,
 ): Map<string, StatementCategory> {
   return new Map(categories.map((c) => [c.id, c]));
+}
+
+/** "Ocultar montos": an uploaded statement with its balance and difference masked. */
+export function maskStatementListItem(
+  item: StatementListItem,
+): StatementListItem {
+  return maskLabelsDeep(item);
+}
+
+/** "Ocultar montos": a statement's review with its totals, check and lines masked. */
+export function maskStatementDetailView(
+  view: StatementDetailView,
+): StatementDetailView {
+  return maskLabelsDeep(view);
 }

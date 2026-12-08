@@ -1,7 +1,8 @@
 import * as React from 'react';
 import * as DocumentPicker from 'expo-document-picker';
+import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
-import { FileText, Upload } from 'lucide-react-native';
+import { FileText, Upload, Wallet } from 'lucide-react-native';
 
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -28,6 +29,7 @@ export function StatementUpload({
 }) {
   const t = useTranslations('statements');
   const tc = useTranslations('common');
+  const router = useRouter();
   const [accountId, setAccountId] = React.useState<string | null>(initialAccountId ?? (cards.length === 1 ? cards[0]!.value : null));
   const [file, setFile] = React.useState<LocalFile | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -83,6 +85,7 @@ export function StatementUpload({
           {t('upload.title')}
         </Text>
         <Text className="text-sm text-on-surface-variant">{t('upload.noCards')}</Text>
+        <Button variant="outline" icon={Wallet} label={t('upload.addCard')} onPress={() => router.push('/accounts')} className="self-start" />
       </Card>
     );
   }

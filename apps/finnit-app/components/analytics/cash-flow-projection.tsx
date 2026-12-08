@@ -19,8 +19,8 @@ function linePath(values: number[], width: number): string {
     .join(' ');
 }
 
-/** Projected total balance for the next months. */
-export function CashFlowProjection({ points }: { points: AnalyticsView['projection'] }) {
+/** Projected total balance for the next months; `hidden` ("Ocultar montos") leaves out the line. */
+export function CashFlowProjection({ points, hidden = false }: { points: AnalyticsView['projection']; hidden?: boolean }) {
   const t = useTranslations('analytics.projection');
   const [width, setWidth] = React.useState(0);
   const tertiary = useToken('--tertiary');
@@ -43,8 +43,8 @@ export function CashFlowProjection({ points }: { points: AnalyticsView['projecti
           ),
         })}
       </Text>
-      <TwView importantForAccessibility="no-hide-descendants" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: HEIGHT }}>
-        {width > 0 ? (
+      <TwView importantForAccessibility="no-hide-descendants" onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height: hidden ? 0 : HEIGHT }}>
+        {width > 0 && !hidden ? (
           <Svg width={width} height={HEIGHT}>
             <Defs>
               <LinearGradient id="cashflow" x1="0" x2="0" y1="0" y2="1">

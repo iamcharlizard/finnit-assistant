@@ -6,7 +6,7 @@ import { Gauge, Landmark, Percent, Wallet } from 'lucide-react-native';
 
 import { buildDebtInsightsView } from '@finnit/core/debts/insights-view';
 import { DEBTS_PAGE, DEBTS_QUERY, type DebtsResult } from '@finnit/core/debts/request';
-import { buildDebtsView, type DebtItem } from '@finnit/core/debts/view';
+import { buildDebtsView, maskDebtsView, type DebtItem } from '@finnit/core/debts/view';
 import { isLoanTabDebt, type NewDebtKind } from '@finnit/core/debts/types';
 import { todayKey } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
@@ -22,6 +22,7 @@ import { SummaryCard } from '@/components/recurring/summary-card';
 import { HeaderAddButton } from '@/components/shell/header-add-button';
 import { Screen } from '@/components/shell/screen';
 import { useView } from '@/lib/graphql/use-view';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
 
 type Tab = 'summary' | 'loans' | 'other';
@@ -35,7 +36,8 @@ export function DebtsScreen() {
   const [tab, setTab] = React.useState<Tab>('summary');
   // "Mostrar liquidadas" per list tab (off by default, like the web).
   const [showPaidOff, setShowPaidOff] = React.useState({ loans: false, other: false });
-  const { view, loading, error, refreshing, refresh } = useView({
+  const { hidden } = useAmountsVisibility();
+  const { view: built, loading, error, refreshing, refresh } = useView({
     query: DEBTS_QUERY,
     variables: { first: DEBTS_PAGE },
     build: (data: DebtsResult, l) => {
@@ -48,6 +50,7 @@ export function DebtsScreen() {
     },
   });
   useOnTransactionsChanged(refresh);
+  const view = built && hidden ? { ...built, all: maskDebtsView(built.all) } : built;
   const cardWidth = Math.round(width * 0.72);
   const open = (item: DebtItem) => router.push({ pathname: '/planning/debts/[id]', params: { id: item.id } });
   const loans = view?.all.debts.filter((d) => isLoanTabDebt(d.debt)) ?? [];
@@ -120,8 +123,13 @@ export function DebtsScreen() {
                     detail={view.all.totals.weightedRate ? t('summary.rateMissing', { count: view.all.totals.withoutRate }) : t('summary.rateUnknown')}
                   />
                 </ScrollView>
-                <DebtTypeBars bars={view.insights.types} />
-                <BalanceProjectionChart points={view.insights.projection} paidOffLabel={view.insights.paidOffLabel} />
+                {/* "Ocultar montos": the charts would draw the amounts. */}
+                {hidden ? null : (
+                  <>
+                    <DebtTypeBars bars={view.insights.types} />
+                    <BalanceProjectionChart points={view.insights.projection} paidOffLabel={view.insights.paidOffLabel} />
+                  </>
+                )}
               </>
             ) : (
               <DebtCards items={tabItems} showPaidOff={showPaidOff[tab]} empty={tab === 'loans' ? t('empty.title') : t('otherEmpty.title')} onOpen={open} />

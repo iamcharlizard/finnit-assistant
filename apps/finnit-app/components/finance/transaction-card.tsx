@@ -2,9 +2,11 @@ import type * as React from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
-import type { TransactionRow } from '@finnit/core/finance/transactions';
+import { maskTransactionRow, type TransactionRow } from '@finnit/core/finance/transactions';
 import { CATEGORY_ICONS } from '@finnit/ui-native/lib/category-icons';
 import { TransactionCard, type CardTone } from '@finnit/ui-native/components/finance/transaction-card';
+
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 /**
  * A movement in a list (history, Clasificar, account, dashboard), like the
@@ -36,6 +38,9 @@ export function TransactionListCard({
 }) {
   const t = useTranslations();
   const router = useRouter();
+  // "Ocultar montos": every list's rows (later pages too) masked here.
+  const { hidden } = useAmountsVisibility();
+  const amount = hidden ? maskTransactionRow(row).amount : row.amount;
   const pending = row.status === 'pending';
 
   const cancelled = row.status === 'cancelled';
@@ -54,7 +59,7 @@ export function TransactionListCard({
               ? t('finance.withCancelled', { time: row.time })
               : row.time)
       }
-      amount={row.amount}
+      amount={amount}
       icon={CATEGORY_ICONS[row.iconKey]}
       variant={pending || cancelled || row.variant === 'neutral' ? 'pending' : row.variant}
       status={

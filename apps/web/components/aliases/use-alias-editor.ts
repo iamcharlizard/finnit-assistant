@@ -11,10 +11,7 @@ import {
   suggestAliasPattern,
 } from '@finnit/core/aliases/api';
 import {
-  DISPLAY_NAME_MAX,
-  PATTERN_MAX,
-  PRIORITY_MAX,
-  PRIORITY_MIN,
+  aliasFormErrorText,
   formOfAlias,
   hasErrors,
   newAliasForm,
@@ -131,24 +128,8 @@ export function useAliasEditor({
     }
   }
 
-  const errorText = (code: AliasFormErrorCode | undefined) => {
-    if (!code) return undefined;
-    if (code === 'patternTooLong') {
-      return t('aliases.validation.patternTooLong', { max: PATTERN_MAX });
-    }
-    if (code === 'displayNameTooLong') {
-      return t('aliases.validation.displayNameTooLong', {
-        max: DISPLAY_NAME_MAX,
-      });
-    }
-    if (code === 'priority') {
-      return t('aliases.validation.priority', {
-        min: PRIORITY_MIN,
-        max: PRIORITY_MAX,
-      });
-    }
-    return t(`aliases.validation.${code}`);
-  };
+  const errorText = (code: AliasFormErrorCode | undefined) =>
+    aliasFormErrorText(code, t);
 
   // The API's regex message (from the preview or the save) goes under the field.
   const previewRegexError =

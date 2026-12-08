@@ -6,6 +6,7 @@ import { categoryInput, validateCategoryForm } from './api';
 import type { SettingsCategory } from '@finnit/core/categories/types';
 import {
   categoryTree,
+  categoryUses,
   isInUse,
   moveTargets,
   parentOptions,
@@ -183,5 +184,25 @@ describe('category pickers by kind', () => {
     const any = categoryOptions(picker, 'any', 'es').map((o) => o.value);
     assert.equal(any.at(-1), 'Sueldo');
     assert.ok(any.includes('Renta'));
+  });
+});
+
+describe('category uses', () => {
+  it('lists only what uses it, rules and aliases together', () => {
+    assert.deepEqual(
+      categoryUses({
+        transactions: 3,
+        children: 0,
+        budgetCaps: 1,
+        rules: 1,
+        aliases: 2,
+        recurring: 0,
+      }),
+      [
+        ['transactions', 3],
+        ['budgetCaps', 1],
+        ['rules', 3],
+      ],
+    );
   });
 });

@@ -13,6 +13,7 @@ import {
   shortMonthLabel,
   type MonthRef,
 } from '../finance/dates';
+import { MASKED_AMOUNT, maskMoneyText } from '../finance/mask';
 import { formatMoney, percentOf } from '../finance/money';
 import type { ApiCategory, ApiMonthlyReport } from '../finance/types';
 
@@ -165,5 +166,26 @@ export function buildAnalyticsView(
       balance: money(p.projectedBalance),
       value: p.projectedBalance,
     })),
+  };
+}
+
+/**
+ * Análisis with every amount hidden ("ocultar montos"): the month's
+ * spending loses its sparkline and trend (as Inicio's stats), and the
+ * trend, categories and projection show MASKED_AMOUNT. Shares and the
+ * savings rate (percentages) stay; the screen leaves out the charts that
+ * would draw the amounts.
+ */
+export function maskAnalyticsView(view: AnalyticsView): AnalyticsView {
+  const m = MASKED_AMOUNT;
+  return {
+    ...view,
+    spending: { ...view.spending, amount: m, trendPercent: null, bars: [] },
+    savings: view.savings
+      ? { ...view.savings, caption: maskMoneyText(view.savings.caption) }
+      : null,
+    trend: view.trend.map((month) => ({ ...month, income: m, expenses: m })),
+    categories: view.categories.map((c) => ({ ...c, amount: m })),
+    projection: view.projection.map((p) => ({ ...p, balance: m })),
   };
 }

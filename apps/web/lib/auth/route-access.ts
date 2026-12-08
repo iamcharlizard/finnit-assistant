@@ -15,8 +15,14 @@ export const PUBLIC_PATHS: ReadonlySet<string> = new Set([
   '/privacy',
   // Help and contact form (the App Store's Support URL).
   '/support',
-  // Signing in.
+  // Signing in, and a forgotten password (the emailed link opens
+  // /reset-password; the phone opens it in the app when installed).
   '/login',
+  '/forgot-password',
+  '/reset-password',
+  // Universal links / Android App Links: which apps open those links.
+  '/.well-known/apple-app-site-association',
+  '/.well-known/assetlinks.json',
   '/api/auth/google',
   '/api/auth/google/callback',
 ]);

@@ -1,3 +1,4 @@
+import { maskLabelsDeep } from '../finance/mask-deep';
 import { nameSubjectOf, type NameSubject } from '../categorize/rename';
 import type { Localizer } from '../i18n/translator';
 import { accountLabel } from '../finance/accounts';
@@ -596,4 +597,15 @@ export function transactionLoanPaymentsView(
     loans,
     rows: loans.flatMap((loan) => loan.rows),
   };
+}
+
+/**
+ * "Ocultar montos": a movement's detail with its displayed amounts masked
+ * (summary, loan payments, notes quoting an amount). The edit form is
+ * built apart and keeps the real values.
+ */
+export function maskTransactionDetailView(
+  view: TransactionDetailView,
+): TransactionDetailView {
+  return maskLabelsDeep(view);
 }

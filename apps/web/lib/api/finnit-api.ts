@@ -2,6 +2,12 @@ import 'server-only';
 
 import { headers as requestHeaders } from 'next/headers';
 
+import {
+  REQUEST_PASSWORD_RESET_MUTATION,
+  RESET_PASSWORD_MUTATION,
+} from '@finnit/core/account/password-reset';
+import { LINK_GOOGLE_MUTATION } from '@finnit/core/account/sign-in-methods';
+
 import type { SessionTokens } from '@/lib/auth/cookies';
 
 /**
@@ -21,7 +27,8 @@ export function apiUrl(): string {
 
 export interface GraphqlError {
   message: string;
-  extensions?: { code?: string };
+  /** `reason`: why the API refused, when it says (e.g. `onlyWay`). */
+  extensions?: { code?: string; reason?: string };
 }
 
 export interface GraphqlResponse<T> {
@@ -53,7 +60,10 @@ export function visitorOf(source: Headers): Visitor {
 
 /** Header values stay printable ASCII and short. */
 function headerValue(value: string): string {
-  return value.replace(/[^\x20-\x7e]+/g, ' ').trim().slice(0, 400);
+  return value
+    .replace(/[^\x20-\x7e]+/g, ' ')
+    .trim()
+    .slice(0, 400);
 }
 
 /**
@@ -151,6 +161,10 @@ export interface AuthUser {
   avatar?: UserAvatar | null;
   /** The privacy PIN: set, and unlocked in this browser right now. */
   privacy?: { hasPin: boolean; unlocked: boolean };
+  /** How the account can sign in; undefined when the API doesn't say yet. */
+  hasPassword?: boolean;
+  hasGoogle?: boolean;
+  hasApple?: boolean;
 }
 
 export interface UserAvatar {
@@ -187,6 +201,8 @@ export class ApiRequestError extends Error {
   constructor(
     message: string,
     readonly code?: string,
+    /** The API's `extensions.reason`, when it gives one. */
+    readonly reason?: string,
   ) {
     super(message);
     this.name = 'ApiRequestError';
@@ -210,6 +226,30 @@ export async function apiSignInWithGoogle(
   throw new ApiRequestError(
     error?.message ?? 'Google sign-in failed',
     error?.extensions?.code,
+  );
+}
+
+/**
+ * Links a Google account to the signed-in user (Ajustes → Cuenta). Never
+ * signs in nor changes the session. Throws ApiRequestError (with the API's
+ * `reason`, e.g. `googleLinkedElsewhere`).
+ */
+export async function apiLinkGoogle(
+  accessToken: string,
+  idToken: string,
+  nonce: string,
+): Promise<void> {
+  const result = await apiGraphql<{ linkGoogle: { id: string } }>(
+    LINK_GOOGLE_MUTATION,
+    { input: { idToken, nonce } },
+    accessToken,
+  );
+  if (result.data?.linkGoogle) return;
+  const error = result.errors?.[0];
+  throw new ApiRequestError(
+    error?.message ?? 'Linking Google failed',
+    error?.extensions?.code,
+    error?.extensions?.reason,
   );
 }
 
@@ -258,4 +298,45 @@ export async function apiSignOut(accessToken: string): Promise<void> {
     ),
     new Promise<void>((resolve) => setTimeout(resolve, SIGN_OUT_TIMEOUT_MS)),
   ]);
+}
+
+/**
+ * "¿Olvidaste tu contraseña?": the API emails a reset link when the account
+ * exists and answers the same either way. Throws ApiRequestError (e.g.
+ * TOO_MANY_REQUESTS) or ApiUnavailableError.
+ */
+export async function apiRequestPasswordReset(email: string): Promise<void> {
+  const result = await apiGraphql<{ requestPasswordReset: boolean }>(
+    REQUEST_PASSWORD_RESET_MUTATION,
+    { input: { email } },
+  );
+  if (result.data?.requestPasswordReset) return;
+  const error = result.errors?.[0];
+  throw new ApiRequestError(
+    error?.message ?? 'Password reset request failed',
+    error?.extensions?.code,
+    error?.extensions?.reason,
+  );
+}
+
+/**
+ * Sets a new password with the emailed link's token; the API ends every
+ * session. Throws ApiRequestError (`reason`: resetLinkInvalid,
+ * passwordTooShort, passwordTooLong) or ApiUnavailableError.
+ */
+export async function apiResetPassword(
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  const result = await apiGraphql<{ resetPassword: boolean }>(
+    RESET_PASSWORD_MUTATION,
+    { input: { token, newPassword } },
+  );
+  if (result.data?.resetPassword) return;
+  const error = result.errors?.[0];
+  throw new ApiRequestError(
+    error?.message ?? 'Password reset failed',
+    error?.extensions?.code,
+    error?.extensions?.reason,
+  );
 }

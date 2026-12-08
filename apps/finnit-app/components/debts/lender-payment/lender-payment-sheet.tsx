@@ -2,7 +2,8 @@ import * as React from 'react';
 import type { ScrollViewInstance } from 'react-native';
 import { useTranslations } from 'use-intl';
 
-import type { LenderDialogPrefill, LenderTarget } from '@finnit/core/debts/lender-payment';
+import { maskLenderPaymentView, maskLenderPreview, type LenderDialogPrefill, type LenderTarget } from '@finnit/core/debts/lender-payment';
+import { maskMoneyText } from '@finnit/core/finance/mask';
 import type { DayKey } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -12,6 +13,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { PaymentFields } from '@/components/debts/payment/payment-fields';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { LenderItems } from './lender-items';
 import { useLenderPayment, type LenderPaymentOrigin } from './use-lender-payment';
 
@@ -49,7 +51,12 @@ export function LenderPaymentSheet({
   const t = useTranslations('debts.lenderPayment');
   const { t: tt } = useLocalizer();
   const state = useLenderPayment({ target, from, prefill, movementId, today, onSaved });
-  const { view, preview, saving, existing } = state;
+  const { hidden } = useAmountsVisibility();
+  const { saving, existing } = state;
+  // "Ocultar montos": what is owed is masked; what the user types (and its
+  // preview) stays, except an expense already recorded's.
+  const view = hidden && state.view ? maskLenderPaymentView(state.view) : state.view;
+  const preview = hidden && existing && state.preview ? maskLenderPreview(state.preview) : state.preview;
   const empty = view !== null && view.items.length === 0 && view.extras.length === 0;
   const loading = !view || (Boolean(movementId) && !existing);
 
@@ -95,7 +102,7 @@ export function LenderPaymentSheet({
             {existing ? (
               <TwView className="gap-1 rounded-card bg-track p-4">
                 <Text weight="medium" className="text-sm">
-                  {existing.label}
+                  {hidden ? maskMoneyText(existing.label) : existing.label}
                 </Text>
                 <Text className="text-xs text-on-surface-variant">{existing.hint}</Text>
               </TwView>

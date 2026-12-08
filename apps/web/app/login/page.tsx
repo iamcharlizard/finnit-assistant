@@ -8,6 +8,7 @@ import { fullDate } from '@finnit/core/finance/dates';
 import type { Locale } from '@finnit/core/i18n/locales';
 import { deletedDay } from '@/lib/auth/account-deletion';
 import { loginErrorCode } from '@/lib/auth/google';
+import { passwordJustChanged } from '@/lib/auth/password-reset';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
@@ -21,9 +22,10 @@ export default async function LoginPage({
     next?: string | string[];
     error?: string | string[];
     deleted?: string | string[];
+    passwordChanged?: string | string[];
   }>;
 }) {
-  const { next, error, deleted } = await searchParams;
+  const { next, error, deleted, passwordChanged } = await searchParams;
   const t = await getTranslations('settings');
   const tl = await getTranslations('login');
   // Just asked to delete their account (Ajustes → Eliminar mi cuenta).
@@ -32,7 +34,9 @@ export default async function LoginPage({
     ? tl('accountDeleted', {
         date: fullDate(deletionDay, (await getLocale()) as Locale),
       })
-    : undefined;
+    : passwordJustChanged(passwordChanged)
+      ? tl('passwordChanged')
+      : undefined;
   return (
     <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-background px-4 py-14">
       <div

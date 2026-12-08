@@ -7,6 +7,7 @@ import { SettingRow } from '@finnit/ui-native/components/settings/setting-row';
 import { SettingsSection } from '@finnit/ui-native/components/settings/settings-section';
 import { Button } from '@finnit/ui-native/components/ui/button';
 
+import { ForgotPinButton } from '@/components/privacy/forgot-pin-button';
 import { PrivacyPinSheet } from '@/components/settings/privacy-pin-sheet';
 import { useAuth, type AuthUser } from '@/contexts/AuthContext';
 import { savePrivacyUnlock } from '@/lib/session/storage';
@@ -29,6 +30,7 @@ export function SecuritySection({ user }: { user: AuthUser }) {
           icon={LockKeyhole}
           onPress={() => setPinOpen(true)}
         />
+        {hasPin ? <ForgotPinButton /> : null}
         {hasPin && user.privacy.unlocked ? (
           <TwView className="flex-row justify-end px-1">
             <Button

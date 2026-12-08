@@ -5,6 +5,7 @@ import { useTranslations } from 'use-intl';
 import {
   CARD_PERIODS_PAGE,
   CARD_PERIODS_QUERY,
+  maskCardPeriodView,
   toCardPeriodView,
   type ApiCardPeriod,
   type CardPeriodsResult,
@@ -23,6 +24,7 @@ import { CardTermsSheet } from '@/components/accounts/card-terms-sheet';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 /** ?period=, else the cycle being paid, else the running one. */
 function initialPick(periods: ApiCardPeriod[], requested: string | undefined) {
@@ -56,6 +58,7 @@ export function CardPeriods({
   const t = useTranslations('cards.period');
   const l = useLocalizer();
   const gql = useGql();
+  const { hidden } = useAmountsVisibility();
   const { period: requested } = useLocalSearchParams<{ period?: string }>();
   const [periods, setPeriods] = React.useState<ApiCardPeriod[] | null>(null);
   const [cursor, setCursor] = React.useState<string | null>(null);
@@ -180,7 +183,13 @@ export function CardPeriods({
             ) : null}
           </TwScrollView>
           {shown ? (
-            <CardPeriodSummary period={toCardPeriodView(shown, today, l)} />
+            <CardPeriodSummary
+              period={
+                hidden
+                  ? maskCardPeriodView(toCardPeriodView(shown, today, l))
+                  : toCardPeriodView(shown, today, l)
+              }
+            />
           ) : null}
         </>
       )}

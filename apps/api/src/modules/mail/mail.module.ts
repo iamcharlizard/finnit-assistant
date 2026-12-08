@@ -1,20 +1,14 @@
-import { Logger, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConsoleMailService, MailService } from './mail.service';
+import { mailTransportFromEnv } from './resend-mail.service';
 
-/** MAIL_TRANSPORT: `console` (default, logs instead of sending). */
+/** MAIL_TRANSPORT: `console` (default, logs instead of sending) or `resend`. */
 @Module({
   providers: [
     {
       provide: MailService,
-      useFactory: () => {
-        const transport = process.env.MAIL_TRANSPORT ?? 'console';
-        if (transport !== 'console') {
-          new Logger('Mail').warn(
-            `MAIL_TRANSPORT=${transport} is not available yet; emails are only logged`,
-          );
-        }
-        return new ConsoleMailService();
-      },
+      useFactory: () =>
+        mailTransportFromEnv(process.env, () => new ConsoleMailService()),
     },
   ],
   exports: [MailService],

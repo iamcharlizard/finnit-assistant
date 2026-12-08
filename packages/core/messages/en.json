@@ -198,7 +198,8 @@
     "defaultCardPaymentDescription": "Card payment {account}",
     "noAccounts": {
       "title": "You need an account first",
-      "description": "Connect your bank or add an account to record transactions."
+      "description": "Connect your bank or add an account to record transactions.",
+      "descriptionManual": "Add an account to record transactions."
     },
     "noTransferAccounts": "To transfer you need at least two accounts in the same currency, one of them a debit, cash, savings or e-wallet account.",
     "submit": {
@@ -299,7 +300,10 @@
     "sessionEnded": "Your session ended.",
     "unexpected": "Something went wrong.",
     "loadFailedTitle": "We couldn't load your data",
-    "loadFailedDescription": "Check your connection and try again in a moment."
+    "loadFailedDescription": "Check your connection and try again in a moment.",
+    "notFoundTitle": "This screen doesn't exist",
+    "notFoundDescription": "The link you opened doesn't lead anywhere in Finnit.",
+    "notFoundAction": "Go home"
   },
   "login": {
     "welcome": "Welcome back",
@@ -336,7 +340,46 @@
       "title": "Your account is back",
       "message": "Your account was scheduled for deletion. Since you signed in again, we cancelled it and your data is still here."
     },
-    "accountDeleted": "Your account will be deleted on {date}. If you change your mind, sign in before then."
+    "accountDeleted": "Your account will be deleted on {date}. If you change your mind, sign in before then.",
+    "passwordChanged": "Your password changed. Sign in with the new one.",
+    "forgot": {
+      "title": "Reset your password",
+      "description": "Enter your account's email and we'll send you a link to choose a new password. If you sign in with Google or Apple, it also lets you create one.",
+      "submit": "Send link",
+      "submitting": "Sending…",
+      "sentTitle": "Check your email",
+      "sent": "If your email is registered, we sent you a link to reset your password. It lasts {minutes} minutes; if you don't see it, check your spam folder.",
+      "backToLogin": "Back to sign in",
+      "errors": {
+        "invalidEmail": "Enter a valid email.",
+        "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+        "unavailable": "We couldn't reach Finnit. Try again in a moment.",
+        "failed": "We couldn't send the link. Try again."
+      }
+    },
+    "reset": {
+      "title": "Choose a new password",
+      "description": "Saving it signs you out on every device.",
+      "newPassword": "New password",
+      "confirm": "Repeat the new password",
+      "hint": "{min} to {max} characters.",
+      "submit": "Save password",
+      "submitting": "Saving…",
+      "doneTitle": "Done, your password changed",
+      "doneMessage": "You can now sign in with your new password.",
+      "goToLogin": "Go to sign in",
+      "askAgain": "Ask for a new link",
+      "errors": {
+        "missingToken": "This link is incomplete. Open it again from the email or ask for a new one.",
+        "linkInvalid": "The link isn't valid, was already used or expired. Ask for a new one.",
+        "passwordTooShort": "The password must have at least 10 characters.",
+        "passwordTooLong": "The password can have at most 128 characters.",
+        "passwordMismatch": "The passwords don't match.",
+        "tooManyAttempts": "Too many attempts. Wait a few minutes and try again.",
+        "unavailable": "We couldn't reach Finnit. Try again in a moment.",
+        "failed": "We couldn't save the password. Try again."
+      }
+    }
   },
   "finance": {
     "uncategorized": "Uncategorized",
@@ -396,6 +439,7 @@
   "dashboard": {
     "noAccountsTitle": "You don't have any accounts yet",
     "noAccountsDescription": "Connect your bank to see your balances here.",
+    "noAccountsDescriptionManual": "Add an account to see your balances here.",
     "incomeOf": "Income · {month}",
     "expensesOf": "Expenses · {month}",
     "upcoming": "Upcoming payments",
@@ -414,7 +458,9 @@
       "description": "You don't have accounts or transactions yet. Start by connecting your bank; here you'll see your balances, this month's spending and upcoming payments.",
       "stepBank": "Connect your bank: we import your accounts, balances and transactions.",
       "stepCategories": "See where your money goes each month, by category.",
-      "stepRecurring": "Keep your recurring payments and card dates in sight."
+      "stepRecurring": "Keep your recurring payments and card dates in sight.",
+      "descriptionManual": "You don't have accounts or transactions yet. Start by adding an account; here you'll see your balances, this month's spending and upcoming payments.",
+      "stepAccount": "Add your accounts and record your transactions in one tap."
     },
     "debts": {
       "title": "Your debts",
@@ -489,6 +535,7 @@
     "noResultsDescription": "No transactions match these filters.",
     "emptyTitle": "You don't have any transactions yet",
     "emptyDescription": "Connect your bank to import your transactions automatically.",
+    "emptyDescriptionManual": "Record your expenses and income with the + button.",
     "count": "{shown} of {total, plural, one {# transaction} other {# transactions}}",
     "moreFilters": "Filters",
     "moreFiltersLabel": "More filters ({count} on)",
@@ -1585,7 +1632,7 @@
     },
     "delete": {
       "title": "Delete {name}?",
-      "description": "The debt is removed. A debt with recorded payments can't be deleted.",
+      "description": "The debt, its scheduled payments and the earlier payments you noted without a movement are deleted. If its money went into an account, that deposit is deleted too and the account's balance changes. It can't be deleted while it has payments linked to movements.",
       "confirm": "Delete debt"
     },
     "toasts": {
@@ -2581,6 +2628,7 @@
   "analytics": {
     "emptyTitle": "No data to analyze yet",
     "emptyDescription": "Connect your bank: with your transactions you'll see your spending by category, your income and expense trend and a projection of your balance.",
+    "emptyDescriptionManual": "Record your transactions: with them you'll see your spending by category, your income and expense trend and a projection of your balance.",
     "monthSpending": "Spending this month",
     "savingsRate": "Savings rate",
     "noIncome": "No income recorded this month.",
@@ -2787,6 +2835,36 @@
     "compactTransfersDescription": "Transfers don't list the account the money leaves and the one it enters",
     "showSyncMode": "Show sync mode",
     "showSyncModeDescription": "Accounts show “Manual” or when they last synced",
+    "modules": {
+      "banks": {
+        "title": "Banks",
+        "description": "Connect your banks and check how they sync"
+      },
+      "movements": {
+        "title": "Movements",
+        "description": "Categories, automatic names and how they look"
+      },
+      "notifications": {
+        "title": "Notifications",
+        "description": "Which alerts reach this phone"
+      },
+      "security": {
+        "title": "Security",
+        "description": "Your privacy PIN"
+      },
+      "account": {
+        "title": "Account",
+        "description": "Password, sign-in methods, privacy and deleting your account"
+      },
+      "appearance": {
+        "title": "Appearance",
+        "description": "Language, color mode and theme"
+      },
+      "help": {
+        "title": "Help",
+        "description": "Watch the tutorial again"
+      }
+    },
     "push": {
       "section": "Notifications",
       "cards": "Cards",
@@ -2812,19 +2890,60 @@
     "account": {
       "section": "Account",
       "apple": {
-        "label": "Sign in with Apple",
-        "linked": "Linked: you can sign in with your Apple ID.",
-        "notLinked": "Link it to sign in with your Apple ID, even if you hide your email.",
-        "unlinkTitle": "Unlink Apple?",
-        "unlinkMessage": "You won't be able to sign in with your Apple ID until you link it again.",
-        "unlink": "Unlink",
-        "linked_toast": "Apple ID linked",
-        "unlinked_toast": "Apple ID unlinked",
+        "label": "Connect Apple account",
+        "linked": "Connected: you can sign in with your Apple ID.",
+        "notLinked": "Connect it to sign in with your Apple ID, even with another email or a hidden one.",
+        "unlinkTitle": "Disconnect Apple?",
+        "unlinkMessage": "You won't be able to sign in with your Apple ID until you connect it again.",
+        "unlink": "Disconnect",
+        "linked_toast": "Apple account connected",
+        "unlinked_toast": "Apple account disconnected",
         "errors": {
           "failed": "We couldn't finish that with Apple. Try again.",
           "unavailable": "Sign in with Apple is not available on this device.",
-          "linkedElsewhere": "That Apple ID is already linked to another Finnit account.",
-          "onlyWay": "Apple is your only way to sign in: link Google or ask for a password before removing it."
+          "linkedElsewhere": "That Apple ID is already connected to another Finnit account.",
+          "onlyWay": "Apple is your only way to sign in: create a password or connect Google before removing it."
+        }
+      },
+      "google": {
+        "label": "Connect Google account",
+        "linked": "Connected: you can sign in with your Google account.",
+        "notLinked": "Connect it to sign in with Google, even with another email.",
+        "unlinkTitle": "Disconnect Google?",
+        "unlinkMessage": "You won't be able to sign in with that Google account until you connect it again.",
+        "unlink": "Disconnect",
+        "linked_toast": "Google account connected",
+        "unlinked_toast": "Google account disconnected",
+        "unavailable": "Google sign-in is not available right now."
+      },
+      "password": {
+        "label": "Password",
+        "create": "Create password",
+        "change": "Change password",
+        "none": "Create one to sign in with your email, besides Google or Apple. You also use it for the API docs.",
+        "set": "You can sign in with your email and password, besides Google or Apple.",
+        "current": "Current password",
+        "next": "New password",
+        "confirm": "Repeat the new password",
+        "hint": "At least {min} characters. Your open sessions stay signed in.",
+        "save": "Save",
+        "saving": "Saving…",
+        "cancel": "Cancel",
+        "created_toast": "Password created",
+        "changed_toast": "Password changed"
+      },
+      "signIn": {
+        "errors": {
+          "failed": "We couldn't save the change. Check your connection and try again.",
+          "currentPasswordRequired": "Enter your current password.",
+          "currentPasswordInvalid": "The current password is not correct.",
+          "passwordTooShort": "Use at least {min} characters.",
+          "passwordTooLong": "Use at most {max} characters.",
+          "passwordMismatch": "The passwords don't match.",
+          "tooManyAttempts": "Too many tries with the current password. Wait a few minutes and try again.",
+          "googleLinkedElsewhere": "That Google account is already connected to another Finnit account.",
+          "googleUnverified": "Google hasn't verified that account's email.",
+          "onlyWay": "It's your only way to sign in: create a password or connect another account before removing it."
         }
       },
       "privacyPolicy": {
@@ -2938,6 +3057,18 @@
       "hint": "This bank connects through the Syncfy assistant. Your details go straight to Syncfy; Finnit doesn't see them.",
       "failed": "We couldn't open the Syncfy assistant. Try again later.",
       "back": "Choose another bank"
+    },
+    "app": {
+      "connectingHint": "This can take up to a minute. Don't close this screen.",
+      "webOnlyHint": "Only from the web for now",
+      "viewAccounts": "See my accounts",
+      "choiceTitle": "What should we do with {name}?",
+      "accountsFailed": "We couldn't load your Finnit accounts; for now you can only create new ones.",
+      "webOnlyTitle": "Connect it from the web",
+      "webOnlyStarted": "{bank} asked for a security check the app can't show yet. For now, connect this bank from Finnit on the web.",
+      "webOnly": "For now, {bank} can only be connected from Finnit on the web. We're working on bringing it to the app.",
+      "unavailableTitle": "Connecting banks isn't available right now",
+      "unavailable": "Your movements already imported are still here. Try again later."
     }
   },
   "admin": {
@@ -3542,6 +3673,9 @@
       "protectedNoPin": "To protect this name with a PIN, first create your privacy PIN.",
       "protectedCreatePin": "Go to Settings → Security",
       "createCategory": "Create a new category",
+      "transferTo": "Goes to my account (optional)",
+      "transferToNone": "None",
+      "transferToHint": "Its bank movements will be suggested as transfers to this account.",
       "suggestion": {
         "button": "Suggest with AI",
         "running": "Finding the pattern…",
@@ -4799,6 +4933,7 @@
     "unlock": {
       "title": "Privacy PIN",
       "description": "Enter your PIN to see what's protected. It stays open for 10 minutes in this browser.",
+      "descriptionApp": "Enter your PIN to see what's protected. It stays open for 10 minutes on this phone.",
       "pin": "PIN",
       "confirm": "Unlock",
       "checking": "Checking…",
@@ -4814,7 +4949,8 @@
       "button": "I forgot my PIN",
       "sending": "Sending…",
       "sent": "We sent you an email",
-      "sentHint": "Open the link within 30 minutes to choose a new PIN."
+      "sentHint": "Open the link within 30 minutes to choose a new PIN.",
+      "failed": "We couldn't send the email. Try again."
     },
     "pinDialog": {
       "createTitle": "Create a privacy PIN",
@@ -5214,7 +5350,8 @@
       },
       "more": {
         "title": "Everything else",
-        "body": "Budgets, debts, goals, recurring payments, analytics and settings live in “More”."
+        "body": "Payments, statements, debts, analytics and Settings live in “More”.",
+        "bodyAdvisor": "Payments, statements, debts, the Advisor, analytics and Settings live in “More”."
       },
       "calendar": {
         "title": "Payments calendar",
@@ -5222,7 +5359,7 @@
       },
       "profile": {
         "title": "Your profile",
-        "body": "Change the theme, hide amounts or replay this tour from Settings."
+        "body": "Pick the color mode and the theme, open Settings (you can replay this tour there) or sign out. Amounts are hidden with the eye on Home."
       }
     },
     "replay": {

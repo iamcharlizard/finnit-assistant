@@ -14,6 +14,7 @@ import {
   HISTORY_QUERY,
   buildHistoryData,
   historyVariables,
+  maskHistoryData,
   type HistoryResult,
 } from '@finnit/core/history/request';
 import { TwView } from '@finnit/ui-native/lib/tw';
@@ -30,6 +31,7 @@ import { Screen } from '@/components/shell/screen';
 import { TransferSuggestionsPanel } from '@/components/transfers/transfer-suggestions-panel';
 import { useView } from '@/lib/graphql/use-view';
 import { historyParams } from '@/lib/history/params';
+import { useMaskedView } from '@/lib/privacy/use-masked';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
 
 /**
@@ -39,8 +41,8 @@ import { useOnTransactionsChanged } from '@/lib/transactions/events';
  * and transfers to review come first under them.
  */
 export function HistoryScreen() {
-  const t = useTranslations('history');
   const tc = useTranslations('categorize');
+  const tp = useTranslations('pageTitles');
   const router = useRouter();
   const params = useLocalSearchParams<Record<string, string>>();
   const today = todayKey();
@@ -57,6 +59,9 @@ export function HistoryScreen() {
       buildHistoryData(data, filters, today, l),
   });
   useOnTransactionsChanged(refresh);
+  // "Ocultar montos": the cards built here; the lists mask row by row
+  // (their later pages load on the client).
+  const shown = useMaskedView(view, maskHistoryData);
 
   const apply = React.useCallback(
     (next: Filters) => router.setParams(historyParams(next, today)),
@@ -65,7 +70,8 @@ export function HistoryScreen() {
 
   return (
     <Screen
-      title={t('title')}
+      // The tab's name ("Movimientos"), not the web's "Historial".
+      title={tp('history')}
       sticky={
         // Fixed under the header (the web's sticky toolbar); each day's
         // heading sticks under it.
@@ -96,7 +102,7 @@ export function HistoryScreen() {
             suggestions={view.transferSuggestions.rows}
             total={view.transferSuggestions.total}
           />
-          {view.account ? <AccountBalanceCard card={view.account} /> : null}
+          {shown?.account ? <AccountBalanceCard card={shown.account} /> : null}
           {view.reviewPage ? (
             <ReviewList
               initial={view.reviewPage}
@@ -129,8 +135,8 @@ export function HistoryScreen() {
               onFiltersChange={apply}
             />
           )}
-          {view.topCategories.rows.length > 0 ? (
-            <TopCategoriesCard data={view.topCategories} />
+          {shown && shown.topCategories.rows.length > 0 ? (
+            <TopCategoriesCard data={shown.topCategories} />
           ) : null}
         </TwView>
       ) : null}

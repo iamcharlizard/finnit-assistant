@@ -1,2 +1,2 @@
-import { ConnectBankScreen } from '@/screens/connect-bank';
+import { ConnectBankScreen } from '@/screens/connect-bank/connect-bank-screen';
 export default ConnectBankScreen;

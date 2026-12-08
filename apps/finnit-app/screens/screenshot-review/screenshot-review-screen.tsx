@@ -9,7 +9,7 @@ import {
   type NewEntryData,
 } from '@finnit/core/new-entry/graphql';
 import { accountOptions } from '@finnit/core/new-entry/options';
-import { buildScreenshotReview } from '@finnit/core/screenshots/view';
+import { buildScreenshotReview, maskScreenshotReview } from '@finnit/core/screenshots/view';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
@@ -18,6 +18,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { FormSheetScreen } from '@/components/shell/form-sheet';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { CHECK_CLASS } from './components/check-class';
 import { LineEditor } from './components/line-editor';
 import { LineRow } from './components/line-row';
@@ -44,7 +45,10 @@ export function ScreenshotReviewScreen() {
   const { shot, loadError, reading, busy, error, load, chooseAccount, changeLine, finish, save, discard } =
     useScreenshotImport(id);
 
-  const review = shot?.status === 'needs_review' ? buildScreenshotReview(shot, l) : null;
+  const { hidden } = useAmountsVisibility();
+  const built = shot?.status === 'needs_review' ? buildScreenshotReview(shot, l) : null;
+  // "Ocultar montos": the rows and the total as shown (the editor's fields keep the read values).
+  const review = built && hidden ? maskScreenshotReview(built) : built;
   const close = { kind: 'close' as const, label: t('actions.close'), onPress: () => router.back() };
 
   if (!review || !shot) {

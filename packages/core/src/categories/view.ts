@@ -112,3 +112,25 @@ export interface CategoryReferences {
 export function isInUse(refs: CategoryReferences): boolean {
   return Object.values(refs).some((n) => n > 0);
 }
+
+export type CategoryUseKind =
+  | 'transactions'
+  | 'children'
+  | 'budgetCaps'
+  | 'rules'
+  | 'recurring';
+
+/** What uses a category, for the delete confirmation (only what it has). */
+export function categoryUses(
+  refs: CategoryReferences,
+): [CategoryUseKind, number][] {
+  return (
+    [
+      ['transactions', refs.transactions],
+      ['children', refs.children],
+      ['budgetCaps', refs.budgetCaps],
+      ['rules', refs.rules + refs.aliases],
+      ['recurring', refs.recurring],
+    ] as [CategoryUseKind, number][]
+  ).filter(([, n]) => n > 0);
+}

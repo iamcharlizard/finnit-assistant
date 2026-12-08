@@ -2,6 +2,7 @@
  * The history's first-page request, shared by the web (server loader) and
  * the mobile app: the query, its variables and the screen's data.
  */
+import { maskLabelsDeep } from '../finance/mask-deep';
 import {
   CARD_PERIOD_FIELDS,
   toCardPeriodView,
@@ -250,4 +251,13 @@ export function buildHistoryData(
     reviewPage: filters.review ? toPageData(data.transactions) : null,
     account: accountCard(data, filters, today, l),
   };
+}
+
+/**
+ * "Ocultar montos": Movimientos with every displayed amount masked (rows,
+ * the account card and its cycle, the top categories, the suggestions);
+ * the lists' later pages are masked row by row where they render.
+ */
+export function maskHistoryData(data: HistoryData): HistoryData {
+  return maskLabelsDeep(data);
 }

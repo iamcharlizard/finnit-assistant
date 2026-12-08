@@ -24,6 +24,7 @@ import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useMaskMoney } from '@/lib/privacy/use-masked';
 
 /**
  * "Es un ingreso" / "Es un gasto" (the web's DirectionDialog): records the
@@ -45,11 +46,12 @@ export function DirectionSheet({
   const td = useTranslations('transaction.direction');
   const { t, locale } = useLocalizer();
   const gql = useGql();
+  const maskMoney = useMaskMoney();
   const [form, setForm] = React.useState<DirectionForm>(() => newDirectionForm(change));
   const [errors, setErrors] = React.useState<DirectionErrors>({});
   const [saving, setSaving] = React.useState(false);
   const income = change.to === 'income';
-  const amount = formatMoney(change.amount, change.currency, locale);
+  const amount = maskMoney(formatMoney(change.amount, change.currency, locale));
   const update = (patch: Partial<DirectionForm>) => setForm((current) => ({ ...current, ...patch }));
 
   async function save() {

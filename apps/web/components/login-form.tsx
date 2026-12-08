@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, AtSign, Eye, EyeOff, Lock } from 'lucide-react';
 
@@ -79,12 +80,12 @@ export function LoginForm({
           <InputWithIcon
             label={t('password')}
             labelAction={
-              <a
-                href="#"
+              <Link
+                href="/forgot-password"
                 className="flex min-h-11 items-center text-xs font-medium tracking-wide text-accent-neon hover:underline"
               >
                 {t('forgotPassword')}
-              </a>
+              </Link>
             }
             iconLeft={Lock}
             iconRight={showPassword ? EyeOff : Eye}

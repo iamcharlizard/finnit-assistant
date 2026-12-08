@@ -1,3 +1,4 @@
+import { maskLabelsDeep } from '../finance/mask-deep';
 import type { Localizer } from '../i18n/translator';
 import {
   dayKeyOf,
@@ -317,4 +318,14 @@ export function periodSpendingBars(
     })),
     (n) => formatMoney(n, currency, locale),
   );
+}
+
+/**
+ * "Ocultar montos": a card cycle with every amount masked, also inside its
+ * headline ("Paga $ •••• antes del 27 nov") and its installment plans; the
+ * paid share stays. The payment and interest drafts keep their raw amounts
+ * (they only prefill a form).
+ */
+export function maskCardPeriodView(period: CardPeriodView): CardPeriodView {
+  return maskLabelsDeep(period);
 }

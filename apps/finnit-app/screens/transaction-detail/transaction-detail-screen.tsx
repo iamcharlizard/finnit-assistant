@@ -8,6 +8,7 @@ import {
   buildTransactionDetailData,
   type TransactionDetailResult,
 } from '@finnit/core/transaction-detail/request';
+import { maskTransactionDetailView } from '@finnit/core/transaction-detail/view';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
@@ -23,6 +24,7 @@ import { LoanPaymentsSection } from '@/components/transaction-detail/loan-paymen
 import { TransactionFacts } from '@/components/transaction-detail/transaction-facts';
 import { TransactionSummary } from '@/components/transaction-detail/transaction-summary';
 import { useView } from '@/lib/graphql/use-view';
+import { useMaskedView } from '@/lib/privacy/use-masked';
 import {
   emitTransactionsChanged,
   useOnTransactionsChanged,
@@ -75,6 +77,13 @@ export function TransactionDetailScreen() {
   };
 
   const view = data?.view;
+  // "Ocultar montos": what the screen and its sheets show; the commands and
+  // the edit form keep the movement's real values.
+  const shown = useMaskedView(view, maskTransactionDetailView);
+  const shownData = React.useMemo(
+    () => (data && shown ? { ...data, view: shown } : null),
+    [data, shown],
+  );
   const commands = useDetailCommands({ id, view, changed });
   const actions = useDetailActions(view, commands, setSheet);
 
@@ -118,9 +127,9 @@ export function TransactionDetailScreen() {
   const top = (
     <>
       {!view && loading ? <SummarySkeleton /> : null}
-      {view ? (
+      {shown ? (
         <TransactionSummary
-          view={view}
+          view={shown}
           onUnlock={() => router.push('/privacy-unlock')}
           onClose={() => router.back()}
         />
@@ -140,9 +149,9 @@ export function TransactionDetailScreen() {
           <Button variant="outline" label={tc('retry')} onPress={refresh} />
         </TwView>
       ) : null}
-      {data && view ? (
+      {shownData && shown ? (
         <TwView className="gap-5">
-          {view.bankDifference ? (
+          {shown.bankDifference ? (
             <TwView className="gap-1 rounded-card bg-track p-4">
               <Text weight="bold" className="text-sm">
                 {t('bankDifference.title')}
@@ -152,28 +161,28 @@ export function TransactionDetailScreen() {
               </Text>
             </TwView>
           ) : null}
-          {view.installmentsReversal ? <InstallmentsLinkNote link={view.installmentsReversal} /> : null}
-          {view.movedToInstallments ? <InstallmentsLinkNote link={view.movedToInstallments} /> : null}
+          {shown.installmentsReversal ? <InstallmentsLinkNote link={shown.installmentsReversal} /> : null}
+          {shown.movedToInstallments ? <InstallmentsLinkNote link={shown.movedToInstallments} /> : null}
           <TransactionFacts
-            view={view}
-            merchant={data.form.merchantName}
-            description={data.form.description}
+            view={shown}
+            merchant={shownData.form.merchantName}
+            description={shownData.form.description}
           />
-          {view.loanPayments ? <LoanPaymentsSection view={view.loanPayments} /> : null}
+          {shown.loanPayments ? <LoanPaymentsSection view={shown.loanPayments} /> : null}
           <ActionsList title={t('actionsTitle')} actions={actions} />
-          {view.deleteBlock ? (
+          {shown.deleteBlock ? (
             <Text className="-mt-2 px-1 text-xs text-on-surface-variant">
-              {t(`deleteBlocked.${view.deleteBlock}`)}
+              {t(`deleteBlocked.${shown.deleteBlock}`)}
             </Text>
           ) : null}
           <AttachmentsSection
-            transactionId={view.id}
-            attachments={view.attachments}
+            transactionId={shown.id}
+            attachments={shown.attachments}
             onChanged={changed}
           />
           <DetailSheets
             sheet={sheet}
-            data={data}
+            data={shownData}
             today={today}
             onClose={() => setSheet(null)}
             changed={changed}

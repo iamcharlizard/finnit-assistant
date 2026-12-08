@@ -8,6 +8,7 @@ import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useLocale } from '@/lib/i18n/i18n-provider';
+import { useMaskMoney } from '@/lib/privacy/use-masked';
 
 /** "¿Ya está registrado?": look-alikes of the movement about to be created. */
 export function DuplicateReview({
@@ -23,6 +24,7 @@ export function DuplicateReview({
 }) {
   const t = useTranslations('newEntry');
   const { locale } = useLocale();
+  const maskMoney = useMaskMoney();
   return (
     <TwView className="gap-4">
       <Text className="text-sm text-on-surface-variant">{t('duplicates.description', { count: matches.length })}</Text>
@@ -34,7 +36,7 @@ export function DuplicateReview({
                 {match.displayName || match.merchantName || match.description || t('duplicates.noDescription')}
               </Text>
               <Text className="text-xs text-on-surface-variant">
-                {shortDate(dayKeyOf(match.txnDate), locale)} · {formatMoney(match.amount, match.currency, locale)}
+                {shortDate(dayKeyOf(match.txnDate), locale)} · {maskMoney(formatMoney(match.amount, match.currency, locale))}
               </Text>
             </TwView>
             <Button variant="outline" size="sm" label={t('duplicates.isThis')} disabled={busy} onPress={() => onIsThis(match.id)} />

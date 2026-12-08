@@ -8,16 +8,25 @@ import { RecurringFrequency } from '@finnit/rules/enums';
 import { dueDatesAfter } from '@finnit/rules/schedule';
 
 import { dayKeyOf, fullDate, type DayKey } from '../finance/dates';
+import { MASKED_AMOUNT, maskRowLabels } from '../finance/mask';
 import { DEFAULT_CURRENCY, formatMoney } from '../finance/money';
 import type { Localizer } from '../i18n/translator';
 import type { ScheduleRow, ScheduleRowStatus } from './detail-view';
-import type { ApiDebtCharge, ApiDebtDetail, ApiLoanScheduleItem } from './types';
+import type {
+  ApiDebtCharge,
+  ApiDebtDetail,
+  ApiLoanScheduleItem,
+} from './types';
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 const CENT = 0.005;
 
 /** Where an installment stands. */
-export type ChargeInstallmentStatus = 'paid' | 'historical' | 'upcoming' | 'overdue';
+export type ChargeInstallmentStatus =
+  | 'paid'
+  | 'historical'
+  | 'upcoming'
+  | 'overdue';
 
 export interface ChargeInstallmentRow {
   /** The stored installment; null while worked out from the terms (not editable yet). */
@@ -57,9 +66,18 @@ export interface ChargeScheduleView {
 }
 
 /** The loan's payment that holds an installment (by its stored id, else by purchase and number). */
-function holder(schedule: ApiLoanScheduleItem[], chargeId: string, id: string | null, number: number) {
+function holder(
+  schedule: ApiLoanScheduleItem[],
+  chargeId: string,
+  id: string | null,
+  number: number,
+) {
   return schedule.find((item) =>
-    (item.installments ?? []).some((part) => (id && part.id ? part.id === id : part.chargeId === chargeId && part.number === number)),
+    (item.installments ?? []).some((part) =>
+      id && part.id
+        ? part.id === id
+        : part.chargeId === chargeId && part.number === number,
+    ),
   );
 }
 
@@ -76,10 +94,15 @@ export function buildChargeScheduleView(
   const stored = (charge.schedule ?? []).filter(
     (row): row is typeof row & { dueDate: string } => row.dueDate !== null,
   );
-  const status = (number: number, id: string | null, day: DayKey): ChargeInstallmentStatus => {
+  const status = (
+    number: number,
+    id: string | null,
+    day: DayKey,
+  ): ChargeInstallmentStatus => {
     if (number <= charge.installmentsPaid) return 'historical';
     const item = holder(schedule, charge.id, id, number);
-    if (item?.status === 'paid') return item.isHistorical ? 'historical' : 'paid';
+    if (item?.status === 'paid')
+      return item.isHistorical ? 'historical' : 'paid';
     return day < today ? 'overdue' : 'upcoming';
   };
   const base =
@@ -115,12 +138,15 @@ export function buildChargeScheduleView(
         dateLabel: fullDate(row.dueDate, locale),
         amountLabel: money(row.amount),
         status: state,
-        editable: row.id !== null && (state === 'upcoming' || state === 'overdue'),
+        editable:
+          row.id !== null && (state === 'upcoming' || state === 'overdue'),
       };
     });
   const sum = cents(rows.reduce((total, row) => total + row.amount, 0));
   const difference = cents(sum - charge.totalToRepay);
-  const paidCount = rows.filter((row) => row.status === 'paid' || row.status === 'historical').length;
+  const paidCount = rows.filter(
+    (row) => row.status === 'paid' || row.status === 'historical',
+  ).length;
   return {
     chargeId: charge.id,
     title: charge.description ?? debt.name,
@@ -130,10 +156,15 @@ export function buildChargeScheduleView(
     sum,
     sumLabel: money(sum),
     mismatch:
-      stored.length > 0 && Math.abs(difference) > CENT ? { difference, differenceLabel: money(Math.abs(difference)) } : null,
+      stored.length > 0 && Math.abs(difference) > CENT
+        ? { difference, differenceLabel: money(Math.abs(difference)) }
+        : null,
     canSpread: rows.some((row) => row.editable),
     hasEdits: rows.some((row) => row.edited && row.editable),
-    progressLabel: t('debts.chargeSchedule.progress', { paid: paidCount, count: rows.length }),
+    progressLabel: t('debts.chargeSchedule.progress', {
+      paid: paidCount,
+      count: rows.length,
+    }),
   };
 }
 
@@ -151,17 +182,36 @@ export function installmentDateOptions(
 ): DayKey[] {
   const own = rows.find((row) => row.number === number);
   if (!own) return [];
-  const dayOf = (item: ApiLoanScheduleItem) => dayKeyOf(item.originalDueDate ?? item.dueDate);
-  const paid = new Set(schedule.filter((item) => item.status === 'paid').map(dayOf));
+  const dayOf = (item: ApiLoanScheduleItem) =>
+    dayKeyOf(item.originalDueDate ?? item.dueDate);
+  const paid = new Set(
+    schedule.filter((item) => item.status === 'paid').map(dayOf),
+  );
   const known = [...new Set(schedule.map(dayOf))].sort();
   // Past the loan's last date: more of its due dates, by its frequency.
   const last = known.at(-1);
   if (last && debt.paymentFrequency) {
-    const rule = { frequency: debt.paymentFrequency as RecurringFrequency, interval: 1, startDate: new Date(`${known[0]}T00:00:00.000Z`) };
-    for (const date of dueDatesAfter(rule, new Date(`${last}T00:00:00.000Z`), 24)) known.push(dayKeyOf(date));
+    const rule = {
+      frequency: debt.paymentFrequency as RecurringFrequency,
+      interval: 1,
+      startDate: new Date(`${known[0]}T00:00:00.000Z`),
+    };
+    for (const date of dueDatesAfter(
+      rule,
+      new Date(`${last}T00:00:00.000Z`),
+      24,
+    ))
+      known.push(dayKeyOf(date));
   }
-  const previous = rows.filter((row) => row.number < number).map((row) => row.dueDate).sort().at(-1);
-  const next = rows.filter((row) => row.number > number).map((row) => row.dueDate).sort()[0];
+  const previous = rows
+    .filter((row) => row.number < number)
+    .map((row) => row.dueDate)
+    .sort()
+    .at(-1);
+  const next = rows
+    .filter((row) => row.number > number)
+    .map((row) => row.dueDate)
+    .sort()[0];
   const options = known.filter(
     (day) =>
       day !== own.dueDate &&
@@ -175,9 +225,22 @@ export function installmentDateOptions(
 // ── The loan's payment table: filters ───────────────────────────────────
 
 /** What the payment table can be narrowed to. */
-export type ScheduleStatusFilter = 'pending' | 'overdue' | 'paid' | 'historical' | 'skipped' | 'moved';
+export type ScheduleStatusFilter =
+  | 'pending'
+  | 'overdue'
+  | 'paid'
+  | 'historical'
+  | 'skipped'
+  | 'moved';
 
-export const SCHEDULE_STATUS_FILTERS: readonly ScheduleStatusFilter[] = ['pending', 'overdue', 'paid', 'historical', 'skipped', 'moved'];
+export const SCHEDULE_STATUS_FILTERS: readonly ScheduleStatusFilter[] = [
+  'pending',
+  'overdue',
+  'paid',
+  'historical',
+  'skipped',
+  'moved',
+];
 
 export interface ScheduleFilters {
   /** Hide what is paid (also paid before registering it). */
@@ -190,9 +253,18 @@ export interface ScheduleFilters {
   to: DayKey | null;
 }
 
-export const DEFAULT_SCHEDULE_FILTERS: ScheduleFilters = { hidePaid: true, statuses: [], chargeId: null, from: null, to: null };
+export const DEFAULT_SCHEDULE_FILTERS: ScheduleFilters = {
+  hidePaid: true,
+  statuses: [],
+  chargeId: null,
+  from: null,
+  to: null,
+};
 
-const STATUS_MATCH: Record<ScheduleStatusFilter, (row: ScheduleRow) => boolean> = {
+const STATUS_MATCH: Record<
+  ScheduleStatusFilter,
+  (row: ScheduleRow) => boolean
+> = {
   pending: (row) => row.status === 'upcoming' || row.status === 'projected',
   overdue: (row) => row.status === 'overdue',
   paid: (row) => row.status === 'paid',
@@ -203,12 +275,17 @@ const STATUS_MATCH: Record<ScheduleStatusFilter, (row: ScheduleRow) => boolean> 
 
 const PAID: ReadonlySet<ScheduleRowStatus> = new Set(['paid', 'historical']);
 
-export function filterSchedule(rows: ScheduleRow[], filters: ScheduleFilters): ScheduleRow[] {
+export function filterSchedule(
+  rows: ScheduleRow[],
+  filters: ScheduleFilters,
+): ScheduleRow[] {
   return rows.filter(
     (row) =>
       !(filters.hidePaid && PAID.has(row.status)) &&
-      (filters.statuses.length === 0 || filters.statuses.some((status) => STATUS_MATCH[status](row))) &&
-      (!filters.chargeId || row.parts.some((part) => part.chargeId === filters.chargeId)) &&
+      (filters.statuses.length === 0 ||
+        filters.statuses.some((status) => STATUS_MATCH[status](row))) &&
+      (!filters.chargeId ||
+        row.parts.some((part) => part.chargeId === filters.chargeId)) &&
       (!filters.from || row.dueDate >= filters.from) &&
       (!filters.to || row.dueDate <= filters.to),
   );
@@ -217,13 +294,38 @@ export function filterSchedule(rows: ScheduleRow[], filters: ScheduleFilters): S
 /** How many filters are set beyond the default (for a badge on the filter button). */
 export function activeScheduleFilters(filters: ScheduleFilters): number {
   return (
-    (filters.hidePaid ? 0 : 1) + filters.statuses.length + (filters.chargeId ? 1 : 0) + (filters.from ? 1 : 0) + (filters.to ? 1 : 0)
+    (filters.hidePaid ? 0 : 1) +
+    filters.statuses.length +
+    (filters.chargeId ? 1 : 0) +
+    (filters.from ? 1 : 0) +
+    (filters.to ? 1 : 0)
   );
 }
 
 /** The purchases a table can be narrowed to (those paid in installments). */
-export function schedulePurchaseOptions(debt: ApiDebtDetail, t: Localizer['t']): { value: string; label: string }[] {
+export function schedulePurchaseOptions(
+  debt: ApiDebtDetail,
+  t: Localizer['t'],
+): { value: string; label: string }[] {
   return debt.charges
     .filter((charge) => charge.installments)
-    .map((charge) => ({ value: charge.id, label: charge.description ?? t('debts.detail.chargeUntitled') }));
+    .map((charge) => ({
+      value: charge.id,
+      label: charge.description ?? t('debts.detail.chargeUntitled'),
+    }));
+}
+
+/** A purchase's payments with their amounts hidden ("ocultar montos"). */
+export function maskChargeScheduleView(
+  view: ChargeScheduleView,
+): ChargeScheduleView {
+  return {
+    ...view,
+    rows: view.rows.map(maskRowLabels),
+    totalLabel: MASKED_AMOUNT,
+    sumLabel: MASKED_AMOUNT,
+    mismatch: view.mismatch
+      ? { ...view.mismatch, differenceLabel: MASKED_AMOUNT }
+      : null,
+  };
 }

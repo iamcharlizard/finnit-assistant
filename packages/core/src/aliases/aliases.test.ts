@@ -14,6 +14,7 @@ import {
 import {
   PATTERN_MAX,
   PREVIEW_DEBOUNCE_MS,
+  aliasFormErrorText,
   buildAliasInput,
   formOfAlias,
   hasErrors,
@@ -270,5 +271,18 @@ describe('alias api', () => {
   it('a locked rule has no pattern to fill the form with', () => {
     const locked = { ...alias, pattern: null, isProtected: true, locked: true };
     assert.equal(formOfAlias(locked).pattern, '');
+  });
+});
+
+describe('alias form error text', () => {
+  it('names the limits and maps each code', () => {
+    const t = testLocalizer('es').t;
+    assert.equal(aliasFormErrorText(undefined, t), undefined);
+    assert.match(aliasFormErrorText('patternTooLong', t) ?? '', /200/);
+    assert.match(aliasFormErrorText('priority', t) ?? '', /-1000.*1000/);
+    assert.equal(
+      aliasFormErrorText('patternRequired', t),
+      t('aliases.validation.patternRequired'),
+    );
   });
 });

@@ -68,6 +68,9 @@ describe('AuthResolver', () => {
       resetPassword: jest.fn(),
       validateToken: jest.fn(),
       getCurrentUser: jest.fn(),
+      setPassword: jest.fn(),
+      linkGoogle: jest.fn(),
+      unlinkGoogle: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -105,7 +108,9 @@ describe('AuthResolver', () => {
       const result = await resolver.signIn(signInInput);
 
       // Assert
-      expect(authService.signIn).toHaveBeenCalledWith(signInInput, { client: 'unknown' });
+      expect(authService.signIn).toHaveBeenCalledWith(signInInput, {
+        client: 'unknown',
+      });
       expect(result).toEqual(mockAuthPayload);
       expect(result.accessToken).toBe('access-token-123');
       expect(result.user.id).toBe(mockUser.id);
@@ -121,7 +126,9 @@ describe('AuthResolver', () => {
       await expect(resolver.signIn(signInInput)).rejects.toThrow(
         UnauthorizedError,
       );
-      expect(authService.signIn).toHaveBeenCalledWith(signInInput, { client: 'unknown' });
+      expect(authService.signIn).toHaveBeenCalledWith(signInInput, {
+        client: 'unknown',
+      });
     });
 
     it('should handle non-existent user', async () => {
@@ -162,7 +169,9 @@ describe('AuthResolver', () => {
 
       const result = await resolver.signInWithGoogle(googleInput);
 
-      expect(authService.signInWithGoogle).toHaveBeenCalledWith(googleInput, { client: 'unknown' });
+      expect(authService.signInWithGoogle).toHaveBeenCalledWith(googleInput, {
+        client: 'unknown',
+      });
       expect(result).toEqual(mockAuthPayload);
     });
 
@@ -205,7 +214,9 @@ describe('AuthResolver', () => {
       const result = await resolver.refreshToken(refreshInput);
 
       // Assert
-      expect(authService.refreshToken).toHaveBeenCalledWith(refreshInput, { client: 'unknown' });
+      expect(authService.refreshToken).toHaveBeenCalledWith(refreshInput, {
+        client: 'unknown',
+      });
       expect(result).toEqual(newAuthPayload);
       expect(result.accessToken).toBe('new-access-token');
     });
@@ -397,6 +408,42 @@ describe('AuthResolver', () => {
       // Assert
       expect(result.valid).toBe(false);
       expect(result.message).toBe('Token expired');
+    });
+  });
+
+  describe('sign-in methods', () => {
+    const guardsOf = (method: keyof AuthResolver) =>
+      Reflect.getMetadata(
+        '__guards__',
+        AuthResolver.prototype[method],
+      ) as unknown[];
+
+    it('requires a session for setPassword, linkGoogle and unlinkGoogle', () => {
+      expect(guardsOf('setPassword')).toEqual([
+        JwtAuthGuard,
+        GqlThrottlerGuard,
+      ]);
+      expect(guardsOf('linkGoogle')).toEqual([JwtAuthGuard]);
+      expect(guardsOf('unlinkGoogle')).toEqual([JwtAuthGuard]);
+    });
+
+    it('passes the signed-in user to the service', async () => {
+      authService.setPassword.mockResolvedValue(mockUser);
+      authService.linkGoogle.mockResolvedValue(mockUser);
+      authService.unlinkGoogle.mockResolvedValue(mockUser);
+      const row = mockUserRow as never;
+
+      await resolver.setPassword(row, { newPassword: 'a-new-password' });
+      await resolver.linkGoogle(row, { idToken: 'google-token' });
+      await resolver.unlinkGoogle(row);
+
+      expect(authService.setPassword).toHaveBeenCalledWith('user-1', {
+        newPassword: 'a-new-password',
+      });
+      expect(authService.linkGoogle).toHaveBeenCalledWith('user-1', {
+        idToken: 'google-token',
+      });
+      expect(authService.unlinkGoogle).toHaveBeenCalledWith('user-1');
     });
   });
 

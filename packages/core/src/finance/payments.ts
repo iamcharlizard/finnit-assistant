@@ -23,6 +23,11 @@ export interface PaymentRow {
   day: DayKey;
   /** Still to pay (not paid or skipped). */
   open: boolean;
+  /** What a tap opens: the recurring expense's detail, or the loan's payment. */
+  expenseId: string;
+  occurrenceId: string | null;
+  debtId: string | null;
+  accountId: string | null;
 }
 
 const KIND_ICONS: Record<RecurringKind, IconKey> = {
@@ -65,6 +70,10 @@ export function toPaymentRow(
       : amount,
     iconKey: recurringKindIcon(expense.kind),
     day,
+    expenseId: expense.id,
+    occurrenceId: payment.occurrenceId,
+    debtId: expense.debtId ?? null,
+    accountId: expense.accountId,
   };
 
   switch (payment.status) {

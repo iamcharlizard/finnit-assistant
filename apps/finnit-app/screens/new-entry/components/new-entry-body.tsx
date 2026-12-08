@@ -24,6 +24,7 @@ import { EntryKindPicker } from '@/components/new-entry/entry-kind-picker';
 import { MatchAsk } from '@/components/new-entry/match-ask';
 import { TransferForm, type LegPicks } from '@/components/new-entry/transfer-form';
 import { ReceiptCapture } from '@/components/receipts/receipt-capture';
+import { useCanConnectBank } from '@/lib/banks/bank-sync-available';
 import type { useReceiptReader } from '@/lib/receipts/use-receipt-reader';
 import type { Step } from './new-entry-steps';
 
@@ -87,6 +88,7 @@ export function NewEntryBody({
 }) {
   const t = useTranslations();
   const router = useRouter();
+  const canConnectBank = useCanConnectBank();
   const today = todayKey();
 
   if (loading) return <ActivityIndicator style={{ marginVertical: 32 }} />;
@@ -95,12 +97,13 @@ export function NewEntryBody({
       <EmptyState
         icon={Landmark}
         title={t('newEntry.noAccounts.title')}
-        description={t('newEntry.noAccounts.description')}
+        description={t(canConnectBank ? 'newEntry.noAccounts.description' : 'newEntry.noAccounts.descriptionManual')}
         action={{
-          label: t('common.connectBank'),
+          label: canConnectBank ? t('common.connectBank') : t('accounts.add'),
           onPress: () => {
             router.back();
-            router.push('/connect-bank');
+            if (canConnectBank) router.push('/connect-bank');
+            else router.navigate('/accounts');
           },
         }}
       />

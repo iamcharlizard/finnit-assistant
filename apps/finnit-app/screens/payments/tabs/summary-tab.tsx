@@ -2,7 +2,7 @@ import { ScrollView, useWindowDimensions } from 'react-native';
 import { useTranslations } from 'use-intl';
 import { CalendarClock, CircleCheck, Landmark } from 'lucide-react-native';
 
-import { buildCalendarSummary } from '@finnit/core/calendar/summary';
+import { buildCalendarSummary, maskCalendarSummary } from '@finnit/core/calendar/summary';
 import type { DayKey } from '@finnit/core/finance/dates';
 import { RECURRING_KINDS } from '@finnit/core/recurring/types';
 import type { RecurringData } from '@finnit/core/recurring/view';
@@ -12,6 +12,7 @@ import { Select } from '@finnit/ui-native/components/ui/select';
 import { MonthProgress, MonthsChart, SpendingBars } from '@/components/calendar/summary-charts';
 import { SummaryCard } from '@/components/recurring/summary-card';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 const TEAL = '#00696e';
 const GREEN = '#00a86b';
@@ -50,7 +51,9 @@ export function SummaryTab({
   const tp = useTranslations('payments');
   const l = useLocalizer();
   const { width } = useWindowDimensions();
-  const s = buildCalendarSummary(narrowData(data, account, kind), today, l);
+  const { hidden } = useAmountsVisibility();
+  const built = buildCalendarSummary(narrowData(data, account, kind), today, l);
+  const s = hidden ? maskCalendarSummary(built) : built;
   const cardWidth = Math.round(width * 0.72);
 
   return (
@@ -113,10 +116,11 @@ export function SummaryTab({
           detail={t('recurring.summary.fixedMonthlyDetail', { count: s.totals.activeCount })}
         />
       </ScrollView>
-      <MonthsChart months={s.months} hasCardEstimate={s.hasCardEstimate} />
-      <MonthProgress progress={s.progress} monthLabel={s.monthLabel} />
-      <SpendingBars title={t('calendar.summary.byKindTitle')} bars={s.byKind} />
-      <SpendingBars title={t('calendar.summary.byAccountTitle')} bars={s.byAccount} />
+      {/* Its bars' heights would tell the amounts apart. */}
+      {hidden ? null : <MonthsChart months={s.months} hasCardEstimate={s.hasCardEstimate} />}
+      <MonthProgress progress={s.progress} monthLabel={s.monthLabel} hidden={hidden} />
+      <SpendingBars title={t('calendar.summary.byKindTitle')} bars={s.byKind} hidden={hidden} />
+      <SpendingBars title={t('calendar.summary.byAccountTitle')} bars={s.byAccount} hidden={hidden} />
     </TwView>
   );
 }

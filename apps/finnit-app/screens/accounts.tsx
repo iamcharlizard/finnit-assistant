@@ -5,11 +5,21 @@ import { Landmark } from 'lucide-react-native';
 
 import {
   ACCOUNTS_QUERY,
+  OVERVIEW_HISTORY_QUERY,
   type AccountsResult,
 } from '@finnit/core/accounts/request';
-import { buildAccountBalanceList } from '@finnit/core/accounts/balance-list';
-import { buildAccounts } from '@finnit/core/accounts/view';
-import { todayKey } from '@finnit/core/finance/dates';
+import {
+  buildOverviewTimeline,
+  maskOverviewTimeline,
+  type ApiAllBalanceHistory,
+} from '@finnit/core/accounts/all-balance';
+import { historyWindow } from '@finnit/core/accounts/balance-history';
+import {
+  buildAccountBalanceList,
+  maskAccountBalanceList,
+} from '@finnit/core/accounts/balance-list';
+import { buildAccounts, maskAccountSummary } from '@finnit/core/accounts/view';
+import { startOfDayIso, todayKey } from '@finnit/core/finance/dates';
 import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 import { Switch } from '@finnit/ui-native/components/ui/switch';
@@ -18,11 +28,13 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 import { AccountCardStack } from '@/components/accounts/account-card-stack';
 import { AddAccountSheet } from '@/components/accounts/add-account-sheet';
 import { AccountBalanceList } from '@/components/accounts/account-balance-list';
+import { AccountsOverview } from '@/components/accounts/accounts-overview';
 import { HeaderAddButton } from '@/components/shell/header-add-button';
 import { Screen } from '@/components/shell/screen';
 import { useAuth } from '@/contexts/AuthContext';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
 
 /**
@@ -39,6 +51,7 @@ export function AccountsScreen() {
   // Where the content under the card deck starts (the screen's snap point).
   const [snapTo, setSnapTo] = React.useState<number | undefined>(undefined);
   const today = todayKey();
+  const { hidden } = useAmountsVisibility();
 
   const { view, loading, error, refreshing, refresh } = useView({
     query: ACCOUNTS_QUERY,
@@ -49,6 +62,18 @@ export function AccountsScreen() {
       archivedCount: data.accounts.edges.filter((e) => e.node.archived).length,
     }),
   });
+  // "Todas las cuentas": today's totals (the API leaves out the accounts
+  // that don't count in the total).
+  const window = historyWindow(null, today);
+  const overview = useView({
+    query: OVERVIEW_HISTORY_QUERY,
+    variables: {
+      historyFrom: startOfDayIso(window.from),
+      historyTo: startOfDayIso(window.to),
+    },
+    build: (data: { accountsBalanceHistory: ApiAllBalanceHistory }) =>
+      data.accountsBalanceHistory,
+  });
   const shown = React.useMemo(
     () =>
       view
@@ -57,14 +82,41 @@ export function AccountsScreen() {
     [view, l, showArchived],
   );
 
-  const balances = React.useMemo(
-    () => buildAccountBalanceList(shown, today, l),
-    [shown, today, l],
+  const balances = React.useMemo(() => {
+    const list = buildAccountBalanceList(shown, today, l);
+    return hidden ? maskAccountBalanceList(list) : list;
+  }, [shown, today, l, hidden]);
+  // "Ocultar montos": the deck shows the accounts masked.
+  const deck = React.useMemo(
+    () => (hidden ? shown.map(maskAccountSummary) : shown),
+    [shown, hidden],
   );
+  const timeline = React.useMemo(() => {
+    const history = overview.view;
+    if (!history) return null;
+    const built = buildOverviewTimeline(
+      history,
+      {
+        day: null,
+        today,
+        hasCards: shown.some(
+          (a) =>
+            a.type === 'credit' &&
+            !a.archived &&
+            a.currency === history.currency,
+        ),
+      },
+      l,
+    );
+    return built && hidden ? maskOverviewTimeline(built) : built;
+  }, [overview.view, shown, today, l, hidden]);
   const open = (accountId: string) =>
     router.push({ pathname: '/accounts/[accountId]', params: { accountId } });
 
-  const reload = () => refresh();
+  const reload = () => {
+    void overview.refresh();
+    return refresh();
+  };
   useOnTransactionsChanged(reload);
 
   return (
@@ -114,7 +166,7 @@ export function AccountsScreen() {
         ) : (
           <TwView className="gap-6">
             <AccountCardStack
-              accounts={shown}
+              accounts={deck}
               holderName={user?.name ?? ''}
               onSelect={open}
             />
@@ -145,6 +197,7 @@ export function AccountsScreen() {
                   />
                 </TwPressable>
               ) : null}
+              {timeline ? <AccountsOverview timeline={timeline} /> : null}
               <AccountBalanceList groups={balances} onSelect={open} />
             </TwView>
           </TwView>

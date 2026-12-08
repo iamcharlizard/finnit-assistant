@@ -32,6 +32,7 @@ import {
 
 import { useGql } from '@/lib/graphql/runner';
 import { useLocale } from '@/lib/i18n/i18n-provider';
+import { useMaskMoney } from '@/lib/privacy/use-masked';
 import { AmountField } from './amount-field';
 import { LegField } from './leg-field';
 
@@ -72,6 +73,7 @@ export function TransferForm({
   const t = useTranslations('newEntry');
   const tc = useTranslations('common');
   const { locale } = useLocale();
+  const maskMoney = useMaskMoney();
   const today = todayKey();
   const sources = React.useMemo(
     () =>
@@ -158,7 +160,7 @@ export function TransferForm({
         {from ? (
           <Text className="px-1 text-xs text-on-surface-variant">
             {t('fields.available', {
-              amount: formatMoney(from.balanceCurrent, from.currency, locale),
+              amount: maskMoney(formatMoney(from.balanceCurrent, from.currency, locale)),
             })}
           </Text>
         ) : null}
@@ -178,7 +180,7 @@ export function TransferForm({
         {to && cardPayment ? (
           <Text className="px-1 text-xs text-on-surface-variant">
             {t('fields.owed', {
-              amount: formatMoney(creditOwed(to), to.currency, locale),
+              amount: maskMoney(formatMoney(creditOwed(to), to.currency, locale)),
             })}
           </Text>
         ) : null}

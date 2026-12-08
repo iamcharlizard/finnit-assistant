@@ -18,7 +18,7 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 
 | Screen | Built | Reviewed | Pending |
 |---|---|---|---|
-| Login (password, Google, Apple, "Mantener sesión iniciada") | ✅ | ⏳ | Google and Apple untested on a device · Password recovery (no emails are sent) |
+| Login (password, Google, Apple, "Mantener sesión iniciada") | ✅ | ⏳ | Google and Apple untested on a device · Password recovery by email (Resend) and the reset link opening the app need Resend configured and a new native build; untested |
 | Welcome and guided tour | ✅ | ⏳ | Untested on a device |
 | Inicio (balance, analytics, accounts, Próximos pagos with Lista / Calendario, debts) | ✅ | ⏳ | — |
 | Inicio: financial health card (score, level, factors in an InfoHint, "Pregúntale al asesor" with the advisor on) | ✅ | ⏳ | Untested on a device · Offline: last value in memory or "Necesitas conexión para calcularla" |
@@ -46,10 +46,10 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Simulator | 🟡 | ⏳ | Monthly expenses and one-off movements in the scenario |
 | Statements and detail | 🟡 | ⏳ | Reconcile lines (link, ignore, create) and confirm |
 | Notifications | ✅ | ⏳ | — |
-| Settings (language, appearance, PIN, display options, Notificaciones: push permission and a switch per group (Soporte only for admins), Cuenta: Apple, privacy notice, help and support, delete account; sign out; footer with the version, build and running update) | ✅ | ⏳ | Edit profile and photo · Cuenta untested on a device · Notificaciones and push (prompt after the tour, tapping a push) need a new native build; untested on a device · Version footer untested on a store build running an OTA update |
+| Settings: main screen with the profile, one row per module and "Cerrar sesión"; each module is its own screen (`settings/banks` (hidden while bank sync is off), `movements`, `notifications`, `security` (PIN, "Olvidé mi PIN"), `account` (Contraseña, Google, Apple, privacy, support, delete account), `appearance` (Idioma, Modo de color, Tema), `help`); footer with the version | ✅ | ⏳ | Edit profile and photo · New module screens untested on a device · Notificaciones and push need a new native build; untested on a device |
 | Profile (avatar sheet: theme, sign out) | ✅ | ⏳ | — |
-| Categories | 🟡 | ⏳ | Create, edit and delete own categories |
-| Automatic names | 🟡 | ⏳ | Create and edit with preview and AI suggestion |
+| Categories (create, edit and delete own ones, subcategories, icon, "No cuenta en sumas"; moving what a deleted one has) | ✅ | ⏳ | Untested on a device |
+| Automatic names (create and edit with live preview, AI pattern suggestion online, category, "Va a mi cuenta", privacy and PIN protection) | ✅ | ⏳ | Learned category rules aren't shown · Untested on a device |
 | Privacy PIN (unlock) | ✅ | ⏳ | — |
 | Offline use (crossed-out cloud, pending changes, conflicts) | 🟡 | ⏳ | Follow [offline-test-plan.md](../testing/offline-test-plan.md) on a device |
 | iOS widget "Calendario y pagos" | 🟡 | ⏳ | Untested on a device · Card payment dates without amount · Android has none |
@@ -61,7 +61,7 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Public landing and waitlist (`/`) | ✅ | ⏳ | — |
 | Privacy notice (`/privacy`) | ✅ | ⏳ | The controller's full address, if it's decided to publish it |
 | Help and support (`/support`) | ✅ | ⏳ | Untested in the browser against the API · Attachments (screenshots) aren't accepted · No confirmation email (no email service) |
-| Login | ✅ | ⏳ | Password recovery (no emails are sent) |
+| Login | ✅ | ⏳ | Password recovery by email (`/forgot-password`, `/reset-password`) untested until Resend is configured |
 | Inicio (with Próximos pagos in Lista / Calendario) | ✅ | ⏳ | — |
 | Inicio: financial health card | ✅ | ⏳ | Untested in the browser |
 | Asesor (`/advisor?c=`: conversation list, consent, suggestions, streamed chat through the BFF, question chips, blocks with "Ver en pantalla completa", action cards, quota hint, rename and delete) | ✅ | ⏳ | Untested in the browser with a real model · 404 when the `advisor` flag is off |
@@ -82,7 +82,7 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Simulator | ✅ | ⏳ | — |
 | Statements and detail | ✅ | ⏳ | — |
 | Notifications | ✅ | ⏳ | — |
-| Settings (profile, appearance, PIN, display options, Cuenta: privacy notice, help and support, delete account) | ✅ | ⏳ | Delete account and the "cuenta restaurada" toast untested in the browser |
+| Settings (profile, appearance, PIN, display options, Cuenta: Contraseña (create or change), Conectar cuenta de Google, privacy notice, help and support, delete account) | ✅ | ⏳ | Contraseña and Conectar cuenta de Google untested in the browser · Delete account and the "cuenta restaurada" toast untested in the browser |
 | Reset privacy PIN | ✅ | ⏳ | — |
 | Desarrolladores (`/settings/developers`: API keys, sessions with their phones, "Enviar prueba", "Cerrar sesión" on other sessions, curl examples) | ✅ | ⏳ | Untested in the browser · Test push untested on a real phone |
 | Categories | ✅ | ⏳ | — |

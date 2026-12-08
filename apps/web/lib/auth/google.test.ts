@@ -6,12 +6,17 @@ import {
   decodeGoogleState,
   encodeGoogleState,
   googleAuthUrl,
+  googleIntent,
+  googleLinkError,
+  googleLinkErrorCode,
+  googleLinkTarget,
   googleSignInError,
   loginErrorCode,
   newGoogleState,
   pkceChallenge,
   randomToken,
   safeEqual,
+  type GoogleOAuthState,
 } from './google';
 
 describe('PKCE', () => {
@@ -124,5 +129,76 @@ describe('login errors', () => {
     assert.equal(loginErrorCode('<script>'), null);
     assert.equal(loginErrorCode('toString'), null);
     assert.equal(loginErrorCode(['google_failed']), null);
+  });
+});
+
+describe('link mode', () => {
+  it('keeps the intent in the state and always returns to Ajustes', () => {
+    const state = newGoogleState('/history', true, 'link');
+    assert.equal(state.intent, 'link');
+    assert.equal(state.next, '/settings');
+    assert.equal(state.remember, false);
+    assert.deepEqual(decodeGoogleState(encodeGoogleState(state)), state);
+  });
+
+  it('defaults to signing in', () => {
+    assert.equal(newGoogleState('/history', false).intent, 'signIn');
+    assert.equal(googleIntent('link'), 'link');
+    assert.equal(googleIntent('admin'), 'signIn');
+    assert.equal(googleIntent(null), 'signIn');
+    // A cookie written before link mode existed (no intent) signs in.
+    const old: Partial<GoogleOAuthState> = newGoogleState('/history', false);
+    delete old.intent;
+    assert.equal(
+      decodeGoogleState(Buffer.from(JSON.stringify(old)).toString('base64url'))
+        ?.intent,
+      'signIn',
+    );
+    // Tampering with the intent can't invent one.
+    assert.equal(
+      decodeGoogleState(
+        Buffer.from(JSON.stringify({ ...old, intent: 'x' })).toString(
+          'base64url',
+        ),
+      )?.intent,
+      'signIn',
+    );
+  });
+
+  it("maps the API's refusal to a google_error code", () => {
+    assert.equal(
+      googleLinkError({
+        code: 'VALIDATION_ERROR',
+        reason: 'googleLinkedElsewhere',
+      }),
+      'googleLinkedElsewhere',
+    );
+    assert.equal(
+      googleLinkError({ code: 'VALIDATION_ERROR', reason: 'somethingNew' }),
+      'failed',
+    );
+    assert.equal(
+      googleLinkError({
+        code: 'FORBIDDEN',
+        message: 'Google sign-in is not available',
+      }),
+      'unavailable',
+    );
+    assert.equal(googleLinkError(undefined), 'failed');
+  });
+
+  it('only accepts known google_error codes', () => {
+    assert.equal(googleLinkErrorCode('googleUnverified'), 'googleUnverified');
+    assert.equal(googleLinkErrorCode('unavailable'), 'unavailable');
+    assert.equal(googleLinkErrorCode('failed'), 'failed');
+    assert.equal(googleLinkErrorCode('<script>'), null);
+    assert.equal(googleLinkErrorCode('toString'), null);
+    assert.equal(googleLinkErrorCode(['failed']), null);
+    assert.equal(googleLinkErrorCode(null), null);
+  });
+
+  it('builds the return URL', () => {
+    assert.equal(googleLinkTarget(), '/settings?google=linked');
+    assert.equal(googleLinkTarget('onlyWay'), '/settings?google_error=onlyWay');
   });
 });

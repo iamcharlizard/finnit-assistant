@@ -16,10 +16,11 @@ const STEPS = [
   { id: 'profile', target: 'profile' },
 ] as const;
 
-export function tourSteps(t: Translate): TourStep[] {
+/** `advisor`: the Asesor is in «Más» for this user (its feature flag), so "Todo lo demás" names it. */
+export function tourSteps(t: Translate, { advisor }: { advisor: boolean }): TourStep[] {
   return STEPS.map((step) => ({
     ...step,
     title: t(`onboarding.tour.${step.id}.title`),
-    body: t(`onboarding.tour.${step.id}.body`),
+    body: step.id === 'more' && advisor ? t('onboarding.tour.more.bodyAdvisor') : t(`onboarding.tour.${step.id}.body`),
   }));
 }

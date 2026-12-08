@@ -19,6 +19,13 @@ const PUSHED_ROUTES = [
   'planning/goals/[goalId]',
   'payments/[expenseId]',
   'statements/[id]',
+  'settings/banks',
+  'settings/movements',
+  'settings/notifications',
+  'settings/security',
+  'settings/account',
+  'settings/appearance',
+  'settings/help',
   'settings/categories',
   'settings/aliases',
   'notifications',
@@ -143,16 +150,20 @@ export default function AppLayout() {
                 contentStyle: { backgroundColor: fitSheetBackground },
               }}
             />
-            <Stack.Screen
-              name="privacy-unlock"
-              options={{
-                presentation: 'formSheet',
-                sheetAllowedDetents: 'fitToContents',
-                sheetGrabberVisible: true,
-                sheetCornerRadius: FIT_SHEET_RADIUS,
-                contentStyle: { backgroundColor: fitSheetBackground },
-              }}
-            />
+            {(['privacy-unlock', 'privacy-reset'] as const).map((name) => (
+              <Stack.Screen
+                key={name}
+                name={name}
+                options={{
+                  // privacy-reset: the "Olvidé mi PIN" email's link (app/+native-intent.tsx).
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: 'fitToContents',
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: FIT_SHEET_RADIUS,
+                  contentStyle: { backgroundColor: fitSheetBackground },
+                }}
+              />
+            ))}
             <Stack.Screen
               name="advisor-block"
               options={{

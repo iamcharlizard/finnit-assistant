@@ -1,5 +1,7 @@
 /** Rules of the privacy PIN (pure, so they are easy to test). */
 
+import { renderSimpleEmail } from '../mail/mail-layout';
+
 export const PRIVACY_PIN_MIN = 4;
 export const PRIVACY_PIN_MAX = 8;
 /** Wrong PINs in a row before a pause. */
@@ -30,20 +32,32 @@ export function afterWrongPin(
   };
 }
 
-/** The reset email, in the user's language. */
+/** The reset email, in the user's language (Spanish by default). */
 export function resetEmail(
   locale: string,
   name: string,
   link: string,
-): { subject: string; text: string } {
+): { subject: string; text: string; html: string } {
   if (locale === 'en') {
-    return {
+    return renderSimpleEmail({
       subject: 'Reset your Finnit privacy PIN',
-      text: `Hi ${name},\n\nUse this link within ${RESET_LINK_MINUTES} minutes to choose a new privacy PIN:\n${link}\n\nIf you didn't ask for it, ignore this email; your PIN stays the same.`,
-    };
+      greeting: `Hi ${name},`,
+      intro: [
+        `Use this link within ${RESET_LINK_MINUTES} minutes to choose a new privacy PIN.`,
+      ],
+      action: { label: 'Choose a new PIN', url: link },
+      outro: [
+        "If you didn't ask for it, ignore this email; your PIN stays the same.",
+      ],
+    });
   }
-  return {
+  return renderSimpleEmail({
     subject: 'Restablece tu PIN de privacidad de Finnit',
-    text: `Hola ${name},\n\nUsa este enlace en los próximos ${RESET_LINK_MINUTES} minutos para elegir un PIN de privacidad nuevo:\n${link}\n\nSi no lo pediste, ignora este correo; tu PIN no cambia.`,
-  };
+    greeting: `Hola ${name}:`,
+    intro: [
+      `Usa este enlace en los próximos ${RESET_LINK_MINUTES} minutos para elegir un PIN de privacidad nuevo.`,
+    ],
+    action: { label: 'Elegir un PIN nuevo', url: link },
+    outro: ['Si no lo pediste, ignora este correo; tu PIN no cambia.'],
+  });
 }

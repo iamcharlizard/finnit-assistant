@@ -4,9 +4,9 @@ import { useTranslations } from 'use-intl';
 import { ChartLine, PieChart } from 'lucide-react-native';
 
 import { PROJECTION_MONTHS, analyticsData, analyticsQuery, type AnalyticsResult } from '@finnit/core/analytics/request';
-import { buildAnalyticsView } from '@finnit/core/analytics/view';
+import { buildAnalyticsView, maskAnalyticsView } from '@finnit/core/analytics/view';
 import { monthOf, parseMonthParam, todayKey } from '@finnit/core/finance/dates';
-import { buildRecurringAnalytics } from '@finnit/core/recurring/analytics';
+import { buildRecurringAnalytics, maskRecurringAnalytics } from '@finnit/core/recurring/analytics';
 import { ESSENTIAL_PROFILE_QUERY, answersOf, type ApiEssentialProfile } from '@finnit/core/recurring/essentials';
 import { RECURRING_QUERY, recurringData, recurringVariables, type RecurringResult } from '@finnit/core/recurring/request';
 import { useQuery } from 'urql';
@@ -24,7 +24,9 @@ import { RecurringAnalytics } from '@/components/recurring/analytics/recurring-a
 import { IncomeExpenseTrend } from '@/components/analytics/income-expense-trend';
 import { MonthSwitcher } from '@/components/finance/month-switcher';
 import { Screen } from '@/components/shell/screen';
+import { useCanConnectBank } from '@/lib/banks/bank-sync-available';
 import { useView } from '@/lib/graphql/use-view';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { hrefParam } from '@/lib/nav/href';
 
 /**
@@ -34,16 +36,19 @@ import { hrefParam } from '@/lib/nav/href';
 export function AnalyticsScreen() {
   const t = useTranslations();
   const router = useRouter();
+  const canConnectBank = useCanConnectBank();
   const params = useLocalSearchParams<{ month?: string }>();
   const current = monthOf(todayKey());
   const selected = parseMonthParam(params.month, current);
   const query = React.useMemo(() => analyticsQuery(selected), [selected.year, selected.month]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { view, loading, error, refreshing, refresh } = useView({
+  const { hidden } = useAmountsVisibility();
+  const { view: built, loading, error, refreshing, refresh } = useView({
     query,
     variables: { monthsAhead: PROJECTION_MONTHS },
     build: (data: AnalyticsResult, l) => buildAnalyticsView(analyticsData(data, selected), { selected, current }, l),
   });
+  const view = built && hidden ? maskAnalyticsView(built) : built;
   const goTo = (href: string | null) => href && router.setParams({ month: hrefParam(href, 'month') });
   const today = todayKey();
   const recurring = useView({
@@ -65,8 +70,8 @@ export function AnalyticsScreen() {
           <EmptyState
             icon={ChartLine}
             title={t('analytics.emptyTitle')}
-            description={t('analytics.emptyDescription')}
-            action={{ label: t('common.connectBank'), onPress: () => router.push('/connect-bank') }}
+            description={t(canConnectBank ? 'analytics.emptyDescription' : 'analytics.emptyDescriptionManual')}
+            action={canConnectBank ? { label: t('common.connectBank'), onPress: () => router.push('/connect-bank') } : undefined}
           />
         ) : (
           <TwView className="gap-6">
@@ -102,7 +107,8 @@ export function AnalyticsScreen() {
                   <Text className="text-center text-sm text-on-surface-variant">{t('analytics.noIncome')}</Text>
                 </TwView>
               )}
-              <IncomeExpenseTrend months={view.trend} />
+              {/* "Ocultar montos": its bars would draw the amounts. */}
+              {hidden ? null : <IncomeExpenseTrend months={view.trend} />}
             </TwView>
             <TwView>
               <SectionHeading title={t('analytics.byCategory')} />
@@ -125,13 +131,13 @@ export function AnalyticsScreen() {
             </TwView>
             <TwView>
               <SectionHeading title={t('analytics.cashFlow')} />
-              <CashFlowProjection points={view.projection} />
+              <CashFlowProjection points={view.projection} hidden={hidden} />
             </TwView>
             {recurring.view && !(profile.fetching && !profile.data) ? (
               <TwView>
                 <SectionHeading title={t('payments.analyticsTitle')} />
                 <RecurringAnalytics
-                  analytics={recurring.view}
+                  analytics={hidden ? maskRecurringAnalytics(recurring.view) : recurring.view}
                   answers={profile.data?.recurringEssentialProfile ? answersOf(profile.data.recurringEssentialProfile) : null}
                   onChanged={() => void reload()}
                 />

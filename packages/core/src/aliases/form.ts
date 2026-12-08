@@ -1,3 +1,4 @@
+import type { Translate } from '../i18n/translator';
 import type {
   AliasMatchType,
   ApiMerchantAlias,
@@ -121,6 +122,29 @@ export function validateAliasForm(form: AliasForm): AliasFormErrors {
   }
   if (parsePriority(form.priority) === null) errors.priority = 'priority';
   return errors;
+}
+
+/** The message of a form error code, with its limits. */
+export function aliasFormErrorText(
+  code: AliasFormErrorCode | undefined,
+  t: Translate,
+): string | undefined {
+  if (!code) return undefined;
+  if (code === 'patternTooLong') {
+    return t('aliases.validation.patternTooLong', { max: PATTERN_MAX });
+  }
+  if (code === 'displayNameTooLong') {
+    return t('aliases.validation.displayNameTooLong', {
+      max: DISPLAY_NAME_MAX,
+    });
+  }
+  if (code === 'priority') {
+    return t('aliases.validation.priority', {
+      min: PRIORITY_MIN,
+      max: PRIORITY_MAX,
+    });
+  }
+  return t(`aliases.validation.${code}`);
 }
 
 export function hasErrors(errors: AliasFormErrors): boolean {

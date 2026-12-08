@@ -1,3 +1,4 @@
+import { maskLabelsDeep } from './mask-deep';
 import type { Locale } from '../i18n/locales';
 import type { Localizer, Translate } from '../i18n/translator';
 
@@ -202,4 +203,9 @@ export function groupByDay<R extends TransactionRow>(
       heading: dayHeading(day, today, locale),
       rows: dayRows,
     }));
+}
+
+/** "Ocultar montos": a movement row with its amount masked (direction and color stay). */
+export function maskTransactionRow<T extends TransactionRow>(row: T): T {
+  return maskLabelsDeep(row);
 }

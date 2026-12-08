@@ -2,11 +2,14 @@ import { useTranslations } from 'use-intl';
 import { AlertTriangle, CheckCircle2, Info } from 'lucide-react-native';
 
 import type { AllocationPreview, PaymentSurplus, PendingPayment } from '@finnit/core/debts/allocation';
+import { maskIf } from '@finnit/core/finance/mask';
 import { cn } from '@finnit/ui-native/lib/utils';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Checkbox } from '@finnit/ui-native/components/ui/checkbox';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { ToggleGroup } from '@finnit/ui-native/components/ui/toggle-group';
+
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 import { PaymentNote } from './payment-note';
 
@@ -32,6 +35,8 @@ export function AllocationPicker({
   money: (n: number) => string;
 }) {
   const ta = useTranslations('debts.payment.allocation');
+  // What each payment owes is masked with "Ocultar montos"; the notes follow the amount typed.
+  const { hidden } = useAmountsVisibility();
 
   return (
     <TwView className="gap-2">
@@ -57,7 +62,7 @@ export function AllocationPicker({
               ) : null}
             </TwView>
             <Text className="text-sm" style={{ fontVariant: ['tabular-nums'] }}>
-              {ta('due', { amount: money(p.due) })}
+              {ta('due', { amount: maskIf(hidden, money(p.due)) })}
             </Text>
           </TwView>
         ))}

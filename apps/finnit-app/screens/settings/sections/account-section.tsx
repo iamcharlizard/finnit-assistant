@@ -14,6 +14,9 @@ import { useAuth, type AppleLinkOutcome, type AuthUser } from '@/contexts/AuthCo
 import { isAppleSignInAvailable } from '@/lib/apple-signin';
 import { useLocale } from '@/lib/i18n/i18n-provider';
 
+import { GoogleRow } from './account/google-row';
+import { PasswordRow } from './account/password-row';
+
 /** Days between "Eliminar mi cuenta" and the purge (the API's ACCOUNT_DELETION_GRACE_DAYS). */
 const DELETION_GRACE_DAYS = 30;
 
@@ -23,7 +26,7 @@ const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL;
 /** The public help and support page (the web's /support); without it the row is hidden. */
 const SUPPORT_URL = process.env.EXPO_PUBLIC_SUPPORT_URL;
 
-/** Cuenta: link or unlink Sign in with Apple, the privacy notice, help and support, delete the account. */
+/** Cuenta: the password, link or unlink Google and Apple, the privacy notice, help and support, delete the account. */
 export function AccountSection({ user }: { user: AuthUser }) {
   const ta = useTranslations('settings.account');
   const tc = useTranslations('common');
@@ -87,6 +90,8 @@ export function AccountSection({ user }: { user: AuthUser }) {
 
   return (
     <SettingsSection title={ta('section')} icon={UserRound} iconColor="var(--brand)">
+      <PasswordRow user={user} />
+      <GoogleRow user={user} />
       {appleAvailable || user.hasApple ? (
         <SettingRow
           label={ta('apple.label')}

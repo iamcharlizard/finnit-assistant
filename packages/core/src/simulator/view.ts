@@ -6,6 +6,7 @@ import {
   type DayKey,
   type MonthRef,
 } from '../finance/dates';
+import { maskRowLabels } from '../finance/mask';
 import { formatMoney, roundCents } from '../finance/money';
 import type { Localizer } from '../i18n/translator';
 import type { Baseline, SimulationResult } from './scenario';
@@ -125,4 +126,13 @@ export function describeResult(
     scenarioExpenses: money(result.scenarioExpenses),
     endMonth: projectionMonthLabel(data.startMonth, result.months, l.locale),
   };
+}
+
+/**
+ * The results with their amounts hidden ("ocultar montos"): every scenario
+ * starts from the real balance, income and expenses, so its figures tell
+ * them too. Months ("Nunca", "En mar 27") stay.
+ */
+export function maskResultView(view: ResultView): ResultView {
+  return maskRowLabels(view);
 }

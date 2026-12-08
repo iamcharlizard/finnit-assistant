@@ -4,6 +4,7 @@
  * and paid in that range. Loaded on the client when a period or month is
  * picked. Shared by the web and the mobile app.
  */
+import { maskLabelsDeep } from '../finance/mask-deep';
 import { CATEGORIZE_FIELDS } from '../categorize/types';
 import {
   dayKeyOf,
@@ -366,4 +367,11 @@ export function periodTabs<T extends PeriodMovement>(split: {
     else credits.push(tx);
   }
   return { charges, credits };
+}
+
+/** "Ocultar montos": a cycle's tabs with their totals and rows masked. */
+export function maskCardPeriodMovements(
+  view: CardPeriodMovementsView,
+): CardPeriodMovementsView {
+  return maskLabelsDeep(view);
 }

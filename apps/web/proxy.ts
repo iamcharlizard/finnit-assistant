@@ -80,9 +80,10 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything except Next internals, static files, the web manifest and
-  // Vercel's own routes (Web Analytics script and beacons).
+  // Everything except Next internals, static files, the web manifest,
+  // Vercel's own routes (Web Analytics script and beacons) and /.well-known
+  // (universal links files: Apple and Google fetch them without cookies).
   matcher: [
-    '/((?!_next/static|_next/image|_vercel|favicon.ico|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)',
+    '/((?!_next/static|_next/image|_vercel|\\.well-known|favicon.ico|manifest.webmanifest|.*\\.(?:png|jpg|jpeg|svg|webp|ico|woff2?)$).*)',
   ],
 };

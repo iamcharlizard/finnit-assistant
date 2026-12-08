@@ -7,6 +7,8 @@ import {
   type MergeNameFrom,
 } from '@finnit/core/duplicates/request';
 import {
+  maskMergePlan,
+  maskMergeSide,
   mergePlan,
   toMergeSide,
 } from '@finnit/core/duplicates/view';
@@ -20,6 +22,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 import { ChoiceRow } from '@/components/loan-links/choice-row';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { SideCard } from './merge-side-card';
 
 /** Days apart two records of the same money may be (the API's window). */
@@ -43,6 +46,7 @@ export function MergeDuplicateSheet({
   onMerged: (keptId: string) => void;
 }) {
   const l = useLocalizer();
+  const { hidden } = useAmountsVisibility();
   const gql = useGql();
   const td = useTranslations('duplicates.dialog');
   const tc = useTranslations('common');
@@ -73,7 +77,9 @@ export function MergeDuplicateSheet({
   }, [transaction.id, givenOther, gql, l.t]);
 
   const other = candidates?.find((c) => c.id === otherId) ?? null;
-  const plan = other ? mergePlan(transaction, other, l) : null;
+  const loadedPlan = other ? mergePlan(transaction, other, l) : null;
+  // "Ocultar montos": what the sheet shows (the ids stay the same).
+  const plan = loadedPlan && hidden ? maskMergePlan(loadedPlan) : loadedPlan;
   const chosenName = nameFrom ?? plan?.defaultName ?? 'keep';
 
   async function merge() {
@@ -116,7 +122,8 @@ export function MergeDuplicateSheet({
                 {td('pick')}
               </Text>
               {candidates.map((candidate) => {
-                const side = toMergeSide(candidate, l);
+                const loaded = toMergeSide(candidate, l);
+                const side = hidden ? maskMergeSide(loaded) : loaded;
                 return (
                   <ChoiceRow
                     key={candidate.id}

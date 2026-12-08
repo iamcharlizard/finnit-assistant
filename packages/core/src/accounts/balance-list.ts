@@ -3,6 +3,7 @@
  * credit card, what it owes), without opening each one. Grouped like the
  * stack: credit cards, then debit accounts, then savings and cash.
  */
+import { maskLabelsDeep } from '../finance/mask-deep';
 import { nextMonthlyDay } from '../finance/accounts';
 import { shortDate, type DayKey } from '../finance/dates';
 import { formatMoney } from '../finance/money';
@@ -96,4 +97,11 @@ export function buildAccountBalanceList(
     title: t(`accounts.balanceList.groups.${key}`),
     rows: accounts.filter((a) => a.group === key).map(row),
   })).filter((group) => group.rows.length > 0);
+}
+
+/** "Ocultar montos": every row's amount and credit line masked; the used share stays. */
+export function maskAccountBalanceList(
+  groups: AccountBalanceGroup[],
+): AccountBalanceGroup[] {
+  return maskLabelsDeep(groups);
 }

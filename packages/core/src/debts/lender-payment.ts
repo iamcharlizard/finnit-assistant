@@ -14,6 +14,7 @@ import {
 } from '@finnit/rules/lender-payment';
 
 import { dayKeyOf, shortDate, type DayKey } from '../finance/dates';
+import { maskMoneyLabel, maskMoneyText, maskRowLabels } from '../finance/mask';
 import { DEFAULT_CURRENCY, formatMoney } from '../finance/money';
 import type { Localizer } from '../i18n/translator';
 
@@ -758,4 +759,53 @@ export function lenderPaymentErrorKey(
     return 'debts.lenderPayment.errors.reopenRequired';
   const text = `${e.reason ?? ''} ${e.message ?? ''}`;
   return SPLIT_ERRORS.find(([pattern]) => pattern.test(text))?.[1] ?? null;
+}
+
+/**
+ * The lender's open items with their amounts hidden ("ocultar montos"):
+ * what is owed, each loan's balance and each item's due and paid labels.
+ * Numbers stay, so the dialog still works out the payment.
+ */
+export function maskLenderPaymentView(
+  view: LenderPaymentView,
+): LenderPaymentView {
+  const items = new Map(
+    view.items.map((item) => [item.id, maskRowLabels(item)]),
+  );
+  return {
+    ...view,
+    owedLabel: maskMoneyText(view.owedLabel),
+    loans: view.loans.map((loan) => ({
+      ...maskRowLabels(loan),
+      items: loan.items.map(
+        (item) => items.get(item.id) ?? maskRowLabels(item),
+      ),
+    })),
+    items: view.items.map((item) => items.get(item.id)!),
+  };
+}
+
+/** Reopening with the amounts hidden: its note and the receivers' list. */
+export function maskLenderReopenView(view: LenderReopenView): LenderReopenView {
+  return {
+    ...view,
+    note: maskMoneyText(view.note),
+    receivers: maskLenderPaymentView(view.receivers),
+  };
+}
+
+/**
+ * A preview's texts with their amounts hidden. Only for amounts the user
+ * didn't type (linking an expense already recorded, reopening a payment).
+ */
+export function maskLenderPreview<
+  P extends { note: string | null; coversLabel?: string },
+>(preview: P): P {
+  return {
+    ...preview,
+    note: maskMoneyLabel(preview.note),
+    ...(preview.coversLabel !== undefined
+      ? { coversLabel: maskMoneyText(preview.coversLabel) }
+      : {}),
+  };
 }

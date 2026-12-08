@@ -16,13 +16,16 @@ import {
 } from './google-id-token.verifier';
 import { PrismaService } from '../../services/prisma.service';
 import { SessionsService } from '../sessions/sessions.service';
+import { ConsoleMailService, MailService } from '../mail/mail.service';
 import {
   ForbiddenError,
   UnauthorizedError,
   ValidationError,
   NotFoundError,
+  SignInMethodError,
+  TooManyRequestsError,
 } from '../../common/exceptions/graphql-error.exception';
-import { hashPassword } from '../../common/utils/password.util';
+import { hashPassword, verifyPassword } from '../../common/utils/password.util';
 import * as bcrypt from 'bcrypt';
 import { syncFields } from '../../../test/utils/sync-fields';
 
@@ -72,6 +75,11 @@ function userRow(overrides: Partial<UserRow> = {}): UserRow {
   };
 }
 
+/** The `extensions.reason` of a refused sign-in method change. */
+function reasonOf(error: unknown): unknown {
+  return (error as { extensions?: { reason?: unknown } }).extensions?.reason;
+}
+
 const expectedUserModel = (user: UserRow) => ({
   id: user.id,
   name: user.name,
@@ -93,8 +101,11 @@ describe('AuthService', () => {
   let jwtService: jest.Mocked<JwtService>;
   let google: { isConfigured: boolean; verify: jest.Mock };
   let apple: { verify: jest.Mock };
+  let mail: ConsoleMailService;
 
   beforeEach(async () => {
+    mail = new ConsoleMailService();
+    jest.spyOn(mail, 'send');
     prismaService = mockDeep<PrismaService>();
     google = { isConfigured: true, verify: jest.fn() };
     apple = { verify: jest.fn() };
@@ -112,6 +123,7 @@ describe('AuthService', () => {
         { provide: JwtService, useValue: mockJwtService },
         { provide: GoogleIdTokenVerifier, useValue: google },
         { provide: AppleIdTokenVerifier, useValue: apple },
+        { provide: MailService, useValue: mail },
       ],
     }).compile();
 
@@ -120,8 +132,7 @@ describe('AuthService', () => {
 
     jest.clearAllMocks();
     prismaService.userSession.create.mockImplementation(
-      (args) =>
-        ({ id: 'session-1', ...args.data }) as never,
+      (args) => ({ id: 'session-1', ...args.data }) as never,
     );
     jwtService.sign
       .mockReturnValueOnce('access-token')
@@ -205,7 +216,12 @@ describe('AuthService', () => {
 
       await service.signIn(signInInput);
 
-      const payload = { sub: 'user-1', email: 'test@example.com', ver: 7, sid: 'session-1' };
+      const payload = {
+        sub: 'user-1',
+        email: 'test@example.com',
+        ver: 7,
+        sid: 'session-1',
+      };
       expect(jwtService.sign).toHaveBeenNthCalledWith(
         1,
         { ...payload, typ: 'access' },
@@ -581,9 +597,11 @@ describe('AuthService', () => {
         userRow({ id: 'user-2', appleSubject: 'apple-sub' }),
       );
 
-      await expect(
-        service.linkApple('user-1', { identityToken: 'apple-token' }),
-      ).rejects.toBeInstanceOf(ValidationError);
+      const error = await service
+        .linkApple('user-1', { identityToken: 'apple-token' })
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ValidationError);
+      expect(reasonOf(error)).toBe('appleLinkedElsewhere');
     });
 
     it('refuses to unlink the only way to sign in', async () => {
@@ -591,9 +609,321 @@ describe('AuthService', () => {
         userRow({ passwordHash: null, googleSubject: null, appleSubject: 'a' }),
       );
 
-      await expect(service.unlinkApple('user-1')).rejects.toBeInstanceOf(
-        ValidationError,
+      const error = await service.unlinkApple('user-1').catch((e) => e);
+      expect(error).toBeInstanceOf(ValidationError);
+      expect((error as ValidationError).extensions.code).toBe(
+        'VALIDATION_ERROR',
       );
+      expect(reasonOf(error)).toBe('onlyWay');
+      expect(prismaService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('unlinks Apple when Google is linked', async () => {
+      prismaService.user.findUnique.mockResolvedValue(
+        userRow({ passwordHash: null, googleSubject: 'g', appleSubject: 'a' }),
+      );
+
+      await service.unlinkApple('user-1');
+
+      expect(prismaService.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: { appleSubject: null },
+      });
+    });
+  });
+
+  describe('setPassword', () => {
+    const NEW_PASSWORD = 'a-new-password';
+
+    it('sets a first password without the current one (Google-only user)', async () => {
+      prismaService.user.findUnique.mockResolvedValue(
+        userRow({ passwordHash: null, googleSubject: 'google-sub' }),
+      );
+
+      const result = await service.setPassword('user-1', {
+        newPassword: NEW_PASSWORD,
+      });
+
+      const data = prismaService.user.update.mock.calls[0][0].data as {
+        passwordHash: string;
+      };
+      // Only the hash is written: no tokenVersion bump, links untouched.
+      expect(Object.keys(data)).toEqual(['passwordHash']);
+      await expect(
+        verifyPassword(NEW_PASSWORD, data.passwordHash),
+      ).resolves.toBe(true);
+      expect(prismaService.userSession.updateMany).not.toHaveBeenCalled();
+      expect(result.hasPassword).toBe(true);
+    });
+
+    it('changes the password with the right current one', async () => {
+      prismaService.user.findUnique.mockResolvedValue(userRow());
+
+      await service.setPassword('user-1', {
+        currentPassword: PASSWORD,
+        newPassword: NEW_PASSWORD,
+      });
+
+      const data = prismaService.user.update.mock.calls[0][0].data as {
+        passwordHash: string;
+      };
+      expect(Object.keys(data)).toEqual(['passwordHash']);
+      await expect(
+        verifyPassword(NEW_PASSWORD, data.passwordHash),
+      ).resolves.toBe(true);
+    });
+
+    it('requires the current password when there is one', async () => {
+      prismaService.user.findUnique.mockResolvedValue(userRow());
+
+      const error = await service
+        .setPassword('user-1', {
+          currentPassword: null,
+          newPassword: NEW_PASSWORD,
+        })
+        .catch((e) => e);
+
+      expect(reasonOf(error)).toBe('currentPasswordRequired');
+      expect(prismaService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses a wrong current password', async () => {
+      prismaService.user.findUnique.mockResolvedValue(userRow());
+
+      const error = await service
+        .setPassword('user-1', {
+          currentPassword: 'wrong-password',
+          newPassword: NEW_PASSWORD,
+        })
+        .catch((e) => e);
+
+      expect(error).toBeInstanceOf(SignInMethodError);
+      expect((error as SignInMethodError).extensions.code).toBe(
+        'VALIDATION_ERROR',
+      );
+      expect(reasonOf(error)).toBe('currentPasswordInvalid');
+      expect(prismaService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('blocks after 5 wrong current passwords, for 15 minutes', async () => {
+      prismaService.user.findUnique.mockResolvedValue(userRow());
+      let now = 1_000_000;
+      service.now = () => now;
+      const attempt = (currentPassword: string) =>
+        service
+          .setPassword('user-1', { currentPassword, newPassword: NEW_PASSWORD })
+          .catch((e) => e);
+
+      for (let i = 0; i < 5; i++) {
+        expect(reasonOf(await attempt('wrong-password'))).toBe(
+          'currentPasswordInvalid',
+        );
+      }
+      // Even the right one is refused while blocked.
+      expect(await attempt(PASSWORD)).toBeInstanceOf(TooManyRequestsError);
+
+      now += 15 * 60 * 1000;
+      await expect(
+        service.setPassword('user-1', {
+          currentPassword: PASSWORD,
+          newPassword: NEW_PASSWORD,
+        }),
+      ).resolves.toBeDefined();
+    });
+
+    it.each([
+      ['passwordTooShort', 'a'.repeat(9)],
+      ['passwordTooLong', 'a'.repeat(129)],
+    ])('refuses a new password with %s', async (reason, newPassword) => {
+      prismaService.user.findUnique.mockResolvedValue(
+        userRow({ passwordHash: null }),
+      );
+
+      const error = await service
+        .setPassword('user-1', { newPassword })
+        .catch((e) => e);
+
+      expect(reasonOf(error)).toBe(reason);
+      expect(prismaService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('accepts 10 and 128 characters', async () => {
+      prismaService.user.findUnique.mockResolvedValue(
+        userRow({ passwordHash: null }),
+      );
+
+      await service.setPassword('user-1', { newPassword: 'a'.repeat(10) });
+      await service.setPassword('user-1', { newPassword: 'a'.repeat(128) });
+
+      expect(prismaService.user.update).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps password sign-in and Google sign-in working together', async () => {
+      const user = userRow({ googleSubject: 'google-sub' });
+      prismaService.user.findFirst.mockResolvedValue(user);
+      await expect(
+        service.signIn({ email: user.email, password: PASSWORD }),
+      ).resolves.toMatchObject({ accessToken: 'access-token' });
+    });
+  });
+
+  describe('linkGoogle / unlinkGoogle', () => {
+    const identity: GoogleIdentity = {
+      subject: 'google-sub',
+      email: 'other@gmail.com',
+      emailVerified: true,
+      picture: 'https://example.com/pic.png',
+    };
+
+    beforeEach(() => {
+      google.verify.mockResolvedValue(identity);
+    });
+
+    it('links a Google account with another email', async () => {
+      prismaService.user.findUnique
+        .mockResolvedValueOnce(null) // nobody has that subject
+        .mockResolvedValueOnce(userRow({ passwordHash: PASSWORD_HASH }));
+
+      const result = await service.linkGoogle('user-1', {
+        idToken: 'google-id-token',
+      });
+
+      expect(google.verify).toHaveBeenCalledWith('google-id-token');
+      expect(prismaService.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          googleSubject: 'google-sub',
+          googlePictureUrl: 'https://example.com/pic.png',
+          avatarUpdatedAt: expect.any(Date),
+        },
+      });
+      expect(result.hasGoogle).toBe(true);
+      expect(result.hasPassword).toBe(true);
+    });
+
+    it('keeps an uploaded avatar version', async () => {
+      prismaService.user.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(userRow({ avatarKey: 'users/u/avatar.png' }));
+
+      await service.linkGoogle('user-1', { idToken: 'google-id-token' });
+
+      expect(prismaService.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          googleSubject: 'google-sub',
+          googlePictureUrl: 'https://example.com/pic.png',
+        },
+      });
+    });
+
+    it('refuses a Google account linked to someone else', async () => {
+      prismaService.user.findUnique.mockResolvedValueOnce(
+        userRow({ id: 'user-2', googleSubject: 'google-sub' }),
+      );
+
+      const error = await service
+        .linkGoogle('user-1', { idToken: 'google-id-token' })
+        .catch((e) => e);
+
+      expect(reasonOf(error)).toBe('googleLinkedElsewhere');
+      expect(prismaService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('maps a concurrent link (unique violation) to googleLinkedElsewhere', async () => {
+      prismaService.user.findUnique
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(userRow());
+      prismaService.user.update.mockRejectedValueOnce(
+        Object.assign(new Error('Unique constraint'), { code: 'P2002' }),
+      );
+
+      const error = await service
+        .linkGoogle('user-1', { idToken: 'google-id-token' })
+        .catch((e) => e);
+
+      expect(reasonOf(error)).toBe('googleLinkedElsewhere');
+    });
+
+    it('refuses an unverified Google email', async () => {
+      google.verify.mockResolvedValue({ ...identity, emailVerified: false });
+
+      const error = await service
+        .linkGoogle('user-1', { idToken: 'google-id-token' })
+        .catch((e) => e);
+
+      expect(reasonOf(error)).toBe('googleUnverified');
+      expect(prismaService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses when Google sign-in is not configured', async () => {
+      google.isConfigured = false;
+
+      await expect(
+        service.linkGoogle('user-1', { idToken: 'google-id-token' }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+      expect(google.verify).not.toHaveBeenCalled();
+    });
+
+    it('refuses an invalid token or a wrong nonce', async () => {
+      google.verify.mockRejectedValueOnce(new InvalidGoogleTokenError('bad'));
+      await expect(
+        service.linkGoogle('user-1', { idToken: 'bad' }),
+      ).rejects.toBeInstanceOf(UnauthorizedError);
+
+      google.verify.mockResolvedValueOnce({ ...identity, nonce: 'n1' });
+      await expect(
+        service.linkGoogle('user-1', { idToken: 'x', nonce: 'n2' }),
+      ).rejects.toBeInstanceOf(UnauthorizedError);
+    });
+
+    it('signs in by subject a user whose Google has another email', async () => {
+      // user-1 (test@example.com) linked other@gmail.com; another user owns
+      // that email without Google: the subject wins.
+      const user = userRow({ googleSubject: 'google-sub' });
+      prismaService.user.findUnique.mockResolvedValue(user);
+
+      const result = await service.signInWithGoogle({
+        idToken: 'google-id-token',
+      });
+
+      expect(prismaService.user.findFirst).not.toHaveBeenCalled();
+      expect(result.user.id).toBe('user-1');
+    });
+
+    it('refuses to unlink the only way to sign in', async () => {
+      prismaService.user.findUnique.mockResolvedValue(
+        userRow({ passwordHash: null, googleSubject: 'g', appleSubject: null }),
+      );
+
+      const error = await service.unlinkGoogle('user-1').catch((e) => e);
+
+      expect(reasonOf(error)).toBe('onlyWay');
+      expect(prismaService.user.update).not.toHaveBeenCalled();
+    });
+
+    it('unlinks Google and drops its picture', async () => {
+      prismaService.user.findUnique.mockResolvedValue(
+        userRow({
+          passwordHash: null,
+          appleSubject: 'a',
+          googleSubject: 'g',
+          googlePictureUrl: 'https://example.com/pic.png',
+        }),
+      );
+
+      const result = await service.unlinkGoogle('user-1');
+
+      expect(prismaService.user.update).toHaveBeenCalledWith({
+        where: { id: 'user-1' },
+        data: {
+          googleSubject: null,
+          googlePictureUrl: null,
+          avatarUpdatedAt: expect.any(Date),
+        },
+      });
+      expect(result.hasGoogle).toBe(false);
+      expect(result.avatar).toBeNull();
     });
   });
 
@@ -727,6 +1057,47 @@ describe('AuthService', () => {
         { userId: 'user-1', ver: 4, typ: 'reset' },
         { expiresIn: '15m' },
       );
+      expect(mail.sent).toHaveLength(1);
+      const [email] = mail.sent;
+      expect(email.to).toBe('test@example.com');
+      expect(email.subject).toBe('Restablece tu contraseña de Finnit');
+      expect(email.text).toContain(
+        'http://localhost:3001/reset-password?token=reset-token-jwt',
+      );
+      expect(email.html).toContain(
+        'http://localhost:3001/reset-password?token=reset-token-jwt',
+      );
+    });
+
+    it('writes the email in English for English users, with WEB_APP_URL', async () => {
+      const previous = process.env.WEB_APP_URL;
+      process.env.WEB_APP_URL = 'https://finnit.app/';
+      try {
+        jwtService.sign.mockReset().mockReturnValue('tok');
+        prismaService.user.findFirst.mockResolvedValue(
+          userRow({ locale: 'en' }),
+        );
+
+        await service.requestPasswordReset(requestPasswordResetInput);
+
+        expect(mail.sent[0].subject).toBe('Reset your Finnit password');
+        expect(mail.sent[0].text).toContain(
+          'https://finnit.app/reset-password?token=tok',
+        );
+      } finally {
+        if (previous === undefined) delete process.env.WEB_APP_URL;
+        else process.env.WEB_APP_URL = previous;
+      }
+    });
+
+    it('answers true when the email fails, as for an unknown email', async () => {
+      jwtService.sign.mockReset().mockReturnValue('tok');
+      prismaService.user.findFirst.mockResolvedValue(userRow());
+      jest.mocked(mail.send).mockRejectedValueOnce(new Error('HTTP 500'));
+
+      await expect(
+        service.requestPasswordReset(requestPasswordResetInput),
+      ).resolves.toBe(true);
     });
 
     it('returns true without a token for a disabled user', async () => {
@@ -738,6 +1109,7 @@ describe('AuthService', () => {
         service.requestPasswordReset(requestPasswordResetInput),
       ).resolves.toBe(true);
       expect(jwtService.sign).not.toHaveBeenCalled();
+      expect(mail.send).not.toHaveBeenCalled();
     });
 
     it('returns true even if the user does not exist', async () => {
@@ -749,6 +1121,7 @@ describe('AuthService', () => {
 
       expect(result).toBe(true);
       expect(jwtService.sign).not.toHaveBeenCalled();
+      expect(mail.send).not.toHaveBeenCalled();
     });
   });
 
@@ -788,13 +1161,38 @@ describe('AuthService', () => {
       );
     });
 
-    it('throws NotFoundError if the user does not exist', async () => {
+    it('refuses with resetLinkInvalid if the user does not exist', async () => {
       jwtService.verify.mockReturnValue({ ...resetPayload, userId: 'gone' });
       prismaService.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.resetPassword(resetPasswordInput)).rejects.toThrow(
-        NotFoundError,
+      await expect(
+        service.resetPassword(resetPasswordInput),
+      ).rejects.toMatchObject({ extensions: { reason: 'resetLinkInvalid' } });
+    });
+
+    it.each([
+      ['too short', 'x'.repeat(9), 'passwordTooShort'],
+      ['too long', 'x'.repeat(129), 'passwordTooLong'],
+    ])(
+      'refuses a password %s before reading the token',
+      async (_case, newPassword, reason) => {
+        await expect(
+          service.resetPassword({ token: 't', newPassword }),
+        ).rejects.toMatchObject({ extensions: { reason } });
+        expect(jwtService.verify).not.toHaveBeenCalled();
+      },
+    );
+
+    it('works for a user without a password (Google only)', async () => {
+      jwtService.verify.mockReturnValue(resetPayload);
+      prismaService.user.findUnique.mockResolvedValue(
+        userRow({ passwordHash: null }),
       );
+
+      await expect(service.resetPassword(resetPasswordInput)).resolves.toBe(
+        true,
+      );
+      expect(prismaService.user.update).toHaveBeenCalled();
     });
 
     it.each([

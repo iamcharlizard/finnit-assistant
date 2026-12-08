@@ -155,6 +155,33 @@ export class LenderPaymentSplitError extends GraphQLError {
   }
 }
 
+/** Why setting a password or (un)linking Google/Apple was refused. */
+export type SignInMethodReason =
+  | 'currentPasswordRequired'
+  | 'currentPasswordInvalid'
+  | 'passwordTooShort'
+  | 'passwordTooLong'
+  | 'googleLinkedElsewhere'
+  | 'googleUnverified'
+  | 'appleLinkedElsewhere'
+  | 'onlyWay'
+  /** resetPassword: the link is unknown, expired, already used or the user is disabled. */
+  | 'resetLinkInvalid';
+
+/**
+ * A sign-in method change refused: `extensions.code` is VALIDATION_ERROR and
+ * `extensions.reason` says why (clients show their own text by reason).
+ */
+export class SignInMethodError extends ValidationError {
+  constructor(
+    readonly reason: SignInMethodReason,
+    message: string,
+  ) {
+    super(message);
+    (this.extensions as Record<string, unknown>).reason = reason;
+  }
+}
+
 /** Reopen a personal loan's payment with reopenLenderPayment (see ErrorCode.LENDER_REOPEN_REQUIRED). */
 export class LenderReopenRequiredError extends FinnitGraphQLError {
   constructor(

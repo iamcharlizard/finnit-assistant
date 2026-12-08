@@ -21,19 +21,27 @@ import { categoryOptions } from '@finnit/core/new-entry/options';
 import { AliasPreview } from './alias-preview';
 import type { AliasEditor } from './use-alias-editor';
 
+/** The select's value for "Ninguna" (Radix Select can't use ''). */
+const NO_ACCOUNT = 'none';
+
 /**
  * The fields of an automatic name: how it matches, the pattern (with the
  * AI suggestion and the live preview), its name, category, privacy and
- * PIN protection, and the advanced options. `showCategory` false: the
- * caller sets the category (the movement's editor uses the movement's).
+ * PIN protection, the account its movements go to ("Va a mi cuenta",
+ * when `accounts` is given) and the advanced options. `showCategory`
+ * false: the caller sets the category (the movement's editor uses the
+ * movement's).
  */
 export function AliasFields({
   editor,
   categories,
+  accounts,
   showCategory = true,
 }: {
   editor: AliasEditor;
   categories: CategorizeCategory[];
+  /** Account id → name: shows "Va a mi cuenta (opcional)". */
+  accounts?: Record<string, string>;
   showCategory?: boolean;
 }) {
   const { t, locale } = useLocalizer();
@@ -43,6 +51,16 @@ export function AliasFields({
   const categoryItems = React.useMemo(
     () => categoryOptions(categories, 'any', locale),
     [categories, locale],
+  );
+  const accountItems = React.useMemo(
+    () => [
+      { value: NO_ACCOUNT, label: tf('transferToNone') },
+      ...Object.entries(accounts ?? {}).map(([value, label]) => ({
+        value,
+        label,
+      })),
+    ],
+    [accounts, tf],
   );
 
   return (
@@ -130,6 +148,18 @@ export function AliasFields({
             {tf('createCategory')}
           </Link>
         </>
+      ) : null}
+
+      {accounts ? (
+        <SelectField
+          label={tf('transferTo')}
+          value={form.transferAccountId ?? NO_ACCOUNT}
+          options={accountItems}
+          onChange={(id) =>
+            update({ transferAccountId: id === NO_ACCOUNT ? null : id })
+          }
+          hint={tf('transferToHint')}
+        />
       ) : null}
 
       <SwitchField

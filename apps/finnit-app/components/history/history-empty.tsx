@@ -9,6 +9,8 @@ import {
 } from '@finnit/core/history/filters';
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 
+import { useCanConnectBank } from '@/lib/banks/bank-sync-available';
+
 /**
  * The history with nothing to show: a search to try in every month, no
  * results for the filters, an empty month (with the previous one) or no
@@ -26,6 +28,7 @@ export function HistoryEmpty({
 }) {
   const t = useTranslations();
   const router = useRouter();
+  const canConnectBank = useCanConnectBank();
   if (filters.search && filters.period !== 'all') {
     return (
       <EmptyState
@@ -62,11 +65,12 @@ export function HistoryEmpty({
     <EmptyState
       icon={Inbox}
       title={t('history.emptyTitle')}
-      description={t('history.emptyDescription')}
-      action={{
-        label: t('common.connectBank'),
-        onPress: () => router.push('/connect-bank'),
-      }}
+      description={t(canConnectBank ? 'history.emptyDescription' : 'history.emptyDescriptionManual')}
+      action={
+        canConnectBank
+          ? { label: t('common.connectBank'), onPress: () => router.push('/connect-bank') }
+          : undefined
+      }
     />
   );
 }

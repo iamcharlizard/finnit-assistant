@@ -45,6 +45,8 @@ const KEYS = {
   pushPrompted: 'pushPrompted',
   /** The feature flags last loaded, `{ userId, keys }` (the app starts with them offline). */
   features: 'features',
+  /** Whether a bank can be connected, last answered: `{ userId, available }` (no flicker offline). */
+  bankSync: 'bankSync',
 } as const;
 
 type Key = keyof typeof KEYS;

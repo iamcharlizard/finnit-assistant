@@ -1,3 +1,8 @@
+import {
+  isSignInMethodReason,
+  type SignInMethodReason,
+} from '@finnit/core/account/sign-in-methods';
+
 import { safeNextPath } from './redirect';
 
 /**
@@ -37,12 +42,61 @@ export function loginErrorCode(code: unknown): GoogleLoginError | null {
     : null;
 }
 
+/**
+ * `signIn`: "Continuar con Google" on /login. `link`: Ajustes → Cuenta
+ * connects a Google account to the signed-in user (no new session).
+ */
+export type GoogleIntent = 'signIn' | 'link';
+
 export interface GoogleOAuthState {
   state: string;
   nonce: string;
   verifier: string;
   next: string;
   remember: boolean;
+  intent: GoogleIntent;
+}
+
+/** Where link mode comes back to (Ajustes, whose Cuenta section has the row). */
+export const GOOGLE_LINK_RETURN_PATH = '/settings';
+
+export function googleIntent(value: unknown): GoogleIntent {
+  return value === 'link' ? 'link' : 'signIn';
+}
+
+/**
+ * Why linking failed, as `/settings?google_error=`: one of the API's
+ * sign-in method reasons (text `settings.account.signIn.errors.<code>`),
+ * `unavailable` (`settings.account.google.unavailable`) or `failed`.
+ */
+export type GoogleLinkError = SignInMethodReason | 'unavailable' | 'failed';
+
+/** A known `google_error` code, or null for anything else (never shown as is). */
+export function googleLinkErrorCode(code: unknown): GoogleLinkError | null {
+  if (code === 'unavailable' || code === 'failed') return code;
+  return isSignInMethodReason(code) ? code : null;
+}
+
+/** Maps the API's answer to `linkGoogle` to a `google_error` code. */
+export function googleLinkError(
+  error: { code?: string; message?: string; reason?: string } | undefined,
+): GoogleLinkError {
+  const reason = error?.reason;
+  if (isSignInMethodReason(reason)) return reason;
+  if (
+    error?.code === 'FORBIDDEN' &&
+    /not available/i.test(error.message ?? '')
+  ) {
+    return 'unavailable';
+  }
+  return 'failed';
+}
+
+/** Where link mode ends: Ajustes with the outcome for its toast. */
+export function googleLinkTarget(error?: GoogleLinkError): string {
+  return error
+    ? `${GOOGLE_LINK_RETURN_PATH}?google_error=${error}`
+    : `${GOOGLE_LINK_RETURN_PATH}?google=linked`;
 }
 
 function base64url(bytes: Uint8Array): string {
@@ -66,13 +120,15 @@ export async function pkceChallenge(verifier: string): Promise<string> {
 export function newGoogleState(
   next: unknown,
   remember: boolean,
+  intent: GoogleIntent = 'signIn',
 ): GoogleOAuthState {
   return {
     state: randomToken(),
     nonce: randomToken(),
     verifier: randomToken(),
-    next: safeNextPath(next),
-    remember,
+    next: intent === 'link' ? GOOGLE_LINK_RETURN_PATH : safeNextPath(next),
+    remember: intent === 'link' ? false : remember,
+    intent,
   };
 }
 
@@ -105,6 +161,7 @@ export function decodeGoogleState(
       verifier: value.verifier,
       next: safeNextPath(value.next),
       remember: value.remember === true,
+      intent: googleIntent(value.intent),
     };
   } catch {
     return null;

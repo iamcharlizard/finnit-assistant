@@ -198,7 +198,8 @@
     "defaultCardPaymentDescription": "Pago de tarjeta {account}",
     "noAccounts": {
       "title": "Primero necesitas una cuenta",
-      "description": "Conecta tu banco o agrega una cuenta para registrar movimientos."
+      "description": "Conecta tu banco o agrega una cuenta para registrar movimientos.",
+      "descriptionManual": "Agrega una cuenta para registrar movimientos."
     },
     "noTransferAccounts": "Para transferir necesitas al menos dos cuentas en la misma moneda, y una de ellas de débito, efectivo, ahorro o monedero.",
     "submit": {
@@ -299,7 +300,10 @@
     "sessionEnded": "Tu sesión terminó.",
     "unexpected": "Ocurrió un error inesperado.",
     "loadFailedTitle": "No pudimos cargar tus datos",
-    "loadFailedDescription": "Revisa tu conexión e intenta de nuevo en un momento."
+    "loadFailedDescription": "Revisa tu conexión e intenta de nuevo en un momento.",
+    "notFoundTitle": "Esta pantalla no existe",
+    "notFoundDescription": "El enlace que abriste no lleva a ninguna parte de Finnit.",
+    "notFoundAction": "Ir al inicio"
   },
   "login": {
     "welcome": "Bienvenido de nuevo",
@@ -336,7 +340,46 @@
       "title": "Recuperaste tu cuenta",
       "message": "Tenías pendiente eliminar tu cuenta. Como volviste a iniciar sesión, la cancelamos y tus datos siguen aquí."
     },
-    "accountDeleted": "Tu cuenta se eliminará el {date}. Si cambias de opinión, inicia sesión antes."
+    "accountDeleted": "Tu cuenta se eliminará el {date}. Si cambias de opinión, inicia sesión antes.",
+    "passwordChanged": "Tu contraseña cambió. Inicia sesión con la nueva.",
+    "forgot": {
+      "title": "Restablece tu contraseña",
+      "description": "Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva. Si entras con Google o Apple, también te sirve para crear una.",
+      "submit": "Enviar enlace",
+      "submitting": "Enviando…",
+      "sentTitle": "Revisa tu correo",
+      "sent": "Si tu correo está registrado, te enviamos un enlace para restablecer tu contraseña. Dura {minutes} minutos; si no lo ves, revisa la carpeta de spam.",
+      "backToLogin": "Volver a iniciar sesión",
+      "errors": {
+        "invalidEmail": "Escribe un correo válido.",
+        "tooManyAttempts": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
+        "unavailable": "No pudimos conectar con Finnit. Intenta de nuevo en un momento.",
+        "failed": "No pudimos enviar el enlace. Intenta de nuevo."
+      }
+    },
+    "reset": {
+      "title": "Elige una contraseña nueva",
+      "description": "Al guardarla se cerrará tu sesión en todos tus dispositivos.",
+      "newPassword": "Contraseña nueva",
+      "confirm": "Repite la contraseña nueva",
+      "hint": "De {min} a {max} caracteres.",
+      "submit": "Guardar contraseña",
+      "submitting": "Guardando…",
+      "doneTitle": "Listo, tu contraseña cambió",
+      "doneMessage": "Ya puedes iniciar sesión con tu contraseña nueva.",
+      "goToLogin": "Ir a iniciar sesión",
+      "askAgain": "Pedir un enlace nuevo",
+      "errors": {
+        "missingToken": "Este enlace está incompleto. Ábrelo de nuevo desde el correo o pide uno nuevo.",
+        "linkInvalid": "El enlace no es válido, ya se usó o caducó. Pide uno nuevo.",
+        "passwordTooShort": "La contraseña debe tener al menos 10 caracteres.",
+        "passwordTooLong": "La contraseña puede tener como máximo 128 caracteres.",
+        "passwordMismatch": "Las contraseñas no coinciden.",
+        "tooManyAttempts": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
+        "unavailable": "No pudimos conectar con Finnit. Intenta de nuevo en un momento.",
+        "failed": "No pudimos guardar la contraseña. Intenta de nuevo."
+      }
+    }
   },
   "finance": {
     "uncategorized": "Sin categoría",
@@ -396,6 +439,7 @@
   "dashboard": {
     "noAccountsTitle": "Aún no tienes cuentas",
     "noAccountsDescription": "Conecta tu banco para ver tus saldos aquí.",
+    "noAccountsDescriptionManual": "Agrega una cuenta para ver tus saldos aquí.",
     "incomeOf": "Ingresos · {month}",
     "expensesOf": "Gastos · {month}",
     "upcoming": "Próximos pagos",
@@ -414,7 +458,9 @@
       "description": "Aún no tienes cuentas ni movimientos. Empieza conectando tu banco; aquí verás tus saldos, gastos del mes y próximos pagos.",
       "stepBank": "Conecta tu banco: importamos tus cuentas, saldos y movimientos.",
       "stepCategories": "Ve en qué se va tu dinero cada mes, por categoría.",
-      "stepRecurring": "Ten a la vista tus pagos recurrentes y fechas de tarjeta."
+      "stepRecurring": "Ten a la vista tus pagos recurrentes y fechas de tarjeta.",
+      "descriptionManual": "Aún no tienes cuentas ni movimientos. Empieza agregando una cuenta; aquí verás tus saldos, gastos del mes y próximos pagos.",
+      "stepAccount": "Agrega tus cuentas y registra tus movimientos en un toque."
     },
     "debts": {
       "title": "Tus deudas",
@@ -489,6 +535,7 @@
     "noResultsDescription": "Ningún movimiento coincide con estos filtros.",
     "emptyTitle": "Aún no tienes movimientos",
     "emptyDescription": "Conecta tu banco para importar tus movimientos automáticamente.",
+    "emptyDescriptionManual": "Registra tus gastos e ingresos con el botón +.",
     "count": "{shown} de {total, plural, one {# movimiento} other {# movimientos}}",
     "moreFilters": "Filtros",
     "moreFiltersLabel": "Más filtros ({count} activos)",
@@ -1585,7 +1632,7 @@
     },
     "delete": {
       "title": "¿Eliminar {name}?",
-      "description": "Se borra la deuda. Si ya tiene pagos registrados no se puede eliminar.",
+      "description": "Se borran la deuda, sus pagos programados y los pagos anteriores que anotaste sin movimiento. Si su dinero entró a una cuenta, ese depósito también se borra y el saldo de la cuenta cambia. No se puede eliminar si tiene pagos ligados a movimientos.",
       "confirm": "Eliminar deuda"
     },
     "toasts": {
@@ -2581,6 +2628,7 @@
   "analytics": {
     "emptyTitle": "Aún no hay datos para analizar",
     "emptyDescription": "Conecta tu banco: con tus movimientos verás tus gastos por categoría, la tendencia de tus ingresos y gastos y una proyección de tu saldo.",
+    "emptyDescriptionManual": "Registra tus movimientos: con ellos verás tus gastos por categoría, la tendencia de tus ingresos y gastos y una proyección de tu saldo.",
     "monthSpending": "Gasto del mes",
     "savingsRate": "Tasa de ahorro",
     "noIncome": "Sin ingresos registrados este mes.",
@@ -2787,6 +2835,36 @@
     "compactTransfersDescription": "Las transferencias no muestran de qué cuenta sale y a cuál entra",
     "showSyncMode": "Mostrar modo de sincronización",
     "showSyncModeDescription": "Las cuentas muestran “Manual” o cuándo se sincronizaron",
+    "modules": {
+      "banks": {
+        "title": "Bancos",
+        "description": "Conecta tus bancos y revisa su sincronización"
+      },
+      "movements": {
+        "title": "Movimientos",
+        "description": "Categorías, nombres automáticos y cómo se ven"
+      },
+      "notifications": {
+        "title": "Notificaciones",
+        "description": "Qué avisos te llegan a este teléfono"
+      },
+      "security": {
+        "title": "Seguridad",
+        "description": "Tu PIN de privacidad"
+      },
+      "account": {
+        "title": "Cuenta",
+        "description": "Contraseña, formas de entrar, privacidad y eliminar tu cuenta"
+      },
+      "appearance": {
+        "title": "Apariencia",
+        "description": "Idioma, modo de color y tema"
+      },
+      "help": {
+        "title": "Ayuda",
+        "description": "Vuelve a ver el tutorial"
+      }
+    },
     "push": {
       "section": "Notificaciones",
       "cards": "Tarjetas",
@@ -2812,19 +2890,60 @@
     "account": {
       "section": "Cuenta",
       "apple": {
-        "label": "Iniciar sesión con Apple",
-        "linked": "Vinculado: puedes entrar con tu Apple ID.",
-        "notLinked": "Vincúlalo para entrar con tu Apple ID, aunque ocultes tu correo.",
-        "unlinkTitle": "¿Desvincular Apple?",
-        "unlinkMessage": "Ya no podrás entrar con tu Apple ID hasta que lo vincules de nuevo.",
-        "unlink": "Desvincular",
-        "linked_toast": "Apple ID vinculado",
-        "unlinked_toast": "Apple ID desvinculado",
+        "label": "Conectar cuenta de Apple",
+        "linked": "Conectada: puedes entrar con tu Apple ID.",
+        "notLinked": "Conéctala para entrar con tu Apple ID, aunque use otro correo o lo ocultes.",
+        "unlinkTitle": "¿Desconectar Apple?",
+        "unlinkMessage": "Ya no podrás entrar con tu Apple ID hasta que la conectes de nuevo.",
+        "unlink": "Desconectar",
+        "linked_toast": "Cuenta de Apple conectada",
+        "unlinked_toast": "Cuenta de Apple desconectada",
         "errors": {
           "failed": "No pudimos completar la operación con Apple. Intenta de nuevo.",
           "unavailable": "El inicio de sesión con Apple no está disponible en este dispositivo.",
-          "linkedElsewhere": "Ese Apple ID ya está vinculado a otra cuenta de Finnit.",
-          "onlyWay": "Apple es tu única forma de entrar: vincula Google o pide una contraseña antes de quitarlo."
+          "linkedElsewhere": "Ese Apple ID ya está conectado a otra cuenta de Finnit.",
+          "onlyWay": "Apple es tu única forma de entrar: crea una contraseña o conecta Google antes de quitarla."
+        }
+      },
+      "google": {
+        "label": "Conectar cuenta de Google",
+        "linked": "Conectada: puedes entrar con tu cuenta de Google.",
+        "notLinked": "Conéctala para entrar con Google, aunque use otro correo.",
+        "unlinkTitle": "¿Desconectar Google?",
+        "unlinkMessage": "Ya no podrás entrar con esa cuenta de Google hasta que la conectes de nuevo.",
+        "unlink": "Desconectar",
+        "linked_toast": "Cuenta de Google conectada",
+        "unlinked_toast": "Cuenta de Google desconectada",
+        "unavailable": "El inicio de sesión con Google no está disponible por ahora."
+      },
+      "password": {
+        "label": "Contraseña",
+        "create": "Crear contraseña",
+        "change": "Cambiar contraseña",
+        "none": "Crea una para entrar con tu correo, además de Google o Apple. También te sirve para la documentación del API.",
+        "set": "Puedes entrar con tu correo y tu contraseña, además de Google o Apple.",
+        "current": "Contraseña actual",
+        "next": "Nueva contraseña",
+        "confirm": "Repite la nueva contraseña",
+        "hint": "Al menos {min} caracteres. Tus sesiones abiertas siguen activas.",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "cancel": "Cancelar",
+        "created_toast": "Contraseña creada",
+        "changed_toast": "Contraseña cambiada"
+      },
+      "signIn": {
+        "errors": {
+          "failed": "No pudimos guardar el cambio. Revisa tu conexión e intenta de nuevo.",
+          "currentPasswordRequired": "Escribe tu contraseña actual.",
+          "currentPasswordInvalid": "La contraseña actual no es correcta.",
+          "passwordTooShort": "Usa al menos {min} caracteres.",
+          "passwordTooLong": "Usa como máximo {max} caracteres.",
+          "passwordMismatch": "Las contraseñas no coinciden.",
+          "tooManyAttempts": "Demasiados intentos con la contraseña actual. Espera unos minutos e intenta de nuevo.",
+          "googleLinkedElsewhere": "Esa cuenta de Google ya está conectada a otra cuenta de Finnit.",
+          "googleUnverified": "Google no ha verificado el correo de esa cuenta.",
+          "onlyWay": "Es tu única forma de entrar: crea una contraseña o conecta otra cuenta antes de quitarla."
         }
       },
       "privacyPolicy": {
@@ -2938,6 +3057,18 @@
       "hint": "Este banco se conecta con el asistente de Syncfy. Tus datos van directo a Syncfy; Finnit no los ve.",
       "failed": "No pudimos abrir el asistente de Syncfy. Intenta de nuevo más tarde.",
       "back": "Elegir otro banco"
+    },
+    "app": {
+      "connectingHint": "Esto puede tardar hasta un minuto. No cierres esta pantalla.",
+      "webOnlyHint": "Por ahora, solo desde la web",
+      "viewAccounts": "Ver mis cuentas",
+      "choiceTitle": "¿Qué hacemos con {name}?",
+      "accountsFailed": "No pudimos cargar tus cuentas de Finnit; por ahora solo puedes crear cuentas nuevas.",
+      "webOnlyTitle": "Conéctalo desde la web",
+      "webOnlyStarted": "{bank} pidió una verificación de seguridad que todavía no podemos mostrar en la app. Por ahora, conecta este banco desde la versión web de Finnit.",
+      "webOnly": "Por ahora, {bank} solo se puede conectar desde la versión web de Finnit. Estamos trabajando para traerlo a la app.",
+      "unavailableTitle": "La conexión con bancos no está disponible por ahora",
+      "unavailable": "Tus movimientos ya importados siguen aquí. Vuelve a intentarlo más tarde."
     }
   },
   "admin": {
@@ -3542,6 +3673,9 @@
       "protectedNoPin": "Para proteger este nombre con PIN, primero crea tu PIN de privacidad.",
       "protectedCreatePin": "Ir a Configuración → Seguridad",
       "createCategory": "Crear una categoría nueva",
+      "transferTo": "Va a mi cuenta (opcional)",
+      "transferToNone": "Ninguna",
+      "transferToHint": "Sus movimientos del banco se sugerirán como transferencias a esta cuenta.",
       "suggestion": {
         "button": "Sugerir con IA",
         "running": "Buscando el patrón…",
@@ -4799,6 +4933,7 @@
     "unlock": {
       "title": "PIN de privacidad",
       "description": "Escribe tu PIN para ver lo que está protegido. Se queda abierto 10 minutos en este navegador.",
+      "descriptionApp": "Escribe tu PIN para ver lo que está protegido. Se queda abierto 10 minutos en este teléfono.",
       "pin": "PIN",
       "confirm": "Desbloquear",
       "checking": "Revisando…",
@@ -4814,7 +4949,8 @@
       "button": "Olvidé mi PIN",
       "sending": "Enviando…",
       "sent": "Te enviamos un correo",
-      "sentHint": "Abre el enlace en los próximos 30 minutos para elegir un PIN nuevo."
+      "sentHint": "Abre el enlace en los próximos 30 minutos para elegir un PIN nuevo.",
+      "failed": "No pudimos enviar el correo. Intenta de nuevo."
     },
     "pinDialog": {
       "createTitle": "Crear PIN de privacidad",
@@ -5214,7 +5350,8 @@
       },
       "more": {
         "title": "Todo lo demás",
-        "body": "Presupuestos, deudas, metas, recurrentes, análisis y ajustes están en «Más»."
+        "body": "Pagos, estados de cuenta, deudas, análisis y Configuración están en «Más».",
+        "bodyAdvisor": "Pagos, estados de cuenta, deudas, el Asesor, análisis y Configuración están en «Más»."
       },
       "calendar": {
         "title": "Calendario de pagos",
@@ -5222,7 +5359,7 @@
       },
       "profile": {
         "title": "Tu perfil",
-        "body": "Cambia el tema, oculta los montos o vuelve a ver este recorrido desde Ajustes."
+        "body": "Elige el modo de color y el tema, entra a Configuración (ahí vuelves a ver este recorrido) o cierra sesión. Los montos se ocultan con el ojo de Inicio."
       }
     },
     "replay": {

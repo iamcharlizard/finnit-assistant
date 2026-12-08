@@ -31,6 +31,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 import { ChoiceRow } from '@/components/loan-links/choice-row';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useMaskMoney } from '@/lib/privacy/use-masked';
 
 /** The keys of transfers.convert that transfers.cardPayment words its own way. */
 const CARD_PAYMENT_COPY: ReadonlySet<string> = new Set([
@@ -67,6 +68,7 @@ export function ConvertTransferSheet({
   const l = useLocalizer();
   const { t, locale } = l;
   const gql = useGql();
+  const maskMoney = useMaskMoney();
   const tc = (key: string, values?: Record<string, string>) =>
     tt(
       `${mode === 'cardPayment' && CARD_PAYMENT_COPY.has(key) ? 'cardPayment' : 'convert'}.${key}` as 'convert.title',
@@ -128,7 +130,7 @@ export function ConvertTransferSheet({
   );
   const inAccount = data ? candidatesIn(data.candidates, accountId) : [];
   const account = data?.targets.find((a) => a.id === accountId) ?? null;
-  const amount = formatMoney(source.amount, source.currency, locale);
+  const amount = maskMoney(formatMoney(source.amount, source.currency, locale));
 
   function chooseAccount(id: string | null) {
     setAccountId(id);
@@ -202,7 +204,7 @@ export function ConvertTransferSheet({
                     key={candidate.id}
                     selected={candidateId === candidate.id}
                     title={transactionTitle(candidate, t)}
-                    meta={`${shortDate(dayKeyOf(candidate.txnDate), locale)} · ${formatMoney(candidate.amount, candidate.currency, locale)}`}
+                    meta={`${shortDate(dayKeyOf(candidate.txnDate), locale)} · ${maskMoney(formatMoney(candidate.amount, candidate.currency, locale))}`}
                     onPress={() => setCandidateId(candidate.id)}
                   />
                 ))}

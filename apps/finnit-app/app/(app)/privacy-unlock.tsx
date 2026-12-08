@@ -11,6 +11,7 @@ import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Input } from '@finnit/ui-native/components/ui/input';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
+import { ForgotPinButton } from '@/components/privacy/forgot-pin-button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useGql } from '@/lib/graphql/runner';
 import { savePrivacyUnlock } from '@/lib/session/storage';
@@ -68,7 +69,7 @@ export default function PrivacyUnlock() {
           {t('title')}
         </Text>
       </TwView>
-      <Text className="text-sm text-on-surface-variant">{t('description')}</Text>
+      <Text className="text-sm text-on-surface-variant">{t('descriptionApp')}</Text>
       <Input
         label={t('pin')}
         value={pin}
@@ -82,6 +83,7 @@ export default function PrivacyUnlock() {
         error={error ? t(`errors.${error}`) : undefined}
       />
       <Button label={checking ? t('checking') : t('confirm')} onPress={submit} disabled={checking} className="w-full" />
+      {error === 'noPin' ? null : <ForgotPinButton className="self-center" />}
     </TwView>
   );
 }

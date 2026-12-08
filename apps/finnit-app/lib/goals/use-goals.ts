@@ -3,15 +3,17 @@ import * as React from 'react';
 import { requestErrorMessage } from '@finnit/core/graphql/request';
 import { GOALS_QUERY, projectionsQuery } from '@finnit/core/goals/request';
 import type { ApiGoal, ApiGoalContribution, ApiGoalProjection, ApiGoalRecommendations } from '@finnit/core/goals/types';
-import { buildGoalsView, type GoalsScreenView } from '@finnit/core/goals/view';
+import { buildGoalsView, maskGoalsView, type GoalsScreenView } from '@finnit/core/goals/view';
 import { todayKey } from '@finnit/core/finance/dates';
 
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 /**
  * The goals and, for `detailId`, its contributions and recommendations:
- * the web's loadGoals (two requests: the goals, then their projections).
+ * the web's loadGoals (two requests: the goals, then their projections),
+ * masked while amounts are hidden.
  */
 export function useGoals(detailId: string | null) {
   const gql = useGql();
@@ -55,5 +57,9 @@ export function useGoals(detailId: string | null) {
     void load();
   }, [load]);
 
-  return { view, error, loading, reload: load };
+  // "Ocultar montos": the figures shown are masked (the edit sheet reads the goal itself).
+  const { hidden } = useAmountsVisibility();
+  const shown = React.useMemo(() => (view && hidden ? maskGoalsView(view) : view), [view, hidden]);
+
+  return { view: shown, error, loading, reload: load };
 }

@@ -1,11 +1,5 @@
 import { ObjectType, Field, InputType } from '@nestjs/graphql';
-import {
-  IsEmail,
-  IsOptional,
-  IsString,
-  MinLength,
-  MaxLength,
-} from 'class-validator';
+import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
 import { User } from '../../../common/types/models/user.model';
 
 @ObjectType()
@@ -93,9 +87,8 @@ export class ResetPasswordInput {
   token: string;
 
   @Field()
+  // No length decorators: the service checks 10–128, so the reason is typed.
   @IsString()
-  @MinLength(8)
-  @MaxLength(100)
   newPassword: string;
 }
 
@@ -106,4 +99,27 @@ export class TokenValidationResult {
 
   @Field({ nullable: true })
   message?: string;
+}
+
+@InputType({
+  description:
+    'Sets or changes the signed-in user password. Refusals carry extensions.reason: currentPasswordRequired, currentPasswordInvalid, passwordTooShort, passwordTooLong.',
+})
+export class SetPasswordInput {
+  @Field(() => String, {
+    nullable: true,
+    description:
+      'Required when the user already has a password; ignored when they have none (signed in with Google or Apple)',
+  })
+  @IsOptional()
+  @IsString()
+  currentPassword?: string | null;
+
+  @Field({
+    description:
+      '10 to 128 characters (checked by the service, so the refusal carries its reason)',
+  })
+  // No length decorators: the service checks it, so the reason is typed.
+  @IsString()
+  newPassword: string;
 }

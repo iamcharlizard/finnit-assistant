@@ -14,6 +14,7 @@ import { CardPlansTab } from '@/components/accounts/card-plans-tab';
 import { CreditUsageCard } from '@/components/accounts/credit-usage-card';
 import { InTotalSwitch } from '@/components/accounts/in-total-switch';
 import { StickyGroup } from '@/components/shell/sticky';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 /**
  * A credit card's tabs (Resumen, Periodos, Pagos a meses, `?tab=`), which
@@ -32,6 +33,8 @@ export function CardTabs({
 }) {
   const t = useTranslations('accounts');
   const router = useRouter();
+  // "Ocultar montos": the bars would tell what each cycle billed.
+  const { hidden } = useAmountsVisibility();
   return (
     <StickyGroup
       className="gap-4"
@@ -51,7 +54,7 @@ export function CardTabs({
         <>
           <AccountStats detail={detail} usage={usage} />
           {usage ? <CreditUsageCard usage={usage} /> : null}
-          <CardPeriodSpending key={`${card.id}:${card.amount}`} accountId={card.id} />
+          {hidden ? null : <CardPeriodSpending key={`${card.id}:${card.amount}`} accountId={card.id} />}
           {card.archived ? null : <InTotalSwitch key={String(card.includedInTotal)} accountId={card.id} included={card.includedInTotal} />}
         </>
       ) : tab === 'movements' ? (

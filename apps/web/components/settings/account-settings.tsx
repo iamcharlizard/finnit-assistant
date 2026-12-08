@@ -26,13 +26,15 @@ import {
 
 import { deleteAccount } from '@/app/login/actions';
 import { useSessionUser } from '@/components/session-provider';
+import { SignInMethodRows } from '@/components/settings/sign-in-methods';
 import { ACCOUNT_DELETION_GRACE_DAYS } from '@/lib/auth/account-deletion';
 
 const ROW_LINK =
   'rounded-xl focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none';
 
 /**
- * Ajustes → Cuenta: the privacy notice, help and support (/support) and
+ * Ajustes → Cuenta: how the account signs in (password, Google), the
+ * privacy notice, help and support (/support) and
  * "Eliminar mi cuenta". The master
  * admin can't delete their account (recovery is the create-master command).
  */
@@ -56,6 +58,7 @@ export function AccountSettings() {
 
   return (
     <SettingsSection title={t('section')} icon={UserRound} iconColor="#6c72cb">
+      <SignInMethodRows />
       <Link href="/privacy" className={ROW_LINK}>
         <SettingRow
           label={t('privacyPolicy.label')}

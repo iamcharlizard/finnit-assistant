@@ -1,8 +1,8 @@
 import * as React from 'react';
 import { Alert } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
-import { Tags, Text as TextIcon } from 'lucide-react-native';
+import { Plus, Tags, Text as TextIcon } from 'lucide-react-native';
 
 import { deleteAlias, setAliasActive } from '@finnit/core/aliases/api';
 import {
@@ -25,10 +25,14 @@ import { Screen } from '@/components/shell/screen';
 import { useGql } from '@/lib/graphql/runner';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
-import { useOnTransactionsChanged } from '@/lib/transactions/events';
+import { emitTransactionsChanged, useOnTransactionsChanged } from '@/lib/transactions/events';
 import { AliasCard } from './components/alias-card';
+import { AliasSheet } from './components/alias-sheet';
 
-/** Configuración → Nombres automáticos: each with its pattern, spending, on/off and delete. */
+/**
+ * Configuración → Nombres automáticos: each with its pattern, spending,
+ * on/off, edit and delete; "+" creates one.
+ */
 export function AliasesScreen() {
   const t = useTranslations('aliases');
   const tc = useTranslations('common');
@@ -37,6 +41,10 @@ export function AliasesScreen() {
   const router = useRouter();
   const today = todayKey();
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  // The sheet: null closed, { alias: null } creating. `unlocking` hides it
+  // (keeping what was typed) while the privacy PIN is asked.
+  const [editing, setEditing] = React.useState<{ alias: ApiMerchantAlias | null } | null>(null);
+  const [unlocking, setUnlocking] = React.useState(false);
   const { view, loading, error, refreshing, refresh } = useView({
     query: ALIASES_QUERY,
     variables: aliasesVariables(today),
@@ -44,6 +52,8 @@ export function AliasesScreen() {
   });
   // Unlocked with the PIN: reload (protected names show their patterns).
   useOnTransactionsChanged((id) => id === null && refresh());
+  // Back from the PIN (entered or not): the sheet shows again.
+  useFocusEffect(React.useCallback(() => setUnlocking(false), [setUnlocking]));
 
   const fail = (e: unknown) => {
     if (isPrivacyLocked(e)) router.push('/privacy-unlock');
@@ -88,10 +98,15 @@ export function AliasesScreen() {
     );
   }
 
+  const create = () => setEditing({ alias: null });
+
   return (
     <Screen
       title={t('title')}
       help={t('subtitle')}
+      headerTools={
+        view ? <Button size="icon-sm" variant="ghost" icon={Plus} label={t('new')} onPress={create} /> : null
+      }
       back
       withBottomNav={false}
       loading={loading}
@@ -115,6 +130,7 @@ export function AliasesScreen() {
               icon={TextIcon}
               title={t('emptyTitle')}
               description={t('emptyDescription')}
+              action={{ label: t('new'), onPress: create }}
             />
           ) : (
             <>
@@ -133,12 +149,33 @@ export function AliasesScreen() {
                   month={view.month}
                   busy={busyId === alias.id}
                   onToggle={(active) => void toggle(alias, active)}
+                  onEdit={() => setEditing({ alias })}
                   onDelete={() => askDelete(alias)}
                 />
               ))}
             </>
           )}
         </TwView>
+      ) : null}
+      {view && editing ? (
+        <AliasSheet
+          open={!unlocking}
+          alias={editing.alias}
+          categories={view.categories}
+          accounts={view.accountNames}
+          onClose={() => setEditing(null)}
+          onLocked={() => {
+            setUnlocking(true);
+            // After the sheet slides away: iOS presents one modal at a time.
+            setTimeout(() => router.push('/privacy-unlock'), 350);
+          }}
+          onSaved={(saved, created) => {
+            setEditing(null);
+            toast.success(t(created ? 'toasts.created' : 'toasts.updated', { name: saved.displayName }));
+            // Lists elsewhere show the new names (this screen reloads too).
+            emitTransactionsChanged();
+          }}
+        />
       ) : null}
     </Screen>
   );

@@ -3,6 +3,7 @@ import type { ScrollViewInstance } from 'react-native';
 import { useTranslations } from 'use-intl';
 import { AlertTriangle, Info } from 'lucide-react-native';
 
+import { maskLenderPreview, maskLenderReopenView } from '@finnit/core/debts/lender-payment';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
@@ -11,6 +12,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { PaymentNote } from '@/components/debts/payment/payment-note';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { LenderItemList } from './lender-item-list';
 import { ReceiverSelect } from './receiver-select';
 import { useLenderReopen } from './use-lender-reopen';
@@ -26,7 +28,11 @@ export function LenderReopenSheet({ itemId, onClose, onSaved }: { itemId: string
   const t = useTranslations('debts.lenderReopen');
   const { t: tt } = useLocalizer();
   const state = useLenderReopen({ itemId, onSaved });
-  const { view, preview, saving } = state;
+  const { hidden } = useAmountsVisibility();
+  const { saving } = state;
+  // "Ocultar montos": nothing here is typed, so every amount is masked.
+  const view = hidden && state.view ? maskLenderReopenView(state.view) : state.view;
+  const preview = hidden && state.preview ? maskLenderPreview(state.preview) : state.preview;
 
   const scroll = React.useRef<ScrollViewInstance>(null);
   const receiverY = React.useRef(0);

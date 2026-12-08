@@ -6,6 +6,7 @@ import {
   percentOf,
   roundCents,
 } from '../finance/money';
+import { MASKED_AMOUNT, maskRowLabels } from '../finance/mask';
 import type { ApiAccount } from '../finance/types';
 import type { Localizer } from '../i18n/translator';
 import { isLoanContainer, type ApiDebt, type DebtKind } from './types';
@@ -190,5 +191,18 @@ export function buildDebtsView(
     debts: ordered,
     accounts,
     activeIds: ordered.filter((d) => !d.paidOff).map((d) => d.id),
+  };
+}
+
+/**
+ * Deudas with every amount hidden ("ocultar montos"): the totals and each
+ * card's balance, total, paid, minimum and paid-before figures. Rates,
+ * dates and paid percentages stay (as on Inicio).
+ */
+export function maskDebtsView(view: DebtsView): DebtsView {
+  return {
+    ...view,
+    totals: { ...view.totals, owed: MASKED_AMOUNT, minimums: MASKED_AMOUNT },
+    debts: view.debts.map(maskRowLabels),
   };
 }

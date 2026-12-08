@@ -34,6 +34,7 @@ import { LabelSm } from '@finnit/ui-native/components/ui/typography';
 
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useMaskMoney } from '@/lib/privacy/use-masked';
 import { useOnScrollEnd } from '@/components/shell/screen-scroll';
 import { StickyGroup } from '@/components/shell/sticky';
 import { HistoryEmpty } from './history-empty';
@@ -57,6 +58,7 @@ export function HistoryList({
   const t = useTranslations();
   const l = useLocalizer();
   const gql = useGql();
+  const maskMoney = useMaskMoney();
   const [page, setPage] = React.useState(initial);
   const [seed, setSeed] = React.useState(initial);
   if (seed !== initial) {
@@ -183,9 +185,11 @@ export function HistoryList({
                     )}
                     style={{ fontVariant: ['tabular-nums'] }}
                   >
-                    {formatMoney(net.amount, net.currency, l.locale, {
-                      sign: 'always',
-                    })}
+                    {maskMoney(
+                      formatMoney(net.amount, net.currency, l.locale, {
+                        sign: 'always',
+                      }),
+                    )}
                   </Text>
                 ) : null}
               </TwView>

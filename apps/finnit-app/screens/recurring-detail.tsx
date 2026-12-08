@@ -8,6 +8,7 @@ import { todayKey } from '@finnit/core/finance/dates';
 import { deleteRecurring, recurringErrorMessage, setRecurringActive } from '@finnit/core/recurring/api';
 import {
   buildRecurringDetail,
+  maskRecurringDetail,
   RECURRING_DETAIL_QUERY,
   recurringDetailVariables,
   type RecurringDetailResult,
@@ -26,6 +27,7 @@ import { Screen } from '@/components/shell/screen';
 import { useGql } from '@/lib/graphql/runner';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { emitTransactionsChanged, useOnTransactionsChanged } from '@/lib/transactions/events';
 import { useColor } from '@finnit/ui-native/theme/theme-root';
 
@@ -57,7 +59,8 @@ export function RecurringDetailScreen() {
     build: (data: RecurringDetailResult, loc) => ({ detail: buildRecurringDetail(data, today, loc), data }),
   });
   useOnTransactionsChanged(() => void refresh());
-  const detail = view?.detail;
+  const { hidden } = useAmountsVisibility();
+  const detail = view && hidden ? maskRecurringDetail(view.detail) : view?.detail;
   const item = detail?.item;
 
   async function toggleActive() {
@@ -159,6 +162,8 @@ export function RecurringDetailScreen() {
           <TwView>
             <SectionHeading title={td('monthsTitle')} />
             <TwView className="gap-3 rounded-2xl border border-outline bg-surface p-4">
+              {/* "Ocultar montos": the bars would tell the months apart. */}
+              {hidden ? null : (<>
               <TwView className="flex-row items-end gap-1" style={{ height: CHART_HEIGHT }}>
                 {detail.months.map((month) => (
                   <TwView key={month.key} className="flex-1 items-center justify-end" accessible accessibilityLabel={`${month.label}: ${month.amountLabel}`}>
@@ -180,6 +185,7 @@ export function RecurringDetailScreen() {
                   </Text>
                 ))}
               </TwView>
+              </>)}
               <TwView className="flex-row justify-between gap-3 border-t border-outline pt-3">
                 <TwView>
                   <Text className="text-xs text-on-surface-variant">{td('yearTotal')}</Text>

@@ -6,6 +6,7 @@ import {
   roundCents,
 } from '../finance/money';
 import type { BudgetCategory } from '../budgets/types';
+import { maskRowLabels } from '../finance/mask';
 import type { ApiAccount } from '../finance/types';
 import type { Localizer } from '../i18n/translator';
 import {
@@ -916,4 +917,34 @@ export function loanAccounts(
   accounts: ReadonlyArray<ApiAccount>,
 ): ApiAccount[] {
   return accounts.filter((a) => !a.archived && a.currency === DEFAULT_CURRENCY);
+}
+
+/** A schedule row with its amounts (and its purchases' parts) hidden. */
+export function maskScheduleRow(row: ScheduleRow): ScheduleRow {
+  return { ...maskRowLabels(row), parts: row.parts.map(maskRowLabels) };
+}
+
+/**
+ * A debt's page with every amount hidden ("ocultar montos"): the summary,
+ * the next payment, the schedule, the details, what was lent and the
+ * payments made. Dates, rates, counts and paid percentages stay (as on
+ * Inicio); numbers stay too, so the sheets opened from it still work
+ * (their inputs show what the user types). The debt it was built from is
+ * left whole.
+ */
+export function maskLoanDetailView<V extends LoanDetailView>(view: V): V {
+  return {
+    ...maskRowLabels(view),
+    next: view.next ? maskRowLabels(view.next) : null,
+    schedule: view.schedule.map(maskScheduleRow),
+    paidShare: maskRowLabels(view.paidShare),
+    outstanding: {
+      ...maskRowLabels(view.outstanding),
+      parts: view.outstanding.parts.map(maskRowLabels),
+    },
+    facts: view.facts.map(maskRowLabels),
+    charges: view.charges.map(maskRowLabels),
+    lent: view.lent.map(maskRowLabels),
+    payments: view.payments.map(maskRowLabels),
+  };
 }

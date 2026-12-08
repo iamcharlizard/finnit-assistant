@@ -12,6 +12,7 @@ import {
   startOfDayIso,
   type DayKey,
 } from '../finance/dates';
+import { MASKED_AMOUNT, maskMoneyLabel, maskRowLabels } from '../finance/mask';
 import { formatMoney } from '../finance/money';
 import {
   ACCOUNT_FIELDS,
@@ -24,7 +25,7 @@ import {
   type ApiRecurringCategory,
   type ApiRecurringExpense,
 } from './types';
-import { toExpenseItem, type ExpenseItem } from './view';
+import { maskExpenseItem, toExpenseItem, type ExpenseItem } from './view';
 
 /** How far back the monthly history goes. */
 const HISTORY_MONTHS = 12;
@@ -170,5 +171,27 @@ export function buildRecurringDetail(
         ? money(Math.round((total / paidMonths.length) * 100) / 100)
         : null,
     upcoming,
+  };
+}
+
+/**
+ * The detail with every amount hidden; the months keep their labels but
+ * lose their height (the chart draws them all flat).
+ */
+export function maskRecurringDetail(
+  view: RecurringDetailView,
+): RecurringDetailView {
+  return {
+    ...view,
+    item: maskExpenseItem(view.item),
+    originalLabel: maskMoneyLabel(view.originalLabel),
+    months: view.months.map((month) => ({
+      ...month,
+      amountLabel: MASKED_AMOUNT,
+      share: 0,
+    })),
+    yearTotalLabel: MASKED_AMOUNT,
+    averageLabel: view.averageLabel ? MASKED_AMOUNT : null,
+    upcoming: view.upcoming.map(maskRowLabels),
   };
 }

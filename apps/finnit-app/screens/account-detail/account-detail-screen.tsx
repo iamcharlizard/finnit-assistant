@@ -13,8 +13,16 @@ import {
   type CardMonthResult,
 } from '@finnit/core/accounts/request';
 import { historyWindow } from '@finnit/core/accounts/balance-history';
-import { buildAccountDetail, buildAccounts } from '@finnit/core/accounts/view';
-import { buildCreditUsageView } from '@finnit/core/accounts/credit-usage';
+import {
+  buildAccountDetail,
+  buildAccounts,
+  maskAccountDetail,
+  maskAccountSummary,
+} from '@finnit/core/accounts/view';
+import {
+  buildCreditUsageView,
+  maskCreditUsageView,
+} from '@finnit/core/accounts/credit-usage';
 import { CARD_TABS, parseTab } from '@finnit/core/recurring/tabs';
 import { indexCategories } from '@finnit/core/finance/categories';
 import {
@@ -43,6 +51,7 @@ import { Screen } from '@/components/shell/screen';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { appHref } from '@/lib/nav/app-href';
+import { useMaskedView } from '@/lib/privacy/use-masked';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
 
 import { AccountActionsRow } from './components/account-actions-row';
@@ -122,6 +131,11 @@ export function AccountDetailScreen() {
     [card, summaryResult.data, l],
   );
 
+  // "Ocultar montos": what the screen shows; the actions keep the account.
+  const shownCard = useMaskedView(card, maskAccountSummary);
+  const shownDetail = useMaskedView(detail, maskAccountDetail);
+  const shownUsage = useMaskedView(usage, maskCreditUsageView);
+
   const refreshing =
     (accountsResult.fetching || detailResult.fetching) && Boolean(detail);
   const reload = () => {
@@ -143,7 +157,7 @@ export function AccountDetailScreen() {
       onRefresh={reload}
       snapTo={card?.type === 'credit' ? snapTo : undefined}
     >
-      {card && detail ? (
+      {card && detail && shownCard && shownDetail ? (
         <TwView className="gap-4">
           {/* In the content (not the header) so the tabs' offset counts it. */}
           <AccountActionsRow account={card} holderName={user?.name ?? ''} />
@@ -151,7 +165,7 @@ export function AccountDetailScreen() {
             className="self-center"
             style={{ width: '100%', maxWidth: 360 }}
           >
-            <AccountCardVisual account={card} holderName={user?.name ?? ''} />
+            <AccountCardVisual account={shownCard} holderName={user?.name ?? ''} />
           </TwView>
           <TwView className="flex-row items-center gap-2 px-1">
             <AccountStatusBadge
@@ -168,11 +182,11 @@ export function AccountDetailScreen() {
           ) : null}
           {card.type === 'credit' ? (
             <TwView onLayout={(event) => setSnapTo(event.nativeEvent.layout.y)}>
-              <CardTabs card={card} detail={detail} usage={usage} tab={tab} />
+              <CardTabs card={card} detail={shownDetail} usage={shownUsage} tab={tab} />
             </TwView>
           ) : (
             <>
-              <AccountStats detail={detail} />
+              <AccountStats detail={shownDetail} />
               {/* The movements live in the history, filtered by this account. */}
               <Button
                 variant="outline"

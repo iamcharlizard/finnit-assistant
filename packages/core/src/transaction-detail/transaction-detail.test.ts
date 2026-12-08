@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { testLocalizer } from '@finnit/core/i18n/testing';
 import { GraphqlRequestError } from '@finnit/core/graphql/request';
 import { transactionErrorMessage } from './api';
+import { linkErrorKey, linkErrorMessage } from './link-errors';
 import { cancellationNote } from './cancellation';
 import {
   buildUpdateInput,
@@ -685,6 +686,115 @@ describe('transaction detail: paso a meses', () => {
     assert.equal(
       view.movedToInstallments?.label,
       'Pasó a meses en Regalo mamá: cuentan sus mensualidades, no esta compra.',
+    );
+  });
+});
+
+describe('transaction detail: what it pays already', () => {
+  const noLinks = (view: ReturnType<typeof toTransactionDetailView>) => [
+    view.canLinkRecurring,
+    view.canLinkLoan,
+    view.canLinkCardInstallment,
+  ];
+  const card = {
+    id: 'card',
+    name: 'Explora',
+    type: 'credit' as const,
+    metadata: null,
+  };
+
+  it('offers no "Ligar…" once the list says it pays something', () => {
+    const view = toTransactionDetailView(
+      tx({ account: card, paymentLink: 'recurring' }),
+      today,
+      es,
+    );
+    assert.deepEqual(noLinks(view), [false, false, false]);
+  });
+
+  it('a whole card purchase in installments unlinks instead of linking', () => {
+    const view = toTransactionDetailView(
+      tx({
+        account: card,
+        installmentsPurchaseOf: { debtId: 'plan', debtName: 'Tele' },
+      }),
+      today,
+      es,
+    );
+    assert.deepEqual(noLinks(view), [false, false, false]);
+    assert.deepEqual(view.installmentsPurchase, {
+      debtId: 'plan',
+      href: '/planning/debts/plan',
+      name: 'Tele',
+    });
+  });
+
+  it('unlinks each loan it pays on a scheduled payment', () => {
+    const payment = (debtId: string, occurrenceId: string | null) => ({
+      debtId,
+      debtName: `Préstamo ${debtId}`,
+      lenderName: 'Oscar',
+      amount: 500,
+      items: [],
+      occurrenceId,
+      dueDate: occurrenceId ? '2026-10-03T00:00:00.000Z' : null,
+    });
+    const view = toTransactionDetailView(
+      tx({
+        loanPayments: [
+          payment('a', 'occ-a'),
+          payment('b', 'occ-b'),
+          payment('c', null),
+        ],
+      }),
+      today,
+      es,
+    );
+    assert.deepEqual(view.loanUnlinks, [
+      { occurrenceId: 'occ-a', debtId: 'a', name: 'Préstamo a' },
+      { occurrenceId: 'occ-b', debtId: 'b', name: 'Préstamo b' },
+    ]);
+    assert.equal(view.canLinkLoan, false);
+  });
+});
+
+describe('link errors', () => {
+  const conflict = (
+    reason?: string,
+    message = 'This movement already pays something else',
+  ) => new GraphqlRequestError(message, 'CONFLICT', true, reason);
+
+  it('maps the API reason (or its older English message) to our text', () => {
+    assert.equal(
+      linkErrorKey(conflict('paymentAlreadyLinked', 'x')),
+      'transaction.linkErrors.paymentAlreadyLinked',
+    );
+    assert.equal(
+      linkErrorKey(
+        conflict(
+          undefined,
+          'This transaction already pays another recurring expense',
+        ),
+      ),
+      'transaction.linkErrors.movementAlreadyLinked',
+    );
+    assert.equal(linkErrorKey(new Error('boom')), null);
+    assert.equal(
+      transactionErrorMessage(conflict('movementAlreadyLinked'), es.t),
+      'Este movimiento ya está ligado a otro pago. Deslígalo primero.',
+    );
+  });
+
+  it('never shows the API’s raw message', () => {
+    const raw = new GraphqlRequestError('Something odd', 'CONFLICT', true);
+    assert.equal(
+      linkErrorMessage(raw, es.t, transactionErrorMessage),
+      'No se pudo completar. Inténtalo de nuevo.',
+    );
+    const offline = new GraphqlRequestError('offline', 'NETWORK_ERROR');
+    assert.equal(
+      linkErrorMessage(offline, es.t, transactionErrorMessage),
+      transactionErrorMessage(offline, es.t),
     );
   });
 });

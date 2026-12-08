@@ -11,6 +11,7 @@ import {
   type ScreenshotImport,
   type ScreenshotLineChange,
 } from '@finnit/core/screenshots/graphql';
+import { unlinkedPayments } from '@finnit/core/screenshots/payments';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { useGql } from '@/lib/graphql/runner';
@@ -91,9 +92,18 @@ export function useScreenshotImport(id: string) {
   async function save() {
     if (!shot) return;
     const count = shot.lines.filter((line) => line.status === 'pending').length;
-    const saved = await run(() => gql(CONFIRM_SCREENSHOT_MUTATION, { id: shot.id }), t('errors.saveFailed'));
+    const saved = await run(
+      () => gql<{ confirmScreenshotImport: ScreenshotImport }>(CONFIRM_SCREENSHOT_MUTATION, { id: shot.id }),
+      t('errors.saveFailed'),
+    );
     if (saved === null) return;
-    toast.success(count > 0 ? t('toasts.saved', { count }) : t('toasts.savedNone'));
+    // Saved, but a payment couldn't be linked (a personal loan's with another amount).
+    const unlinked = unlinkedPayments(saved.confirmScreenshotImport);
+    if (unlinked.length > 0) {
+      toast.error(t('toasts.unlinked', { count: unlinked.length, names: unlinked.map((u) => u.merchant).join(', ') }));
+    } else {
+      toast.success(count > 0 ? t('toasts.saved', { count }) : t('toasts.savedNone'));
+    }
     await finish();
   }
 

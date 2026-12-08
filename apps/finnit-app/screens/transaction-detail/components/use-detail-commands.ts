@@ -17,7 +17,8 @@ import {
   restoreTransaction,
 } from '@finnit/core/transaction-detail/cancellation';
 import type { TransactionDetailView } from '@finnit/core/transaction-detail/view';
-import { runPaymentAction } from '@finnit/core/recurring/api';
+import { recurringErrorMessage, runPaymentAction } from '@finnit/core/recurring/api';
+import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import { UNDO_TRANSFER_CONVERSION_MUTATION } from '@finnit/core/transfers/convert';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
@@ -50,14 +51,18 @@ export function useDetailCommands({
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
 
-  function run(action: () => Promise<unknown>, done: string) {
+  function run(
+    action: () => Promise<unknown>,
+    done: string,
+    errorText: (e: unknown) => string = (e) => transactionErrorMessage(e, l.t),
+  ) {
     setBusy(true);
     action()
       .then(() => {
         toast.success(done);
         changed();
       })
-      .catch((e: unknown) => toast.error(transactionErrorMessage(e, l.t)))
+      .catch((e: unknown) => toast.error(errorText(e)))
       .finally(() => setBusy(false));
   }
 
@@ -187,6 +192,7 @@ export function useDetailCommands({
           run(
             () => runPaymentAction('reopen', occurrenceId, gql),
             t('unlinkRecurring.done'),
+            (e) => linkErrorMessage(e, l.t, recurringErrorMessage),
           ),
       },
     ]);

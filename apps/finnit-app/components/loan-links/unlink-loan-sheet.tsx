@@ -2,6 +2,7 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
 import { debtErrorMessage } from '@finnit/core/debts/api';
+import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import { unlinkLoanPayment } from '@finnit/core/debts/links';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -29,7 +30,7 @@ export function UnlinkLoanSheet({ occurrenceId, onClose, onUnlinked }: { occurre
       await unlinkLoanPayment(occurrenceId, keepPaid, gql);
       onUnlinked();
     } catch (e) {
-      setError(debtErrorMessage(e, l.t));
+      setError(linkErrorMessage(e, l.t, debtErrorMessage));
       setSaving(false);
     }
   }

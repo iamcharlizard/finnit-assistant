@@ -29,6 +29,19 @@ export interface ScreenshotRow {
   checkMerchant: boolean;
   checkAmount: boolean;
   categoryId: string | null;
+  /** The payment the movement will pay (only expenses that will be saved). */
+  payment: ScreenshotRowPayment | null;
+}
+
+/** "Pago de Netflix · 12 dic" under a row. */
+export interface ScreenshotRowPayment {
+  /** "Netflix · 12 dic" */
+  label: string;
+  /** "$219.00" (masked with "Ocultar montos") */
+  amount: string;
+  loan: boolean;
+  /** Proposed by the app: the row offers "Deshacer". */
+  suggested: boolean;
 }
 
 export interface ScreenshotReview {
@@ -76,6 +89,15 @@ export function buildScreenshotReview(
       checkMerchant: review.has('merchant'),
       checkAmount: review.has('amount') || !(line.amount > 0),
       categoryId: line.categoryId,
+      payment:
+        line.pays && line.status === 'pending' && line.direction === 'out'
+          ? {
+              label: `${line.pays.name} · ${shortDate(dayKeyOf(line.pays.dueDate), locale)}`,
+              amount: formatMoney(line.pays.amount, line.pays.currency, locale),
+              loan: Boolean(line.pays.debtId),
+              suggested: line.pays.suggested,
+            }
+          : null,
     };
   });
   const included = shot.lines.filter((l) => l.status === 'pending');
@@ -93,6 +115,22 @@ export function buildScreenshotReview(
   };
 }
 
+/** A field of a line the reader wasn't sure about. */
+export type CheckField = 'merchant' | 'amount' | 'date';
+
+/**
+ * What to check in a line, in the order the row shows them (name, amount,
+ * date): the badge says "Revisa: monto, fecha" instead of a bare "Revisar".
+ * Texts: `screenshots.review.fields.<field>`.
+ */
+export function checkFieldsOf(row: ScreenshotRow): CheckField[] {
+  const fields: CheckField[] = [];
+  if (row.checkMerchant) fields.push('merchant');
+  if (row.checkAmount) fields.push('amount');
+  if (row.checkDate) fields.push('date');
+  return fields;
+}
+
 /** The editable values of a line, as the row editor starts. */
 export interface LineDraft {
   merchant: string;
@@ -102,6 +140,9 @@ export interface LineDraft {
   direction: 'in' | 'out';
   inProcess: boolean;
   categoryId: string;
+  notes: string;
+  /** The occurrence it pays ("Es el pago de…"), null for none. */
+  pays: string | null;
 }
 
 export function lineDraftOf(line: ScreenshotLine): LineDraft {
@@ -112,6 +153,8 @@ export function lineDraftOf(line: ScreenshotLine): LineDraft {
     direction: line.direction,
     inProcess: line.inProcess,
     categoryId: line.categoryId ?? '',
+    notes: line.notes ?? '',
+    pays: line.pays?.occurrenceId ?? null,
   };
 }
 
@@ -148,6 +191,11 @@ export function lineChangeOf(
   if (draft.inProcess !== start.inProcess) change.inProcess = draft.inProcess;
   if (draft.categoryId !== start.categoryId)
     change.categoryId = draft.categoryId || null;
+  if (draft.notes.trim() !== start.notes.trim())
+    change.notes = draft.notes.trim() || null;
+  // Money in pays nothing.
+  const pays = draft.direction === 'out' ? draft.pays : null;
+  if (pays !== start.pays) change.pays = pays;
   // Saving a flagged line means the user checked it.
   if (Object.keys(change).length === 0 && line.review.length > 0) {
     if (line.review.includes('merchant'))

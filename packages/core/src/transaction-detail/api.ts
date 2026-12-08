@@ -1,5 +1,6 @@
 import type { GqlRunner } from '@finnit/core/graphql/request';
 import { requestErrorMessage } from '@finnit/core/graphql/request';
+import { linkErrorKey } from '@finnit/core/transaction-detail/link-errors';
 import type { Translate } from '@finnit/core/i18n/translator';
 import type { UpdateTransactionPayload } from '@finnit/core/transaction-detail/form';
 import type { SimilarCategory } from '@finnit/core/transaction-detail/types';
@@ -104,6 +105,8 @@ const MESSAGES: [RegExp, Parameters<Translate>[0]][] = [
 ];
 
 export function transactionErrorMessage(error: unknown, t: Translate): string {
+  const linked = linkErrorKey(error);
+  if (linked) return t(linked);
   const message = (error as { message?: string } | null)?.message ?? '';
   const known = MESSAGES.find(([pattern]) => pattern.test(message));
   if (known) return t(known[1]);

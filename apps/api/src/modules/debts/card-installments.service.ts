@@ -11,9 +11,9 @@ import {
 } from '@finnit/database';
 import { PrismaService } from '../../services/prisma.service';
 import {
-  ConflictError,
   NotFoundError,
   ValidationError,
+  LinkConflictError,
 } from '../../common/exceptions/graphql-error.exception';
 import { localToday } from '../../common/utils/local-date.util';
 import { RecurringExpensesService } from '../recurring-expenses/recurring-expenses.service';
@@ -438,7 +438,8 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
     });
     if (!plan) throw new NotFoundError('Purchase in installments not found');
     if (plan.purchaseTransactionId) {
-      throw new ConflictError(
+      throw new LinkConflictError(
+        'purchaseAlreadyLinked',
         'This purchase already has its charge; unlink it first',
       );
     }
@@ -446,7 +447,8 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
       !plan.reversalTransactionId &&
       plan.recurringExpense?.occurrences.some((o) => o.transactionId)
     ) {
-      throw new ConflictError(
+      throw new LinkConflictError(
+        'purchaseAlreadyLinked',
         'Its installments are already linked to movements: the purchase is not on the card as a whole',
       );
     }
@@ -472,7 +474,10 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
       movement.debtPayments.length > 0 ||
       movement.recurringPayment
     ) {
-      throw new ConflictError('This movement already pays something else');
+      throw new LinkConflictError(
+        'movementAlreadyLinked',
+        'This movement already pays something else',
+      );
     }
 
     await this.prisma.$transaction(async (tx) => {

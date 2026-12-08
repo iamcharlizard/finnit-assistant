@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
   ArrowLeftRight,
+  CalendarClock,
   Coffee,
+  HandCoins,
+  Repeat,
   ShoppingCart,
   Tag,
   Utensils,
@@ -125,6 +128,46 @@ export const Tones: Story = {
         variant="expense"
         tone="transfer"
       />
+    </div>
+  ),
+};
+
+/**
+ * What a movement pays, as a chip on the second line: a recurring payment,
+ * a loan's payment, a card purchase in installments. The card keeps the
+ * height of one without it (the last card).
+ */
+export const PaymentLinks: Story = {
+  args: {
+    merchant: 'Spotify',
+    category: 'Suscripciones',
+    time: 'Explora · 09:00',
+    amount: '-$129.00',
+    icon: Repeat,
+    variant: 'expense',
+    tone: 'expense',
+    link: { kind: 'recurring', label: 'Recurrente' },
+  },
+  render: (args) => (
+    <div className="flex flex-col gap-3">
+      <TransactionCard {...args} />
+      <TransactionCard
+        {...args}
+        merchant="Pago Préstamo Auto"
+        category="Pagos de préstamos"
+        amount="-$4,850.00"
+        icon={HandCoins}
+        link={{ kind: 'loan', label: 'Préstamo' }}
+      />
+      <TransactionCard
+        {...args}
+        merchant="Liverpool Pantalla 55 pulgadas con un nombre largo"
+        category="Electrónica"
+        amount="-$12,999.00"
+        icon={CalendarClock}
+        link={{ kind: 'installments', label: 'Meses' }}
+      />
+      <TransactionCard {...args} merchant="Sin liga" link={undefined} />
     </div>
   ),
 };

@@ -269,6 +269,12 @@ export function mapTransaction(
           debtName: transaction.debtReversal.name,
         }
       : null,
+    installmentsPurchaseOf: transaction.debtPurchase
+      ? {
+          debtId: transaction.debtPurchase.id,
+          debtName: transaction.debtPurchase.name,
+        }
+      : null,
     movedToInstallmentsOf: transaction.debtPurchase?.reversalTransactionId
       ? {
           debtId: transaction.debtPurchase.id,

@@ -29,6 +29,7 @@ import {
 } from '@finnit/core/debts/installments-reversal';
 import { formatMoney } from '@finnit/core/finance/money';
 import { transactionErrorMessage } from '@finnit/core/transaction-detail/api';
+import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import { gql } from '@/lib/graphql/client';
 import { useLocalizer } from '@/lib/i18n/client';
 import { InstallmentsReversalLinked } from './installments-reversal-linked';
@@ -88,7 +89,7 @@ export function LinkInstallmentsReversalDialog({
         if (live) {
           setState({
             status: 'error',
-            message: transactionErrorMessage(e, l.t),
+            message: linkErrorMessage(e, l.t, transactionErrorMessage),
           });
         }
       });
@@ -112,7 +113,7 @@ export function LinkInstallmentsReversalDialog({
       const message = await action();
       exit.after(onChanged)(message);
     } catch (e) {
-      setError(transactionErrorMessage(e, l.t));
+      setError(linkErrorMessage(e, l.t, transactionErrorMessage));
       setSaving(false);
     }
   }

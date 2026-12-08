@@ -12,11 +12,14 @@ import type {
   EntryCategory,
 } from '@finnit/core/new-entry/graphql';
 import { accountOptions } from '@finnit/core/new-entry/options';
+import { todayKey } from '@finnit/core/finance/dates';
+import { usePayable } from '@/components/new-entry/new-entry-flow/use-payable';
 import { useLocalizer } from '@/lib/i18n/client';
 import type {
   ScreenshotImport,
   ScreenshotLineChange,
 } from '@finnit/core/screenshots/graphql';
+import { linePayableOptions } from '@finnit/core/screenshots/payments';
 import { buildScreenshotReview } from '@finnit/core/screenshots/view';
 import { CHECK_CLASS } from './check-class';
 import { ScreenshotLineEditor } from './screenshot-line-editor';
@@ -60,6 +63,10 @@ export function ScreenshotReview({
     [accounts],
   );
   const lineById = new Map(shot.lines.map((line) => [line.id, line]));
+  // "Es el pago de…": the payments the movements can pay, reaching the oldest one.
+  const payable = usePayable(
+    shot.lines.map((line) => line.date.slice(0, 10)).sort()[0],
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -92,6 +99,11 @@ export function ScreenshotReview({
           ? ` · ${t('toCheck', { count: review.toCheck })}`
           : null}
       </p>
+      {review.toCheck > 0 ? (
+        <p className="-mt-1 px-1 text-xs text-on-surface-variant">
+          {t('checkHint')}
+        </p>
+      ) : null}
 
       {shot.account ? (
         <ul className="flex flex-col gap-2">
@@ -105,6 +117,13 @@ export function ScreenshotReview({
                     row={row}
                     currency={shot.account?.currency ?? 'MXN'}
                     categories={categories}
+                    payOptions={linePayableOptions(
+                      shot,
+                      line,
+                      payable ?? [],
+                      todayKey(),
+                      l,
+                    )}
                     busy={busy}
                     onCancel={() => setEditing(null)}
                     onSave={async (change) => {
@@ -117,6 +136,7 @@ export function ScreenshotReview({
                     busy={busy}
                     onToggle={(include) => void onLine(line.id, { include })}
                     onEdit={() => setEditing(row.id)}
+                    onUndoPayment={() => void onLine(line.id, { pays: null })}
                   />
                 )}
               </li>

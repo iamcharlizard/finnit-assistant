@@ -8,9 +8,9 @@ import {
 } from '@finnit/database';
 import { PrismaService } from '../../services/prisma.service';
 import {
-  ConflictError,
   NotFoundError,
   ValidationError,
+  LinkConflictError,
 } from '../../common/exceptions/graphql-error.exception';
 import { effectOf } from '../../common/utils/balance-effect.util';
 import { presentTransaction } from '../transactions/transaction.mapper';
@@ -249,7 +249,8 @@ export class InstallmentsReversalService {
       );
     }
     if (credit.debtReversal && credit.debtReversal.id !== debtId) {
-      throw new ConflictError(
+      throw new LinkConflictError(
+        'movementAlreadyLinked',
         'This credit is already the reversal of another purchase',
       );
     }
@@ -257,7 +258,8 @@ export class InstallmentsReversalService {
       plan.reversalTransactionId &&
       plan.reversalTransactionId !== transactionId
     ) {
-      throw new ConflictError(
+      throw new LinkConflictError(
+        'purchaseAlreadyLinked',
         'This purchase already has its reversal; unlink it first',
       );
     }
@@ -548,12 +550,16 @@ export class InstallmentsReversalService {
       );
     }
     if (purchase.debtPurchase) {
-      throw new ConflictError(
+      throw new LinkConflictError(
+        'movementAlreadyLinked',
         'This expense is already the purchase of another plan',
       );
     }
     if (purchase.debtPayments.length > 0 || purchase.recurringPayment) {
-      throw new ConflictError('This movement already pays something else');
+      throw new LinkConflictError(
+        'movementAlreadyLinked',
+        'This movement already pays something else',
+      );
     }
     return purchase.id;
   }

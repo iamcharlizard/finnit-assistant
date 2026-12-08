@@ -2,9 +2,21 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import { testLocalizer } from '../i18n/testing';
-import type { ScreenshotImport, ScreenshotLine } from './graphql';
+import type {
+  ScreenshotImport,
+  ScreenshotLine,
+  ScreenshotLinePayment,
+} from './graphql';
+import {
+  linePayableOptions,
+  screenshotPayableVariables,
+  unlinkedPayments,
+  withLinePayment,
+} from './payments';
 import {
   buildScreenshotReview,
+  maskScreenshotReview,
+  checkFieldsOf,
   lineChangeOf,
   lineDraftOf,
   validateLineDraft,
@@ -22,8 +34,21 @@ const line = (patch: Partial<ScreenshotLine> = {}): ScreenshotLine => ({
   status: 'pending',
   categoryId: null,
   matchedTransaction: null,
+  notes: null,
+  pays: null,
+  payFailed: null,
   ...patch,
 });
+const netflixDec: ScreenshotLinePayment = {
+  occurrenceId: 'occ-dec',
+  expenseId: 'rec-netflix',
+  debtId: null,
+  name: 'Netflix',
+  dueDate: '2026-12-09T00:00:00.000Z',
+  amount: 299,
+  currency: 'MXN',
+  suggested: true,
+};
 const shot = (lines: ScreenshotLine[]): ScreenshotImport => ({
   id: 's1',
   status: 'needs_review',
@@ -33,6 +58,22 @@ const shot = (lines: ScreenshotLine[]): ScreenshotImport => ({
   lines,
   movementsRead: lines.length,
   errorMessage: null,
+});
+
+describe('checkFieldsOf', () => {
+  it('lists what to check in the row order: name, amount, date', () => {
+    const [unsure, unread, fine] = buildScreenshotReview(
+      shot([
+        line({ review: ['date', 'merchant'] }),
+        line({ id: 'l2', amount: 0 }),
+        line({ id: 'l3' }),
+      ]),
+      es,
+    ).rows;
+    assert.deepEqual(checkFieldsOf(unsure!), ['merchant', 'date']);
+    assert.deepEqual(checkFieldsOf(unread!), ['amount']);
+    assert.deepEqual(checkFieldsOf(fine!), []);
+  });
 });
 
 describe('screenshot review', () => {
@@ -110,6 +151,117 @@ describe('screenshot review', () => {
         merchant: 'merchantRequired',
         date: 'dateInvalid',
       },
+    );
+  });
+});
+
+describe('screenshot payments', () => {
+  const option = (occurrenceId: string, categoryId: string | null = null) => ({
+    occurrenceId,
+    debtId: null,
+    expenseId: 'rec',
+    name: 'Netflix',
+    day: '2026-11-09',
+    label: 'Netflix · 9 nov',
+    dateLabel: '',
+    amount: 299,
+    currency: 'MXN',
+    amountLabel: '$299.00',
+    accountId: null,
+    categoryId,
+    paidWithoutExpense: false,
+    merchantPattern: null,
+    isVariableAmount: false,
+    originalCurrency: null,
+  });
+
+  it('shows the payment a pending expense pays, masked with the amounts', () => {
+    const review = buildScreenshotReview(
+      shot([
+        line({ pays: netflixDec }),
+        line({ id: 'l2', status: 'ignored', pays: netflixDec }),
+      ]),
+      es,
+    );
+    const [paid, ignored] = review.rows;
+    assert.equal(paid!.payment?.label, 'Netflix · 9 dic');
+    assert.equal(paid!.payment?.suggested, true);
+    assert.equal(paid!.payment?.loan, false);
+    assert.match(paid!.payment!.amount, /^\$299\.00/);
+    assert.equal(ignored!.payment, null);
+    const masked = maskScreenshotReview(review).rows[0]!.payment!;
+    assert.doesNotMatch(masked.amount, /299/);
+    assert.equal(masked.label, 'Netflix · 9 dic');
+  });
+
+  it('sends notes and the payment only when they change; money in pays nothing', () => {
+    const base = line({ pays: netflixDec });
+    const draft = lineDraftOf(base);
+    assert.equal(draft.pays, 'occ-dec');
+    assert.equal(lineChangeOf(base, draft), null);
+    assert.deepEqual(
+      lineChangeOf(base, { ...draft, notes: ' plan familiar ', pays: null }),
+      { notes: 'plan familiar', pays: null },
+    );
+    assert.deepEqual(lineChangeOf(base, { ...draft, direction: 'in' }), {
+      direction: 'in',
+      pays: null,
+    });
+    assert.deepEqual(
+      lineChangeOf(line({ notes: 'x' }), {
+        ...lineDraftOf(line({ notes: 'x' })),
+        notes: '',
+      }),
+      { notes: null },
+    );
+  });
+
+  it("offers only the payments no other line pays, plus the line's own", () => {
+    const own = line({ pays: netflixDec });
+    const data = shot([
+      own,
+      line({ id: 'l2', pays: { ...netflixDec, occurrenceId: 'occ-nov' } }),
+      line({
+        id: 'l3',
+        status: 'ignored',
+        pays: { ...netflixDec, occurrenceId: 'occ-oct' },
+      }),
+    ]);
+    const ids = linePayableOptions(
+      data,
+      own,
+      [option('occ-nov'), option('occ-oct')],
+      '2026-11-03',
+      es,
+    ).map((o) => o.occurrenceId);
+    assert.deepEqual(ids, ['occ-dec', 'occ-oct']);
+  });
+
+  it('picking a payment fills an empty category', () => {
+    const draft = lineDraftOf(line());
+    assert.equal(
+      withLinePayment(draft, option('occ', 'subs')).categoryId,
+      'subs',
+    );
+    assert.equal(
+      withLinePayment({ ...draft, categoryId: 'mine' }, option('occ', 'subs'))
+        .categoryId,
+      'mine',
+    );
+    assert.equal(withLinePayment(draft, null).pays, null);
+  });
+
+  it('lists what saving could not link, and reaches the oldest movement', () => {
+    const data = shot([
+      line({ pays: netflixDec, payFailed: 'needsReceiver' }),
+      line({ id: 'l2', date: '2026-08-01T00:00:00.000Z' }),
+    ]);
+    assert.deepEqual(unlinkedPayments(data), [
+      { merchant: 'Netflix', payment: 'Netflix', reason: 'needsReceiver' },
+    ]);
+    assert.equal(
+      screenshotPayableVariables(data, '2026-11-03').from,
+      '2026-08-01T00:00:00.000Z',
     );
   });
 });

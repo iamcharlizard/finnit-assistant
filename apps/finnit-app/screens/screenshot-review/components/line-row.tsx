@@ -1,29 +1,36 @@
 import { useTranslations } from 'use-intl';
-import { Pencil } from 'lucide-react-native';
+import { CalendarCheck, Pencil } from 'lucide-react-native';
 
-import type { ScreenshotRow } from '@finnit/core/screenshots/view';
+import { checkFieldsOf, type ScreenshotRow } from '@finnit/core/screenshots/view';
 import { cn } from '@finnit/ui-native/lib/utils';
 import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Checkbox } from '@finnit/ui-native/components/ui/checkbox';
+import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { CHECK_CLASS } from './check-class';
 
-/** One movement read from the screenshot: include it or not, and open it to fix what was misread. */
+/**
+ * One movement read from the screenshot: include it or not, open it to fix
+ * what was misread, and the payment it pays (a proposed one can be undone).
+ */
 export function LineRow({
   row,
   busy,
   onToggle,
   onEdit,
+  onUndoPayment,
 }: {
   row: ScreenshotRow;
   busy: boolean;
   onToggle: (include: boolean) => void;
   onEdit: () => void;
+  onUndoPayment: () => void;
 }) {
   const t = useTranslations('screenshots.review');
+  const tn = useTranslations('newEntry');
   const name = row.merchant || t('noName');
   return (
     <TwView
@@ -60,8 +67,30 @@ export function LineRow({
         <TwView className="flex-row flex-wrap items-center gap-2">
           <Text className="text-xs text-on-surface-variant">{row.date}</Text>
           {row.inProcess ? <Badge variant="highlight" label={t('inProcess')} /> : null}
-          {row.included && row.needsCheck ? <Badge variant="outline" label={t('check')} /> : null}
+          {row.included && row.needsCheck ? (
+            <Badge
+              variant="outline"
+              label={t('checkWhat', { fields: checkFieldsOf(row).map((f) => t(`fields.${f}`)).join(', ') })}
+            />
+          ) : null}
         </TwView>
+        {row.payment ? (
+          <TwView className="flex-row items-center gap-1.5">
+            <Icon icon={CalendarCheck} size={12} color="--brand-ink" />
+            <Text numberOfLines={1} className="flex-1 text-xs text-on-surface-variant">
+              {row.payment.suggested
+                ? tn('paymentSuggested', { payment: row.payment.label })
+                : tn(row.payment.loan ? 'pays.bandLoan' : 'pays.band', { name: row.payment.label })}
+            </Text>
+            {row.payment.suggested ? (
+              <TwPressable accessibilityRole="button" hitSlop={8} disabled={busy} onPress={onUndoPayment}>
+                <Text weight="medium" className="text-xs text-brand-ink">
+                  {tn('paymentSuggestedUndo')}
+                </Text>
+              </TwPressable>
+            ) : null}
+          </TwView>
+        ) : null}
         {row.registered ? (
           <Text className="text-xs text-on-surface-variant">
             {t('registered', { name: row.registered.name || t('noName'), date: row.registered.date })}

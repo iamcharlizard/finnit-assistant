@@ -15,6 +15,7 @@ import {
 import { dayKeyOf, shortDate } from '@finnit/core/finance/dates';
 import { formatMoney } from '@finnit/core/finance/money';
 import { transactionErrorMessage } from '@finnit/core/transaction-detail/api';
+import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import { TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -76,7 +77,7 @@ export function LinkCardInstallmentSheet({
           live &&
           setState({
             status: 'error',
-            message: transactionErrorMessage(e, l.t),
+            message: linkErrorMessage(e, l.t, transactionErrorMessage),
           }),
       );
     return () => {
@@ -99,7 +100,7 @@ export function LinkCardInstallmentSheet({
       await action();
       onChanged(message);
     } catch (e) {
-      setError(transactionErrorMessage(e, l.t));
+      setError(linkErrorMessage(e, l.t, transactionErrorMessage));
       setSaving(false);
     }
   }

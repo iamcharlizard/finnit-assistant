@@ -429,7 +429,12 @@
       "paid": "Paid"
     },
     "cancelled": "Cancelled",
-    "withCancelled": "{time} · Cancelled"
+    "withCancelled": "{time} · Cancelled",
+    "paymentLink": {
+      "recurring": "Recurring",
+      "loan": "Loan",
+      "installments": "Installments"
+    }
   },
   "monthSwitcher": {
     "label": "Change month",
@@ -2390,6 +2395,8 @@
       },
       "unlink": {
         "action": "Unlink",
+        "fromLoan": "Unlink from the loan",
+        "fromNamed": "Unlink from {name}",
         "title": "Unlink the expense",
         "description": "The expense stays in your history as a regular expense. What happens to the payment?",
         "reopen": "Back to to-pay",
@@ -3774,7 +3781,8 @@
       "transfer": "Transfer",
       "recurring": "Recurring payment",
       "notes": "Notes",
-      "loan": "Loan"
+      "loan": "Loan",
+      "installmentsPurchase": "Purchase in installments"
     },
     "sources": {
       "manual": "By hand",
@@ -3938,6 +3946,15 @@
     },
     "loanPaid": "{name} payment due {date}",
     "loanPaidUnscheduled": "{name} payment",
+    "unlinkCardInstallment": {
+      "action": "Unlink from the purchase in installments"
+    },
+    "linkErrors": {
+      "movementAlreadyLinked": "This movement is already linked to another payment. Unlink it first.",
+      "paymentAlreadyLinked": "That payment already has a movement linked. Unlink it first.",
+      "purchaseAlreadyLinked": "That purchase in installments already has its charge linked. Unlink it first.",
+      "failed": "It couldn't be done. Try again."
+    },
     "deleteNotes": {
       "bank": "It came from the bank: it won’t be imported again. If the account is connected, the bank still counts it and it will show as “Difference with the bank”.",
       "transferBoth": "It’s a transfer: the movement in {account} is deleted too and its balance adjusted.",
@@ -3968,7 +3985,7 @@
     "unlinkRecurring": {
       "action": "Unlink from recurring expense",
       "title": "Unlink from the recurring expense?",
-      "description": "The payment will be pending again. The expense keeps its category.",
+      "description": "The expense stays in your history and keeps its category; the payment is pending again.",
       "confirm": "Unlink",
       "done": "Unlinked from the recurring expense"
     },
@@ -4567,6 +4584,21 @@
       "include": "Save {merchant}",
       "inProcess": "In process",
       "check": "Check",
+      "checkWhat": "Check: {fields}",
+      "checkHint": "Marked movements have details we couldn't read for sure. Tap one to confirm or fix them; once you save it, it's no longer marked.",
+      "checkEditHint": "We're not sure we read the marked fields right. Confirm or fix them.",
+      "preview": {
+        "title": "Your screenshot",
+        "hint": "Tap it to see it full screen and compare each movement.",
+        "open": "See the screenshot full screen",
+        "failed": "We couldn't load the screenshot. Tap to try again.",
+        "openFailed": "We couldn't open the screenshot."
+      },
+      "fields": {
+        "merchant": "name",
+        "amount": "amount",
+        "date": "date"
+      },
       "save": "{count, plural, =0 {Nothing to save} one {Save # movement} other {Save # movements}}",
       "total": "Total: {amount}",
       "blocked": "Fill in the amount of the flagged movements or leave them out.",
@@ -4593,7 +4625,8 @@
     "toasts": {
       "saved": "{count, plural, one {# movement saved} other {# movements saved}}",
       "savedNone": "Everything was already registered",
-      "discarded": "Screenshot discarded"
+      "discarded": "Screenshot discarded",
+      "unlinked": "{count, plural, one {We saved {names}, but couldn't link it to its payment: link it from the movement's detail.} other {We saved {names}, but couldn't link them to their payments: link each from its movement's detail.}}"
     },
     "mobile": {
       "library": "Choose from your photos",

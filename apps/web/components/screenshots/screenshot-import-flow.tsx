@@ -10,7 +10,10 @@ import { ReceiptReadFailed } from '@/components/receipts/receipt-read-failed';
 import { ReceiptReading } from '@/components/receipts/receipt-reading';
 import { useImportReader } from '@/hooks/use-import-reader';
 import { gql } from '@/lib/graphql/client';
-import type { EntryAccount, EntryCategory } from '@finnit/core/new-entry/graphql';
+import type {
+  EntryAccount,
+  EntryCategory,
+} from '@finnit/core/new-entry/graphql';
 import { leftoverReceiptId } from '@/lib/receipts/reader';
 import { uploadImage } from '@/lib/receipts/upload';
 import {
@@ -22,6 +25,7 @@ import {
   type ScreenshotImport,
   type ScreenshotLineChange,
 } from '@finnit/core/screenshots/graphql';
+import { unlinkedPayments } from '@finnit/core/screenshots/payments';
 import { ScreenshotReview } from './screenshot-review';
 
 export type ScreenshotPhase = 'capture' | 'reading' | 'failed' | 'review';
@@ -157,13 +161,27 @@ export function ScreenshotImportFlow({
     if (!shot) return;
     const count = shot.lines.filter((l) => l.status === 'pending').length;
     const saved = await run(
-      () => gql(CONFIRM_SCREENSHOT_MUTATION, { id: shot.id }),
+      () =>
+        gql<{ confirmScreenshotImport: ScreenshotImport }>(
+          CONFIRM_SCREENSHOT_MUTATION,
+          { id: shot.id },
+        ),
       t('errors.saveFailed'),
     );
     if (saved === null) return;
     toast.success(
       count > 0 ? t('toasts.saved', { count }) : t('toasts.savedNone'),
     );
+    // Saved, but a payment couldn't be linked (a personal loan's with another amount).
+    const unlinked = unlinkedPayments(saved.confirmScreenshotImport);
+    if (unlinked.length > 0) {
+      toast.warning(
+        t('toasts.unlinked', {
+          count: unlinked.length,
+          names: unlinked.map((u) => u.merchant).join(', '),
+        }),
+      );
+    }
     onDone();
   }
 

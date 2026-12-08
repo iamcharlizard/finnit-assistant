@@ -14,6 +14,7 @@ import {
 } from '@finnit/core/debts/installments-reversal';
 import { formatMoney } from '@finnit/core/finance/money';
 import { transactionErrorMessage } from '@finnit/core/transaction-detail/api';
+import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Badge } from '@finnit/ui-native/components/ui/badge';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -82,7 +83,7 @@ export function LinkInstallmentsReversalSheet({
           live &&
           setState({
             status: 'error',
-            message: transactionErrorMessage(e, l.t),
+            message: linkErrorMessage(e, l.t, transactionErrorMessage),
           }),
       );
     return () => {
@@ -105,7 +106,7 @@ export function LinkInstallmentsReversalSheet({
       requestWidgetSync();
       onChanged(message);
     } catch (e) {
-      setError(transactionErrorMessage(e, l.t));
+      setError(linkErrorMessage(e, l.t, transactionErrorMessage));
       setSaving(false);
     }
   }

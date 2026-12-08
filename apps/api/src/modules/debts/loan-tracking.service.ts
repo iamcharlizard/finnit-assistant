@@ -9,6 +9,7 @@ import { PrismaService } from '../../services/prisma.service';
 import {
   ConflictError,
   NotFoundError,
+  LinkConflictError,
 } from '../../common/exceptions/graphql-error.exception';
 import { AiModelsService } from '../ai/ai-models.service';
 import { JsonSchema } from '../ai/providers/ai-provider';
@@ -233,7 +234,10 @@ export class LoanTrackingService {
     });
     if (!transaction) throw new NotFoundError('Transaction not found');
     if (transaction.debtPayments.length > 0 || transaction.recurringPayment) {
-      throw new ConflictError('This movement already pays something else');
+      throw new LinkConflictError(
+        'movementAlreadyLinked',
+        'This movement already pays something else',
+      );
     }
 
     const pattern = normalizeMerchant(

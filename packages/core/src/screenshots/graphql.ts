@@ -7,6 +7,24 @@ export type ScreenshotLineStatus =
   | 'ignored';
 export type ScreenshotReviewField = 'date' | 'merchant' | 'amount';
 
+/** The scheduled payment (a recurring expense's or a loan's) a line pays. */
+export interface ScreenshotLinePayment {
+  occurrenceId: string;
+  expenseId: string;
+  /** Set for a loan's payment. */
+  debtId: string | null;
+  name: string;
+  /** ISO date-only. */
+  dueDate: string;
+  amount: number;
+  currency: string;
+  /** Proposed by the app ("Parece el pago de…"), not picked by the user. */
+  suggested: boolean;
+}
+
+/** Why saving couldn't link a line's movement to its payment (the movement was saved). */
+export type ScreenshotPayFailure = 'needsReceiver' | 'failed';
+
 export interface ScreenshotLine {
   id: string;
   /** ISO date-only. */
@@ -26,6 +44,12 @@ export interface ScreenshotLine {
     amount: number;
     name: string | null;
   } | null;
+  /** The movement's notes. */
+  notes: string | null;
+  /** The payment it pays: saving marks it paid with the movement. */
+  pays: ScreenshotLinePayment | null;
+  /** After saving: the payment couldn't be linked. */
+  payFailed: ScreenshotPayFailure | null;
 }
 
 export interface ScreenshotImport {
@@ -40,7 +64,7 @@ export interface ScreenshotImport {
 }
 
 const FIELDS =
-  'id status accountHint last4 movementsRead errorMessage account { id name currency } lines { id date merchant amount direction inProcess review status categoryId matchedTransaction { id date amount name } }';
+  'id status accountHint last4 movementsRead errorMessage account { id name currency } lines { id date merchant amount direction inProcess review status categoryId matchedTransaction { id date amount name } notes pays { occurrenceId expenseId debtId name dueDate amount currency suggested } payFailed }';
 
 /** Only its state, while the server reads it. */
 export const SCREENSHOT_STATUS_QUERY = `query ScreenshotStatus($id: ID!) { screenshotImport(id: $id) { id status } }`;
@@ -58,5 +82,9 @@ export interface ScreenshotLineChange {
   direction?: 'in' | 'out';
   inProcess?: boolean;
   categoryId?: string | null;
+  /** "" or null clears them. */
+  notes?: string | null;
+  /** An occurrence id; null: none (also undoes a proposal). */
+  pays?: string | null;
   include?: boolean;
 }

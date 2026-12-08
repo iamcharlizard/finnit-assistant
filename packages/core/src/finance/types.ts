@@ -115,10 +115,21 @@ export interface ApiTransaction {
    * never a card payment. Loaded by the detail (and the card's movements).
    */
   installmentsReversalOf?: { debtId: string; debtName?: string } | null;
+  /**
+   * What it pays (list cards show it as a chip): a recurring payment, a
+   * loan's payment or a card purchase in installments (the whole purchase
+   * or an installment). Missing in older data.
+   */
+  paymentLink?: PaymentLinkKind | null;
+  /** A card expense that is the whole purchase of a purchase in installments (the detail loads it). */
+  installmentsPurchaseOf?: { debtId: string; debtName?: string } | null;
 }
 
+/** What a movement pays: the API's TransactionPaymentLink. */
+export type PaymentLinkKind = 'recurring' | 'loan' | 'installments';
+
 export const TRANSACTION_FIELDS =
-  'id version type amount balanceEffect currency txnDate description merchantName displayName isPrivate ownPrivate aliasId aliasRule { id displayName isPrivate isProtected } hasOwnAlias isPending inProcess cancelledAt source transferDirection transferId accountId account { id name type metadata { nickname } } category { id name parentId excludeFromTotals } movedToInstallmentsOf { debtId }';
+  'id version type amount balanceEffect currency txnDate description merchantName displayName isPrivate ownPrivate aliasId aliasRule { id displayName isPrivate isProtected } hasOwnAlias isPending inProcess cancelledAt source transferDirection transferId accountId account { id name type metadata { nickname } } category { id name parentId excludeFromTotals } movedToInstallmentsOf { debtId } paymentLink';
 
 export type CategorySource = 'manual' | 'rule' | 'ai' | 'bank';
 

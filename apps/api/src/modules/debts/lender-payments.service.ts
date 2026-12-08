@@ -24,6 +24,7 @@ import {
   LenderPaymentSplitError,
   NotFoundError,
   ValidationError,
+  LinkConflictError,
 } from '../../common/exceptions/graphql-error.exception';
 import { claimClientId, withClientId } from '../../common/sync/versioning';
 import { localToday } from '../../common/utils/local-date.util';
@@ -341,7 +342,10 @@ export class LenderPaymentsService {
       );
     }
     if (movement.debtPayments.length > 0 || movement.recurringPayment) {
-      throw new ConflictError('This movement already pays something else');
+      throw new LinkConflictError(
+        'movementAlreadyLinked',
+        'This movement already pays something else',
+      );
     }
     return movement;
   }

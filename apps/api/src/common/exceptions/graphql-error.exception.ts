@@ -182,6 +182,29 @@ export class SignInMethodError extends ValidationError {
   }
 }
 
+/**
+ * Why linking a movement to a payment was refused (clients show their own
+ * text by `extensions.reason`): the movement already pays something
+ * (movementAlreadyLinked), the payment already has a movement
+ * (paymentAlreadyLinked), or the purchase in installments already has its
+ * charge, its installments' movements or its reversal (purchaseAlreadyLinked).
+ */
+export type LinkConflictReason =
+  | 'movementAlreadyLinked'
+  | 'paymentAlreadyLinked'
+  | 'purchaseAlreadyLinked';
+
+/** A link refused because one side is linked already (code CONFLICT + `extensions.reason`). */
+export class LinkConflictError extends ConflictError {
+  constructor(
+    readonly reason: LinkConflictReason,
+    message: string,
+  ) {
+    super(message);
+    (this.extensions as Record<string, unknown>).reason = reason;
+  }
+}
+
 /** Reopen a personal loan's payment with reopenLenderPayment (see ErrorCode.LENDER_REOPEN_REQUIRED). */
 export class LenderReopenRequiredError extends FinnitGraphQLError {
   constructor(

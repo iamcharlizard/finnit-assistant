@@ -15,6 +15,7 @@ import {
   ReceiptStatus,
 } from '@finnit/database';
 import { Account } from '../../../common/types/models/account.model';
+import { MAX_TRANSACTION_NOTES } from '../../transactions/dto/transaction.dto';
 
 // The enums are registered for GraphQL by the statements and receipts DTOs.
 import '../../statements/dto/statement.dto';
@@ -37,6 +38,39 @@ export class ScreenshotLineMatch {
 
   @Field({ nullable: true })
   name?: string;
+}
+
+@ObjectType({
+  description:
+    "The scheduled payment (a recurring expense's or a loan's) a screenshot line pays",
+})
+export class ScreenshotLinePayment {
+  @Field(() => ID)
+  occurrenceId: string;
+
+  @Field(() => ID)
+  expenseId: string;
+
+  @Field(() => ID, { nullable: true, description: "Set for a loan's payment" })
+  debtId?: string | null;
+
+  @Field({ description: "The recurring expense's or loan's name" })
+  name: string;
+
+  @Field()
+  dueDate: Date;
+
+  @Field(() => Float)
+  amount: number;
+
+  @Field()
+  currency: string;
+
+  @Field({
+    description:
+      'Proposed by the app (it looked like this payment), not chosen by the user',
+  })
+  suggested: boolean;
 }
 
 @ObjectType({ description: 'A movement read from a screenshot' })
@@ -80,6 +114,26 @@ export class ScreenshotLine {
 
   @Field(() => ScreenshotLineMatch, { nullable: true })
   matchedTransaction?: ScreenshotLineMatch | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description: "The movement's notes once saved",
+  })
+  notes?: string | null;
+
+  @Field(() => ScreenshotLinePayment, {
+    nullable: true,
+    description:
+      'The scheduled payment the movement pays: saving the screenshot marks it paid with it',
+  })
+  pays?: ScreenshotLinePayment | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description:
+      "After saving: why the movement couldn't be linked to its payment (needsReceiver: a personal loan's payment with another amount, link it from the movement; failed). The movement is saved",
+  })
+  payFailed?: string | null;
 }
 
 @ObjectType({ description: 'A screenshot of a bank app with movements' })
@@ -155,6 +209,24 @@ export class UpdateScreenshotLineInput {
   @IsOptional()
   @IsString()
   categoryId?: string | null;
+
+  @Field(() => String, {
+    nullable: true,
+    description: 'The movement\'s notes; "" or null clears them',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(MAX_TRANSACTION_NOTES)
+  notes?: string | null;
+
+  @Field(() => ID, {
+    nullable: true,
+    description:
+      'The scheduled payment it pays (an occurrence id, virtual ids too); null: none (also undoes a proposed one)',
+  })
+  @IsOptional()
+  @IsString()
+  pays?: string | null;
 
   @Field({
     nullable: true,

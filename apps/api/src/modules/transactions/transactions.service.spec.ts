@@ -1137,6 +1137,7 @@ describe('TransactionsService', () => {
         cancelledAt: null,
         bankDifference: false,
         installmentsReversalOf: null,
+        installmentsPurchaseOf: null,
         movedToInstallmentsOf: null,
         isRecurringInstance: mockTransaction.isRecurringInstance,
         source: mockTransaction.source,

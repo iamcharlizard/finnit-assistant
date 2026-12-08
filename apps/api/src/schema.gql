@@ -4561,6 +4561,19 @@ type ScreenshotLine {
   matchedTransaction: ScreenshotLineMatch
   merchant: String
 
+  """The movement's notes once saved"""
+  notes: String
+
+  """
+  After saving: why the movement couldn't be linked to its payment (needsReceiver: a personal loan's payment with another amount, link it from the movement; failed). The movement is saved
+  """
+  payFailed: String
+
+  """
+  The scheduled payment the movement pays: saving the screenshot marks it paid with it
+  """
+  pays: ScreenshotLinePayment
+
   """Fields to check: date, merchant, amount"""
   review: [String!]!
 
@@ -4576,6 +4589,28 @@ type ScreenshotLineMatch {
   date: DateTime!
   id: ID!
   name: String
+}
+
+"""
+The scheduled payment (a recurring expense's or a loan's) a screenshot line pays
+"""
+type ScreenshotLinePayment {
+  amount: Float!
+  currency: String!
+
+  """Set for a loan's payment"""
+  debtId: ID
+  dueDate: DateTime!
+  expenseId: ID!
+
+  """The recurring expense's or loan's name"""
+  name: String!
+  occurrenceId: ID!
+
+  """
+  Proposed by the app (it looked like this payment), not chosen by the user
+  """
+  suggested: Boolean!
 }
 
 """A sign-in on a browser or phone"""
@@ -5039,6 +5074,11 @@ type Transaction {
   inProcess: Boolean!
 
   """
+  On a card expense: the purchase in installments it is the whole purchase of (unlink with unlinkCardInstallmentPurchase)
+  """
+  installmentsPurchaseOf: InstallmentsPlanRef
+
+  """
   On a card's credit: the purchase in installments whose bank reversal it is (paso a meses). It never counts as a card payment
   """
   installmentsReversalOf: InstallmentsPlanRef
@@ -5083,6 +5123,11 @@ type Transaction {
   The movement's own privacy flag; isPrivate is also true when its alias rule is private
   """
   ownPrivate: Boolean!
+
+  """
+  What it pays: a recurring payment, a loan payment or a card purchase in installments (whole or an installment); null for none and for transfers (batched; for list cards)
+  """
+  paymentLink: TransactionPaymentLink
 
   """
   The recurring payment this movement paid (one query per movement; for the detail, not lists)
@@ -5253,6 +5298,13 @@ type TransactionLoanPaymentItem {
 
   """Of how many (0: scheduled payment)"""
   of: Int!
+}
+
+"""What a movement pays (list cards show it as a chip)"""
+enum TransactionPaymentLink {
+  installments
+  loan
+  recurring
 }
 
 """The recurring payment a movement paid"""
@@ -5690,6 +5742,14 @@ input UpdateScreenshotLineInput {
   """
   include: Boolean
   merchant: String
+
+  """The movement's notes; "" or null clears them"""
+  notes: String
+
+  """
+  The scheduled payment it pays (an occurrence id, virtual ids too); null: none (also undoes a proposed one)
+  """
+  pays: ID
 }
 
 input UpdateStatementLineInput {

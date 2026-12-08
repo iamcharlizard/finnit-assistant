@@ -68,6 +68,9 @@ export function useDetailActions(
         };
       case 'linkCardInstallment':
         return { label: t('linkCardInstallment.action'), icon: CalendarClock, run: () => open({ name: 'card' }) };
+      case 'unlinkCardInstallment':
+        // The sheet shows the purchase it is and asks before unlinking.
+        return { label: t('unlinkCardInstallment.action'), icon: Unlink, run: () => open({ name: 'card' }) };
       case 'linkInstallmentsReversal':
         return { label: t('installmentsReversal.action'), icon: CalendarSync, run: () => open({ name: 'reversal' }) };
       case 'unlinkInstallmentsReversal':
@@ -75,8 +78,11 @@ export function useDetailActions(
         return { label: t('installmentsReversal.unlink'), icon: Unlink, run: () => open({ name: 'reversal' }) };
       case 'linkLoan':
         return { label: tl('linkAction'), icon: Landmark, run: () => open({ name: 'linkLoan' }) };
-      case 'unlinkLoan':
-        return { label: tl('unlink.action'), icon: Unlink, run: () => open({ name: 'unlinkLoan' }) };
+      case 'unlinkLoan': {
+        // One per loan (listed apart below); this is the first one.
+        const [loan] = view.loanUnlinks;
+        return { label: tl('unlink.fromLoan'), icon: Unlink, run: () => loan && open({ name: 'unlinkLoan', occurrenceId: loan.occurrenceId }) };
+      }
       case 'merge':
         return { label: t('markDuplicate'), icon: CopyCheck, run: () => open({ name: 'merge' }) };
       case 'recalculate':
@@ -112,5 +118,15 @@ export function useDetailActions(
     }
   };
 
-  return detailActionKeys(view).map((key) => ({ key, ...spec(key) }));
+  return detailActionKeys(view).flatMap((key): DetailAction[] =>
+    // "Desligar de …" once per loan when it pays several.
+    key === 'unlinkLoan' && view.loanUnlinks.length > 1
+      ? view.loanUnlinks.map((loan) => ({
+          key: `unlinkLoan:${loan.occurrenceId}`,
+          label: tl('unlink.fromNamed', { name: loan.name }),
+          icon: Unlink,
+          run: () => open({ name: 'unlinkLoan', occurrenceId: loan.occurrenceId }),
+        }))
+      : [{ key, ...spec(key) }],
+  );
 }

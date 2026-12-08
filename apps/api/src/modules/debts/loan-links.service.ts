@@ -11,6 +11,7 @@ import {
   ConflictError,
   NotFoundError,
   ValidationError,
+  LinkConflictError,
 } from '../../common/exceptions/graphql-error.exception';
 import { toLocalDateOnly } from '../../common/utils/local-date.util';
 import { RecurringExpensesService } from '../recurring-expenses/recurring-expenses.service';
@@ -322,7 +323,8 @@ export class LoanLinksService {
     if (!occurrence)
       throw new NotFoundError('Scheduled loan payment not found');
     if (occurrence.transactionId) {
-      throw new ConflictError(
+      throw new LinkConflictError(
+        'paymentAlreadyLinked',
         'This payment is already linked to a movement; unlink it first',
       );
     }
@@ -339,6 +341,7 @@ export class LoanLinksService {
       include: {
         debtPayments: { select: { id: true } },
         recurringPayment: { select: { id: true } },
+        debtPurchase: { select: { id: true } },
         category: { select: { key: true } },
       },
     });
@@ -346,8 +349,15 @@ export class LoanLinksService {
     if (movement.type !== TransactionType.expense) {
       throw new ValidationError('Only an expense can pay a loan');
     }
-    if (movement.debtPayments.length > 0 || movement.recurringPayment) {
-      throw new ConflictError('This movement already pays something else');
+    if (
+      movement.debtPayments.length > 0 ||
+      movement.recurringPayment ||
+      movement.debtPurchase
+    ) {
+      throw new LinkConflictError(
+        'movementAlreadyLinked',
+        'This movement already pays something else',
+      );
     }
     return movement;
   }

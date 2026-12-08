@@ -98,6 +98,11 @@ export function TransactionListCard({
           ? 'pending'
           : row.variant
       }
+      link={
+        row.link
+          ? { kind: row.link, label: t(`finance.paymentLink.${row.link}`) }
+          : undefined
+      }
       status={
         showStatus || cancelled
           ? cancelled

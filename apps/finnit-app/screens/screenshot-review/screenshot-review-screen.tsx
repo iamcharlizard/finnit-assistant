@@ -8,7 +8,14 @@ import {
   NEW_ENTRY_DATA_QUERY,
   type NewEntryData,
 } from '@finnit/core/new-entry/graphql';
+import { todayKey } from '@finnit/core/finance/dates';
 import { accountOptions } from '@finnit/core/new-entry/options';
+import {
+  PAYABLE_PAYMENTS_QUERY,
+  payableOptions,
+  type PayablePaymentsResult,
+} from '@finnit/core/recurring/pay';
+import { linePayableOptions, screenshotPayableVariables } from '@finnit/core/screenshots/payments';
 import { buildScreenshotReview, maskScreenshotReview } from '@finnit/core/screenshots/view';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
@@ -22,6 +29,7 @@ import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { CHECK_CLASS } from './components/check-class';
 import { LineEditor } from './components/line-editor';
 import { LineRow } from './components/line-row';
+import { ScreenshotPreview } from './components/screenshot-preview';
 import { ScreenshotStatus } from './components/screenshot-status';
 import { useScreenshotImport } from './components/use-screenshot-import';
 
@@ -44,6 +52,22 @@ export function ScreenshotReviewScreen() {
   const [editing, setEditing] = React.useState<string | null>(null);
   const { shot, loadError, reading, busy, error, load, chooseAccount, changeLine, finish, save, discard } =
     useScreenshotImport(id);
+  // "Es el pago de…": the payments the movements can pay, reaching the oldest one.
+  const today = todayKey();
+  const firstDay = shot?.lines.map((line) => line.date).sort()[0];
+  const [payableResult] = useQuery<PayablePaymentsResult>({
+    query: PAYABLE_PAYMENTS_QUERY,
+    variables: React.useMemo(
+      () => screenshotPayableVariables(firstDay ? { lines: [{ date: firstDay }] } : null, today),
+      [firstDay, today],
+    ),
+    pause: !shot?.account,
+    requestPolicy: 'cache-and-network',
+  });
+  const payable = React.useMemo(
+    () => payableOptions(payableResult.data?.upcomingPayments ?? [], today, l),
+    [payableResult.data, today, l],
+  );
 
   const { hidden } = useAmountsVisibility();
   const built = shot?.status === 'needs_review' ? buildScreenshotReview(shot, l) : null;
@@ -89,6 +113,8 @@ export function ScreenshotReviewScreen() {
         </TwView>
       }
     >
+      <ScreenshotPreview id={shot.id} />
+
       <TwView className="gap-1">
         <Select
           label={t('review.account')}
@@ -118,6 +144,9 @@ export function ScreenshotReviewScreen() {
         {t('review.read', { count: shot.movementsRead })}
         {review.toCheck > 0 ? ` · ${t('review.toCheck', { count: review.toCheck })}` : ''}
       </Text>
+      {review.toCheck > 0 ? (
+        <Text className="-mt-1 px-1 text-xs text-on-surface-variant">{t('review.checkHint')}</Text>
+      ) : null}
 
       {shot.account ? (
         <TwView className="gap-2">
@@ -128,6 +157,7 @@ export function ScreenshotReviewScreen() {
               busy={busy}
               onToggle={(include) => void changeLine(row.id, { include })}
               onEdit={() => setEditing(row.id)}
+              onUndoPayment={() => void changeLine(row.id, { pays: null })}
             />
           ))}
         </TwView>
@@ -152,6 +182,7 @@ export function ScreenshotReviewScreen() {
           row={editingRow}
           currency={shot.account?.currency ?? 'MXN'}
           categories={categories}
+          payOptions={linePayableOptions(shot, editingLine, payable, today, l)}
           busy={busy}
           onCancel={() => setEditing(null)}
           onSave={async (change) => {

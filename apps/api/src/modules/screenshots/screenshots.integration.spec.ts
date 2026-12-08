@@ -25,6 +25,7 @@ import { LineMaterializerService } from '../statements/reconciliation/line-mater
 import { ReconciliationService } from '../statements/reconciliation/reconciliation.service';
 import { S3StorageService } from '../storage/s3-storage.service';
 import { BANAMEX_SCREENSHOT } from './banamex-screenshot.fixture';
+import { ScreenshotPaymentsService } from './screenshot-payments.service';
 import { ScreenshotsService } from './screenshots.service';
 
 const DATABASE_URL = process.env.SCREENSHOTS_TEST_DATABASE_URL;
@@ -86,6 +87,14 @@ const PNG = Buffer.from(
         {
           provide: RecurringExpensesService,
           useValue: { markPaidInTransaction: jest.fn() },
+        },
+        {
+          provide: ScreenshotPaymentsService,
+          useValue: {
+            suggest: jest.fn().mockResolvedValue(undefined),
+            describe: jest.fn().mockResolvedValue(new Map()),
+            link: jest.fn().mockResolvedValue(new Map()),
+          },
         },
       ],
     }).compile();

@@ -1,6 +1,7 @@
 import type { GqlRunner } from '@finnit/core/graphql/request';
 import type { DayKey } from '@finnit/core/finance/dates';
 import { requestErrorMessage } from '@finnit/core/graphql/request';
+import { linkErrorKey } from '@finnit/core/transaction-detail/link-errors';
 import type { Translate } from '@finnit/core/i18n/translator';
 import {
   buildCreateDebtInput,
@@ -462,13 +463,17 @@ const MESSAGES: [RegExp, Parameters<Translate>[0]][] = [
 
 export function debtErrorMessage(error: unknown, t: Translate): string {
   const cause = error instanceof PaymentLinkError ? error.reason : error;
+  const linked = linkErrorKey(cause);
   const message = (cause as { message?: string } | null)?.message ?? '';
   const known = MESSAGES.find(([pattern]) => pattern.test(message));
+  // The area's own wording first (it may say "gasto"), then the API's reason.
   const text = known
     ? t(known[1])
-    : (cause as { code?: string } | null)?.code === 'INTERNAL_SERVER_ERROR'
-      ? t('errors.unexpected')
-      : requestErrorMessage(cause, t);
+    : linked
+      ? t(linked)
+      : (cause as { code?: string } | null)?.code === 'INTERNAL_SERVER_ERROR'
+        ? t('errors.unexpected')
+        : requestErrorMessage(cause, t);
   if (error instanceof PaymentLinkError) {
     return t('debts.errors.paymentNotLinked', { reason: text });
   }

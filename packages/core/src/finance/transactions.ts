@@ -11,7 +11,7 @@ import {
 import { accountLabel } from './accounts';
 import { dayHeading, dayKeyOf, shortDate, timeOf, type DayKey } from './dates';
 import { formatMoney } from './money';
-import type { ApiTransaction } from './types';
+import type { ApiTransaction, PaymentLinkKind } from './types';
 
 /** A transaction row, ready to render (plain data, safe to send to the client). */
 export interface TransactionRow {
@@ -34,6 +34,8 @@ export interface TransactionRow {
   day: DayKey;
   /** Private alias: show a lock next to the title. */
   isPrivate: boolean;
+  /** What it pays (a chip on the card): recurring, loan or installments. */
+  link: PaymentLinkKind | null;
 }
 
 export type MovementStatus =
@@ -181,6 +183,7 @@ export function toTransactionRow(
             : categoryIconKey(categories, tx.category?.id),
     day,
     isPrivate: Boolean(tx.isPrivate),
+    link: tx.type === 'transfer' ? null : (tx.paymentLink ?? null),
   };
 }
 

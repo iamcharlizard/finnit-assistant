@@ -6,7 +6,11 @@ import { useTranslations } from 'next-intl';
 import { toast } from '@finnit/ui/components/ui/toaster';
 
 import type { ConfirmRequest } from '@/components/admin/confirm-dialog';
-import { runPaymentAction } from '@finnit/core/recurring/api';
+import {
+  recurringErrorMessage,
+  runPaymentAction,
+} from '@finnit/core/recurring/api';
+import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import {
   transactionErrorMessage,
   updateTransaction,
@@ -27,7 +31,12 @@ export function useDetailCommands(transactionId: string) {
   const [applying, setApplying] = React.useState(false);
 
   /** Runs one change, then tells the user and reloads (or says why not). */
-  function run(change: Promise<unknown>, done: string) {
+  function run(
+    change: Promise<unknown>,
+    done: string,
+    errorText: (error: unknown) => string = (error) =>
+      transactionErrorMessage(error, t),
+  ) {
     setApplying(true);
     change
       .then(() => {
@@ -35,7 +44,7 @@ export function useDetailCommands(transactionId: string) {
         host.refresh();
       })
       .catch((error: unknown) => {
-        toast.error(transactionErrorMessage(error, t));
+        toast.error(errorText(error));
       })
       .finally(() => setApplying(false));
   }
@@ -75,6 +84,7 @@ export function useDetailCommands(transactionId: string) {
         run(
           runPaymentAction('reopen', occurrenceId, gql),
           tt('unlinkRecurring.done'),
+          (error) => linkErrorMessage(error, t, recurringErrorMessage),
         );
       },
     });

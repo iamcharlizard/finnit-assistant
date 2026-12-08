@@ -207,6 +207,22 @@ describe('categories', () => {
 });
 
 describe('transactions', () => {
+  it('carries what the movement pays, never for a transfer side', () => {
+    assert.equal(toTransactionRow(tx(), CATEGORIES, es).link, null);
+    assert.equal(
+      toTransactionRow(tx({ paymentLink: 'recurring' }), CATEGORIES, es).link,
+      'recurring',
+    );
+    assert.equal(
+      toTransactionRow(
+        tx({ type: 'transfer', paymentLink: 'loan' }),
+        CATEGORIES,
+        es,
+      ).link,
+      null,
+    );
+  });
+
   it('signs and colors by direction', () => {
     const expense = toTransactionRow(
       tx({ category: { id: 'rest', name: 'Restaurantes', parentId: 'food' } }),

@@ -18,6 +18,7 @@ import {
   NotFoundError,
   ValidationError,
   LenderReopenRequiredError,
+  LinkConflictError,
 } from '../../common/exceptions/graphql-error.exception';
 import { PaginationUtil } from '../../common/utils/pagination.util';
 import {
@@ -176,7 +177,8 @@ export class RecurringExpensesService {
         error.code === 'P2002' &&
         JSON.stringify(error.meta ?? {}).includes('transactionId')
       ) {
-        throw new ConflictError(
+        throw new LinkConflictError(
+          'movementAlreadyLinked',
           'One of these movements already pays another recurring expense',
         );
       }
@@ -609,7 +611,8 @@ export class RecurringExpensesService {
         throw new NotFoundError('Transaction not found');
       }
       if (transaction.recurringPayment) {
-        throw new ConflictError(
+        throw new LinkConflictError(
+          'movementAlreadyLinked',
           'This transaction already pays another recurring expense',
         );
       }

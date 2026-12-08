@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { ActivityIndicator } from 'react-native';
-import { Lock, Pencil, type LucideIcon } from 'lucide-react-native';
+import { CalendarClock, HandCoins, Lock, Pencil, Repeat, type LucideIcon } from 'lucide-react-native';
 
 import { cn } from '../../lib/utils';
 import { TwPressable, TwTextInput, TwView } from '../../lib/tw';
@@ -11,6 +11,14 @@ import { Text } from '../ui/text';
 
 type CardVariant = 'income' | 'expense' | 'pending' | 'failed';
 type CardStatusVariant = 'completado' | 'info' | 'pendiente' | 'fallida' | 'cancelada';
+/** What the movement pays: a recurring payment, a loan's, a purchase in installments. */
+type CardLinkKind = 'recurring' | 'loan' | 'installments';
+
+/** A chip on the card's second line ("Recurrente", "Préstamo", "Meses"). */
+interface CardLink {
+  kind: CardLinkKind;
+  label: string;
+}
 
 interface TransactionCardRename {
   editLabel: string;
@@ -28,6 +36,8 @@ interface TransactionCardProps {
   amount: string;
   icon: LucideIcon;
   variant: CardVariant;
+  /** What it pays: a small chip at the start of the second line (same height). */
+  link?: CardLink;
   status?: { label: string; variant: CardStatusVariant };
   onOpen?: () => void;
   openLabel?: string;
@@ -92,6 +102,7 @@ function TransactionCard({
   amount,
   icon,
   variant,
+  link,
   status,
   onOpen,
   openLabel,
@@ -213,9 +224,12 @@ function TransactionCard({
               ) : null}
             </TwView>
           )}
-          <Text numberOfLines={1} className="mt-0.5 text-xs text-on-surface-variant">
-            {category} · {time}
-          </Text>
+          <TwView className="mt-0.5 flex-row items-center gap-1.5">
+            {link ? <LinkChip link={link} /> : null}
+            <Text numberOfLines={1} className="shrink text-xs text-on-surface-variant">
+              {category} · {time}
+            </Text>
+          </TwView>
         </TwView>
         <TwView className="ml-2 shrink-0 items-end">
           {/* Cancelled by the bank: shown, but it counts nowhere. */}
@@ -235,4 +249,22 @@ function TransactionCard({
   );
 }
 
-export { type CardTone, TransactionCard, type CardStatusVariant, type CardVariant, type TransactionCardProps, type TransactionCardRename };
+const LINK_ICONS: Record<CardLinkKind, LucideIcon> = {
+  recurring: Repeat,
+  loan: HandCoins,
+  installments: CalendarClock,
+};
+
+/** "Recurrente" / "Préstamo" / "Meses": as tall as the line it sits on. */
+function LinkChip({ link }: { link: CardLink }) {
+  return (
+    <TwView className="h-4 shrink-0 flex-row items-center gap-0.5 rounded-full border border-outline bg-surface px-1.5">
+      <Icon icon={LINK_ICONS[link.kind]} size={10} color="--on-surface-variant" />
+      <Text weight="medium" numberOfLines={1} className="text-[10px] text-on-surface-variant" style={{ lineHeight: 12 }}>
+        {link.label}
+      </Text>
+    </TwView>
+  );
+}
+
+export { type CardLink, type CardLinkKind, type CardTone, TransactionCard, type CardStatusVariant, type CardVariant, type TransactionCardProps, type TransactionCardRename };

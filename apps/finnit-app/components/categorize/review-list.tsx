@@ -72,17 +72,41 @@ export function ReviewList({
   const { t, locale } = l;
   const gql = useGql();
   const [page, setPage] = React.useState<CategorizePageData>(initial);
-  // A refresh of the screen brings a new first page.
+  // A refresh of the screen brings a new first page. With the same filters
+  // and more rows loaded, those stay until they come back (the effect
+  // below), so the list doesn't shrink and the scroll doesn't jump up.
   const [seed, setSeed] = React.useState(initial);
+  const filtersKey = JSON.stringify(filters);
+  const [seedFilters, setSeedFilters] = React.useState(filtersKey);
+  const [reloadRows, setReloadRows] = React.useState(0);
   if (seed !== initial) {
     setSeed(initial);
-    setPage(initial);
+    setSeedFilters(filtersKey);
+    const loadedRows = page.transactions.length;
+    if (seedFilters === filtersKey && initial.hasNextPage && loadedRows > initial.transactions.length) {
+      setReloadRows(loadedRows);
+    } else {
+      setReloadRows(0);
+      setPage(initial);
+    }
   }
   const [selection, setSelection] = React.useState<ReadonlySet<string>>(
     () => new Set(),
   );
   const [busy, setBusy] = React.useState<Busy>(null);
   const [loadingMore, setLoadingMore] = React.useState(false);
+  React.useEffect(() => {
+    if (reloadRows === 0) return;
+    let live = true;
+    fetchPage(filters, { loaded: reloadRows }, gql)
+      .then((next) => live && setPage(next))
+      .catch(() => live && setPage(initial));
+    return () => {
+      live = false;
+    };
+    // Only when a refresh asks for the loaded rows again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed, reloadRows]);
   const index = React.useMemo(() => indexCategories(categories), [categories]);
   const rows = React.useMemo(
     () => page.transactions.map((tx) => toCategorizeRow(tx, index, l)),

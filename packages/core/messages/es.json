@@ -459,24 +459,6 @@
     "next": "Mes siguiente"
   },
   "dashboard": {
-    "toastDemo": {
-      "title": "Probar avisos (temporal)",
-      "success": "Éxito",
-      "error": "Error",
-      "warning": "Advertencia",
-      "info": "Información",
-      "update": "Actualización",
-      "sync": "Sincronización",
-      "position": "Posición",
-      "successTitle": "Cambios guardados",
-      "successBody": "El movimiento se guardó y tus saldos ya están al día.",
-      "errorTitle": "No se pudo guardar",
-      "errorBody": "Revisa tu conexión e inténtalo de nuevo. Si el problema sigue, cuéntanos desde Ayuda y soporte para que lo revisemos.",
-      "warningTitle": "Revisa este pago",
-      "warningBody": "El monto es distinto al de meses anteriores.",
-      "infoTitle": "Tienes movimientos por clasificar",
-      "syncBody": "El servidor rechazó estos cambios. Ábrelos para editarlos o descartarlos."
-    },
     "noAccountsTitle": "Aún no tienes cuentas",
     "noAccountsDescription": "Conecta tu banco para ver tus saldos aquí.",
     "noAccountsDescriptionManual": "Agrega una cuenta para ver tus saldos aquí.",

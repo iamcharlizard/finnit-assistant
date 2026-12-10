@@ -5,7 +5,8 @@ import { PrismaService } from '../services/prisma.service';
 /**
  * The commit the running image was built from: `GIT_SHA`, a build argument
  * the deploy workflow sets to the pushed commit (`apps/api/Dockerfile`).
- * The app's EAS workflow waits until production reports the commit it needs.
+ * The app's TestFlight workflow (.github/workflows/ios-testers.yml) waits
+ * until production reports the commit it needs.
  */
 export function deployedCommit(env: NodeJS.ProcessEnv = process.env): string {
   return env.GIT_SHA?.trim() || 'unknown';

@@ -1,12 +1,14 @@
 name: Release app to the App Store
 
-# Starts the app's EAS workflow apps/finnit-app/.eas/workflows/release.yml on
-# `main`: what the TestFlight testers approved goes to the store.
-#   native code changed → production build + submit to App Store Connect
-#     (attach the build to the version and send it to review by hand), then
-#     the version on `testing` is bumped (bump-app-version.yml)
-#   JavaScript only → the testers' update is republished to `production`,
-#     unless "Force a native build" is checked: then a new build + submit
+# Publishes what the TestFlight testers approved, from GitHub Actions on
+# `main` (no EAS Workflows, so no Expo CI/CD minutes: only the build runs on
+# EAS).
+#   no `production` build with this native fingerprint (or "Force a native
+#     build") → new `production` build on EAS, submitted to App Store Connect
+#     (attach it to the version and send it to review by hand), then the
+#     version on `testing` is bumped (bump-app-version.yml)
+#   otherwise → the latest `testflight` update for that runtime is
+#     republished to channel `production` (the same bundle testers have)
 # Needs the EXPO_TOKEN secret (an Expo robot user's token, role Developer) in
 # the `production` GitHub environment. Details: docs/operations/ios-release.md
 # → "Release pipeline".
@@ -30,12 +32,18 @@ concurrency:
 
 permissions:
   contents: read
+  # Starts bump-app-version.yml after a new store binary.
+  actions: write
 
 jobs:
   release:
-    name: Start release.yml on EAS
+    name: Build or promote for the App Store
     runs-on: ubuntu-24.04
     environment: production
+    # A new build waits for EAS to build and submit it.
+    timeout-minutes: 120
+    env:
+      APP_VARIANT: production
     defaults:
       run:
         working-directory: apps/finnit-app
@@ -51,7 +59,6 @@ jobs:
           node-version: 22
           cache: pnpm
 
-      # eas-cli reads the project's app config (app.config.ts imports expo).
       - name: Install the app's dependencies
         run: pnpm install --frozen-lockfile --filter finnit-app...
 
@@ -60,17 +67,44 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Run release.yml on main
-        env:
-          BUMP: ${{ inputs.bump }}
-          MODE: ${{ inputs.force_build && 'build' || 'auto' }}
+      - name: Look for a production build with this native code
+        id: find
         run: |
-          set -o pipefail
-          eas workflow:run .eas/workflows/release.yml --ref main -F "bump=$BUMP" -F "mode=$MODE" --non-interactive | tee run.log
-          url=$(grep -Eo 'https://expo\.dev/[^ ]+/workflows/[^ ]+' run.log | tail -1 || true)
+          set -euo pipefail
+          build=$(bash scripts/ci/find-build.sh production)
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Existing production build with this fingerprint: ${build:-none}"
+
+      - name: New store build, submitted to App Store Connect
+        id: build
+        if: ${{ steps.find.outputs.build == '' || inputs.force_build }}
+        run: |
+          set -euo pipefail
+          # Waits for the build and its submission, so the version is bumped
+          # only once App Store Connect has the binary.
+          eas build -p ios --profile production --auto-submit --non-interactive --wait
+          echo "released=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_OUTPUT"
           {
-            echo "Started **release.yml** on \`main\` (bump: \`$BUMP\`, mode: \`$MODE\`)."
-            if [ -n "$url" ]; then echo "Follow it on EAS: $url"; fi
-            echo
-            echo "If it builds a new binary: in App Store Connect attach that build (the highest build number, uploaded by release.yml) to the version and send it to review."
+            echo "Built and submitted a **production** binary."
+            echo "In App Store Connect attach that build (the highest build number) to the version and send it to review."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # App Store Connect rejects later builds with this version, so
+      # bump-app-version.yml bumps it on `testing` (where the version lives).
+      # If this fails, run it by hand: Actions → Bump app version.
+      - name: Bump the app version on testing
+        if: ${{ steps.build.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
+          RELEASED: ${{ steps.build.outputs.released }}
+        run: |
+          gh workflow run bump-app-version.yml --ref main -f "bump=$BUMP" -f "version_released=$RELEASED"
+          echo "Asked for a **$BUMP** bump on \`testing\` (released $RELEASED): Actions → Bump app version." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Promote the testflight update to production
+        if: ${{ steps.find.outputs.build != '' && !inputs.force_build }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci/promote-update.sh "${{ steps.find.outputs.fingerprint }}"
+          echo "Promoted the latest **testflight** update to channel **production**." >> "$GITHUB_STEP_SUMMARY"

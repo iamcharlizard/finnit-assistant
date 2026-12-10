@@ -4873,6 +4873,14 @@
     }
   },
   "profileMenu": {
+    "help": {
+      "title": "Ayuda",
+      "tour": "Ver el recorrido",
+      "tourHint": "La bienvenida y un recorrido por la app.",
+      "setup": "Configurar mi cuenta",
+      "setupHint": "Retoma «Configura tu cuenta»: {progress}.",
+      "setupDoneHint": "Ya completaste los pasos; vuelve a verlos en Inicio."
+    },
     "open": "Menú de tu perfil",
     "systemMode": "Como el sistema",
     "settings": "Configuración",
@@ -5682,6 +5690,7 @@
     "firstDownload": "Preparando tus datos sin conexión… {percent}%",
     "pendingTitle": "{count, plural, one {# cambio por subir} other {# cambios por subir}}",
     "nothingPending": "Todo está al día.",
+    "needsAttention": "Hay cambios por revisar",
     "rejectedTitle": "No se pudieron guardar",
     "blocked": "Depende de un cambio que no se guardó",
     "discard": "Descartar",

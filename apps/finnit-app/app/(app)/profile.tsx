@@ -9,7 +9,9 @@ import { Avatar } from '@finnit/ui-native/components/ui/avatar';
 import { Separator } from '@finnit/ui-native/components/ui/separator';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
+import { SyncStatusButton } from '@/components/offline/sync-status-button';
 import { ThemePicker } from '@/components/settings/theme-picker';
+import { ProfileHelpRows } from '@/components/shell/profile-help-rows';
 import { MenuRow as Row } from '@/components/shell/menu-row';
 import { useAuth } from '@/contexts/AuthContext';
 import { avatarSource } from '@/lib/profile/avatar';
@@ -23,8 +25,9 @@ const MODES: { value: AppearancePreference; icon: LucideIcon }[] = [
 ];
 
 /**
- * The profile menu (the web's avatar dropdown): light / dark / system,
- * the palette (saved on this device), Settings and sign out.
+ * The profile menu (the web's avatar dropdown): who's signed in with the
+ * sync status, light / dark / system, the palette (saved on this device),
+ * help (the tour, "Configurar mi cuenta"), Settings and sign out.
  */
 export default function ProfileSheet() {
   const t = useTranslations('profileMenu');
@@ -50,6 +53,8 @@ export default function ProfileSheet() {
             {user.email}
           </Text>
         </TwView>
+        {/* The sync status (and its sheet) next to who's signed in. */}
+        <SyncStatusButton />
       </TwView>
       <Separator className="mb-2" />
 
@@ -71,6 +76,9 @@ export default function ProfileSheet() {
         {tt('previewLabel')}
       </Text>
       <ThemePicker />
+
+      <Separator className="my-2" />
+      <ProfileHelpRows />
 
       <Separator className="my-2" />
       <Row

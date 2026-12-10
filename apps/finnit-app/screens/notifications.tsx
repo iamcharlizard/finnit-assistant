@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
-import { BellOff, CheckCheck } from 'lucide-react-native';
+import { BellOff, CheckCheck, CloudOff } from 'lucide-react-native';
 
 import { todayKey } from '@finnit/core/finance/dates';
 import type { Connection } from '@finnit/core/finance/types';
@@ -22,27 +22,36 @@ import { TwView } from '@finnit/ui-native/lib/tw';
 import { FilterChipGroup } from '@finnit/ui-native/components/finance/filter-chip-group';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
+import { Skeleton } from '@finnit/ui-native/components/ui/skeleton';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { NotificationRow } from '@/components/notifications/notification-row';
-import { Screen } from '@/components/shell/screen';
+import { FormSheetScreen } from '@/components/shell/form-sheet';
 import { useGql } from '@/lib/graphql/runner';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitNotificationsChanged } from '@/lib/notifications/events';
 import { appHref } from '@/lib/nav/app-href';
 
-/** Notificaciones: all or unread, mark as read, "Cargar más" (the web's /notifications). */
+/** The sheet slides away before the notification's screen opens. */
+const DISMISS_DELAY = 350;
+
+/**
+ * Notificaciones, a sheet over Inicio (its bell): all or unread, mark as
+ * read, "Cargar más" (the web's /notifications). Opening one closes the
+ * sheet and goes to its screen.
+ */
 export function NotificationsScreen() {
   const t = useTranslations('notifications');
   const tc = useTranslations('common');
+  const tr = useTranslations();
   const l = useLocalizer();
   const gql = useGql();
   const router = useRouter();
   const [filter, setFilter] = React.useState<NotificationFilter>('all');
   const today = todayKey();
-  const { view, loading, error, refreshing, refresh } = useView({
+  const { view, loading, error, refresh } = useView({
     query: NOTIFICATIONS_QUERY,
     variables: { first: PAGE_SIZE, after: null, unread: filter === 'unread' || null },
     build: (data: { notifications: Connection<ApiNotification> }, loc) => toNotificationPage(data.notifications, today, loc),
@@ -68,7 +77,11 @@ export function NotificationsScreen() {
       }
     }
     // Admin panel links (support requests) only open on the web.
-    if (item.href && !isAdminHref(item.href.split('?')[0] ?? '')) router.push(appHref(item.href));
+    if (item.href && !isAdminHref(item.href.split('?')[0] ?? '')) {
+      const href = appHref(item.href);
+      router.back();
+      setTimeout(() => router.push(href), DISMISS_DELAY);
+    }
   }
 
   async function markAll() {
@@ -104,49 +117,59 @@ export function NotificationsScreen() {
   }
 
   return (
-    <Screen
+    <FormSheetScreen
       title={t('title')}
-      help={t('subtitle')}
-      back
-      withBottomNav={false}
-      loading={loading}
-      error={error}
-      refreshing={refreshing}
-      onRefresh={refresh}
+      description={t('subtitle')}
+      back={{ kind: 'close', label: tc('close'), onPress: () => router.back() }}
     >
-      <TwView className="gap-5">
-        <TwView className="flex-row flex-wrap items-center justify-between gap-3">
-          <FilterChipGroup
-            accessibilityLabel={t('filterLabel')}
-            items={[
-              { value: 'all', label: t('filters.all') },
-              { value: 'unread', label: t('filters.unread') },
-            ]}
-            activeValue={filter}
-            onSelect={(value) => setFilter(value as NotificationFilter)}
-          />
-          {items.some((item) => item.unread) ? (
-            <Button variant="ghost" size="sm" icon={CheckCheck} label={t('markAllRead')} disabled={markingAll} onPress={markAll} />
+      {error && !view ? (
+        <EmptyState
+          icon={CloudOff}
+          title={tr('errors.loadFailedTitle')}
+          description={tr('errors.loadFailedDescription')}
+          action={{ label: tc('retry'), onPress: () => void refresh() }}
+        />
+      ) : loading && !view ? (
+        <TwView className="gap-2" accessibilityLabel={tc('loading')}>
+          {[0, 1, 2, 3].map((n) => (
+            <Skeleton key={n} className="h-16 w-full rounded-2xl" />
+          ))}
+        </TwView>
+      ) : (
+        <TwView className="gap-5">
+          <TwView className="flex-row flex-wrap items-center justify-between gap-3">
+            <FilterChipGroup
+              accessibilityLabel={t('filterLabel')}
+              items={[
+                { value: 'all', label: t('filters.all') },
+                { value: 'unread', label: t('filters.unread') },
+              ]}
+              activeValue={filter}
+              onSelect={(value) => setFilter(value as NotificationFilter)}
+            />
+            {items.some((item) => item.unread) ? (
+              <Button variant="ghost" size="sm" icon={CheckCheck} label={t('markAllRead')} disabled={markingAll} onPress={markAll} />
+            ) : null}
+          </TwView>
+          {items.length === 0 ? (
+            <EmptyState icon={BellOff} title={filter === 'unread' ? t('emptyUnread') : t('empty')} description={t('emptyDescription')} />
+          ) : (
+            <>
+              <Text accessibilityLiveRegion="polite" className="px-1 text-xs text-on-surface-variant">
+                {t('count', { shown: String(items.length), total: page.totalCount })}
+              </Text>
+              <TwView className="gap-2">
+                {items.map((item) => (
+                  <NotificationRow key={item.id} item={item} onOpen={(i) => void open(i)} />
+                ))}
+              </TwView>
+            </>
+          )}
+          {page.hasNextPage ? (
+            <Button variant="outline" className="w-full" label={loadingMore ? tc('loading') : tc('loadMore')} disabled={loadingMore} onPress={loadMore} />
           ) : null}
         </TwView>
-        {items.length === 0 ? (
-          <EmptyState icon={BellOff} title={filter === 'unread' ? t('emptyUnread') : t('empty')} description={t('emptyDescription')} />
-        ) : (
-          <>
-            <Text accessibilityLiveRegion="polite" className="px-1 text-xs text-on-surface-variant">
-              {t('count', { shown: String(items.length), total: page.totalCount })}
-            </Text>
-            <TwView className="gap-2">
-              {items.map((item) => (
-                <NotificationRow key={item.id} item={item} onOpen={(i) => void open(i)} />
-              ))}
-            </TwView>
-          </>
-        )}
-        {page.hasNextPage ? (
-          <Button variant="outline" className="w-full" label={loadingMore ? tc('loading') : tc('loadMore')} disabled={loadingMore} onPress={loadMore} />
-        ) : null}
-      </TwView>
-    </Screen>
+      )}
+    </FormSheetScreen>
   );
 }

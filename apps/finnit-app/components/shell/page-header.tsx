@@ -13,11 +13,13 @@ import { TourTarget } from '@finnit/ui-native/components/tour/tour-target';
 import { useAuth } from '@/contexts/AuthContext';
 import { useUnreadCount } from '@/lib/notifications/use-unread-count';
 import { avatarSource } from '@/lib/profile/avatar';
-import { SyncStatusButton } from '@/components/offline/sync-status-button';
+import { SyncStatusBadge } from '@/components/offline/sync-status-badge';
+import { useSyncIndicator } from '@/components/offline/use-sync-indicator';
 
 /**
  * A screen's heading in the floating top bar, like the web's PageHeader:
- * title, the notifications bell and the avatar (profile menu). `Screen`
+ * title and the avatar (profile menu, with the sync status as a small
+ * badge); Inicio also has the notifications bell, at the start. `Screen`
  * renders the subtitle and actions itself, in the scrolling content. With `back`, a button before the title goes back.
  * `help` (what the screen is for) opens from a question mark next to the title.
  */
@@ -26,17 +28,22 @@ export function PageHeader({
   back,
   help,
   tools,
+  notifications = false,
 }: {
+  /** Empty: no title (Inicio). */
   title: string;
   back?: boolean;
   help?: string;
   /** Icon buttons before the bell (e.g. Deudas' "+"). */
   tools?: React.ReactNode;
+  /** The notifications bell, at the start of the bar (only Inicio has it). */
+  notifications?: boolean;
 }) {
   const router = useRouter();
   const t = useTranslations();
   const { user } = useAuth();
   const unread = useUnreadCount();
+  const sync = useSyncIndicator();
   // Every screen has an avatar: only the one shown is the tour's "profile" stop.
   const focused = useIsFocused();
   return (
@@ -59,15 +66,10 @@ export function PageHeader({
           <InfoHint label={title} text={help} icon={CircleHelp} iconSize={20} closeLabel={t('common.close')} />
         ) : null
       }
-      tools={
-        <>
-          {/* Offline or with changes waiting: the sync cloud. */}
-          <SyncStatusButton />
-          {tools}
-        </>
-      }
+      tools={tools}
       notificationCount={unread}
-      onNotificationsPress={() => router.push('/notifications')}
+      notificationsPlacement="start"
+      onNotificationsPress={notifications ? () => router.push('/notifications') : undefined}
       notificationsLabel={(count) =>
         count > 0 ? t('ui.notificationsUnread', { count }) : t('ui.notifications')
       }
@@ -76,11 +78,13 @@ export function PageHeader({
           <TourTarget id="profile" enabled={focused}>
             <TwPressable
               accessibilityRole="button"
-              accessibilityLabel={t('profileMenu.open')}
+              accessibilityLabel={`${t('profileMenu.open')}. ${sync.label}`}
               onPress={() => router.push('/profile')}
               className="size-11 items-center justify-center rounded-full"
             >
               <Avatar name={user.name} source={avatarSource(user.avatar)} size={44} className="border-2 border-primary" />
+              {/* How syncing goes (its details are in the profile menu). */}
+              <SyncStatusBadge />
             </TwPressable>
           </TourTarget>
         ) : null

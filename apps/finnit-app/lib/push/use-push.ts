@@ -86,7 +86,11 @@ export function usePushNotifications(enabled: boolean) {
       }
       const data = pushData(response.notification.request.content.data);
       const href = pushHref(data);
-      if (href) router.push(href);
+      // The list is a sheet over Inicio (only Inicio has the bell).
+      if (href === '/notifications') {
+        router.navigate('/dashboard');
+        router.push('/notifications');
+      } else if (href) router.push(href);
       if (data.notificationId) {
         void run(MARK_READ_MUTATION, { id: data.notificationId })
           .then(() => emitNotificationsChanged())

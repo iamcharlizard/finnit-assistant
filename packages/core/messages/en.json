@@ -4873,6 +4873,14 @@
     }
   },
   "profileMenu": {
+    "help": {
+      "title": "Help",
+      "tour": "Take the tour",
+      "tourHint": "The welcome and a tour of the app.",
+      "setup": "Set up my account",
+      "setupHint": "Pick up “Set up your account”: {progress}.",
+      "setupDoneHint": "You finished the steps; see them again on Home."
+    },
     "open": "Your profile menu",
     "systemMode": "Match system",
     "settings": "Settings",
@@ -5682,6 +5690,7 @@
     "firstDownload": "Getting your data ready for offline use… {percent}%",
     "pendingTitle": "{count, plural, one {# change to upload} other {# changes to upload}}",
     "nothingPending": "Everything is up to date.",
+    "needsAttention": "Some changes need your review",
     "rejectedTitle": "Couldn't be saved",
     "blocked": "Depends on a change that wasn't saved",
     "discard": "Discard",

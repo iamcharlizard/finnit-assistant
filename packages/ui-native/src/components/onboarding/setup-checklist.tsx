@@ -1,9 +1,11 @@
-import { Check, ChevronDown, ChevronRight, ChevronUp, PartyPopper } from 'lucide-react-native';
+import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated';
+import { Check, ChevronDown, ChevronRight, PartyPopper } from 'lucide-react-native';
 
 import { cn } from '../../lib/utils';
 import { TwPressable, TwView } from '../../lib/tw';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
+import { Collapsible } from '../ui/collapsible';
 import { Icon } from '../ui/icon';
 import { Progress } from '../ui/progress';
 import { Text } from '../ui/text';
@@ -127,6 +129,10 @@ function SetupChecklist({
   completed,
   className,
 }: SetupChecklistProps) {
+  // The chevron turns like CollapsibleHeading's (down while open).
+  const turn = useDerivedValue(() => withTiming(collapsed ? -90 : 0, { duration: 200 }));
+  const chevronStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
+
   if (completed) {
     return (
       <Card className={cn('gap-3 p-5', className)}>
@@ -148,33 +154,50 @@ function SetupChecklist({
 
   return (
     <Card className={cn('gap-4 p-5', className)}>
-      <TwPressable
-        accessibilityRole="button"
-        accessibilityLabel={collapsed ? labels.expand : labels.collapse}
-        accessibilityState={{ expanded: !collapsed }}
-        onPress={onToggleCollapsed}
-        className="flex-row items-start gap-3"
-      >
-        <TwView className="min-w-0 flex-1 gap-1">
+      {/* Title (it folds too) · "Ocultar" · the fold toggle, on the right. */}
+      <TwView className="flex-row items-start gap-1">
+        <TwPressable
+          // The chevron is the toggle screen readers get; this is a bigger target.
+          accessible={false}
+          onPress={onToggleCollapsed}
+          className="min-w-0 flex-1 gap-1"
+        >
           <Text accessibilityRole="header" weight="bold" className="text-lg">
             {title}
           </Text>
-          {subtitle && !collapsed ? <Text className="text-sm text-on-surface-variant">{subtitle}</Text> : null}
-        </TwView>
-        <Icon icon={collapsed ? ChevronDown : ChevronUp} size={20} color="--on-surface-variant" />
-      </TwPressable>
-
-      <TwView className="flex-row items-center gap-3">
-        <TwView className="flex-1">
-          <Progress value={total > 0 ? (done / total) * 100 : 0} accessibilityLabel={progressLabel} />
-        </TwView>
-        <Text weight="medium" className="text-xs text-on-surface-variant">
-          {progressLabel}
-        </Text>
+          {subtitle ? (
+            <Collapsible open={!collapsed}>
+              <Text className="text-sm text-on-surface-variant">{subtitle}</Text>
+            </Collapsible>
+          ) : null}
+        </TwPressable>
+        <Button variant="ghost" size="sm" label={labels.hide} className="-mt-1" onPress={onHide} />
+        <TwPressable
+          accessibilityRole="button"
+          accessibilityLabel={collapsed ? labels.expand : labels.collapse}
+          accessibilityState={{ expanded: !collapsed }}
+          onPress={onToggleCollapsed}
+          hitSlop={8}
+          className="-mr-2 -mt-1 size-9 items-center justify-center rounded-full active:bg-accent"
+        >
+          <Animated.View style={chevronStyle}>
+            <Icon icon={ChevronDown} size={20} color="--on-surface-variant" />
+          </Animated.View>
+        </TwPressable>
       </TwView>
 
-      {collapsed ? null : (
-        <TwView className="gap-1">
+      {/* No gap here: the folded steps take no room, their space is inside. */}
+      <TwView>
+        <TwView className="flex-row items-center gap-3">
+          <TwView className="flex-1">
+            <Progress value={total > 0 ? (done / total) * 100 : 0} accessibilityLabel={progressLabel} />
+          </TwView>
+          <Text weight="medium" className="text-xs text-on-surface-variant">
+            {progressLabel}
+          </Text>
+        </TwView>
+
+        <Collapsible open={!collapsed} contentStyle={{ gap: 4, paddingTop: 16 }}>
           {steps.map((step) => (
             <StepRow
               key={step.key}
@@ -185,11 +208,7 @@ function SetupChecklist({
               onUndoSkip={() => onUndoSkip(step.key)}
             />
           ))}
-        </TwView>
-      )}
-
-      <TwView className="flex-row justify-end">
-        <Button variant="ghost" size="sm" label={labels.hide} onPress={onHide} />
+        </Collapsible>
       </TwView>
     </Card>
   );

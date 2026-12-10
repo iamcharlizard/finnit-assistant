@@ -2,7 +2,6 @@ import * as React from 'react';
 import { Alert } from 'react-native';
 import { useTranslations } from 'use-intl';
 
-import { requestErrorMessage } from '@finnit/core/graphql/request';
 import {
   deleteRecurring,
   dismissSuggestion,
@@ -13,8 +12,8 @@ import {
 import { formOfSuggestion } from '@finnit/core/recurring/form';
 import type { ApiRecurringSuggestion } from '@finnit/core/recurring/types';
 import type { ExpenseItem } from '@finnit/core/recurring/view';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError, toastSaved, toastUndoable } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
@@ -36,10 +35,16 @@ export function useRecurringActions(changed: () => void) {
     setBusyKey(item.id);
     try {
       await setRecurringActive(item.id, !item.active, gql);
-      toast.success(t(item.active ? 'recurring.toasts.paused' : 'recurring.toasts.resumed', { name: item.name }));
+      // Exact reversal: the same switch back to what it was.
+      toastUndoable(
+        t(item.active ? 'recurring.toasts.paused' : 'recurring.toasts.resumed', { name: item.name }),
+        () => setRecurringActive(item.id, item.active, gql),
+        l.t,
+        { after: changed },
+      );
       changed();
     } catch (e) {
-      toast.error(recurringErrorMessage(e, l.t));
+      toastError(t(item.active ? 'recurring.toasts.pauseFailed' : 'recurring.toasts.resumeFailed'), e, l.t, recurringErrorMessage);
     } finally {
       setBusyKey(null);
     }
@@ -55,10 +60,10 @@ export function useRecurringActions(changed: () => void) {
           setBusyKey(item.id);
           try {
             await deleteRecurring(item.id, gql);
-            toast.success(t('recurring.toasts.deleted', { name: item.name }));
+            toastSaved(t('recurring.toasts.deleted', { name: item.name }), l.t);
             changed();
           } catch (e) {
-            toast.error(recurringErrorMessage(e, l.t));
+            toastError(t('recurring.toasts.deleteFailed'), e, l.t, recurringErrorMessage);
           } finally {
             setBusyKey(null);
           }
@@ -73,10 +78,10 @@ export function useRecurringActions(changed: () => void) {
       const suggested = formOfSuggestion(suggestion);
       await saveRecurring(suggested, { mode: 'suggestion', fingerprint: suggestion.fingerprint, initial: suggested }, gql);
       setGone((current) => new Set(current).add(suggestion.fingerprint));
-      toast.success(t('recurring.toasts.accepted', { name: suggestion.suggestedName }));
+      toastSaved(t('recurring.toasts.accepted', { name: suggestion.suggestedName }), l.t);
       changed();
     } catch (e) {
-      toast.error(requestErrorMessage(e, l.t));
+      toastError(t('recurring.toasts.acceptFailed'), e, l.t);
     } finally {
       setBusyKey(null);
     }
@@ -86,14 +91,14 @@ export function useRecurringActions(changed: () => void) {
     setGone((current) => new Set(current).add(suggestion.fingerprint));
     try {
       await dismissSuggestion(suggestion.fingerprint, gql);
-      toast.success(t('recurring.toasts.dismissed', { name: suggestion.suggestedName }));
+      toastSaved(t('recurring.toasts.dismissed', { name: suggestion.suggestedName }), l.t);
     } catch (e) {
       setGone((current) => {
         const next = new Set(current);
         next.delete(suggestion.fingerprint);
         return next;
       });
-      toast.error(requestErrorMessage(e, l.t));
+      toastError(t('recurring.toasts.dismissFailed'), e, l.t);
     }
   }
 

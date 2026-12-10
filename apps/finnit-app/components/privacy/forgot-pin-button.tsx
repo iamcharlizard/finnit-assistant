@@ -2,49 +2,37 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
 import { REQUEST_PRIVACY_PIN_RESET_MUTATION } from '@finnit/core/privacy/pin';
-import { GraphqlRequestError, NETWORK_ERROR } from '@finnit/core/graphql/request';
 import { cn } from '@finnit/ui-native/lib/utils';
-import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
+import { TwPressable } from '@finnit/ui-native/lib/tw';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
 /**
  * "Olvidé mi PIN" (the web's ForgotPinButton): emails the signed-in user a
  * link to choose a new privacy PIN; the link opens the app when installed.
- * After sending, it says to check the email instead of the button.
+ * After sending, a toast says to check the email (the button stays, to ask again).
  */
 export function ForgotPinButton({ className, onSent }: { className?: string; onSent?: () => void }) {
   const t = useTranslations('privacy.forgot');
-  const { t: translate } = useLocalizer();
+  const l = useLocalizer();
   const gql = useGql();
-  const [state, setState] = React.useState<'idle' | 'sending' | 'sent'>('idle');
+  const [state, setState] = React.useState<'idle' | 'sending'>('idle');
 
   async function send() {
     setState('sending');
     try {
       await gql(REQUEST_PRIVACY_PIN_RESET_MUTATION);
-      setState('sent');
-      toast.success(t('sent'));
+      toast.success(t('sent'), { description: t('sentHint') });
       onSent?.();
     } catch (e) {
+      toastError(l.t('privacy.toasts.forgotFailed'), e, l.t);
+    } finally {
       setState('idle');
-      const offline = e instanceof GraphqlRequestError && e.code === NETWORK_ERROR;
-      toast.error(offline ? translate('errors.network') : t('failed'));
     }
-  }
-
-  if (state === 'sent') {
-    return (
-      <TwView className={cn('gap-1 px-1', className)} accessibilityLiveRegion="polite">
-        <Text weight="medium" className="text-sm text-on-background">
-          {t('sent')}
-        </Text>
-        <Text className="text-xs text-on-surface-variant">{t('sentHint')}</Text>
-      </TwView>
-    );
   }
 
   return (

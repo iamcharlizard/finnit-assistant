@@ -85,7 +85,7 @@ export function PreviewBasics({
       <TwView className="items-center">
         <LogoSpinner size={40} />
       </TwView>
-      <GlassSurface className="h-16 flex-row items-center justify-around rounded-full">
+      <GlassSurface radius={32} className="h-16 flex-row items-center justify-around">
         <Text weight="medium">Inicio</Text>
         <Text weight="medium" className="text-on-surface-variant">
           Movimientos

@@ -67,8 +67,9 @@ export function usePullToRefresh({
     await waitFor(() => !refreshingNow.current, LOAD_WAIT - (Date.now() - started));
     setBusy(false);
     // Always say how it went: the loader alone doesn't tell.
-    if (synced === 'offline') toast.info(t('common.refresh.offline'));
-    else if (synced === 'error' || loaded === false) toast.error(t('common.refresh.failed'));
+    if (synced === 'offline') toast.warning(t('common.refresh.offline'));
+    else if (synced === 'error' || loaded === false)
+      toast.error(t('common.refresh.failed'), { description: t('common.refresh.failedHint') });
     else if (synced === 'slow') toast.info(t('common.refresh.slow'));
     else toast.success(t('common.refresh.done'));
   }

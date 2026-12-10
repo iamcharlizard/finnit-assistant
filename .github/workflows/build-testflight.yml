@@ -1,0 +1,69 @@
+name: Build for TestFlight
+
+# Starts the app's EAS workflow apps/finnit-app/.eas/workflows/testers.yml on
+# `main` by hand (a push to main already runs it on its own):
+#   "Force a native build" checked → a new `testflight` build, submitted to
+#     TestFlight, even when an over-the-air update would do
+#   unchecked → like a push: an OTA update on channel `testflight` when the
+#     native code is unchanged, else a new build + submit
+# Needs the EXPO_TOKEN secret (an Expo robot user's token, role Developer) in
+# the `production` GitHub environment. Details: docs/operations/ios-release.md
+# → "Release pipeline".
+
+on:
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: Force a native build + submit even when an OTA update would do
+        type: boolean
+        default: true
+
+concurrency:
+  group: build-testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testers:
+    name: Start testers.yml on EAS
+    runs-on: ubuntu-24.04
+    environment: production
+    defaults:
+      run:
+        working-directory: apps/finnit-app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # eas-cli reads the project's app config (app.config.ts imports expo).
+      - name: Install the app's dependencies
+        run: pnpm install --frozen-lockfile --filter finnit-app...
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Run testers.yml on main
+        env:
+          MODE: ${{ inputs.force_build && 'build' || 'auto' }}
+        run: |
+          set -o pipefail
+          eas workflow:run .eas/workflows/testers.yml --ref main -F "mode=$MODE" --non-interactive | tee run.log
+          url=$(grep -Eo 'https://expo\.dev/[^ ]+/workflows/[^ ]+' run.log | tail -1 || true)
+          {
+            echo "Started **testers.yml** on \`main\` (mode: \`$MODE\`)."
+            if [ -n "$url" ]; then echo "Follow it on EAS: $url"; fi
+            echo
+            echo "It waits until the production API runs main's API, then builds and submits to TestFlight (or ships an OTA update with mode auto and unchanged native code)."
+          } >> "$GITHUB_STEP_SUMMARY"

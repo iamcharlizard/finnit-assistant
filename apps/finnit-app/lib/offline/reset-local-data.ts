@@ -33,6 +33,10 @@ export function resetLocalDataIfAsked(): Promise<void> {
     await clearSession();
     await writeItem('lastUser', null);
     await writeItem('cachedMe', null);
+    // Like a fresh install: the welcome, its progress and the push prompt again.
+    await writeItem('onboarding', null);
+    await writeItem('onboardingProgress', null);
+    await writeItem('pushPrompted', null);
     clearWidget();
     await writeItem('resetLocalData', MARK);
   })().catch((error: unknown) => {

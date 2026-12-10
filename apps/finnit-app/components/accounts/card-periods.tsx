@@ -16,12 +16,12 @@ import { cn } from '@finnit/ui-native/lib/utils';
 import { TwPressable, TwScrollView, TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 import { CalendarCog } from 'lucide-react-native';
 
 import { CardPeriodSummary } from '@/components/accounts/card-period-summary';
 import { CardTermsSheet } from '@/components/accounts/card-terms-sheet';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
@@ -103,7 +103,7 @@ export function CardPeriods({
       setPeriods((current) => [...(current ?? []), ...page]);
       setCursor(next);
     } catch (e) {
-      setError(requestErrorMessage(e, l.t));
+      toastError(l.t('accounts.toasts.periodsFailed'), e, l.t);
     } finally {
       setLoading(false);
     }
@@ -201,7 +201,7 @@ export function CardPeriods({
           onClose={() => setEditing(false)}
           onSaved={() => {
             setEditing(false);
-            toast.success(t('termsSaved'));
+            toastSaved(t('termsSaved'), l.t);
             emitTransactionsChanged(null);
           }}
         />

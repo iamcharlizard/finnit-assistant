@@ -37,9 +37,9 @@ import { DashboardHealth } from '@/components/dashboard/dashboard-health';
 import { DashboardStats } from '@/components/dashboard/dashboard-stats';
 import { DashboardUpcoming } from '@/components/dashboard/dashboard-upcoming';
 import { DashboardWelcome } from '@/components/dashboard/dashboard-welcome';
+import { ToastDemoCard } from '@/components/dashboard/toast-demo-card';
 import { SetupChecklistCard } from '@/components/dashboard/setup-checklist-card';
 import { Screen } from '@/components/shell/screen';
-import { useAuth } from '@/contexts/AuthContext';
 import { useCanConnectBank } from '@/lib/banks/bank-sync-available';
 import { useView } from '@/lib/graphql/use-view';
 import { useOnTransactionsChanged } from '@/lib/transactions/events';
@@ -59,13 +59,11 @@ export function DashboardScreen() {
   const tc = useTranslations('common');
   const ta = useTranslations('accounts');
   const router = useRouter();
-  const { user } = useAuth();
   // Bank sync off for the platform: an account is added by hand instead.
   const canConnectBank = useCanConnectBank();
   const l = useLocalizer();
   const today = todayKey();
   const month = monthOf(today);
-  const firstName = user?.name.split(' ')[0] ?? '';
 
   const { hidden } = useAmountsVisibility();
   const {
@@ -112,21 +110,27 @@ export function DashboardScreen() {
   if (view?.isEmpty) {
     return (
       <Screen
-        title={t('greeting', { name: firstName })}
+        title=""
+        notifications
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
-        <TourTarget id="balance">
-          {/* "Configura tu cuenta"; the welcome card once it's hidden. */}
-          <SetupChecklistCard fallback={<DashboardWelcome />} />
-        </TourTarget>
+        <TwView className="gap-4">
+          {/* TEMPORARY: try the new toasts. */}
+          <ToastDemoCard />
+          <TourTarget id="balance">
+            {/* "Configura tu cuenta"; the welcome card once it's hidden. */}
+            <SetupChecklistCard fallback={<DashboardWelcome />} />
+          </TourTarget>
+        </TwView>
       </Screen>
     );
   }
 
   return (
     <Screen
-      title={t('greeting', { name: firstName })}
+      title=""
+      notifications
       subtitle={view?.todayLabel}
       loading={loading}
       error={error}
@@ -135,6 +139,8 @@ export function DashboardScreen() {
     >
       {view ? (
         <TwView className="gap-4">
+          {/* TEMPORARY: try the new toasts. */}
+          <ToastDemoCard />
           <SetupChecklistCard />
           {view.balance ? (
             <TourTarget id="balance">

@@ -3,8 +3,8 @@ import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
 import { debtErrorMessage, deleteDebt, deleteDebtCharge, deleteHistoricalPayment } from '@finnit/core/debts/api';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
@@ -17,7 +17,14 @@ export function useDebtDeletes(onChanged: (message: string) => void) {
   const gql = useGql();
   const router = useRouter();
 
-  function ask(title: string, description: string, run: () => Promise<unknown>, done: string, confirmLabel = t('deleteConfirm')) {
+  function ask(
+    title: string,
+    description: string,
+    run: () => Promise<unknown>,
+    done: string,
+    failed: string,
+    confirmLabel = t('deleteConfirm'),
+  ) {
     Alert.alert(title, description, [
       { text: l.t('common.cancel'), style: 'cancel' },
       {
@@ -28,7 +35,7 @@ export function useDebtDeletes(onChanged: (message: string) => void) {
             await run();
             if (done) onChanged(done);
           } catch (e) {
-            toast.error(debtErrorMessage(e, l.t));
+            toastError(failed, e, l.t, debtErrorMessage);
           }
         },
       },
@@ -44,11 +51,12 @@ export function useDebtDeletes(onChanged: (message: string) => void) {
         await deleteDebt(debtId, gql);
         if (router.canGoBack()) router.back();
         else router.replace('/planning/debts');
-        toast.success(l.t('debts.toasts.deleted', { name }));
+        toastSaved(l.t('debts.toasts.deleted', { name }), l.t);
         emitTransactionsChanged(null);
         requestWidgetSync();
       },
       '',
+      l.t('debts.toasts.deleteFailed'),
       l.t('debts.delete.confirm'),
     );
   }
@@ -56,8 +64,8 @@ export function useDebtDeletes(onChanged: (message: string) => void) {
   return {
     askDeleteDebt,
     askDeleteCharge: (chargeId: string) =>
-      ask(t('deleteChargeTitle'), t('deleteChargeDescription'), () => deleteDebtCharge(chargeId, gql), t('chargeDeleted')),
+      ask(t('deleteChargeTitle'), t('deleteChargeDescription'), () => deleteDebtCharge(chargeId, gql), t('chargeDeleted'), l.t('debts.toasts.deleteChargeFailed')),
     askDeletePayment: (paymentId: string) =>
-      ask(t('deletePaymentTitle'), t('deletePaymentDescription'), () => deleteHistoricalPayment(paymentId, gql), t('paymentDeleted')),
+      ask(t('deletePaymentTitle'), t('deletePaymentDescription'), () => deleteHistoricalPayment(paymentId, gql), t('paymentDeleted'), l.t('debts.toasts.deletePaymentFailed')),
   };
 }

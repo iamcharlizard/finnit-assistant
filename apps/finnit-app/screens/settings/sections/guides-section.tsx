@@ -6,6 +6,7 @@ import { availableGuides } from '@finnit/core/onboarding/guides';
 import { SettingRow } from '@finnit/ui-native/components/settings/setting-row';
 import { SettingsSection } from '@finnit/ui-native/components/settings/settings-section';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { GUIDE_ICONS, guideHref } from '@/lib/onboarding/guide-icons';
 import { useOnboarding } from '@/lib/onboarding/use-onboarding';
@@ -35,7 +36,10 @@ export function GuidesSection() {
         <SettingRow
           label={t('help.showChecklist')}
           icon={ListChecks}
-          onPress={() => setHidden(false)}
+          onPress={() => {
+            setHidden(false);
+            toast.success(t('help.checklistShown'));
+          }}
         />
       ) : null}
     </SettingsSection>

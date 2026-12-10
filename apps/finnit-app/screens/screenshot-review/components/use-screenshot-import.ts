@@ -11,10 +11,13 @@ import {
   type ScreenshotImport,
   type ScreenshotLineChange,
 } from '@finnit/core/screenshots/graphql';
+import { requestErrorMessage } from '@finnit/core/graphql/request';
 import { unlinkedPayments } from '@finnit/core/screenshots/payments';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
+import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { fileQueue } from '@/lib/offline/file-queue';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
 
@@ -27,6 +30,7 @@ const POLL_MS = 3_000;
  */
 export function useScreenshotImport(id: string) {
   const t = useTranslations('screenshots');
+  const l = useLocalizer();
   const gql = useGql();
   const router = useRouter();
   const [shot, setShot] = React.useState<ScreenshotImport | null>(null);
@@ -57,8 +61,10 @@ export function useScreenshotImport(id: string) {
     setError(null);
     try {
       return await action();
-    } catch {
-      setError(failure);
+    } catch (e) {
+      // What failed, and why when there's more to say than "unexpected".
+      const cause = requestErrorMessage(e, l.t);
+      setError(cause === l.t('errors.unexpected') ? failure : `${failure}\n${cause}`);
       return null;
     } finally {
       setBusy(false);
@@ -99,10 +105,13 @@ export function useScreenshotImport(id: string) {
     if (saved === null) return;
     // Saved, but a payment couldn't be linked (a personal loan's with another amount).
     const unlinked = unlinkedPayments(saved.confirmScreenshotImport);
+    const savedTitle = count > 0 ? t('toasts.saved', { count }) : t('toasts.savedNone');
     if (unlinked.length > 0) {
-      toast.error(t('toasts.unlinked', { count: unlinked.length, names: unlinked.map((u) => u.merchant).join(', ') }));
+      toast.warning(savedTitle, {
+        description: t('toasts.unlinked', { count: unlinked.length, names: unlinked.map((u) => u.merchant).join(', ') }),
+      });
     } else {
-      toast.success(count > 0 ? t('toasts.saved', { count }) : t('toasts.savedNone'));
+      toastSaved(savedTitle, l.t);
     }
     await finish();
   }
@@ -111,7 +120,7 @@ export function useScreenshotImport(id: string) {
     if (!shot) return;
     const done = await run(() => gql(DISCARD_SCREENSHOT_MUTATION, { id: shot.id }), t('errors.discardFailed'));
     if (done === null) return;
-    toast.success(t('toasts.discarded'));
+    toastSaved(t('toasts.discarded'), l.t);
     await finish();
   }
 

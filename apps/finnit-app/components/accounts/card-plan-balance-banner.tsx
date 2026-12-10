@@ -8,15 +8,22 @@ import {
 } from '@finnit/core/debts/api';
 import type { CardPlanBalance } from '@finnit/core/debts/card-installments';
 import { GraphqlRequestError, requestErrorMessage } from '@finnit/core/graphql/request';
+import type { Translate } from '@finnit/core/i18n/translator';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
+
+/** The cause of a refused answer: the purchase can't take it, else the request's. */
+function describe(error: unknown, t: Translate): string {
+  const notAllowed = error instanceof GraphqlRequestError && error.reason === CARD_PLAN_BALANCE_NOT_ALLOWED;
+  return notAllowed ? t('debts.cardBalance.errors.notAllowed') : requestErrorMessage(error, t);
+}
 
 /**
  * "¿Ya está en el saldo?" over a running purchase in installments on a
@@ -32,12 +39,11 @@ export function CardPlanBalanceBanner({ debtId }: { debtId: string }) {
     setBusy(mode);
     try {
       await setCardPlanBalance(debtId, mode, gql);
-      toast.success(t(mode === 'included' ? 'bannerIncluded' : 'bannerAdd'));
+      toastSaved(t(mode === 'included' ? 'bannerIncluded' : 'bannerAdd'), l.t);
       // The tab, the card's balance and its cycles reload.
       emitTransactionsChanged();
     } catch (error) {
-      const notAllowed = error instanceof GraphqlRequestError && error.reason === CARD_PLAN_BALANCE_NOT_ALLOWED;
-      toast.error(notAllowed ? t('errors.notAllowed') : requestErrorMessage(error, l.t));
+      toastError(t('toasts.saveFailed'), error, l.t, describe);
     } finally {
       setBusy(null);
     }

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { Image } from 'expo-image';
@@ -17,6 +17,7 @@ import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Input } from '@finnit/ui-native/components/ui/input';
 import { Switch } from '@finnit/ui-native/components/ui/switch';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
 import { BodyMd, HeadlineLg } from '@finnit/ui-native/components/ui/typography';
 
 import { AppleSignInButton } from '@/components/auth/apple-sign-in-button';
@@ -86,7 +87,7 @@ export function LoginScreen() {
     if (outcome.error) setError(outcome.error);
     // Signing in during the grace period cancelled a requested deletion.
     if (outcome.deletionCancelled) {
-      Alert.alert(t('deletionCancelled.title'), t('deletionCancelled.message'));
+      toast.success(t('deletionCancelled.title'), { description: t('deletionCancelled.message'), duration: 8000 });
     }
   }
 

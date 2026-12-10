@@ -37,7 +37,9 @@ import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
 import { Separator } from '@finnit/ui-native/components/ui/separator';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { EditAccountField } from './edit-account-field';
@@ -81,6 +83,7 @@ export function TransactionEditSheet({
   imported: boolean;
   today: DayKey;
   onClose: () => void;
+  /** Saved (the sheet already said how it went); `changed`: something did. */
   onSaved: (changed: boolean) => void;
 }) {
   const t = useTranslations('transaction');
@@ -130,17 +133,34 @@ export function TransactionEditSheet({
     if (Object.keys(next).length > 0 || nameError) return;
     setSaving(true);
     setFailure(null);
+    const input = buildUpdateInput(form, initial, rules);
+    const nameChanged = renameChanged(subject, name);
     try {
-      const input = buildUpdateInput(form, initial, rules);
-      const nameChanged = renameChanged(subject, name);
       if (input) await updateTransaction(transactionId, input, gql);
-      if (nameChanged) await gql(SET_ALIAS_MUTATION, { id: transactionId, input: renameInput(name) });
-      onSaved(Boolean(input) || nameChanged);
     } catch (error) {
       setFailure(transactionErrorMessage(error, l.t));
-    } finally {
       setSaving(false);
+      return;
     }
+    if (nameChanged) {
+      try {
+        await gql(SET_ALIAS_MUTATION, { id: transactionId, input: renameInput(name) });
+      } catch (error) {
+        setSaving(false);
+        if (!input) {
+          setFailure(transactionErrorMessage(error, l.t));
+          return;
+        }
+        // The data is saved; only the name failed: say so and reload anyway.
+        toast.warning(t('toasts.partialSaved'), { description: transactionErrorMessage(error, l.t) });
+        onSaved(true);
+        return;
+      }
+    }
+    setSaving(false);
+    if (!input && !nameChanged) toast.info(t('toasts.noChanges'));
+    else toastSaved(t(savedKey(Boolean(input), subject.hasOwnAlias, renameInput(name).displayName)), l.t);
+    onSaved(Boolean(input) || nameChanged);
   }
 
   return (
@@ -237,4 +257,11 @@ export function TransactionEditSheet({
       </SheetBody>
     </Sheet>
   );
+}
+
+/** What a save says: only the own name changed, or it was removed, or the movement. */
+function savedKey(dataChanged: boolean, hadOwnName: boolean, newName: string | null) {
+  if (dataChanged) return 'toasts.saved' as const;
+  if (newName) return 'toasts.renamed' as const;
+  return hadOwnName ? ('toasts.nameRemoved' as const) : ('toasts.saved' as const);
 }

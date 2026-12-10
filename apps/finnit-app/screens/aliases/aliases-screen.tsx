@@ -13,15 +13,14 @@ import {
 } from '@finnit/core/aliases/request';
 import type { ApiMerchantAlias } from '@finnit/core/aliases/types';
 import { todayKey } from '@finnit/core/finance/dates';
-import { requestErrorMessage } from '@finnit/core/graphql/request';
 import { isPrivacyLocked } from '@finnit/core/privacy/pin';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { Screen } from '@/components/shell/screen';
+import { toastError, toastSaved, toastUndoable } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
@@ -55,9 +54,9 @@ export function AliasesScreen() {
   // Back from the PIN (entered or not): the sheet shows again.
   useFocusEffect(React.useCallback(() => setUnlocking(false), [setUnlocking]));
 
-  const fail = (e: unknown) => {
+  const fail = (e: unknown, title: string) => {
     if (isPrivacyLocked(e)) router.push('/privacy-unlock');
-    else toast.error(requestErrorMessage(e, l.t));
+    else toastError(title, e, l.t);
   };
 
   async function toggle(alias: ApiMerchantAlias, active: boolean) {
@@ -65,8 +64,12 @@ export function AliasesScreen() {
     try {
       await setAliasActive(alias, active, gql);
       refresh();
+      // The opposite switch puts it back as it was.
+      toastUndoable(t(active ? 'toasts.activated' : 'toasts.deactivated'), () => setAliasActive(alias, !active, gql), l.t, {
+        after: refresh,
+      });
     } catch (e) {
-      fail(e);
+      fail(e, t(active ? 'toasts.activateFailed' : 'toasts.deactivateFailed'));
     } finally {
       setBusyId(null);
     }
@@ -85,10 +88,10 @@ export function AliasesScreen() {
             setBusyId(alias.id);
             try {
               await deleteAlias(alias.id, gql);
-              toast.success(t('toasts.deleted'));
+              toastSaved(t('toasts.deleted'), l.t);
               refresh();
             } catch (e) {
-              fail(e);
+              fail(e, t('toasts.deleteFailed'));
             } finally {
               setBusyId(null);
             }
@@ -171,7 +174,7 @@ export function AliasesScreen() {
           }}
           onSaved={(saved, created) => {
             setEditing(null);
-            toast.success(t(created ? 'toasts.created' : 'toasts.updated', { name: saved.displayName }));
+            toastSaved(t(created ? 'toasts.created' : 'toasts.updated', { name: saved.displayName }), l.t);
             // Lists elsewhere show the new names (this screen reloads too).
             emitTransactionsChanged();
           }}

@@ -61,9 +61,17 @@ export function HistoryList({
   const maskMoney = useMaskMoney();
   const [page, setPage] = React.useState(initial);
   const [seed, setSeed] = React.useState(initial);
+  const filtersKey = JSON.stringify(toApiFilters(filters));
+  const [seedFilters, setSeedFilters] = React.useState(filtersKey);
   if (seed !== initial) {
     setSeed(initial);
-    setPage(initial);
+    setSeedFilters(filtersKey);
+    // The same filters refreshed (an edit, a sync) with more rows loaded
+    // than its first page: keep showing them until the effect below
+    // brings them all back, so the list doesn't shrink and the scroll
+    // doesn't jump up. Other filters start over.
+    const keep = seedFilters === filtersKey && initial.hasNextPage && page.rows.length > initial.rows.length;
+    if (!keep) setPage(initial);
   }
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);

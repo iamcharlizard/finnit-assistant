@@ -358,7 +358,7 @@ export async function pullChanges(
   transport: SyncTransport,
   clock: EngineClock,
   onProgress?: (progress: { entity: string | null; index: number; count: number }) => void,
-): Promise<void> {
+): Promise<{ changed: boolean }> {
   const startedAt = clock.now().toISOString();
   let state = await store.state();
   if ((state.dataFormat ?? 1) < DATA_FORMAT && state.cursor !== null) {
@@ -420,23 +420,28 @@ export async function pullChanges(
     const now = clock.now().toISOString();
     await tx.setState({ bootstrapped: true, lastPullAt: now, lastSyncAt: now, dataFormat: DATA_FORMAT });
   });
+  // Nothing came in or went away: screens have nothing new to show.
+  return { changed: full || touched.length > 0 || gone.length > 0 };
 }
 
-/** A push, then a pull: one full sync. */
+/**
+ * A push, then a pull: one full sync. `changed`: something was sent or
+ * came in (screens reload only then).
+ */
 export async function syncOnce(
   store: LocalStore,
   transport: SyncTransport,
   clock: EngineClock,
   onProgress?: (progress: { entity: string | null; index: number; count: number }) => void,
-): Promise<{ offline: boolean }> {
+): Promise<{ offline: boolean; changed: boolean }> {
   const pushed = await pushPending(store, transport, clock);
-  if (pushed.stoppedByNetwork) return { offline: true };
+  if (pushed.stoppedByNetwork) return { offline: true, changed: pushed.sent > 0 };
   try {
-    await pullChanges(store, transport, clock, onProgress);
+    const pulled = await pullChanges(store, transport, clock, onProgress);
+    return { offline: false, changed: pushed.sent > 0 || pulled.changed };
   } catch {
-    return { offline: true };
+    return { offline: true, changed: pushed.sent > 0 };
   }
-  return { offline: false };
 }
 
 /** What the user chose for a conflict. */

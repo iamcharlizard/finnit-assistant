@@ -87,7 +87,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 
 **2. Inicio**
 
-- [ ] Hola, {name} — `/dashboard`
+- [ ] Inicio — `/dashboard`
 
 **3. Movimientos, Cuentas and imports**
 
@@ -248,14 +248,12 @@ The first mapping found these gaps; all of them were worked on the same day, on 
   - Optional back arrow
   - Title
   - Optional "?" help, which opens the screen's help text
-  - Sync cloud
   - Screen tools (e.g. "+")
-  - Bell with unread count
-  - Avatar
+  - Avatar, with a small sync-status circle at its bottom right (green check up to date, grey arrow uploading, grey crossed cloud offline, red alert when something needs the user)
+  - Only on Inicio: the bell with unread count, at the start of the bar (Inicio has no title)
 - **Actions:**
-  - Bell → `/notifications`
-  - Avatar → `/profile`
-  - Sync cloud → the "Sincronización" sheet:
+  - Bell (Inicio) → the `/notifications` sheet
+  - Avatar → `/profile`, whose sync cloud (next to the name and email) opens the "Sincronización" sheet:
     - Connection and last sync
     - First-download progress
     - "Cambios en conflicto" ("Resolver")
@@ -275,9 +273,10 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - **File:** `app/(app)/profile.tsx`
 - **Reached from:** The header avatar
 - **Contents:**
-  - Avatar, name and email
+  - Avatar, name and email, and on the right the sync cloud (`components/offline/sync-status-button.tsx`: the status icon and the pending count; opens the "Sincronización" sheet)
   - "Modo de color": "Claro" / "Oscuro" / "Como el sistema"
   - "Tema": "Finnit", "Glass", "Suave", "Mono"
+  - "Ayuda" (`components/shell/profile-help-rows.tsx`): "Ver el recorrido" (the welcome slides, then the tour) and "Configurar mi cuenta" (goes to Inicio with "Configura tu cuenta" shown and unfolded, and opens the guide of its first pending step; hint "Retoma «Configura tu cuenta»: {progress}." or "Ya completaste los pasos; vuelve a verlos en Inicio.")
   - "Configuración"
   - "Cerrar sesión" (red)
 - **Actions:**
@@ -315,15 +314,15 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - [ ] **Ready**
 - **Missing:** 
 - **Extra:** 
-- **File:** `screens/notifications.tsx`
-- **Reached from:** The header bell; a push without a link
+- **File:** `screens/notifications.tsx` (a form sheet over Inicio: fixed title "Notificaciones" with its close button, the list scrolls)
+- **Reached from:** Inicio's bell; a push without a link (goes to Inicio and opens the sheet)
 - **Contents:**
   - Chips "Todas" / "No leídas"
   - "Marcar todas como leídas"
   - "N de M"
   - Rows with a type icon (unread ones marked with a dot)
   - "Cargar más"
-- **Actions:** Tapping a row marks it read and opens its link (admin links are ignored). Mark all; pull to refresh.
+- **Actions:** Tapping a row marks it read, closes the sheet and opens its link (admin links are ignored). Mark all.
 - **States:** Loading and error. Empty: "No tienes notificaciones." / "No tienes notificaciones sin leer."
 
 #### Actualización lista (banner) — overlay
@@ -448,7 +447,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 
 ## 2. Inicio
 
-#### Hola, {name} — `/dashboard`
+#### Inicio — `/dashboard`
 
 - [ ] **Ready**
 - **Missing:** 
@@ -456,6 +455,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - **File:** `screens/dashboard.tsx` (+ `components/dashboard/*`)
 - **Reached from:** The "Inicio" tab; after sign-in
 - **Contents:** In order:
+  0. Header without a title: the bell at the start, the avatar (with its sync-status circle) at the end.
   1. Date subtitle.
   2. "Configura tu cuenta" (`components/dashboard/setup-checklist-card.tsx`): subtitle "Unos pasos para que Finnit refleje tu dinero real.", "{done} de {total}" with a bar, "Ver pasos" / "Ocultar pasos", and the steps "Agrega tus cuentas", "Registra un movimiento", "Agrega tus pagos recurrentes", "Registra tus deudas", "Ajusta tus categorías", "Conoce Configuración", "Prueba el Asesor" (with the flag), each with its hint and a tick when done; "No tengo deudas" / "Lo haré después" skip their step ("Omitido", "Deshacer"); "Ocultar". All done: "¡Listo, tu cuenta está configurada!" with "Cerrar".
   3. Balance card: "Saldo disponible", "También: …" for other currencies, and the eye ("Ocultar montos").
@@ -466,6 +466,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
   8. "Tus deudas" (collapsible, only with debts): "Deuda actual", "Pagado", "Pagas al mes" with its share of income, the progress bar and two charts.
 - **Actions:**
   - Balance card → `/accounts`
+  - Bell → the "Notificaciones" sheet
   - A checklist step → `/guide/<key>`; "Ocultar" hides it (toast: "Ocultamos «Configura tu cuenta». Puedes volver a mostrarlo en Configuración → Ayuda.")
   - "Conectar banco" → `/connect-bank`
   - Health card → `/advisor` (with the flag)

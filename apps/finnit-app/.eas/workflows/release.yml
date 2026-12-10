@@ -6,6 +6,8 @@
 #     submitted to App Store Connect (send it to review there by hand)
 #   otherwise → the latest `testflight` update for this runtime is republished
 #     to channel `production` (the same bundle testers have, no new export)
+# `-F mode=build` forces a new `production` build + submit even when the
+# native code is unchanged (no promotion then).
 # Run it on the commit the testers' build or update came from, so a new store
 # build has exactly their native code.
 # After a new store binary, `bump_version` asks GitHub to bump app.json's
@@ -25,6 +27,14 @@ on:
           - major
           - patch
         default: minor
+        required: false
+      mode:
+        type: choice
+        description: auto (promote the testers' update when the native code is unchanged) or build (always a new build + submit)
+        options:
+          - auto
+          - build
+        default: auto
         required: false
 
 concurrency:
@@ -49,11 +59,11 @@ jobs:
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       wait_for_in_progress: true
 
-  # Native code changed: a new store build.
+  # Native code changed (or mode=build): a new store build.
   build:
     name: Build (production)
     needs: [get_build]
-    if: ${{ !needs.get_build.outputs.build_id }}
+    if: ${{ !needs.get_build.outputs.build_id || inputs.mode == 'build' }}
     type: build
     params:
       platform: ios
@@ -114,7 +124,7 @@ jobs:
   promote:
     name: Promote the testflight update to production
     needs: [get_build]
-    if: ${{ needs.get_build.outputs.build_id }}
+    if: ${{ needs.get_build.outputs.build_id && inputs.mode != 'build' }}
     environment: production
     env:
       APP_VARIANT: production

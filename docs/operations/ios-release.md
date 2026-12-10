@@ -269,6 +269,8 @@ The workflows live in `apps/finnit-app/.eas/workflows/` and run on Expo's server
 2. `fingerprint` (iOS, `production` environment) → `get_build`: a `testflight` build with that fingerprint.
 3. None (native code changed): `build` with the `testflight` profile, then `submit` with the `testflight` submit profile (TestFlight). Otherwise: `update` on channel `testflight` (`production` environment).
 
+It also runs by hand: **Actions → Build for TestFlight → Run workflow** (`.github/workflows/build-testflight.yml`, same `EXPO_TOKEN` secret as below). "Force a native build" (checked by default) passes `mode=build`: a new `testflight` build and its submission even when an OTA update would do (e.g. to give testers a fresh binary). Unchecked (`mode=auto`) it behaves like a push. From a terminal: `eas workflow:run .eas/workflows/testers.yml --ref main -F mode=build`.
+
 **`release.yml`** publishes what the testers approved. It only runs by hand, usually from GitHub: **Actions → Release app to the App Store → Run workflow** (`.github/workflows/release-app.yml`: pick the version bump; it runs `release.yml` on `main` and links the EAS run in the summary). It needs the GitHub secret `EXPO_TOKEN` in the `production` environment: in expo.dev → karlhub → Access tokens → Robot users, create one (e.g. `github-actions`, role **Developer**) and its token; keep it apart from the API's push `EXPO_ACCESS_TOKEN`, so revoking one never breaks the other. From a terminal:
 
 ```bash
@@ -280,6 +282,8 @@ eas workflow:run .eas/workflows/release.yml --ref main   # or --ref <the commit 
 
 - None (native code changed since the last store build): `build` with the `production` profile and `submit` to App Store Connect. Send it to review there by hand ("7. Ready for App Store review"). Run it on the commit the testers' build came from, so the store build has exactly their native code.
 - One exists: it republishes the latest `testflight` update for that runtime to channel `production` (`eas update:republish --group <id> --destination-channel production`): the same bundle testers have, no new export. With no `testflight` update for that runtime, there is nothing to promote and it ends. `pnpm update:promote` does the same by hand and lets you pick the update.
+
+To ship a new store binary even when the native code didn't change, check **"Force a native build"** in the GitHub form (or add `-F mode=build`): it builds and submits instead of promoting the update, then bumps the version like any new binary.
 
 So a native change costs two builds (testflight, then production), and an OTA update goes to testers first and reaches the store unchanged.
 

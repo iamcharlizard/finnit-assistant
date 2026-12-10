@@ -6,8 +6,11 @@ import { Archive, ArchiveRestore } from 'lucide-react-native';
 import { accountErrorMessage, setAccountArchived } from '@finnit/core/accounts/api';
 import { Button } from '@finnit/ui-native/components/ui/button';
 
+import { toastSaved, toastUndoable } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { requestWidgetSync } from '@/lib/widget/sync';
 
 /** Archive (after asking) or bring back an account (the web's ArchiveAccountButton). */
 export function ArchiveAccountButton({
@@ -34,6 +37,17 @@ export function ArchiveAccountButton({
     setWorking(true);
     try {
       await setAccountArchived(accountId, next, gql);
+      if (next) {
+        // Unarchiving puts it back exactly as it was.
+        toastUndoable(l.t('accounts.toasts.archived'), () => setAccountArchived(accountId, false, gql), l.t, {
+          after: () => {
+            emitTransactionsChanged();
+            requestWidgetSync();
+          },
+        });
+      } else {
+        toastSaved(l.t('accounts.toasts.unarchived'), l.t);
+      }
       onDone(next);
     } catch (error) {
       onError(accountErrorMessage(error, l.t));

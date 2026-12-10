@@ -10,9 +10,10 @@ import { SettingsSection } from '@finnit/ui-native/components/settings/settings-
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Switch } from '@finnit/ui-native/components/ui/switch';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { toastError } from '@/lib/feedback/toasts';
+import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useGql } from '@/lib/graphql/runner';
 import { useSyncState } from '@/lib/offline/use-sync-state';
 import { askPushPermission } from '@/lib/push/push';
@@ -51,6 +52,7 @@ const GROUPS: { key: Group; icon: typeof Bell; adminOnly?: boolean }[] = [
  */
 export function PushNotificationsSection() {
   const t = useTranslations('settings.push');
+  const l = useLocalizer();
   const gql = useGql();
   const { online } = useSyncState();
   const { user } = useAuth();
@@ -75,17 +77,22 @@ export function PushNotificationsSection() {
         input: { [group]: value },
       });
       setPrefs(saved.updatePushPreferences);
-    } catch {
+    } catch (error) {
       setPrefs(before);
-      toast.error(t('saveError'));
+      toastError(t('toasts.saveFailed'), error, l.t);
     }
   }
 
   async function enable() {
     setAsking(true);
     try {
-      if ((await askPushPermission()) === 'granted') await register();
+      if ((await askPushPermission()) === 'granted') {
+        const registered = await register();
+        if (!registered.ok) toastError(t('toasts.registerFailed'), registered.error, l.t);
+      }
       await refresh();
+    } catch (error) {
+      toastError(t('toasts.registerFailed'), error, l.t);
     } finally {
       setAsking(false);
     }

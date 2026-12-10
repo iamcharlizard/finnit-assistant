@@ -15,7 +15,6 @@ import { DEFAULT_CURRENCY } from '@finnit/core/finance/money';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { AlertsList } from '@/components/budgets/alerts-list';
 import { BudgetOverview } from '@/components/budgets/budget-overview';
@@ -26,6 +25,7 @@ import { SuggestionsCard } from '@/components/budgets/suggestions-card';
 import { BudgetSheet } from '@/components/budgets/budget-sheet';
 import { MonthSwitcher } from '@/components/finance/month-switcher';
 import { Screen } from '@/components/shell/screen';
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { hrefParam } from '@/lib/nav/href';
@@ -75,10 +75,10 @@ export function BudgetsScreen() {
     setBusy(true);
     try {
       await copyBudget(templateBudgetId, month.ref, gql);
-      toast.success(t('budgets.toasts.copied', { month: month.label }));
+      toastSaved(t('budgets.toasts.copied', { month: month.label }), l.t);
       refresh();
     } catch (error) {
-      toast.error(budgetErrorMessage(error, l.t));
+      toastError(t('budgets.toasts.copyFailed'), error, l.t, budgetErrorMessage);
     } finally {
       setBusy(false);
     }
@@ -95,10 +95,10 @@ export function BudgetsScreen() {
           setBusy(true);
           try {
             await deleteBudget(id, gql);
-            toast.success(t('budgets.toasts.deleted', { month: month.label }));
+            toastSaved(t('budgets.toasts.deleted', { month: month.label }), l.t);
             refresh();
           } catch (error) {
-            toast.error(budgetErrorMessage(error, l.t));
+            toastError(t('budgets.toasts.deleteFailed'), error, l.t, budgetErrorMessage);
           } finally {
             setBusy(false);
           }
@@ -185,7 +185,7 @@ export function BudgetsScreen() {
               onSaved={() => {
                 const created = dialog.target.mode === 'create';
                 setDialog(null);
-                toast.success(t(created ? 'budgets.toasts.created' : 'budgets.toasts.updated', { month: month.label }));
+                toastSaved(t(created ? 'budgets.toasts.created' : 'budgets.toasts.updated', { month: month.label }), l.t);
                 refresh();
               }}
             />

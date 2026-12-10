@@ -294,7 +294,6 @@ class OfflineSync {
       try {
         do {
           this.again = false;
-          const before = this.status.lastSyncAt;
           const result = await syncOnce(this.store!, this.transport, this.clock, (p) => {
             if (!this.status.bootstrapped) this.setStatus({ progress: p.count ? p.index / p.count : null });
           });
@@ -303,8 +302,9 @@ class OfflineSync {
             outcome = 'offline';
             break;
           }
-          // Screens reload with what came in.
-          if (this.status.lastSyncAt !== before) emitTransactionsChanged(null);
+          // Screens reload with what came in (not after a sync that changed
+          // nothing, e.g. coming back to the app: lists kept their place).
+          if (result.changed) emitTransactionsChanged(null);
         } while (this.again);
         // Files go after the changes: an attachment's movement is on the server by now.
         await fileQueue.process();

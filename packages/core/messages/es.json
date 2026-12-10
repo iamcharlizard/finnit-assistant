@@ -1,5 +1,18 @@
 {
   "common": {
+    "permissionDenied": {
+      "camera": "Finnit no tiene acceso a la cámara",
+      "cameraHint": "Actívalo en Ajustes para tomar la foto.",
+      "openSettings": "Abrir ajustes"
+    },
+    "undo": "Deshacer",
+    "undone": "Listo, se deshizo.",
+    "undoFailed": "No se pudo deshacer",
+    "toast": {
+      "close": "Cerrar aviso",
+      "expand": "Ver más",
+      "collapse": "Ver menos"
+    },
     "appName": "Finnit",
     "loading": "Cargando…",
     "retry": "Reintentar",
@@ -12,15 +25,19 @@
     "comingSoon": "Próximamente",
     "back": "Regresar",
     "refresh": {
+      "failedHint": "Revisa tu conexión e intenta de nuevo.",
       "done": "Actualizado",
       "offline": "Sin conexión: mostrando lo guardado en el teléfono",
-      "failed": "No se pudo actualizar. Intenta de nuevo",
+      "failed": "No se pudo actualizar",
       "slow": "Sigue actualizándose en segundo plano"
     },
     "appUpdate": {
+      "readyBody": "Reinicia la app para usar la nueva versión; si no, se aplica la próxima vez que la abras.",
       "ready": "Actualización lista",
       "restart": "Reiniciar",
-      "later": "Después"
+      "later": "Después",
+      "restartFailed": "No se pudo reiniciar",
+      "restartFailedHint": "La nueva versión se aplicará la próxima vez que abras Finnit."
     }
   },
   "metadata": {
@@ -442,6 +459,24 @@
     "next": "Mes siguiente"
   },
   "dashboard": {
+    "toastDemo": {
+      "title": "Probar avisos (temporal)",
+      "success": "Éxito",
+      "error": "Error",
+      "warning": "Advertencia",
+      "info": "Información",
+      "update": "Actualización",
+      "sync": "Sincronización",
+      "position": "Posición",
+      "successTitle": "Cambios guardados",
+      "successBody": "El movimiento se guardó y tus saldos ya están al día.",
+      "errorTitle": "No se pudo guardar",
+      "errorBody": "Revisa tu conexión e inténtalo de nuevo. Si el problema sigue, cuéntanos desde Ayuda y soporte para que lo revisemos.",
+      "warningTitle": "Revisa este pago",
+      "warningBody": "El monto es distinto al de meses anteriores.",
+      "infoTitle": "Tienes movimientos por clasificar",
+      "syncBody": "El servidor rechazó estos cambios. Ábrelos para editarlos o descartarlos."
+    },
     "noAccountsTitle": "Aún no tienes cuentas",
     "noAccountsDescription": "Conecta tu banco para ver tus saldos aquí.",
     "noAccountsDescriptionManual": "Agrega una cuenta para ver tus saldos aquí.",
@@ -1070,6 +1105,15 @@
         "hours": "hace {count} h",
         "days": "hace {count} d"
       }
+    },
+    "toasts": {
+      "archived": "Cuenta archivada",
+      "unarchived": "Cuenta desarchivada",
+      "balanceSaved": "Saldo actualizado",
+      "noChanges": "No hubo cambios",
+      "inTotalFailed": "No se pudo cambiar si la cuenta suma al total",
+      "plansFailed": "Faltaron compras a meses",
+      "periodsFailed": "No se pudieron cargar más periodos"
     }
   },
   "recurring": {
@@ -1158,7 +1202,20 @@
       "linked": "Ligamos el gasto al pago de {name}",
       "payRegistered": "Registramos el gasto y marcamos {name} como pagado",
       "confirm": "Ligamos el cargo al pago de {name}",
-      "dismiss": "Descartamos ese cargo para {name}"
+      "dismiss": "Descartamos ese cargo para {name}",
+      "pauseFailed": "No se pudo pausar el pago",
+      "resumeFailed": "No se pudo reanudar el pago",
+      "deleteFailed": "No se pudo eliminar el pago recurrente",
+      "acceptFailed": "No se pudo agregar la sugerencia",
+      "dismissFailed": "No se pudo descartar la sugerencia",
+      "payFailed": "No se pudo marcar como pagado",
+      "skipFailed": "No se pudo omitir el pago",
+      "reopenFailed": "No se pudo reabrir el pago",
+      "confirmFailed": "No se pudo ligar el cargo",
+      "dismissMatchFailed": "No se pudo descartar el cargo",
+      "lenderFailed": "No se pudo abrir el pago del préstamo",
+      "analyzeFailed": "No se pudieron analizar tus pagos",
+      "answersFailed": "No se pudieron guardar tus respuestas"
     },
     "cardDates": {
       "statement": "Corte de {name}",
@@ -1518,7 +1575,9 @@
       "created": "Presupuesto de {month} creado",
       "updated": "Presupuesto de {month} actualizado",
       "copied": "Copiamos tu presupuesto a {month}",
-      "deleted": "Presupuesto de {month} eliminado"
+      "deleted": "Presupuesto de {month} eliminado",
+      "copyFailed": "No se pudo copiar el presupuesto",
+      "deleteFailed": "No se pudo eliminar el presupuesto"
     },
     "overview": {
       "title": "Gastado este mes",
@@ -1672,7 +1731,10 @@
       "updated": "{name} actualizada",
       "deleted": "{name} eliminada",
       "paid": "Pago a {name} registrado",
-      "noChanges": "No hubo cambios"
+      "noChanges": "No hubo cambios",
+      "deleteFailed": "No se pudo eliminar la deuda",
+      "deleteChargeFailed": "No se pudo quitar el monto",
+      "deletePaymentFailed": "No se pudo quitar el pago"
     },
     "form": {
       "createTitle": "Nueva deuda",
@@ -2670,6 +2732,9 @@
       "errors": {
         "required": "Elige si lo que falta ya está en el saldo.",
         "notAllowed": "Esta compra ya está en el saldo de la tarjeta o su banco la trae."
+      },
+      "toasts": {
+        "saveFailed": "No se pudo guardar tu respuesta"
       }
     }
   },
@@ -2842,6 +2907,11 @@
     }
   },
   "settings": {
+    "toastPosition": "Posición de los avisos",
+    "toastPositions": {
+      "top": "Arriba",
+      "bottom": "Abajo"
+    },
     "banks": "Bancos",
     "connectedBanks": "Bancos conectados",
     "connectedBanksDescription": "Importa tus movimientos automáticamente",
@@ -2933,7 +3003,11 @@
       "enable": "Activar",
       "offline": "Sin conexión: podrás cambiarlas cuando vuelvas a estar en línea.",
       "loadError": "No pudimos cargar tus notificaciones.",
-      "saveError": "No pudimos guardar el cambio. Intenta de nuevo."
+      "saveError": "No pudimos guardar el cambio. Intenta de nuevo.",
+      "toasts": {
+        "saveFailed": "No se pudo guardar el cambio de notificaciones",
+        "registerFailed": "No se pudieron activar las notificaciones"
+      }
     },
     "account": {
       "section": "Cuenta",
@@ -3012,7 +3086,19 @@
         "doneMessage": "Borraremos tu cuenta y tus datos el {date}. Si cambias de opinión, inicia sesión antes de esa fecha.",
         "error": "No pudimos eliminar tu cuenta. Revisa tu conexión e intenta de nuevo.",
         "deleting": "Eliminando…"
+      },
+      "toasts": {
+        "appleLinkFailed": "No se pudo conectar Apple",
+        "appleUnlinkFailed": "No se pudo quitar Apple",
+        "googleLinkFailed": "No se pudo conectar Google",
+        "googleUnlinkFailed": "No se pudo quitar Google",
+        "deleteFailed": "No se pudo eliminar tu cuenta"
       }
+    },
+    "toasts": {
+      "languageFailed": "No se pudo cambiar el idioma",
+      "positionTop": "Los avisos aparecerán arriba",
+      "positionBottom": "Los avisos aparecerán abajo"
     }
   },
   "banks": {
@@ -3607,6 +3693,11 @@
     },
     "rename": "Editar nombre",
     "toasts": {
+      "categorizeFailed": "No se pudieron clasificar los movimientos",
+      "suggestFailed": "No se pudieron pedir sugerencias",
+      "acceptFailed": "No se pudo aceptar la sugerencia",
+      "rejectFailed": "No se pudo rechazar la sugerencia",
+      "loadMoreFailed": "No se pudieron cargar más movimientos",
       "categorized": "{count, plural, one {# movimiento clasificado} other {# movimientos clasificados}}",
       "accepted": "{count, plural, one {# sugerencia aceptada} other {# sugerencias aceptadas}}",
       "rejected": "{count, plural, one {# sugerencia rechazada} other {# sugerencias rechazadas}}",
@@ -3775,7 +3866,10 @@
       "deleted": "Nombre automático eliminado",
       "activated": "Nombre automático activado",
       "deactivated": "Nombre automático desactivado",
-      "ruleDeleted": "Regla eliminada"
+      "ruleDeleted": "Regla eliminada",
+      "activateFailed": "No se pudo activar el nombre automático",
+      "deactivateFailed": "No se pudo desactivar el nombre automático",
+      "deleteFailed": "No se pudo eliminar el nombre automático"
     },
     "errors": {
       "duplicate": "Ya tienes un nombre automático con ese texto.",
@@ -3889,6 +3983,21 @@
       "dateInFuture": "La fecha no puede ser futura."
     },
     "toasts": {
+      "cancelFailed": "No se pudo marcar como cancelado",
+      "restoreFailed": "No se pudo reactivar el movimiento",
+      "deleteFailed": "No se pudo eliminar el movimiento",
+      "deleteTransferFailed": "No se pudo eliminar la transferencia",
+      "undoTransferFailed": "No se pudo deshacer la transferencia",
+      "unlinkRecurringFailed": "No se pudo desligar el pago",
+      "markAppliedFailed": "No se pudo marcar como aplicado",
+      "recalculateFailed": "No se pudo recalcular la diferencia",
+      "directionFailed": "No se pudo cambiar el movimiento",
+      "attachmentUploadFailed": "No se pudo adjuntar el archivo",
+      "attachmentRemoveFailed": "No se pudo eliminar el archivo",
+      "attachmentQueued": "Archivo en espera",
+      "openFileFailed": "No se pudo abrir el archivo",
+      "lenderLoadFailed": "No se pudo abrir el pago del préstamo",
+      "partialSaved": "Guardamos el movimiento, pero no su nombre",
       "saved": "Movimiento actualizado",
       "noChanges": "No hubo cambios",
       "renamed": "Nombre guardado",
@@ -3920,6 +4029,7 @@
       "upload": "Adjuntar",
       "uploading": "Subiendo… {percent}%",
       "mobile": {
+        "openFailedHint": "Revisa tu conexión e intenta de nuevo.",
         "add": "Adjuntar archivo",
         "camera": "Tomar foto",
         "library": "Elegir de tus fotos",
@@ -4165,9 +4275,22 @@
       "bank_sync": "Actualización del banco",
       "import_ready": "Archivo listo",
       "support_request": "Soporte"
+    },
+    "toasts": {
+      "markReadFailed": "No se pudo marcar como leída",
+      "markAllReadFailed": "No se pudieron marcar todas como leídas",
+      "loadMoreFailed": "No se pudieron cargar más notificaciones"
     }
   },
   "statements": {
+    "toasts": {
+      "lineFailed": "No se pudo guardar el cambio",
+      "reprocessing": "Volvemos a leer el estado de cuenta",
+      "reprocessFailed": "No se pudo volver a leer el estado de cuenta",
+      "confirmFailed": "No se pudo confirmar el estado de cuenta",
+      "deleteFailed": "No se pudo eliminar el estado de cuenta",
+      "openFailed": "No se pudo abrir el PDF"
+    },
     "title": "Estados de cuenta",
     "subtitle": "Sube el PDF de tu tarjeta para revisar y registrar sus movimientos.",
     "uploadFromAccount": "Subir estado de cuenta",
@@ -4444,7 +4567,11 @@
       "deleted": "Eliminaste {name}",
       "initialFailed": "La meta se creó, pero no pudimos guardar lo que ya tenías ahorrado: {error}",
       "contributionAdded": "Agregamos tu aportación",
-      "contributionRemoved": "Quitamos la aportación de {amount}"
+      "contributionRemoved": "Quitamos la aportación de {amount}",
+      "initialSaveFailed": "No pudimos guardar lo que ya tenías ahorrado: {error}",
+      "contributionFailed": "No se pudo agregar la aportación",
+      "removeContributionFailed": "No se pudo quitar la aportación",
+      "deleteFailed": "No se pudo eliminar la meta"
     },
     "errors": {
       "duplicateName": "Ya tienes una meta con ese nombre.",
@@ -4632,6 +4759,7 @@
       "checkHint": "Los movimientos marcados tienen datos que no pudimos leer con seguridad. Tócalos para confirmarlos o corregirlos; al guardar el movimiento, ya no se marca.",
       "checkEditHint": "No estamos seguros de haber leído bien los campos marcados. Confírmalos o corrígelos.",
       "preview": {
+        "openFailedHint": "Intenta de nuevo en un momento.",
         "title": "Tu captura",
         "hint": "Tócala para verla en pantalla completa y comparar cada movimiento.",
         "open": "Ver la captura en pantalla completa",
@@ -4787,7 +4915,10 @@
     "search": "Buscar o agregar…",
     "loading": "Cargando…",
     "empty": "Aún no tienes contactos. Escribe un nombre para agregarlo.",
-    "add": "Agregar «{name}»"
+    "add": "Agregar «{name}»",
+    "toasts": {
+      "createFailed": "No se pudo agregar el contacto"
+    }
   },
   "transfers": {
     "cardPayment": {
@@ -4836,6 +4967,13 @@
       "done": "Transferencia deshecha"
     },
     "suggestions": {
+      "toasts": {
+        "toAccount": "Quedó como transferencia a tu cuenta",
+        "fromAccount": "Quedó como transferencia desde tu cuenta",
+        "toSomeone": "Quedó como gasto",
+        "fromSomeone": "Quedó como ingreso",
+        "resolveFailed": "No se pudo resolver la sugerencia"
+      },
       "title": "Posibles transferencias",
       "description": "Parecen dinero que moviste entre tus cuentas. Si lo son, dejan de contar como gasto o ingreso.",
       "count": "{count, plural, one {# por revisar} other {# por revisar}}",
@@ -4873,6 +5011,14 @@
     }
   },
   "profileMenu": {
+    "help": {
+      "title": "Ayuda",
+      "tour": "Ver el recorrido",
+      "tourHint": "La bienvenida y un recorrido por la app.",
+      "setup": "Configurar mi cuenta",
+      "setupHint": "Retoma «Configura tu cuenta»: {progress}.",
+      "setupDoneHint": "Ya completaste los pasos; vuelve a verlos en Inicio."
+    },
     "open": "Menú de tu perfil",
     "systemMode": "Como el sistema",
     "settings": "Configuración",
@@ -4904,7 +5050,14 @@
     "toasts": {
       "created": "Categoría creada",
       "saved": "Categoría guardada",
-      "deleted": "Categoría eliminada"
+      "deleted": "Categoría eliminada",
+      "hidden": "Categoría oculta",
+      "shown": "La categoría se muestra de nuevo",
+      "hideFailed": "No se pudo ocultar la categoría",
+      "showFailed": "No se pudo mostrar la categoría",
+      "excluded": "La categoría ya no cuenta en los totales",
+      "included": "La categoría vuelve a contar en los totales",
+      "excludeFailed": "No se pudo cambiar si la categoría cuenta en los totales"
     },
     "errors": {
       "duplicate": "Ya existe una categoría con ese nombre.",
@@ -5063,6 +5216,11 @@
       "invalidDescription": "Pide uno nuevo con «Olvidé mi PIN» en Configuración → Seguridad.",
       "doneTitle": "Listo, tienes un PIN nuevo",
       "doneDescription": "Úsalo para desbloquear lo que está protegido."
+    },
+    "toasts": {
+      "locked": "Lo protegido quedó bloqueado",
+      "lockFailed": "No se pudo bloquear lo protegido",
+      "forgotFailed": "No se pudo enviar el correo"
     }
   },
   "landing": {
@@ -5369,6 +5527,7 @@
       "next": "Siguiente"
     },
     "toasts": {
+      "dismissFailed": "No se pudo descartar la sugerencia",
       "merged": "Movimientos fusionados",
       "dismissed": "Listo, no volveremos a sugerirlos"
     },
@@ -5491,7 +5650,9 @@
           "title": "Prueba el Asesor",
           "hint": "Pregúntale sobre tu dinero con tus propios números."
         }
-      }
+      },
+      "hiddenTitle": "Ocultamos «Configura tu cuenta»",
+      "hiddenHint": "Puedes volver a mostrarlo en Configuración → Ayuda."
     },
     "guides": {
       "common": {
@@ -5656,7 +5817,8 @@
     "help": {
       "guidesSection": "Guías",
       "guidesDescription": "Cómo configurar cada parte de Finnit.",
-      "showChecklist": "Mostrar «Configura tu cuenta» en Inicio"
+      "showChecklist": "Mostrar «Configura tu cuenta» en Inicio",
+      "checklistShown": "«Configura tu cuenta» volvió a Inicio"
     }
   },
   "widget": {
@@ -5668,6 +5830,7 @@
     "signedOut": "Inicia sesión en Finnit para ver tus pagos del mes"
   },
   "offline": {
+    "savedOnDevice": "Se guardó en tu teléfono y se subirá cuando vuelva la conexión.",
     "button": "Sincronización",
     "title": "Sincronización",
     "offline": "Sin conexión",
@@ -5682,6 +5845,7 @@
     "firstDownload": "Preparando tus datos sin conexión… {percent}%",
     "pendingTitle": "{count, plural, one {# cambio por subir} other {# cambios por subir}}",
     "nothingPending": "Todo está al día.",
+    "needsAttention": "Hay cambios por revisar",
     "rejectedTitle": "No se pudieron guardar",
     "blocked": "Depende de un cambio que no se guardó",
     "discard": "Descartar",
@@ -5927,7 +6091,31 @@
     },
     "acceptDeleted": "Aceptar",
     "restoreNote": "Se crea de nuevo con lo que tienes aquí; lo que dependía de lo eliminado no regresa.",
-    "objectFields": "{count, plural, one {# dato} other {# datos}}"
+    "objectFields": "{count, plural, one {# dato} other {# datos}}",
+    "toasts": {
+      "rejected": "{count, plural, one {No se pudo guardar # cambio} other {No se pudieron guardar # cambios}}",
+      "rejectedHint": "El servidor no aceptó el cambio. Revísalo para editarlo o descartarlo.",
+      "conflict": "Un cambio choca con otro dispositivo",
+      "fileFailed": "No se pudo subir un archivo",
+      "fileReady": "Tu archivo ya se leyó",
+      "review": "Revisar",
+      "resolve": "Resolver",
+      "retry": "Reintentar",
+      "retrying": "Reintentando…",
+      "synced": "Todo está al día",
+      "offline": "Sin conexión",
+      "syncFailed": "No se pudo sincronizar",
+      "syncFailedHint": "Tus cambios siguen en tu teléfono. Lo intentaremos de nuevo en un momento.",
+      "discarded": "Cambio descartado",
+      "fileDiscarded": "Archivo descartado",
+      "discardFailed": "No se pudo descartar",
+      "resolved": "Listo, conservamos tu elección",
+      "resolveFailed": "No se pudo resolver el conflicto",
+      "discardConfirmTitle": "¿Descartar este cambio?",
+      "discardConfirmBody": "Se borrará de tu teléfono y no se podrá recuperar.",
+      "discardFileConfirmTitle": "¿Descartar este archivo?",
+      "discardFileConfirmBody": "Se borrará la copia de tu teléfono y no se subirá."
+    }
   },
   "payments": {
     "help": "Tus pagos recurrentes y de préstamos: lo que falta pagar con su calendario, tus gastos recurrentes, los que detectamos en tus movimientos y un resumen del mes.",
@@ -6466,6 +6654,13 @@
         "answers": "Respuestas",
         "nextPayment": "Próximo pago"
       }
+    },
+    "toasts": {
+      "renamed": "Nombre guardado",
+      "renameFailed": "No se pudo cambiar el nombre",
+      "loadMoreFailed": "No se pudieron cargar más conversaciones",
+      "deleteFailed": "No se pudo borrar la conversación",
+      "deleteAllFailed": "No se pudieron borrar las conversaciones"
     }
   },
   "health": {

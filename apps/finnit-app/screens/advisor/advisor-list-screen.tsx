@@ -18,8 +18,10 @@ import { dayKeyOf, longDate, relativeDayLabel, todayKey } from '@finnit/core/fin
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { Screen } from '@/components/shell/screen';
+import { toastError } from '@/lib/feedback/toasts';
 import { useFeatureState } from '@/lib/features/features-provider';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
@@ -77,8 +79,31 @@ export function AdvisorListScreen() {
 
   const loadMore = async () => {
     if (!page?.endCursor) return;
-    const next = await fetchConversations(run, { first: PAGE, after: page.endCursor });
-    setMore((m) => ({ ...next, conversations: [...(m?.conversations ?? []), ...next.conversations] }));
+    try {
+      const next = await fetchConversations(run, { first: PAGE, after: page.endCursor });
+      setMore((m) => ({ ...next, conversations: [...(m?.conversations ?? []), ...next.conversations] }));
+    } catch (error) {
+      toastError(t('toasts.loadMoreFailed'), error, l.t);
+    }
+  };
+  // Deleting is online only (no "uploads later") and never undone.
+  const remove = async (c: ApiAdvisorConversation) => {
+    try {
+      await deleteConversation(run, c.id);
+      toast.success(t('conversations.deleted'));
+    } catch (error) {
+      toastError(t('toasts.deleteFailed'), error, l.t);
+    }
+    refresh();
+  };
+  const removeAll = async () => {
+    try {
+      const count = await deleteAllConversations(run);
+      toast.success(t('conversations.allDeleted', { count }));
+    } catch (error) {
+      toastError(t('toasts.deleteAllFailed'), error, l.t);
+    }
+    refresh();
   };
   const confirmDelete = (c: ApiAdvisorConversation) =>
     Alert.alert(t('conversations.deleteTitle'), t('conversations.deleteBody'), [
@@ -86,7 +111,7 @@ export function AdvisorListScreen() {
       {
         text: t('conversations.deleteConfirm'),
         style: 'destructive',
-        onPress: () => void deleteConversation(run, c.id).then(refresh, refresh),
+        onPress: () => void remove(c),
       },
     ]);
   const confirmDeleteAll = () =>
@@ -95,7 +120,7 @@ export function AdvisorListScreen() {
       {
         text: t('conversations.deleteAllConfirm'),
         style: 'destructive',
-        onPress: () => void deleteAllConversations(run).then(refresh, refresh),
+        onPress: () => void removeAll(),
       },
     ]);
 

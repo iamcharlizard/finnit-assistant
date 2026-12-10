@@ -27,13 +27,13 @@ import { todayKey } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { CardInstallmentFields } from '@/components/debts/card-installment-fields';
 import { LoanFields } from '@/components/debts/loan-fields';
 import { MergeSuggestion } from '@/components/debts/merge-suggestion';
 import { OtherDebtFields } from '@/components/debts/other-debt-fields';
 import { FormSheetScreen } from '@/components/shell/form-sheet';
+import { toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { appHref } from '@/lib/nav/app-href';
@@ -121,7 +121,7 @@ export function NewDebtForm({ data, params }: { data: NewDebtFormResult; params:
     try {
       const id = await run();
       const joined = candidates.find((c) => c.id === mergeInto);
-      toast.success(joined ? t('debts.merge.joined', { name: joined.name }) : t('debts.toasts.created', { name }));
+      toastSaved(joined ? t('debts.merge.joined', { name: joined.name }) : t('debts.toasts.created', { name }), t);
       emitTransactionsChanged();
       requestWidgetSync();
       if (params.tx || params.reversal) router.back();

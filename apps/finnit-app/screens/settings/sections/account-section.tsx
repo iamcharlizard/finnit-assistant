@@ -41,8 +41,10 @@ export function AccountSection({ user }: { user: AuthUser }) {
 
   function showAppleOutcome(outcome: AppleLinkOutcome, done: 'linked_toast' | 'unlinked_toast') {
     if (outcome.cancelled) return;
-    if (outcome.error) toast.error(ta(`apple.errors.${outcome.error}`));
-    else toast.success(ta(`apple.${done}`));
+    if (outcome.error) {
+      const title = ta(done === 'linked_toast' ? 'toasts.appleLinkFailed' : 'toasts.appleUnlinkFailed');
+      toast.error(title, { description: ta(`apple.errors.${outcome.error}`) });
+    } else toast.success(ta(`apple.${done}`));
   }
 
   async function toggleApple() {
@@ -77,7 +79,7 @@ export function AccountSection({ user }: { user: AuthUser }) {
           const deletion = await requestAccountDeletion();
           if (!deletion) {
             setDeleting(false);
-            toast.error(ta('delete.error'));
+            toast.error(ta('toasts.deleteFailed'), { description: ta('delete.error') });
             return;
           }
           // Signed out by now: the alert shows over the login screen.

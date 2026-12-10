@@ -4,9 +4,11 @@ import { useTranslations } from 'use-intl';
 
 import { isGuideKey } from '@finnit/core/onboarding/guides';
 import { SetupChecklist } from '@finnit/ui-native/components/onboarding/setup-checklist';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastUndoable } from '@/lib/feedback/toasts';
+import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { guideHref } from '@/lib/onboarding/guide-icons';
+import { takeChecklistExpand, useOnChecklistExpand } from '@/lib/onboarding/onboarding';
 import { useOnboarding } from '@/lib/onboarding/use-onboarding';
 
 /**
@@ -17,15 +19,20 @@ import { useOnboarding } from '@/lib/onboarding/use-onboarding';
 export function SetupChecklistCard({ fallback = null }: { fallback?: React.ReactNode }) {
   const t = useTranslations('onboarding.checklist');
   const router = useRouter();
+  const l = useLocalizer();
   const { view, skip, undoSkip, setHidden } = useOnboarding();
   // Folded for users who already set things up; their choice wins after.
-  const [collapsed, setCollapsed] = React.useState<boolean | null>(null);
+  // "Configurar mi cuenta" (the header's help) unfolds it, even if asked
+  // while the card was hidden.
+  const [collapsed, setCollapsed] = React.useState<boolean | null>(() => (takeChecklistExpand() ? false : null));
+  useOnChecklistExpand(() => setCollapsed(false));
 
   if (!view || !view.visible) return <>{fallback}</>;
 
   const hide = () => {
     setHidden(true);
-    toast.info(t('hiddenToast'));
+    // Showing it again puts it back exactly as it was.
+    toastUndoable(t('hiddenTitle'), async () => setHidden(false), l.t, { description: t('hiddenHint') });
   };
 
   return (

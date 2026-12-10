@@ -8,8 +8,8 @@ import { answerRecurringMatch, recurringErrorMessage, runPaymentAction } from '@
 import type { PaymentAction } from '@finnit/core/recurring/types';
 import type { PaymentItem } from '@finnit/core/recurring/view';
 import type { DayKey } from '@finnit/core/finance/dates';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError, toastSaved, toastUndoable } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
@@ -45,30 +45,41 @@ export function usePaymentActions({ today }: { today: DayKey }) {
   };
 
   async function mutate(item: PaymentItem, action: 'pay' | 'skip' | 'reopen') {
-    if (!item.occurrenceId) return;
+    const occurrenceId = item.occurrenceId;
+    if (!occurrenceId) return;
     setBusyKey(item.key);
     try {
-      await runPaymentAction(action, item.occurrenceId, gql);
-      toast.success(t(`toasts.${action}`, { name: item.name }));
+      await runPaymentAction(action, occurrenceId, gql);
+      const done = t(`toasts.${action}`, { name: item.name });
+      // Marked paid without a movement, or skipped: reopening the same
+      // payment puts it back exactly. Not for loans' payments (a personal
+      // loan's reopens through "Reabrir pago") nor for reopen itself.
+      if (action !== 'reopen' && !item.debtId) {
+        toastUndoable(done, () => runPaymentAction('reopen', occurrenceId, gql), l.t, { after: changed });
+      } else toastSaved(done, l.t);
       setChoosing(null);
       changed();
     } catch (e) {
       // A personal loan's payment with money on it: its money moves elsewhere.
       if (action === 'reopen' && lenderPaymentErrorKey(e) === 'debts.lenderPayment.errors.reopenRequired') setReopening(item);
-      else toast.error(recurringErrorMessage(e, l.t));
+      else toastError(t(`toasts.${action}Failed`), e, l.t, recurringErrorMessage);
     } finally {
       setBusyKey(null);
     }
   }
 
-  /** The lender of a personal loan's payment, or null (any other payment, or it can't be read). */
-  async function lenderOf(item: LoanPaymentRef): Promise<LenderTarget | null> {
+  /**
+   * The lender of a personal loan's payment, null for any other payment,
+   * or `'failed'` when the loan couldn't be read (an error toast says so).
+   */
+  async function lenderOf(item: LoanPaymentRef): Promise<LenderTarget | null | 'failed'> {
     if (!item.debtId) return null;
     setBusyKey(item.key);
     try {
       return (await loadDebtLender(item.debtId, gql))?.target ?? null;
-    } catch {
-      return null;
+    } catch (e) {
+      toastError(t('toasts.lenderFailed'), e, l.t);
+      return 'failed';
     } finally {
       setBusyKey(null);
     }
@@ -76,11 +87,13 @@ export function usePaymentActions({ today }: { today: DayKey }) {
 
   /**
    * An open payment of a personal loan opens the lender's payment sheet;
-   * anything else (or when the loan can't be read) runs `otherwise`.
+   * any other payment runs `otherwise`. When the loan can't be read it
+   * stops there (the error toast says why).
    */
   async function openLoan(item: LoanPaymentRef, otherwise: () => void) {
     if (!item.debtId || !item.open) return otherwise();
     const target = await lenderOf(item);
+    if (target === 'failed') return;
     if (target) setLender({ item, target });
     else otherwise();
   }
@@ -101,7 +114,7 @@ export function usePaymentActions({ today }: { today: DayKey }) {
   async function linkWithLender(item: PaymentItem, transactionId: string) {
     setLinking(null);
     const target = await lenderOf(item);
-    if (target) setLender({ item, target, movementId: transactionId });
+    if (target && target !== 'failed') setLender({ item, target, movementId: transactionId });
   }
 
   /** "Coincidencia por confirmar": yes, that bank charge is it (or no). */
@@ -110,10 +123,10 @@ export function usePaymentActions({ today }: { today: DayKey }) {
     setBusyKey(item.key);
     try {
       await answerRecurringMatch(item.match, accept, gql);
-      toast.success(t(accept ? 'toasts.confirm' : 'toasts.dismiss', { name: item.name }));
+      toastSaved(t(accept ? 'toasts.confirm' : 'toasts.dismiss', { name: item.name }), l.t);
       changed();
     } catch (e) {
-      toast.error(recurringErrorMessage(e, l.t));
+      toastError(t(accept ? 'toasts.confirmFailed' : 'toasts.dismissMatchFailed'), e, l.t, recurringErrorMessage);
     } finally {
       setBusyKey(null);
     }
@@ -142,18 +155,19 @@ export function usePaymentActions({ today }: { today: DayKey }) {
       onMarkOnly={(item) => void mutate(item, 'pay')}
       onLinkWithLender={(item, transactionId) => void linkWithLender(item, transactionId)}
       onLinked={(item) => {
-        toast.success(t('toasts.linked', { name: item.name }));
+        toastSaved(t('toasts.linked', { name: item.name }), l.t);
         setLinking(null);
         changed();
       }}
       onLenderSaved={(item) => {
-        // The sheet already reloaded lists and the widget.
-        toast.success(l.t('debts.toasts.paid', { name: item.name }));
+        // The sheet already reloaded lists and the widget. With a movement
+        // already recorded it was linked; else the sheet recorded the expense.
+        toastSaved(t(lender?.movementId ? 'toasts.linked' : 'toasts.payRegistered', { name: item.name }), l.t);
         setLender(null);
       }}
       onReopened={(item) => {
         // The sheet already reloaded lists and the widget.
-        toast.success(t('toasts.reopen', { name: item.name }));
+        toastSaved(t('toasts.reopen', { name: item.name }), l.t);
         setReopening(null);
       }}
       onClose={() => {

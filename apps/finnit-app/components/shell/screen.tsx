@@ -57,6 +57,8 @@ interface ScreenProps {
   actions?: React.ReactNode;
   /** Icon buttons in the header, before the bell (a screen's main action, e.g. "+"). */
   headerTools?: React.ReactNode;
+  /** The notifications bell in the header (Inicio). */
+  notifications?: boolean;
   back?: boolean;
   /**
    * Pull to refresh. A promise (e.g. `useView`'s `refresh`) holds the loader
@@ -95,6 +97,7 @@ export function Screen({
   sticky,
   actions,
   headerTools,
+  notifications,
   back,
   refreshing = false,
   onRefresh,
@@ -151,7 +154,7 @@ export function Screen({
     <TwView className="flex-1">
       {/* The bar stays put; everything under it scrolls (and pulls to refresh). */}
       <TwView className="px-4 pb-2" style={{ paddingTop: insets.top + 8 }}>
-        <PageHeader title={title} back={back} help={help} tools={headerTools} />
+        <PageHeader title={title} back={back} help={help} tools={headerTools} notifications={notifications} />
       </TwView>
       {sticky ? <TwView className="px-4 pb-2">{sticky}</TwView> : null}
       <View

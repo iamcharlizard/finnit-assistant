@@ -91,25 +91,29 @@ export function configurePushHandling() {
 }
 
 /** Only one registration at a time (start, foreground and a new token can coincide). */
-let registering: Promise<void> | null = null;
+let registering: Promise<RegisterResult> | null = null;
+
+/** How a registration went: `failed` carries the error (offline, no APNs/FCM, the API down). */
+export type RegisterResult = { ok: true } | { ok: false; error: unknown };
 
 /**
  * Tells the API where to send this user's pushes, when the system allows
  * them: cheap, so it runs on every start and return to the foreground (the
  * API keeps when it last saw the device). Never asks for the permission.
  */
-export function registerPushDevice(run: GraphqlRunner, androidChannelName: string): Promise<void> {
+export function registerPushDevice(run: GraphqlRunner, androidChannelName: string): Promise<RegisterResult> {
   registering ??= register(run, androidChannelName).finally(() => {
     registering = null;
   });
   return registering;
 }
 
-async function register(run: GraphqlRunner, androidChannelName: string): Promise<void> {
+async function register(run: GraphqlRunner, androidChannelName: string): Promise<RegisterResult> {
   const mod = supported();
   const projectId = easProjectId();
-  if (!mod || !projectId) return;
-  if ((await pushPermission()).permission !== 'granted') return;
+  // Nothing to register (no native module or EAS project, no permission) isn't a failure.
+  if (!mod || !projectId) return { ok: true };
+  if ((await pushPermission()).permission !== 'granted') return { ok: true };
   try {
     if (process.env.EXPO_OS === 'android') {
       await mod.setNotificationChannelAsync(ANDROID_CHANNEL, {
@@ -128,9 +132,11 @@ async function register(run: GraphqlRunner, androidChannelName: string): Promise
     // A new token (reinstall, restore): the old one stops getting this user's pushes.
     if (previous && previous !== token) await run(UNREGISTER_MUTATION, { token: previous }).catch(() => undefined);
     await writeItem('pushToken', token);
+    return { ok: true };
   } catch (error) {
     // Offline, no APNs/FCM yet, the API down: the next start tries again.
     if (__DEV__) console.warn('[push] could not register this device', error);
+    return { ok: false, error };
   }
 }
 

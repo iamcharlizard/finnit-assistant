@@ -62,11 +62,11 @@ export function StatementsScreen() {
             cards={view.cards}
             initialAccountId={params.account}
             onUploaded={(id) => {
-              toast.success(t('processing'));
+              toast.info(t('processing'), { description: t('processingHint') });
               refresh();
               open(id);
             }}
-            onQueued={() => toast.success(tOffline('files.statementQueued'))}
+            onQueued={() => toast.warning(tOffline('files.statementQueued'))}
           />
           <Text accessibilityRole="header" weight="bold" className="px-1 text-lg">
             {t('listTitle')}

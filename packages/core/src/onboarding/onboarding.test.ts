@@ -44,6 +44,25 @@ describe('onboardingDecision', () => {
       'none',
     );
   });
+
+  it('lets the server decide once it answered (a new user on a used phone)', () => {
+    assert.equal(
+      onboardingDecision({
+        stored: ONBOARDING_VERSION,
+        welcomeSeenAt: null,
+        serverKnown: true,
+      }),
+      'show',
+    );
+    assert.equal(
+      onboardingDecision({
+        stored: null,
+        welcomeSeenAt: '2026-12-01T10:00:00.000Z',
+        serverKnown: true,
+      }),
+      'none',
+    );
+  });
 });
 
 describe('tour geometry', () => {

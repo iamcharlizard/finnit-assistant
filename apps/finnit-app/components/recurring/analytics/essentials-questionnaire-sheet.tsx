@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 import { Check, ChevronLeft } from 'lucide-react-native';
 
-import { requestErrorMessage } from '@finnit/core/graphql/request';
 import { ESSENTIAL_QUESTIONS, firstOpenStep, isComplete, saveEssentialProfile, type EssentialAnswers } from '@finnit/core/recurring/essentials';
 import { cn } from '@finnit/ui-native/lib/utils';
 import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
@@ -13,6 +12,7 @@ import { Sheet } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
@@ -37,11 +37,11 @@ export function EssentialsQuestionnaireSheet({ initial, onClose, onDone }: { ini
     setSaving(true);
     try {
       const run = await saveEssentialProfile(answers, gql);
-      if (run.aiUnavailable) toast.error(ta('aiUnavailable'));
+      if (run.aiUnavailable) toast.warning(ta('aiUnavailable'));
       else toast.success(ta('analyzed', { count: run.classified }));
       onDone();
     } catch (error) {
-      toast.error(requestErrorMessage(error, t));
+      toastError(t('recurring.toasts.answersFailed'), error, t);
       setSaving(false);
     }
   }

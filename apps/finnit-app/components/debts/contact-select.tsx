@@ -4,6 +4,7 @@ import { useTranslations } from 'use-intl';
 import { createContact, loadContacts, type ApiContact } from '@finnit/core/contacts/api';
 import { Select } from '@finnit/ui-native/components/ui/select';
 
+import { toastError } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
@@ -50,10 +51,13 @@ export function ContactSelect({
       searchPlaceholder={tc('search')}
       emptyLabel={tc('empty')}
       onCreate={(text) => {
-        void createContact(text.trim(), gql).then((contact) => {
-          setContacts((list) => [...(list ?? []).filter((c) => c.id !== contact.id), contact]);
-          onChange(contact);
-        });
+        void createContact(text.trim(), gql).then(
+          (contact) => {
+            setContacts((list) => [...(list ?? []).filter((c) => c.id !== contact.id), contact]);
+            onChange(contact);
+          },
+          (error: unknown) => toastError(tc('toasts.createFailed'), error, t),
+        );
       }}
       createLabel={(text) => tc('add', { name: text.trim() })}
       closeLabel={t('common.close')}

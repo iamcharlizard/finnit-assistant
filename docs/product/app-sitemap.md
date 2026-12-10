@@ -46,6 +46,13 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - **Configuración:** the main screen shows the profile, the modules and "Cerrar sesión". Each module (Bancos, Movimientos, Notificaciones, Seguridad, Cuenta, Apariencia, Ayuda) is its own screen. "Tema" is also in Apariencia, and "Fuente" is gone.
 - **Bank connection while an admin has bank sync off:** "Bancos" and every "Conectar banco" entry are hidden, and adding an account goes straight to the manual form.
 
+**Added later (2026-12-09, branch `feat/onboarding-guides`)**
+- **Inicio:** "Configura tu cuenta" checklist at the top; each step opens a guide (`/guide/[key]`).
+- **Configuración → Ayuda:** "Guías" (every guide) and "Mostrar «Configura tu cuenta» en Inicio".
+- **Welcome slides:** once per user (the server remembers them across phones); with bank sync not on, slide 2 is "Registra tus movimientos".
+- **Configuración → Bancos with bank sync off:** opened anyway (from a link), it shows "La conexión con bancos no está disponible" with "Ir a Cuentas".
+- **Cards' purchases in installments:** "Compras a meses en curso" when adding a credit card, "¿Lo que falta ya está en el saldo de la tarjeta?" in Nueva deuda, and "¿Ya está en el saldo?" in the card's Pagos a meses tab.
+
 **Still open**
 - **Inicio:**
   - The stat tiles' hints aren't shown (ui-native's `StatTile` has no hint).
@@ -75,6 +82,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - [ ] Bienvenido de nuevo — `/login`
 - [ ] Te damos la bienvenida a Finnit (welcome slides) — `/onboarding`
 - [ ] Recorrido (tour) — over the tabs
+- [ ] Guía (Configura tu cuenta) — `/guide/[key]`
 - [ ] Push permission prompt (system dialog)
 
 **2. Inicio**
@@ -180,10 +188,12 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - **Contents:**
   - Pushed screens: account detail, card period, debt detail, goal detail, payment detail, statement, `settings/categories`, `settings/aliases`, `notifications`, `connect-bank`, `advisor`, `advisor/[id]`
   - Full-height form sheets: `new-entry`, `screenshot-import`, `screenshot/[id]`, `new-debt`
+  - Form sheet at 80 % height: `guide/[key]`
   - Content-height sheets: `transaction/[id]`, `profile`, `privacy-unlock`, `more`
   - Full-screen modals: `advisor-block`, `onboarding`
 - **Actions:**
-  - Opens `/onboarding` after the first sign-in on a device.
+  - Opens `/onboarding` after the user's first sign-in (seen on this device or, per the server's `onboardingProgress.welcomeSeenAt`, on any other; it waits up to 1.5 s for the server's answer).
+  - Loads the onboarding progress and sends the marks made offline (`useOnboardingProgressSync`).
   - Registers push. Tapping a push opens its screen, or `/notifications` when it has no link.
   - Syncs the widget.
 
@@ -383,16 +393,17 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - **Missing:** 
 - **Extra:** 
 - **File:** `screens/onboarding.tsx`
-- **Reached from:** The first sign-in on a device; Configuración → "Ver el tutorial de nuevo"
+- **Reached from:** The user's first sign-in (on any device); Configuración → Ayuda → "Ver el tutorial de nuevo"
 - **Contents:** "Saltar" and four slides:
   1. "Te damos la bienvenida a Finnit"
-  2. "Registra o conecta tu banco"
+  2. "Registra o conecta tu banco" ("Registra tus movimientos" while bank sync isn't known to be on)
   3. "Tus pagos, a tiempo"
   4. "Privado y a la mano"
 - **Actions:**
   - "Siguiente" / "Atrás"
   - "Saltar" / "Ahora no"
   - "Ver el recorrido" starts the tour
+  - Closing marks it seen on the device and on the server (queued offline).
 
 #### Recorrido (tour) — over the tabs
 
@@ -413,6 +424,20 @@ The first mapping found these gaps; all of them were worked on the same day, on 
   - "Tu perfil" mentions hiding amounts from the profile, but that control lives on Inicio.
   - It says "Ajustes", while the screen is called "Configuración".
 
+#### Guía (Configura tu cuenta) — `/guide/[key]`
+
+- [ ] **Ready**
+- **Missing:** 
+- **Extra:** 
+- **File:** `app/(app)/guide/[key].tsx` → `screens/guide/guide-screen.tsx` (pager and page from `@finnit/ui-native/components/onboarding/*`; catalog `@finnit/core/onboarding/guides`)
+- **Reached from:** A step of "Configura tu cuenta" on Inicio; Configuración → Ayuda → "Guías"
+- **Contents:** The guide's icon, title and 2–4 pages with "{current} de {total}". Seven guides: "Tus cuentas", "Tus movimientos", "Pagos recurrentes", "Tus deudas", "Categorías", "Configuración", "Asesor" (only with the advisor flag). Pages about banks ("O conecta tu banco", "Con tu banco conectado", Configuración's banks page) only when bank sync is on.
+- **Actions:**
+  - "Siguiente" / "Atrás", swipe between pages, the X ("Cerrar")
+  - "Hacerlo ahora" on the last page closes the sheet and opens the flow: "Agregar una cuenta" (`/accounts?add=1`), "Registrar un gasto" (`/new-entry?action=expense`), "Agregar un pago recurrente" (`/payments?tab=recurring&new=1`), "Agregar una deuda" (`/new-debt`), "Ver categorías", "Ir a Configuración", "Abrir el Asesor"
+  - Second way in for some: "Agregar una compra a meses" (Tus deudas, only with a credit card), "Nombres automáticos" (Categorías)
+- **States:** Reaching the last page and closing, or opening the flow, marks the guide seen (also offline). An unknown key closes the sheet.
+
 #### Push permission prompt (system dialog)
 
 - [ ] **Ready**
@@ -432,14 +457,16 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - **Reached from:** The "Inicio" tab; after sign-in
 - **Contents:** In order:
   1. Date subtitle.
-  2. Balance card: "Saldo disponible", "También: …" for other currencies, and the eye ("Ocultar montos").
-  3. Tiles: "Gastos del mes", "Ingresos del mes" (with trend and sparkline), "Pagos pendientes".
-  4. "Salud financiera": thermometer, factors, the main lever and "Pregúntale al asesor ›".
-  5. "Cuentas" (collapsible, with "Ver todas"): account cards with "•••• last4", "No suma al total" and the sync pill.
-  6. "Próximos pagos" (collapsible): "Lista" / "Calendario" and "Ver todos".
-  7. "Tus deudas" (collapsible, only with debts): "Deuda actual", "Pagado", "Pagas al mes" with its share of income, the progress bar and two charts.
+  2. "Configura tu cuenta" (`components/dashboard/setup-checklist-card.tsx`): subtitle "Unos pasos para que Finnit refleje tu dinero real.", "{done} de {total}" with a bar, "Ver pasos" / "Ocultar pasos", and the steps "Agrega tus cuentas", "Registra un movimiento", "Agrega tus pagos recurrentes", "Registra tus deudas", "Ajusta tus categorías", "Conoce Configuración", "Prueba el Asesor" (with the flag), each with its hint and a tick when done; "No tengo deudas" / "Lo haré después" skip their step ("Omitido", "Deshacer"); "Ocultar". All done: "¡Listo, tu cuenta está configurada!" with "Cerrar".
+  3. Balance card: "Saldo disponible", "También: …" for other currencies, and the eye ("Ocultar montos").
+  4. Tiles: "Gastos del mes", "Ingresos del mes" (with trend and sparkline), "Pagos pendientes".
+  5. "Salud financiera": thermometer, factors, the main lever and "Pregúntale al asesor ›".
+  6. "Cuentas" (collapsible, with "Ver todas"): account cards with "•••• last4", "No suma al total" and the sync pill.
+  7. "Próximos pagos" (collapsible): "Lista" / "Calendario" and "Ver todos".
+  8. "Tus deudas" (collapsible, only with debts): "Deuda actual", "Pagado", "Pagas al mes" with its share of income, the progress bar and two charts.
 - **Actions:**
   - Balance card → `/accounts`
+  - A checklist step → `/guide/<key>`; "Ocultar" hides it (toast: "Ocultamos «Configura tu cuenta». Puedes volver a mostrarlo en Configuración → Ayuda.")
   - "Conectar banco" → `/connect-bank`
   - Health card → `/advisor` (with the flag)
   - Account → its detail
@@ -448,7 +475,8 @@ The first mapping found these gaps; all of them were worked on the same day, on 
   - Section titles collapse their sections
   - Pull to refresh
 - **States:**
-  - Brand-new user: only the welcome card with three steps.
+  - Brand-new user: only "Configura tu cuenta" (the welcome card with three steps once it's hidden).
+  - Existing users (2+ steps already done by their data) see the checklist folded.
   - No accounts: "Aún no tienes cuentas".
   - Empty states for payments and the calendar.
   - Health: skeleton while loading, a retry row offline, and hidden without data.
@@ -1064,7 +1092,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - **Missing:** 
 - **Extra:** 
 - **File:** `components/accounts/add-account-sheet.tsx` (+ `components/accounts/add-account/*`)
-- **Reached from:** The "+" in the Cuentas header, or the empty state's "Agregar cuenta".
+- **Reached from:** The "+" in the Cuentas header, the empty state's "Agregar cuenta", or `/accounts?add=1` (the accounts guide's "Agregar una cuenta").
 - **Purpose:** Connect a bank or add a manual account.
 - **Contents:**
   - **Step "choose":** description "Elige cómo quieres agregarla." Two options:
@@ -1076,12 +1104,12 @@ The first mapping found these gaps; all of them were worked on the same day, on 
     3. "Últimos 4 dígitos (opcional)". Not shown for cash.
     4. "Apodo (opcional)" with its hint.
     5. "Moneda": "Pesos mexicanos (MXN)" / "Dólares (USD)".
-    6. For credit: "Deuda actual" (with hint), "Límite de crédito", then "Corte y pago": "Día de corte", "Día límite de pago", "Tasa de interés anual (opcional)".
+    6. For credit: "Deuda actual" (with hint), "Límite de crédito", then "Corte y pago": "Día de corte", "Día límite de pago", "Tasa de interés anual (opcional)"; then "Compras a meses en curso" (`add-account/msi-rows.tsx`): "Agregar compra a meses" adds a row with "Concepto", "Mensualidad", "Meses en total", "Meses que faltan" and "Quitar", each showing "Lo que falta: {amount}"; the switch "Mi deuda actual ya incluye lo que falta de estas compras" (on; off adds what's left to the debt, "Deuda total: {amount}").
     7. Otherwise: "Saldo actual" with "Lo registramos como saldo inicial: no cuenta como ingreso del mes."
     8. Submit error.
     9. Footer: "Atrás" and "Crear cuenta" ("Creando…").
-- **Actions:** "Conectar mi banco" closes the sheet and pushes `/connect-bank`. "Crear cuenta" creates the account, refreshes, and opens its detail.
-- **States:** Validation from `accounts.errors.*`.
+- **Actions:** "Conectar mi banco" closes the sheet and pushes `/connect-bank`. "Crear cuenta" creates the account, refreshes, and opens its detail; each "Compra a meses en curso" is then saved as a card purchase in installments already in the card's balance (those that fail: "La tarjeta se creó, pero no pudimos guardar estas compras a meses: {names}. Agrégalas desde Deudas.").
+- **States:** Validation from `accounts.errors.*` (also "Revisa las compras a meses." and "Lo que falta de tus compras a meses es más que tu deuda actual. Revisa los montos o apaga el interruptor.").
 - **Notes:** The web wizard's design step is skipped (the code says so). `wizard.nameNote`, `doneTitle`, `termsFailed` and `viewAccount` are unused. If saving the card terms fails it is silently ignored; a code comment says so.
 
 #### {Account name} (account detail) — `/accounts/[accountId]`
@@ -1124,7 +1152,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
       - notes: "Incluye {x} de meses sin intereses del periodo.", "Montos de tu estado de cuenta.", and the interest hint
       - buttons "Registrar intereses" and link "Ir a detalles del periodo"
       - with no cycles: "Agrega tus días de corte y de pago (en Editar) para ver tus periodos."
-    - **Pagos a meses:** "# compras a meses", "Nueva compra a meses", and debt cards. Empty: "Sin compras a meses" / "Cuando compres a meses con esta tarjeta, regístralo aquí o desde el movimiento de la compra."
+    - **Pagos a meses:** "# compras a meses", "Nueva compra a meses", and debt cards. On a manual card, a plan without its purchase that was never answered carries the banner "¿Ya está en el saldo?" with "Sí, ya está" / "No, agrégalo" (`components/accounts/card-plan-balance-banner.tsx`). Empty: "Sin compras a meses" / "Cuando compres a meses con esta tarjeta, regístralo aquí o desde el movimiento de la compra."
   - **Other accounts:** "Saldo", "Balance previsto a fin de mes", outline button "Ver movimientos" →, and the "Incluir en el saldo total" switch.
 - **Actions:**
   - "Pagar tarjeta": opens `/new-entry?action=transfer` to the card, with the cycle's amount and due date.
@@ -1135,6 +1163,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
   - "Ir a detalles del periodo": opens `/card-period/…`.
   - "Nueva compra a meses": opens `/new-debt?kind=card_installments&account=`.
   - A debt card opens `/planning/debts/[id]`.
+  - "¿Ya está en el saldo?": "Sí, ya está" (`setCardPlanBalance` included) or "No, agrégalo" (add); toast "Listo: lo que falta ya cuenta en el saldo de la tarjeta." / "Listo: sumamos lo que falta a la deuda de la tarjeta.".
   - "Ver movimientos": opens Historial filtered by this account.
   - The "Incluir en el saldo total" switch saves at once; on error it reverts with a toast.
   - Pull to refresh.
@@ -1531,6 +1560,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - **Reached from:**
   - "+" in Deudas
   - A card's "Nueva compra a meses"
+  - The debts guide's "Agregar una deuda" / "Agregar una compra a meses"
   - A card expense's detail (prefilled)
 - **Contents:** "Tipo": "Banco o financiera" | "Personal" | "Compra a plazos" | "Compra a meses" | "Otra deuda". Each type has its own fields:
   - Banco or Compra a plazos:
@@ -1553,6 +1583,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
     - "Intereses"
     - editable "Mensualidades"
     - "Mensualidades ya cargadas…"
+    - On a manual card without a linked purchase or reversal: "¿Lo que falta ya está en el saldo de la tarjeta?" with "Sí, ya está" / "No, agrégalo" (required: "Elige si lo que falta ya está en el saldo.")
   - Otra deuda: amount, rate, minimum payment, dates, account.
 - **Actions:**
   - "Cancelar"
@@ -1666,7 +1697,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - **Reached from:** Más → "Configuración"; Perfil → "Configuración"
 - **Contents:** In order:
   1. Profile card
-  2. "Bancos": "Bancos conectados"
+  2. "Bancos": "Bancos conectados" (with bank sync off for the platform: hidden; its page opened from a link shows "La conexión con bancos no está disponible", "Por ahora no puedes conectar bancos. Agrega tus cuentas a mano con su saldo de hoy y registra tus movimientos." and "Ir a Cuentas")
   3. "Movimientos":
      - "Categorías"
      - "Nombres automáticos"
@@ -1685,7 +1716,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
      - "Ayuda y soporte"
      - "Eliminar mi cuenta"
   7. "Apariencia": "Idioma", "Modo de color", "Fuente: Ubuntu"
-  8. "Ayuda": "Ver el tutorial de nuevo"
+  8. "Ayuda": "Guías" ("Cómo configurar cada parte de Finnit.", one row per guide with its summary, opening `/guide/<key>`; "Mostrar «Configura tu cuenta» en Inicio" once hidden), then "Ver el tutorial de nuevo"
   9. "Cerrar sesión"
   10. Footer with the version and update
 - **Actions:**

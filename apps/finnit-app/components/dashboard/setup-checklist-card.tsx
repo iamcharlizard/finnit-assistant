@@ -7,6 +7,7 @@ import { SetupChecklist } from '@finnit/ui-native/components/onboarding/setup-ch
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { guideHref } from '@/lib/onboarding/guide-icons';
+import { takeChecklistExpand, useOnChecklistExpand } from '@/lib/onboarding/onboarding';
 import { useOnboarding } from '@/lib/onboarding/use-onboarding';
 
 /**
@@ -19,7 +20,10 @@ export function SetupChecklistCard({ fallback = null }: { fallback?: React.React
   const router = useRouter();
   const { view, skip, undoSkip, setHidden } = useOnboarding();
   // Folded for users who already set things up; their choice wins after.
-  const [collapsed, setCollapsed] = React.useState<boolean | null>(null);
+  // "Configurar mi cuenta" (the header's help) unfolds it, even if asked
+  // while the card was hidden.
+  const [collapsed, setCollapsed] = React.useState<boolean | null>(() => (takeChecklistExpand() ? false : null));
+  useOnChecklistExpand(() => setCollapsed(false));
 
   if (!view || !view.visible) return <>{fallback}</>;
 

@@ -3,7 +3,7 @@ import { Redirect, Stack, useRouter } from 'expo-router';
 
 import { LenderPaymentHost } from '@/components/debts/lender-payment/lender-payment-host';
 import { useAuth } from '@/contexts/AuthContext';
-import { decideOnboarding, deviceOnboardingDecision } from '@/lib/onboarding/onboarding';
+import { decideOnboarding } from '@/lib/onboarding/onboarding';
 import { useOnboardingProgress, useOnboardingProgressSync } from '@/lib/onboarding/progress-store';
 import { FeaturesProvider } from '@/lib/features/features-provider';
 import { AmountsVisibilityProvider } from '@/lib/privacy/amounts-visibility';
@@ -29,7 +29,6 @@ const PUSHED_ROUTES = [
   'settings/help',
   'settings/categories',
   'settings/aliases',
-  'notifications',
   'connect-bank',
   'advisor/index',
   'advisor/[id]',
@@ -76,8 +75,8 @@ export default function AppLayout() {
   const checked = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (status !== 'signedIn' || !user || checked.current === user.id) return;
-    if (!progressKnown && !waited && deviceOnboardingDecision() === 'show') return;
-    if (decideOnboarding(welcomeSeenAt) !== 'show') {
+    if (!progressKnown && !waited) return;
+    if (decideOnboarding(welcomeSeenAt, progressKnown) !== 'show') {
       checked.current = user.id;
       return;
     }
@@ -152,6 +151,17 @@ export default function AppLayout() {
                 presentation: 'formSheet',
                 // Full height: below it iOS 26 floats the sheet off the screen's
                 // edges and lifts it to full height when the keyboard opens.
+                sheetAllowedDetents: [1],
+                sheetGrabberVisible: true,
+                sheetCornerRadius: 28,
+                contentStyle: { backgroundColor: 'transparent' },
+              }}
+            />
+            <Stack.Screen
+              name="notifications"
+              options={{
+                // Opened from Inicio's bell: the list rises over Inicio.
+                presentation: 'formSheet',
                 sheetAllowedDetents: [1],
                 sheetGrabberVisible: true,
                 sheetCornerRadius: 28,

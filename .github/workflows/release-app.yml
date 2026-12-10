@@ -5,7 +5,8 @@ name: Release app to the App Store
 #   native code changed → production build + submit to App Store Connect
 #     (attach the build to the version and send it to review by hand), then
 #     the version on `testing` is bumped (bump-app-version.yml)
-#   JavaScript only → the testers' update is republished to `production`
+#   JavaScript only → the testers' update is republished to `production`,
+#     unless "Force a native build" is checked: then a new build + submit
 # Needs the EXPO_TOKEN secret (an Expo robot user's token, role Developer) in
 # the `production` GitHub environment. Details: docs/operations/ios-release.md
 # → "Release pipeline".
@@ -18,6 +19,10 @@ on:
         type: choice
         options: [minor, patch, major]
         default: minor
+      force_build:
+        description: Force a native build + submit even when the testers' update would do
+        type: boolean
+        default: false
 
 concurrency:
   group: release-app
@@ -58,12 +63,13 @@ jobs:
       - name: Run release.yml on main
         env:
           BUMP: ${{ inputs.bump }}
+          MODE: ${{ inputs.force_build && 'build' || 'auto' }}
         run: |
           set -o pipefail
-          eas workflow:run .eas/workflows/release.yml --ref main -F "bump=$BUMP" --non-interactive | tee run.log
+          eas workflow:run .eas/workflows/release.yml --ref main -F "bump=$BUMP" -F "mode=$MODE" --non-interactive | tee run.log
           url=$(grep -Eo 'https://expo\.dev/[^ ]+/workflows/[^ ]+' run.log | tail -1 || true)
           {
-            echo "Started **release.yml** on \`main\` (bump: \`$BUMP\`)."
+            echo "Started **release.yml** on \`main\` (bump: \`$BUMP\`, mode: \`$MODE\`)."
             if [ -n "$url" ]; then echo "Follow it on EAS: $url"; fi
             echo
             echo "If it builds a new binary: in App Store Connect attach that build (the highest build number, uploaded by release.yml) to the version and send it to review."

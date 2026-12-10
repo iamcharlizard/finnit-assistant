@@ -4,10 +4,24 @@
 #     → OTA update on channel `testflight`
 #   native code changed → new `testflight` build, submitted to TestFlight
 # The store gets it later, unchanged, through release.yml.
+# By hand (GitHub → Actions → "Build for TestFlight", or
+#   eas workflow:run .eas/workflows/testers.yml --ref main -F mode=build):
+#   mode=build forces a new `testflight` build + submit even when an OTA
+#   update would do; mode=auto behaves like a push.
 # Details: docs/operations/ios-release.md → "Release pipeline".
 name: TestFlight testers
 
 on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        description: auto (OTA when the native code is unchanged) or build (always a new build + submit)
+        options:
+          - auto
+          - build
+        default: auto
+        required: false
   push:
     branches: ['main']
     # Paths from the repository root (the project's base directory is
@@ -101,11 +115,11 @@ jobs:
       fingerprint_hash: ${{ needs.fingerprint.outputs.ios_fingerprint_hash }}
       wait_for_in_progress: true
 
-  # Native code changed: a new build for the testers.
+  # Native code changed (or mode=build): a new build for the testers.
   build:
     name: Build (testflight)
     needs: [get_build]
-    if: ${{ !needs.get_build.outputs.build_id }}
+    if: ${{ !needs.get_build.outputs.build_id || inputs.mode == 'build' }}
     type: build
     params:
       platform: ios
@@ -123,7 +137,7 @@ jobs:
   update:
     name: Update (channel testflight)
     needs: [get_build]
-    if: ${{ needs.get_build.outputs.build_id }}
+    if: ${{ needs.get_build.outputs.build_id && inputs.mode != 'build' }}
     type: update
     environment: production
     env:

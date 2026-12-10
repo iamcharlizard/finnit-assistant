@@ -25,9 +25,11 @@ import 'react-native-reanimated';
 import { useAppTheme, ThemeRoot } from '@finnit/ui-native/theme/theme-root';
 import { MoneyFormatProvider } from '@finnit/ui-native/components/ui/money-input';
 import { Toaster } from '@finnit/ui-native/components/ui/toaster';
+import { useTranslations } from 'use-intl';
 
 import { AnimatedSplash } from '@/components/shell/animated-splash';
 import { UpdateBanner } from '@/components/shell/update-banner';
+import { applyStoredToastPosition } from '@/lib/preferences/toast-position';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { I18nProvider } from '@/lib/i18n/i18n-provider';
 import { AppearanceProvider, useAppearance } from '@/lib/theme/appearance';
@@ -61,15 +63,19 @@ export default function RootLayout() {
   );
 }
 
+// Where toasts appear: the user's choice on this device (top by default).
+applyStoredToastPosition();
+
 function ThemedApp() {
   const { theme } = useAppearance();
+  const tt = useTranslations('common.toast');
   return (
     <ThemeRoot theme={theme}>
       <MoneyFormatProvider country="MX">
         <Navigation />
         {/* An OTA update downloaded meanwhile: "Reiniciar" (never automatic). */}
         <UpdateBanner />
-        <Toaster />
+        <Toaster labels={{ close: tt('close'), expand: tt('expand'), collapse: tt('collapse') }} />
       </MoneyFormatProvider>
     </ThemeRoot>
   );

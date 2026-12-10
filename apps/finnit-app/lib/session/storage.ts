@@ -27,6 +27,8 @@ const KEYS = {
   onboarding: 'onboarding',
   /** '1': transfers don't list their two sides ("Modo compacto en transferencias"). */
   compactTransfers: 'compactTransfers',
+  /** 'bottom': toasts appear at the bottom, over the tab bar (else at the top). */
+  toastPosition: 'toastPosition',
   /** '0': accounts hide "Manual" / when they synced ("Mostrar modo de sincronización"). */
   showSyncMode: 'showSyncMode',
   /** The key of the offline copy's encrypted database (SQLCipher), per device. */

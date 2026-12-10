@@ -1,5 +1,10 @@
 {
   "common": {
+    "toast": {
+      "close": "Cerrar aviso",
+      "expand": "Ver más",
+      "collapse": "Ver menos"
+    },
     "appName": "Finnit",
     "loading": "Cargando…",
     "retry": "Reintentar",
@@ -18,6 +23,7 @@
       "slow": "Sigue actualizándose en segundo plano"
     },
     "appUpdate": {
+      "readyBody": "Reinicia la app para usar la nueva versión; si no, se aplica la próxima vez que la abras.",
       "ready": "Actualización lista",
       "restart": "Reiniciar",
       "later": "Después"
@@ -442,6 +448,28 @@
     "next": "Mes siguiente"
   },
   "dashboard": {
+    "toastDemo": {
+      "title": "Probar avisos (temporal)",
+      "success": "Éxito",
+      "error": "Error",
+      "warning": "Advertencia",
+      "info": "Información",
+      "update": "Actualización",
+      "sync": "Sincronización",
+      "position": "Posición",
+      "successTitle": "Cambios guardados",
+      "successBody": "El movimiento se guardó y tus saldos ya están al día.",
+      "errorTitle": "No se pudo guardar",
+      "errorBody": "Revisa tu conexión e inténtalo de nuevo. Si el problema sigue, cuéntanos desde Ayuda y soporte para que lo revisemos.",
+      "warningTitle": "Revisa este pago",
+      "warningBody": "El monto es distinto al de meses anteriores.",
+      "infoTitle": "Tienes movimientos por clasificar",
+      "syncTitle": "No se pudieron guardar 2 cambios",
+      "syncBody": "El servidor rechazó estos cambios. Ábrelos para editarlos o descartarlos.",
+      "retry": "Reintentar",
+      "review": "Revisar",
+      "undo": "Deshacer"
+    },
     "noAccountsTitle": "Aún no tienes cuentas",
     "noAccountsDescription": "Conecta tu banco para ver tus saldos aquí.",
     "noAccountsDescriptionManual": "Agrega una cuenta para ver tus saldos aquí.",
@@ -2842,6 +2870,11 @@
     }
   },
   "settings": {
+    "toastPosition": "Posición de los avisos",
+    "toastPositions": {
+      "top": "Arriba",
+      "bottom": "Abajo"
+    },
     "banks": "Bancos",
     "connectedBanks": "Bancos conectados",
     "connectedBanksDescription": "Importa tus movimientos automáticamente",

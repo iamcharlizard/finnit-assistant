@@ -37,6 +37,7 @@ import { DashboardHealth } from '@/components/dashboard/dashboard-health';
 import { DashboardStats } from '@/components/dashboard/dashboard-stats';
 import { DashboardUpcoming } from '@/components/dashboard/dashboard-upcoming';
 import { DashboardWelcome } from '@/components/dashboard/dashboard-welcome';
+import { ToastDemoCard } from '@/components/dashboard/toast-demo-card';
 import { SetupChecklistCard } from '@/components/dashboard/setup-checklist-card';
 import { Screen } from '@/components/shell/screen';
 import { useCanConnectBank } from '@/lib/banks/bank-sync-available';
@@ -114,10 +115,14 @@ export function DashboardScreen() {
         refreshing={refreshing}
         onRefresh={onRefresh}
       >
-        <TourTarget id="balance">
-          {/* "Configura tu cuenta"; the welcome card once it's hidden. */}
-          <SetupChecklistCard fallback={<DashboardWelcome />} />
-        </TourTarget>
+        <TwView className="gap-4">
+          {/* TEMPORARY: try the new toasts. */}
+          <ToastDemoCard />
+          <TourTarget id="balance">
+            {/* "Configura tu cuenta"; the welcome card once it's hidden. */}
+            <SetupChecklistCard fallback={<DashboardWelcome />} />
+          </TourTarget>
+        </TwView>
       </Screen>
     );
   }
@@ -134,6 +139,8 @@ export function DashboardScreen() {
     >
       {view ? (
         <TwView className="gap-4">
+          {/* TEMPORARY: try the new toasts. */}
+          <ToastDemoCard />
           <SetupChecklistCard />
           {view.balance ? (
             <TourTarget id="balance">

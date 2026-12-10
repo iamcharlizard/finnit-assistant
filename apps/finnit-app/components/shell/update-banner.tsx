@@ -1,84 +1,60 @@
 import * as React from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Updates from 'expo-updates';
 import { CloudDownload } from 'lucide-react-native';
 import { useTranslations } from 'use-intl';
 
-import { Button } from '@finnit/ui-native/components/ui/button';
-import { Icon } from '@finnit/ui-native/components/ui/icon';
-import { Text } from '@finnit/ui-native/components/ui/text';
-import { TwView } from '@finnit/ui-native/lib/tw';
-import { useElevation } from '@finnit/ui-native/theme/theme-root';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
+
+/** One toast per downloaded update: showing it again replaces it. */
+const TOAST_ID = 'app-update';
 
 /**
  * "Actualización lista · Reiniciar": an over-the-air update (EAS Update)
- * finished downloading while the app is open. The app never reloads on its
- * own (it would cut a form or a sync short); without a tap the update applies
- * on the next cold start. Renders nothing in builds without updates (Finnit
- * Dev, Expo Go, development), where expo-updates' hook has nothing to report.
+ * finished downloading while the app is open, shown as a toast that stays
+ * until answered. The app never reloads on its own (it would cut a form or
+ * a sync short); with "Después" the update applies on the next cold start.
+ * Renders nothing in builds without updates (Finnit Dev, Expo Go,
+ * development), where expo-updates' hook has nothing to report.
  */
 export function UpdateBanner() {
   if (__DEV__ || !Updates.isEnabled) return null;
-  return <PendingUpdateBanner />;
+  return <PendingUpdateToast />;
 }
 
-function PendingUpdateBanner() {
+function PendingUpdateToast() {
   const t = useTranslations('common.appUpdate');
-  const insets = useSafeAreaInsets();
-  const elevation = useElevation();
   const { isUpdatePending, downloadedUpdate } = Updates.useUpdates();
-  // "Después" hides it for the update it was shown for; a newer one shows again.
-  const [dismissed, setDismissed] = React.useState<string | null>(null);
-  const [restarting, setRestarting] = React.useState(false);
+  // "Después" (or the X) hides it for the update it was shown for; a newer one shows again.
+  const shownFor = React.useRef<string | null>(null);
+  const updateId = downloadedUpdate?.updateId ?? 'pending';
 
-  const updateId = downloadedUpdate?.updateId ?? null;
-  if (!isUpdatePending || (updateId !== null && dismissed === updateId))
-    return null;
+  React.useEffect(() => {
+    if (!isUpdatePending || shownFor.current === updateId) return;
+    shownFor.current = updateId;
+    showUpdateToast({
+      title: t('ready'),
+      description: t('readyBody'),
+      restart: t('restart'),
+      later: t('later'),
+    });
+  }, [isUpdatePending, updateId, t]);
 
-  const restart = () => {
-    setRestarting(true);
-    Updates.reloadAsync().catch(() => setRestarting(false));
-  };
-
-  return (
-    <View
-      pointerEvents="box-none"
-      style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 8 }]}
-    >
-      <Animated.View
-        entering={FadeInUp}
-        exiting={FadeOutUp}
-        style={styles.item}
-      >
-        <TwView
-          accessibilityRole="alert"
-          className="flex-row items-center gap-3 rounded-2xl border border-outline bg-popover py-2 pl-4 pr-2"
-          style={elevation}
-        >
-          <Icon icon={CloudDownload} size={18} color="--on-surface-variant" />
-          <Text className="flex-1 text-sm text-popover-foreground">
-            {t('ready')}
-          </Text>
-          <Button
-            variant="ghost"
-            size="sm"
-            label={t('later')}
-            onPress={() => setDismissed(updateId)}
-          />
-          <Button
-            size="sm"
-            label={t('restart')}
-            disabled={restarting}
-            onPress={restart}
-          />
-        </TwView>
-      </Animated.View>
-    </View>
-  );
+  return null;
 }
 
-const styles = StyleSheet.create({
-  item: { marginHorizontal: 16 },
-});
+/** The update toast itself (also used by Inicio's temporary notices demo). */
+export function showUpdateToast(
+  copy: { title: string; description: string; restart: string; later: string },
+  onRestart: () => void = () => void Updates.reloadAsync().catch(() => undefined),
+) {
+  toast.info(copy.title, {
+    id: TOAST_ID,
+    icon: CloudDownload,
+    description: copy.description,
+    duration: null,
+    actions: [
+      { label: copy.restart, onPress: onRestart },
+      { label: copy.later, onPress: () => undefined },
+    ],
+  });
+}

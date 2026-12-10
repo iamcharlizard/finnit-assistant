@@ -9,9 +9,12 @@ import { Button } from '@finnit/ui/components/ui/button';
 import { DebtList } from '@/components/debts/debt-list';
 import { NewDebtDialog } from '@/components/debts/new-debt-dialog/new-debt-dialog';
 import { EmptyState } from '@/components/finance/empty-state';
+import { CardPlanBalanceBanner } from '@/components/accounts/card-plan-balance-banner';
 import {
   CARD_PLANS_QUERY,
+  bankLinkedAccountIds,
   cardPlansOf,
+  needsBalanceAnswer,
   cardPlansVariables,
   type CardPlansResult,
 } from '@finnit/core/debts/card-plans';
@@ -76,6 +79,10 @@ export function CardPlansTab({
     data.debts.edges.map((e) => e.node),
     accountId,
   );
+  const linkedIds = bankLinkedAccountIds(data.bankConnections);
+  const unanswered = plans.filter((plan) =>
+    needsBalanceAnswer(plan, linkedIds),
+  );
   const view = buildDebtsView({ debts: plans, accounts }, { today }, l);
 
   return (
@@ -88,6 +95,14 @@ export function CardPlansTab({
           <Plus aria-hidden /> {t('new')}
         </Button>
       </div>
+      {unanswered.map((plan) => (
+        <CardPlanBalanceBanner
+          key={plan.id}
+          debtId={plan.id}
+          name={plan.name}
+          onAnswered={reload}
+        />
+      ))}
       {plans.length === 0 ? (
         <EmptyState
           icon={CalendarClock}

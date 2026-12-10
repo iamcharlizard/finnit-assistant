@@ -5,15 +5,17 @@ import { MoneyInput } from '@finnit/ui-native/components/ui/money-input';
 import { NumberInput } from '@finnit/ui-native/components/ui/number-input';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
+import { MsiRows } from './msi-rows';
 import type { AccountFieldsProps } from './types';
 
-/** A manual credit card's debt, limit and terms (cut-off and payment days, rate). */
+/** A manual credit card's debt, limit, terms (cut-off and payment days, rate) and running purchases in installments. */
 export function CreditFields({
   form,
   errors,
   update,
   err,
-}: AccountFieldsProps) {
+  showMsiErrors = false,
+}: AccountFieldsProps & { showMsiErrors?: boolean }) {
   const tw = useTranslations('accounts.wizard');
   return (
     <>
@@ -68,6 +70,7 @@ export function CreditFields({
         suffix="%"
         error={err(errors.interestRate)}
       />
+      <MsiRows form={form} errors={errors} update={update} err={err} showRowErrors={showMsiErrors} />
     </>
   );
 }

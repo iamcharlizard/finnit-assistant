@@ -20,6 +20,11 @@ input AcceptRecurringSuggestionInput {
 Turns a recurring suggestion into a loan; omitted fields come from recurringSuggestionLoanDraft
 """
 input AcceptSuggestionAsLoanInput {
+  """
+  Card installments without a purchase charge or reversal, on a card with no bank connection: whether what is left is already in the card's balance (included) or should be added with an adjustment (add)
+  """
+  cardBalance: CardPlanBalance
+
   """Category of the payments; default: Loan Payments"""
   categoryId: String
 
@@ -1038,6 +1043,14 @@ type CardMonthSummary {
   year: Int!
 }
 
+"""
+Card installments without a purchase charge on a manual card: included = the card's balance already has what is left of the purchase; add = record an adjustment that adds it. Either way the card bills the installments at its cut-offs from then on
+"""
+enum CardPlanBalance {
+  add
+  included
+}
+
 type CardRecurringPayment {
   dueDate: DateTime!
   expectedAmount: Float!
@@ -1293,6 +1306,11 @@ input CreateContactInput {
 }
 
 input CreateDebtInput {
+  """
+  Card installments without a purchase charge or reversal, on a card with no bank connection: whether what is left is already in the card's balance (included) or should be added with an adjustment (add)
+  """
+  cardBalance: CardPlanBalance
+
   """Category of the payments; default: Loan Payments"""
   categoryId: String
 
@@ -1707,6 +1725,11 @@ A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date
 scalar DateTime
 
 type Debt {
+  """
+  Card installments without a purchase charge on a manual card: the day what was left of the purchase was put in the card's balance (from then the card bills the installments at its cut-offs)
+  """
+  cardBalanceFrom: DateTime
+
   """Newest first"""
   charges: [DebtCharge!]!
   createdAt: DateTime!
@@ -3082,6 +3105,12 @@ type Mutation {
   markAllNotificationsAsRead: Boolean!
   markNotificationAsRead(id: String!): Boolean!
 
+  """Marks a guide seen or skipped, or forgets both (reset). Idempotent"""
+  markOnboardingGuide(guide: OnboardingGuide!, state: OnboardingGuideState!): OnboardingProgress!
+
+  """The user saw the welcome slides (keeps the first time)"""
+  markOnboardingWelcomeSeen: OnboardingProgress!
+
   """Marks a manual (or unmatched automatic) payment as paid"""
   markRecurringPaymentPaid(occurrenceId: ID!, transactionId: ID): RecurringOccurrence!
 
@@ -3201,6 +3230,11 @@ type Mutation {
   """
   setBankConnectionPaused(id: ID!, paused: Boolean!): BankConnection!
 
+  """
+  Puts a card purchase in installments without its charge (on a card no bank updates) in the card's balance: included = the balance already has what is left; add = an adjustment adds it. The card bills its installments from then on
+  """
+  setCardPlanBalance(debtId: ID!, mode: CardPlanBalance!): Debt!
+
   """Sets the billing terms of one of the user's credit accounts"""
   setCreditCardTerms(accountId: ID!, input: CreditCardTermsInput!): Account!
 
@@ -3208,6 +3242,9 @@ type Mutation {
   Admin only. Replaces the users the flag lists (who gets it in the users mode)
   """
   setFeatureFlagUsers(key: String!, userIds: [ID!]!): FeatureFlag!
+
+  """Hides or shows the onboarding checklist on Inicio"""
+  setOnboardingChecklistHidden(hidden: Boolean!): OnboardingProgress!
 
   """
   Sets or changes the password (the current one is required when there is one). Open sessions stay, and Google/Apple stay linked. Refusals: VALIDATION_ERROR with extensions.reason currentPasswordRequired, currentPasswordInvalid, passwordTooShort or passwordTooLong; TOO_MANY_REQUESTS after 5 wrong current passwords in 15 minutes.
@@ -3495,6 +3532,43 @@ enum OccurrenceStatus {
   paid
   skipped
   upcoming
+}
+
+"""A guide of the onboarding checklist ("Configura tu cuenta")"""
+enum OnboardingGuide {
+  accounts
+  advisor
+  categories
+  debts
+  movements
+  recurring
+  settings
+}
+
+"""
+seen: the user opened the guide; skipped: its step does not apply ("No tengo deudas"); reset: forget both
+"""
+enum OnboardingGuideState {
+  reset
+  seen
+  skipped
+}
+
+"""
+The user's onboarding progress, the same on every device (steps done are worked out from their data)
+"""
+type OnboardingProgress {
+  """When the user hid the checklist on Inicio"""
+  checklistHiddenAt: DateTime
+
+  """Guides the user opened"""
+  guidesSeen: [OnboardingGuide!]!
+
+  """Guides whose step the user skipped"""
+  guidesSkipped: [OnboardingGuide!]!
+
+  """When the user first saw the welcome slides"""
+  welcomeSeenAt: DateTime
 }
 
 type PageInfo {
@@ -3868,6 +3942,9 @@ type Query {
     """
     unread: Boolean
   ): NotificationConnection!
+
+  """The user's onboarding progress (guides, checklist, welcome)"""
+  onboardingProgress: OnboardingProgress!
   payoffStrategy(input: PayoffStrategyInput!): [DebtPayoffProjection!]!
 
   """

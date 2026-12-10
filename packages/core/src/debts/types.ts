@@ -229,6 +229,13 @@ export interface ApiDebt {
    * callers that build debts by hand.
    */
   reversalTransactionId?: string | null;
+  /**
+   * Card purchases in installments without their expense or reversal (a
+   * manual card): the day the whole purchase counts in the card's balance
+   * (the user said what's left is in it, or had it added). Null: billed
+   * month by month. Only selected where needed (`CARD_PLAN_FIELDS`).
+   */
+  cardBalanceFrom?: string | null;
   nextPaymentDate: string | null;
   recurringExpenseId: string | null;
   /** Initial total + charges − every payment, never negative. */

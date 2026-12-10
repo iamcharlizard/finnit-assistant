@@ -3,7 +3,11 @@ import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../../common/types/models/user.model';
-import { Debt, UpdateCardInstallmentInput } from './dto/debt.dto';
+import {
+  CardPlanBalance,
+  Debt,
+  UpdateCardInstallmentInput,
+} from './dto/debt.dto';
 import { CardInstallmentLinkOptions } from './dto/card-installment-link.dto';
 import { CardInstallmentsService } from './card-installments.service';
 
@@ -54,5 +58,17 @@ export class CardInstallmentsResolver {
     @Args('debtId', { type: () => ID }) debtId: string,
   ): Promise<Debt> {
     return this.installments.unlinkPurchase(user.id, debtId);
+  }
+
+  @Mutation(() => Debt, {
+    description:
+      "Puts a card purchase in installments without its charge (on a card no bank updates) in the card's balance: included = the balance already has what is left; add = an adjustment adds it. The card bills its installments from then on",
+  })
+  async setCardPlanBalance(
+    @CurrentUser() user: User,
+    @Args('debtId', { type: () => ID }) debtId: string,
+    @Args('mode', { type: () => CardPlanBalance }) mode: CardPlanBalance,
+  ): Promise<Debt> {
+    return this.installments.setCardPlanBalance(user.id, debtId, mode);
   }
 }

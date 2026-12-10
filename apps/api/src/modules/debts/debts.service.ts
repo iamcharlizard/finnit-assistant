@@ -15,6 +15,7 @@ import {
   MAX_ANNUAL_RATE,
 } from './dto/debt.dto';
 import {
+  CardPlanBalanceError,
   NotFoundError,
   ValidationError,
   DebtOverpaymentError,
@@ -90,6 +91,11 @@ export class DebtsService {
       (await claimClientId(this.prisma, 'Debt', sync.id, userId)) === 'exists'
     ) {
       return this.findById(sync.id!, userId);
+    }
+    if (input.cardBalance) {
+      throw new CardPlanBalanceError(
+        "Only card purchases in installments go in the card's balance",
+      );
     }
     // Enforced here: no ValidationPipe runs the DTO's decorators.
     if (!(input.principal > 0)) {
@@ -700,6 +706,7 @@ export class DebtsService {
       disbursementTransactionId: debt.disbursementTransactionId ?? undefined,
       purchaseTransactionId: debt.purchaseTransactionId ?? undefined,
       reversalTransactionId: debt.reversalTransactionId ?? undefined,
+      cardBalanceFrom: debt.cardBalanceFrom ?? undefined,
       depositAddsToBalance: debt.depositAddsToBalance,
       recurringExpenseId: debt.recurringExpense?.id,
       nextPaymentDate: debt.recurringExpense?.nextDueDate ?? undefined,

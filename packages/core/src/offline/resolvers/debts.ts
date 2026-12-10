@@ -197,6 +197,7 @@ export function mapDebt(ledger: DebtLedger, transactions: Map<string, Row>) {
     disbursementTransactionId: str(row.disbursementTransactionId),
     purchaseTransactionId: str(row.purchaseTransactionId),
     reversalTransactionId: str(row.reversalTransactionId),
+    cardBalanceFrom: row.cardBalanceFrom ?? null,
     depositAddsToBalance: row.depositAddsToBalance === undefined ? true : Boolean(row.depositAddsToBalance),
     recurringExpenseId: expense?.id ?? null,
     nextPaymentDate: expense?.nextDueDate ?? null,

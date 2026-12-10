@@ -150,7 +150,14 @@ export class FinanceInputsService {
     const [occurrences, installments] = await Promise.all([
       this.prisma.recurringOccurrence.findMany({
         where: {
-          recurringExpense: { userId, active: true, currency },
+          recurringExpense: {
+            userId,
+            active: true,
+            currency,
+            // A card's purchases in installments are billed by the card:
+            // its cycle (card use, card_unpaid) covers them.
+            NOT: { debt: { is: { loanType: LoanType.card_installments } } },
+          },
           OR: [
             { status: OccurrenceStatus.missed, dueDate: { lt: dateOf(today) } },
             { status: OccurrenceStatus.upcoming, dueDate: { lt: graceCut } },

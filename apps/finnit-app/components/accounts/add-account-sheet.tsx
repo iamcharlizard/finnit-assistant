@@ -18,6 +18,7 @@ import {
   type ManualAccountForm,
   type ManualAccountType,
 } from '@finnit/core/accounts/form';
+import { todayKey } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Input } from '@finnit/ui-native/components/ui/input';
@@ -26,10 +27,13 @@ import { Segmented } from '@finnit/ui-native/components/ui/segmented';
 import { Select } from '@finnit/ui-native/components/ui/select';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { useCanConnectBank } from '@/lib/banks/bank-sync-available';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { emitTransactionsChanged } from '@/lib/transactions/events';
+import { requestWidgetSync } from '@/lib/widget/sync';
 
 import { AccountKindChoices } from './add-account/account-kind-choices';
 import { BankFields } from './add-account/bank-fields';
@@ -70,6 +74,8 @@ export function AddAccountSheet({
   const [errors, setErrors] = React.useState<FormErrors>({});
   const [saving, setSaving] = React.useState(false);
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  // "Compras a meses en curso": each row's problems show once creating was tried.
+  const [msiTried, setMsiTried] = React.useState(false);
 
   const type = form.type ?? 'debit';
   const isCredit = type === 'credit';
@@ -85,6 +91,7 @@ export function AddAccountSheet({
   async function submit() {
     const { errors: found } = validateWizard(form);
     setErrors(found);
+    if (found.msi) setMsiTried(true);
     if (Object.keys(found).length) return;
     setSaving(true);
     setSubmitError(null);
@@ -94,8 +101,15 @@ export function AddAccountSheet({
         baseName: deriveAccountName(form, typeLabel),
         existingNames,
         run: gql,
+        today: todayKey(),
       });
-      // The card terms failing is not worth stopping for: the account exists.
+      // The card terms or its purchases in installments failing is not
+      // worth stopping for: the account exists.
+      if (created.plansFailed?.length) {
+        toast.error(tw('msi.plansFailed', { names: created.plansFailed.join(', ') }));
+      }
+      emitTransactionsChanged();
+      requestWidgetSync();
       onCreated(created.id);
     } catch (error) {
       setSubmitError(accountErrorMessage(error, l.t));
@@ -183,7 +197,7 @@ export function AddAccountSheet({
           </TwView>
 
           {isCredit ? (
-            <CreditFields {...fields} />
+            <CreditFields {...fields} showMsiErrors={msiTried} />
           ) : (
             <TwView className="gap-1">
               <MoneyInput

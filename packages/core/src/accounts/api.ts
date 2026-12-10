@@ -1,8 +1,14 @@
 import type { Translate } from '@finnit/core/i18n/translator';
 import { requestErrorMessage } from '@finnit/core/graphql/request';
 import {
+  buildCardInstallmentInput,
+  validateCardInstallmentForm,
+} from '@finnit/core/debts/card-installments';
+import type { DayKey } from '@finnit/core/finance/dates';
+import {
   buildCreateAccountInput,
   buildCreditTermsInput,
+  msiRowToCardInstallmentForm,
   uniqueAccountName,
   type CreditTermsInput,
   type ManualAccountForm,
@@ -17,6 +23,8 @@ export const CREATE_ACCOUNT_MUTATION = `mutation CreateAccount($input: CreateAcc
 export const UPDATE_ACCOUNT_MUTATION = `mutation UpdateAccount($id: String!, $input: UpdateAccountInput!, $expectedVersion: Int) { updateAccount(id: $id, input: $input, expectedVersion: $expectedVersion) { id } }`;
 
 export const SET_CREDIT_CARD_TERMS_MUTATION = `mutation SetCreditCardTerms($accountId: ID!, $input: CreditCardTermsInput!) { setCreditCardTerms(accountId: $accountId, input: $input) { id } }`;
+
+const CREATE_CARD_PLAN_MUTATION = `mutation CreateCardPlan($input: CreateDebtInput!) { createDebt(input: $input) { id } }`;
 
 export const REMOVE_CREDIT_CARD_TERMS_MUTATION = `mutation RemoveCreditCardTerms($accountId: ID!) { removeCreditCardTerms(accountId: $accountId) { id } }`;
 
@@ -51,6 +59,12 @@ export interface CreatedAccount {
   /** False when the account exists but its credit terms failed to save. */
   termsSaved: boolean;
   termsError?: unknown;
+  /**
+   * "Compras a meses en curso" that couldn't be saved (by name); they need
+   * the card's terms, so all of them when the terms failed. Absent when
+   * the form had none.
+   */
+  plansFailed?: string[];
 }
 
 /**
@@ -64,10 +78,13 @@ export async function createManualAccount(
     baseName,
     existingNames,
     run,
+    today,
   }: {
     baseName: string;
     existingNames: ReadonlyArray<string>;
     run: GqlRunner;
+    /** The user's day: places the card's running purchases in installments. */
+    today?: DayKey;
   },
 ): Promise<CreatedAccount> {
   const taken = [...existingNames];
@@ -92,15 +109,63 @@ export async function createManualAccount(
   }
 
   if (!terms) return { ...created, termsSaved: true };
+  const rows = form.msiRows ?? [];
+  const plans = (failed: string[]) =>
+    rows.length > 0 ? { plansFailed: failed } : {};
   try {
     await run(SET_CREDIT_CARD_TERMS_MUTATION, {
       accountId: created.id,
       input: terms,
     });
-    return { ...created, termsSaved: true };
   } catch (termsError) {
-    return { ...created, termsSaved: false, termsError };
+    return {
+      ...created,
+      termsSaved: false,
+      termsError,
+      ...plans(rows.map((r) => r.name.trim())),
+    };
   }
+  if (rows.length === 0) return { ...created, termsSaved: true };
+  const plansFailed = today
+    ? await createCardPlans(created.id, form, { terms, today, run })
+    : rows.map((r) => r.name.trim());
+  return { ...created, termsSaved: true, ...plans(plansFailed) };
+}
+
+/**
+ * Creates a new card's "Compras a meses en curso" as card purchases in
+ * installments with `cardBalance: 'included'` (the opening debt already
+ * has what's left of them). Returns the names that failed.
+ */
+export async function createCardPlans(
+  accountId: string,
+  form: Pick<ManualAccountForm, 'msiRows'>,
+  {
+    terms,
+    today,
+    run,
+  }: {
+    terms: { statementDay: number; paymentDueDay?: number } | null;
+    today: DayKey;
+    run: GqlRunner;
+  },
+): Promise<string[]> {
+  const failed: string[] = [];
+  for (const row of form.msiRows ?? []) {
+    const plan = msiRowToCardInstallmentForm(row, { accountId, terms, today });
+    if (Object.keys(validateCardInstallmentForm(plan, { today })).length) {
+      failed.push(plan.name);
+      continue;
+    }
+    try {
+      await run(CREATE_CARD_PLAN_MUTATION, {
+        input: buildCardInstallmentInput(plan),
+      });
+    } catch {
+      failed.push(plan.name);
+    }
+  }
+  return failed;
 }
 
 /** Saves the edit dialog's changes: metadata first, then the credit terms. */

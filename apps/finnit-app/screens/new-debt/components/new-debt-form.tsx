@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 
 import { createOtherDebt, debtErrorMessage, saveCardInstallments, saveLoan } from '@finnit/core/debts/api';
 import {
+  askCardBalance,
   newCardInstallmentForm,
   validateCardInstallmentForm,
   withCardInstallmentChange,
@@ -10,6 +11,7 @@ import {
   type CardInstallmentErrors,
   type CardInstallmentForm,
 } from '@finnit/core/debts/card-installments';
+import { bankLinkedAccountIds } from '@finnit/core/debts/card-plans';
 import { hasErrors, newDebtForm, validateDebtForm, type DebtForm, type DebtFormErrors } from '@finnit/core/debts/form';
 import {
   newLoanForm,
@@ -93,6 +95,10 @@ export function NewDebtForm({ data, params }: { data: NewDebtFormResult; params:
     ),
   );
   const [cardErrors, setCardErrors] = React.useState<CardInstallmentErrors>({});
+  // A manual card's running purchase: "¿Lo que falta ya está en el saldo?" must be answered.
+  const linkedIds = React.useMemo(() => bankLinkedAccountIds(data.bankConnections), [data]);
+  const askBalance = askCardBalance(card, linkedIds);
+  const [balanceMissing, setBalanceMissing] = React.useState(false);
   const [other, setOther] = React.useState<DebtForm>(() => ({ ...newDebtForm(), kind: 'other' }));
   const [otherErrors, setOtherErrors] = React.useState<DebtFormErrors>({});
   const [saving, setSaving] = React.useState(false);
@@ -130,7 +136,10 @@ export function NewDebtForm({ data, params }: { data: NewDebtFormResult; params:
     if (kind === 'card_installments') {
       const found = validateCardInstallmentForm(card, { today });
       setCardErrors(found);
-      if (!hasErrors(found)) void save(() => saveCardInstallments(card, gql), card.name.trim());
+      const missing = askBalance && !card.cardBalance;
+      setBalanceMissing(missing);
+      const input = { ...card, cardBalance: askBalance ? card.cardBalance : null };
+      if (!hasErrors(found) && !missing) void save(() => saveCardInstallments(input, gql), card.name.trim());
       return;
     }
     if (kind === 'other') {
@@ -169,6 +178,7 @@ export function NewDebtForm({ data, params }: { data: NewDebtFormResult; params:
           update={(patch) => {
             setCard((current) => withCardInstallmentChange(current, patch, { accounts, today }));
             clear(setCardErrors, patch);
+            if ('cardBalance' in patch) setBalanceMissing(false);
           }}
           updateRow={(index, patch) => {
             setCard((current) => withScheduleRowChange(current, index, patch, { accounts, today }));
@@ -176,6 +186,8 @@ export function NewDebtForm({ data, params }: { data: NewDebtFormResult; params:
           }}
           accounts={accounts}
           today={today}
+          askBalance={askBalance}
+          balanceError={balanceMissing && askBalance ? t('debts.cardBalance.errors.required') : undefined}
         />
       ) : kind === 'other' ? (
         <OtherDebtFields
@@ -203,7 +215,7 @@ export function NewDebtForm({ data, params }: { data: NewDebtFormResult; params:
         />
       )}
 
-      {hasErrors(errors) ? (
+      {hasErrors(errors) || (kind === 'card_installments' && askBalance && balanceMissing) ? (
         <Text accessibilityRole="alert" className="text-[13px] text-expense">
           {t('debts.loan.fixErrors')}
         </Text>

@@ -120,6 +120,12 @@ export function debtHandlers(deps: HandlerDeps): Handlers {
             : undefined,
           lendingMethod: row.lendingMethod ?? undefined,
           destination: 'purchase',
+          // A card plan the user had put in the card's balance stays there
+          // (the balance still has it; nothing is added again).
+          cardBalance:
+            row.loanType === 'card_installments' && row.cardBalanceFrom
+              ? 'included'
+              : undefined,
         }),
         undefined,
         ids,

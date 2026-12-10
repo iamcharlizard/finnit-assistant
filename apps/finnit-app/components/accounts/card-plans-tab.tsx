@@ -3,7 +3,14 @@ import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 import { CalendarClock, Plus } from 'lucide-react-native';
 
-import { CARD_PLANS_QUERY, cardPlansOf, cardPlansVariables, type CardPlansResult } from '@finnit/core/debts/card-plans';
+import {
+  CARD_PLANS_QUERY,
+  bankLinkedAccountIds,
+  cardPlansOf,
+  cardPlansVariables,
+  needsBalanceAnswer,
+  type CardPlansResult,
+} from '@finnit/core/debts/card-plans';
 import { buildDebtsView, maskDebtsView } from '@finnit/core/debts/view';
 import { todayKey } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
@@ -12,6 +19,7 @@ import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { DebtCard } from '@/components/debts/debt-card';
+import { CardPlanBalanceBanner } from '@/components/accounts/card-plan-balance-banner';
 import { requestErrorMessage } from '@finnit/core/graphql/request';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
@@ -48,6 +56,9 @@ export function CardPlansTab({ accountId }: { accountId: string }) {
     data.debts.edges.map((e) => e.node),
     accountId,
   );
+  // Manual card, never answered: ask whether what's left is in its balance.
+  const linkedIds = bankLinkedAccountIds(data.bankConnections);
+  const asking = new Set(plans.filter((debt) => needsBalanceAnswer(debt, linkedIds)).map((debt) => debt.id));
   const built = buildDebtsView({ debts: plans, accounts }, { today: todayKey() }, l);
   const view = hidden ? maskDebtsView(built) : built;
   const create = () => router.push({ pathname: '/new-debt', params: { kind: 'card_installments', account: accountId } });
@@ -62,7 +73,10 @@ export function CardPlansTab({ accountId }: { accountId: string }) {
         <EmptyState icon={CalendarClock} title={t('emptyTitle')} description={t('emptyDescription')} />
       ) : (
         view.debts.map((item) => (
-          <DebtCard key={item.id} item={item} onOpen={() => router.push({ pathname: '/planning/debts/[id]', params: { id: item.id } })} />
+          <TwView key={item.id} className="gap-2">
+            {asking.has(item.id) ? <CardPlanBalanceBanner debtId={item.id} /> : null}
+            <DebtCard item={item} onOpen={() => router.push({ pathname: '/planning/debts/[id]', params: { id: item.id } })} />
+          </TwView>
         ))
       )}
     </TwView>

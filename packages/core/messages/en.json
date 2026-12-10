@@ -840,7 +840,32 @@
       "creating": "Creating…",
       "doneTitle": "{name} was added",
       "termsFailed": "The account was created, but we couldn't save its statement and payment days ({error}). Add them from Edit.",
-      "viewAccount": "View account"
+      "viewAccount": "View account",
+      "msi": {
+        "title": "Installment purchases in progress",
+        "hint": "Purchases in installments this card already has. We record them so each cut-off bills its installment.",
+        "add": "Add installment purchase",
+        "remove": "Remove",
+        "name": "Name",
+        "namePlaceholder": "E.g. Liverpool TV",
+        "monthly": "Monthly installment",
+        "totalMonths": "Total months",
+        "monthsLeft": "Months left",
+        "monthsLeftHint": "Count this month's too if it hasn't been billed yet.",
+        "included": "My current debt already includes what is left of these purchases",
+        "includedHint": "Turn it off if your current debt doesn't have them: we'll add what is left to your debt.",
+        "remaining": "Left: {amount}",
+        "preview": "Without installments: {amount}",
+        "totalDebt": "Total debt: {amount}",
+        "plansFailed": "The card was created, but we couldn't save these installment purchases: {names}. Add them from Debts.",
+        "errors": {
+          "nameRequired": "Enter a name.",
+          "nameTooLong": "The name can have up to 100 characters.",
+          "monthly": "Enter a monthly amount above 0.",
+          "totalMonths": "Enter 1 to 60 months.",
+          "monthsLeft": "Enter 1 up to the total months."
+        }
+      }
     },
     "design": {
       "title": "Design",
@@ -905,7 +930,9 @@
       "nicknameLength": "The nickname can be up to 40 characters.",
       "hex": "Use the #RRGGBB format.",
       "duplicateName": "You already have an account with that name.",
-      "notFound": "We couldn't find this account."
+      "notFound": "We couldn't find this account.",
+      "msiRows": "Check the installment purchases.",
+      "msiAboveDebt": "What is left of your installment purchases is more than your current debt. Check the amounts or turn the switch off."
     },
     "stackLabel": "Your accounts and cards",
     "detail": {
@@ -2630,6 +2657,20 @@
       "nothingToReceive": "There is no other open payment to {name} to move {amount} to.",
       "submit": "Reopen and move",
       "saving": "Moving…"
+    },
+    "cardBalance": {
+      "question": "Is what's left already in the card's balance?",
+      "included": "Yes, it's there",
+      "add": "No, add it",
+      "hint": "If your card's debt already includes what is left of this purchase, choose «Yes». If not, we add it to the card's debt.",
+      "banner": "Is it in the balance already?",
+      "bannerBody": "Tell us whether what is left of this purchase is already in the card's debt so it isn't counted twice.",
+      "bannerIncluded": "Done: what is left now counts in the card's balance.",
+      "bannerAdd": "Done: we added what is left to the card's debt.",
+      "errors": {
+        "required": "Choose whether what's left is already in the balance.",
+        "notAllowed": "This purchase is already in the card's balance or its bank brings it."
+      }
     }
   },
   "analytics": {
@@ -2991,7 +3032,10 @@
     "pause": "Pause sync",
     "resume": "Resume sync",
     "pausedNotice": "You paused this bank: we won't sync it until you resume it. Transactions already imported stay.",
-    "unavailable": "Bank sync is turned off for now. Your imported transactions are still here; new ones will arrive again as soon as it is back on."
+    "unavailable": "Bank sync is turned off for now. Your imported transactions are still here; new ones will arrive again as soon as it is back on.",
+    "unavailableTitle": "Bank connections are not available",
+    "unavailableBody": "You can't connect banks for now. Add your accounts by hand with today's balance and record your movements.",
+    "goToAccounts": "Go to Accounts"
   },
   "bankConnect": {
     "consent": {
@@ -5353,7 +5397,9 @@
       },
       "money": {
         "title": "Add movements or connect your bank",
-        "body": "Connect your bank to bring in balances and movements, or record them yourself: expense, income, transfer, a receipt photo or a screenshot of your bank."
+        "body": "Connect your bank to bring in balances and movements, or record them yourself: expense, income, transfer, a receipt photo or a screenshot of your bank.",
+        "titleManual": "Record your movements",
+        "bodyManual": "Add your accounts with today's balance and record expenses, income and transfers. You can also take a photo of a receipt, upload a screenshot of your bank or your PDF statement."
       },
       "calendar": {
         "title": "Your payments, on time",
@@ -5399,6 +5445,218 @@
       "title": "Replay the tutorial",
       "description": "Show the welcome and the app tour again.",
       "section": "Help"
+    },
+    "checklist": {
+      "title": "Set up your account",
+      "subtitle": "A few steps so Finnit shows your real money.",
+      "progress": "{done} of {total}",
+      "hide": "Hide",
+      "show": "Show",
+      "expand": "See steps",
+      "collapse": "Hide steps",
+      "completedTitle": "Done, your account is set up!",
+      "completedBody": "You have the essentials. The guides stay in Settings → Help in case you need them.",
+      "close": "Close",
+      "skipDebts": "I don't have debts",
+      "skipRecurring": "I'll do it later",
+      "skipped": "Skipped",
+      "undoSkip": "Undo",
+      "hiddenToast": "We hid «Set up your account». You can show it again in Settings → Help.",
+      "steps": {
+        "accounts": {
+          "title": "Add your accounts",
+          "hint": "Debit, savings and credit cards with today's balance."
+        },
+        "movements": {
+          "title": "Record a movement",
+          "hint": "An expense, an income or a transfer."
+        },
+        "recurring": {
+          "title": "Add your recurring payments",
+          "hint": "Subscriptions, utilities, rent: what you pay every month."
+        },
+        "debts": {
+          "title": "Record your debts",
+          "hint": "Loans and installment purchases you're already paying."
+        },
+        "categories": {
+          "title": "Tune your categories",
+          "hint": "Create your own, hide the ones you don't use and name your movements."
+        },
+        "settings": {
+          "title": "Get to know Settings",
+          "hint": "Notifications, PIN, hide amounts and more."
+        },
+        "advisor": {
+          "title": "Try the Advisor",
+          "hint": "Ask about your money with your own numbers."
+        }
+      }
+    },
+    "guides": {
+      "common": {
+        "next": "Next",
+        "back": "Back",
+        "doItNow": "Do it now",
+        "close": "Close",
+        "pageOf": "{current} of {total}"
+      },
+      "accounts": {
+        "title": "Your accounts",
+        "summary": "Debit, savings, cash and credit cards.",
+        "cta": "Add an account",
+        "pages": {
+          "types": {
+            "title": "Debit, savings and cash",
+            "body": "Add each account with the balance it has today. That balance is stored as an opening balance, not as income, so it doesn't inflate your month. «Cash» is already there."
+          },
+          "cards": {
+            "title": "Credit cards",
+            "body": "In «Current debt» enter what you owe on the card today. Add its limit and your cut-off and payment days: with them Finnit works out what to pay each period and reminds you before the due date."
+          },
+          "msi": {
+            "title": "Installment purchases in progress",
+            "body": "If the card already has purchases in installments, add them under «Installment purchases in progress» with their monthly amount and the months left. Leave «My current debt already includes what is left of these purchases» on if your debt already has them, so they are not counted twice."
+          },
+          "bank": {
+            "title": "Or connect your bank",
+            "body": "If your bank is available, connect it and Finnit brings in your balances and movements by itself. You can mix connected and manual accounts."
+          }
+        }
+      },
+      "movements": {
+        "title": "Your movements",
+        "summary": "Expenses, income, transfers and quick ways to add them.",
+        "cta": "Record an expense",
+        "pages": {
+          "entries": {
+            "title": "Expenses and income",
+            "body": "Tap + to record an expense or an income: amount, name, category and account. Finnit suggests the category and the account from what you've recorded before."
+          },
+          "transfers": {
+            "title": "Transfers and card payments",
+            "body": "Moving money between your accounts is a transfer, not an expense. So is paying your card: choose the account it leaves and the card as the destination."
+          },
+          "imports": {
+            "title": "Photos, screenshots and statements",
+            "body": "Take a photo of a receipt and Finnit fills in the expense for you. Upload a screenshot of your bank app to add several movements at once, or your PDF statement from «Statements»."
+          },
+          "bank": {
+            "title": "With your bank connected",
+            "body": "Movements of connected accounts arrive by themselves. Just check «To categorize» now and then to confirm their categories."
+          }
+        }
+      },
+      "recurring": {
+        "title": "Recurring payments",
+        "summary": "Subscriptions and utilities you pay every month.",
+        "cta": "Add a recurring payment",
+        "pages": {
+          "what": {
+            "title": "What you pay regularly",
+            "body": "Netflix, electricity, internet, rent or the gym: add them once and Finnit puts them in your payment calendar."
+          },
+          "tracking": {
+            "title": "Frequency and tracking",
+            "body": "Choose how often it's paid (weekly, monthly, yearly…) and from which account. When you record the expense the payment is marked paid; if it doesn't show up, we let you know."
+          },
+          "suggestions": {
+            "title": "Suggestions",
+            "body": "In the «Suggested» tab Finnit proposes payments that repeat in your movements. Accept them with a tap or dismiss them."
+          }
+        }
+      },
+      "debts": {
+        "title": "Your debts",
+        "summary": "Loans and installment purchases, also the ones you're already paying.",
+        "cta": "Add a debt",
+        "secondaryCta": "Add an installment purchase",
+        "pages": {
+          "loans": {
+            "title": "Loans",
+            "body": "Record bank loans, personal loans (from family or a friend) and purchase financing, with their amount, term and interest. Finnit builds their payment schedule."
+          },
+          "msi": {
+            "title": "Installment purchases",
+            "body": "A purchase in installments, with or without interest, lives on its card: each cut-off bills one installment. Record it to see what is left and avoid surprises on your statement."
+          },
+          "inProgress": {
+            "title": "The ones you're already paying",
+            "body": "If you've already made payments, enter them when you record it (payments already made). Finnit only shows what is left, without counting them as this month's spending."
+          },
+          "paying": {
+            "title": "Paying them",
+            "body": "When you pay, mark it from the debt or in «Payments»: record the expense right then or link one you already have. The debt goes down by itself."
+          }
+        }
+      },
+      "categories": {
+        "title": "Categories",
+        "summary": "Make them yours and name your movements.",
+        "cta": "See categories",
+        "secondaryCta": "Automatic names",
+        "pages": {
+          "own": {
+            "title": "Your own categories",
+            "body": "Create categories and subcategories to sort your spending the way you think about it, like «Pets» with «Vet» and «Food»."
+          },
+          "hide": {
+            "title": "Hide or leave out",
+            "body": "Hide the categories you don't use so they stay out of the way. If one of your categories shouldn't count in your totals (money that only passes through your account), mark it to leave it out."
+          },
+          "aliases": {
+            "title": "Automatic names",
+            "body": "Banks use odd texts like «CARGO 123 OXXO». With an automatic name every similar movement is called «Oxxo» and takes its category."
+          }
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "summary": "Where everything is, so Finnit works your way.",
+        "cta": "Go to Settings",
+        "pages": {
+          "banks": {
+            "title": "Banks",
+            "body": "In «Banks» you connect your bank, see when it last updated and pause a connection if you need to."
+          },
+          "movements": {
+            "title": "Movements",
+            "body": "In «Movements» you find your categories, automatic names and how transfers look."
+          },
+          "privacy": {
+            "title": "Notifications and security",
+            "body": "Choose which alerts you get in «Notifications». In «Security» set a PIN for your private movements, and with «Hide amounts» nobody sees your figures over your shoulder."
+          },
+          "account": {
+            "title": "Your account and the app",
+            "body": "In «Account» you change your password and the ways you sign in. In «Appearance», the theme and dark mode. In «Help» you can see these guides again."
+          }
+        }
+      },
+      "advisor": {
+        "title": "Advisor",
+        "summary": "Ask Finnit about your money.",
+        "cta": "Open the Advisor",
+        "pages": {
+          "what": {
+            "title": "Your financial advisor",
+            "body": "Ask things like «can I afford a trip in December?» or «what do I spend the most on?». The Advisor answers with your accounts, payments and debts."
+          },
+          "numbers": {
+            "title": "Finnit's numbers",
+            "body": "Before you start we ask for your permission. Figures are worked out by Finnit with your data, not by the AI, and we never share your account numbers or your contacts’ names."
+          },
+          "limit": {
+            "title": "Messages per day",
+            "body": "You have a limit of messages per day and per month. Answers with options don't count. If the Advisor proposes a change, you confirm it."
+          }
+        }
+      }
+    },
+    "help": {
+      "guidesSection": "Guides",
+      "guidesDescription": "How to set up each part of Finnit.",
+      "showChecklist": "Show «Set up your account» on Home"
     }
   },
   "widget": {

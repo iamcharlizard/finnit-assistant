@@ -145,6 +145,7 @@ export class CreditCardsService {
         loanType: LoanType.card_installments,
       },
       select: {
+        cardBalanceFrom: true,
         purchaseTransaction: { select: { txnDate: true, cancelledAt: true } },
         reversalTransaction: { select: { txnDate: true, cancelledAt: true } },
         recurringExpense: {
@@ -159,12 +160,19 @@ export class CreditCardsService {
     });
     const usage = plans.map((plan) => ({
       // Reversed by the bank (paso a meses): billed month by month.
+      // A plan without its charge on a manual card: in the balance since
+      // the user said so (cardBalanceFrom).
       charged:
-        Boolean(
+        (Boolean(
           plan.purchaseTransaction &&
           !plan.purchaseTransaction.cancelledAt &&
           dayOf(plan.purchaseTransaction.txnDate) <= today,
-        ) &&
+        ) ||
+          Boolean(
+            !plan.purchaseTransaction &&
+            plan.cardBalanceFrom &&
+            dayOf(plan.cardBalanceFrom) <= today,
+          )) &&
         !(
           plan.reversalTransaction &&
           !plan.reversalTransaction.cancelledAt &&
@@ -295,6 +303,7 @@ export class CreditCardsService {
             installmentAmount: true,
             totalToRepay: true,
             principal: true,
+            cardBalanceFrom: true,
             purchaseTransaction: { select: { txnDate: true } },
             reversalTransaction: {
               select: { id: true, txnDate: true, cancelledAt: true },
@@ -318,9 +327,12 @@ export class CreditCardsService {
       count: plan.installmentsTotal!,
       totalToRepay: Number(plan.totalToRepay ?? plan.principal),
       installmentAmount: Number(plan.installmentAmount ?? 0),
+      // Without its charge, a plan the user put in the card's balance.
       purchaseChargedOn: plan.purchaseTransaction
         ? dayOf(plan.purchaseTransaction.txnDate)
-        : null,
+        : plan.cardBalanceFrom
+          ? dayOf(plan.cardBalanceFrom)
+          : null,
       // The bank's reversal when it moved to installments (not cancelled).
       purchaseReversedOn:
         plan.reversalTransaction && !plan.reversalTransaction.cancelledAt

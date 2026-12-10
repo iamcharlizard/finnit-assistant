@@ -13,8 +13,10 @@ import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
 
-import { useLocale } from '@/lib/i18n/i18n-provider';
+import { toastError } from '@/lib/feedback/toasts';
+import { useLocale, useLocalizer } from '@/lib/i18n/i18n-provider';
 import { offlineSync } from '@/lib/offline/sync-service';
 
 /** The names of the rows a conflict's fields point at, from the device's copy. */
@@ -49,6 +51,7 @@ export function ConflictSheet({ conflict, onClose }: { conflict: Conflict; onClo
   const t = useTranslations('offline');
   const tc = useTranslations('common');
   const { locale } = useLocale();
+  const l = useLocalizer();
   const kind = conflictKind(conflict);
   const fields = React.useMemo(() => conflictFields(conflict), [conflict]);
   const names = useReferenceNames(conflict, fields);
@@ -67,8 +70,11 @@ export function ConflictSheet({ conflict, onClose }: { conflict: Conflict; onClo
     });
   const fieldLabel = (field: string) => (t.has(`fields.${field}` as never) ? t(`fields.${field}` as never) : field);
   const choose = (choice: 'mine' | 'server') => {
-    void offlineSync.resolve(conflict.opId, choice);
     onClose();
+    offlineSync.resolve(conflict.opId, choice).then(
+      () => toast.success(t('toasts.resolved')),
+      (error: unknown) => toastError(t('toasts.resolveFailed'), error, l.t),
+    );
   };
   // Deleted on the server: "Restaurar" only where the API can bring it back.
   const restorable = kind !== 'deleted-there' || canRestore(conflict);

@@ -2,12 +2,14 @@ import * as React from 'react';
 import { Redirect, Stack, useRouter } from 'expo-router';
 
 import { LenderPaymentHost } from '@/components/debts/lender-payment/lender-payment-host';
+import { SyncSheetHost } from '@/components/offline/sync-sheet-host';
 import { useAuth } from '@/contexts/AuthContext';
 import { decideOnboarding } from '@/lib/onboarding/onboarding';
 import { useOnboardingProgress, useOnboardingProgressSync } from '@/lib/onboarding/progress-store';
 import { FeaturesProvider } from '@/lib/features/features-provider';
 import { AmountsVisibilityProvider } from '@/lib/privacy/amounts-visibility';
 import { DisplayPreferencesProvider } from '@/lib/preferences/display-preferences';
+import { useSyncNotices } from '@/lib/offline/use-sync-notices';
 import { usePushNotifications } from '@/lib/push/use-push';
 import { useWidgetSync } from '@/lib/widget/use-widget-sync';
 import { useToken } from '@finnit/ui-native/theme/theme-root';
@@ -59,6 +61,8 @@ export default function AppLayout() {
 
   // "Configura tu cuenta": the progress loads (and marks made offline go) here.
   useOnboardingProgressSync();
+  // Toasts for refused changes, conflicts and files of the offline copy.
+  useSyncNotices();
   const { progress } = useOnboardingProgress();
   // Without this user's server progress yet, wait a moment for it before
   // trusting the device alone (they may have seen the slides elsewhere).
@@ -232,6 +236,8 @@ export default function AppLayout() {
           </Stack>
           {/* "Pagar a …" asked for by a route sheet that closed first (new entry). */}
           <LenderPaymentHost />
+          {/* The sync sheet a toast's "Revisar" / "Resolver" opens. */}
+          <SyncSheetHost />
         </DisplayPreferencesProvider>
       </AmountsVisibilityProvider>
     </FeaturesProvider>

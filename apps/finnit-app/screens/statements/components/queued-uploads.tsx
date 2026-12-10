@@ -1,3 +1,4 @@
+import { Alert } from 'react-native';
 import { useTranslations } from 'use-intl';
 import { CloudOff } from 'lucide-react-native';
 
@@ -6,13 +7,33 @@ import { Badge } from '@finnit/ui-native/components/ui/badge';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError } from '@/lib/feedback/toasts';
+import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { fileQueue, type FileJob } from '@/lib/offline/file-queue';
 
 /** PDFs picked without a connection: they show here until they upload. */
 export function QueuedUploads({ jobs, cards }: { jobs: FileJob[]; cards: { value: string; label: string }[] }) {
   const tOffline = useTranslations('offline');
+  const tc = useTranslations('common');
+  const l = useLocalizer();
   if (jobs.length === 0) return null;
+  // Discarding can't be undone: asked first.
+  const discard = (job: FileJob) =>
+    Alert.alert(tOffline('toasts.discardFileConfirmTitle'), tOffline('toasts.discardFileConfirmBody'), [
+      { text: tc('cancel'), style: 'cancel' },
+      {
+        text: tOffline('discard'),
+        style: 'destructive',
+        onPress: () => {
+          fileQueue.discard(job.id).then(
+            () => toast.success(tOffline('toasts.fileDiscarded')),
+            (error: unknown) => toastError(tOffline('toasts.discardFailed'), error, l.t),
+          );
+        },
+      },
+    ]);
   return (
     <TwView className="gap-2">
       {jobs.map((job) => (
@@ -32,7 +53,7 @@ export function QueuedUploads({ jobs, cards }: { jobs: FileJob[]; cards: { value
             </Text>
           </TwView>
           {job.status === 'failed' ? (
-            <Button size="sm" variant="outline" label={tOffline('discard')} onPress={() => void fileQueue.discard(job.id)} />
+            <Button size="sm" variant="outline" label={tOffline('discard')} onPress={() => discard(job)} />
           ) : null}
         </TwView>
       ))}

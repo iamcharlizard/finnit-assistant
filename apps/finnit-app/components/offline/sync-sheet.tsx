@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 import { CloudOff, RefreshCw } from 'lucide-react-native';
@@ -13,8 +14,10 @@ import { ListGroup, ListGroupRow } from '@finnit/ui-native/components/ui/list-gr
 import { Progress } from '@finnit/ui-native/components/ui/progress';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
 
-import { useLocale } from '@/lib/i18n/i18n-provider';
+import { toastError } from '@/lib/feedback/toasts';
+import { useLocale, useLocalizer } from '@/lib/i18n/i18n-provider';
 import { offlineSync } from '@/lib/offline/sync-service';
 import { fileQueue, type FileJob, type UploadProblem } from '@/lib/offline/file-queue';
 import { useFileJobs, useSyncState } from '@/lib/offline/use-sync-state';
@@ -30,6 +33,7 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
   const t = useTranslations('offline');
   const tc = useTranslations('common');
   const { locale } = useLocale();
+  const l = useLocalizer();
   const status = useSyncState();
   const [resolving, setResolving] = React.useState<Conflict | null>(null);
   const router = useRouter();
@@ -57,6 +61,36 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
     return t('files.problem.server', { status });
   };
 
+  const syncNow = async () => {
+    const outcome = await offlineSync.sync();
+    if (outcome === 'ok') toast.success(t('toasts.synced'));
+    else if (outcome === 'offline') toast.warning(t('toasts.offline'), { description: t('syncNeedsConnection') });
+    else if (outcome === 'error') toast.error(t('toasts.syncFailed'), { description: t('toasts.syncFailedHint') });
+  };
+  // Discarding can't be undone: asked first.
+  const confirmDiscard = (title: string, body: string, discard: () => Promise<void>, done: string) =>
+    Alert.alert(title, body, [
+      { text: tc('cancel'), style: 'cancel' },
+      {
+        text: t('discard'),
+        style: 'destructive',
+        onPress: () => {
+          discard().then(
+            () => toast.success(done),
+            (error: unknown) => toastError(t('toasts.discardFailed'), error, l.t),
+          );
+        },
+      },
+    ]);
+  const discardOp = (op: OutboxOp) =>
+    confirmDiscard(t('toasts.discardConfirmTitle'), t('toasts.discardConfirmBody'), () => offlineSync.discard(op.opId), t('toasts.discarded'));
+  const discardFile = (job: FileJob) =>
+    confirmDiscard(t('toasts.discardFileConfirmTitle'), t('toasts.discardFileConfirmBody'), () => fileQueue.discard(job.id), t('toasts.fileDiscarded'));
+  const retryFile = (job: FileJob) => {
+    toast.info(t('toasts.retrying'), { description: `${t(`files.kind.${job.kind}`)} · ${job.name}` });
+    void fileQueue.retry(job.id);
+  };
+
   const openRow = (op: OutboxOp) => {
     if (op.entity !== 'Transaction' || !op.entityId) return;
     onClose();
@@ -76,7 +110,7 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
               icon={RefreshCw}
               label={status.syncing ? t('syncing') : t('syncNow')}
               disabled={!status.online || status.syncing || status.signedOut}
-              onPress={() => void offlineSync.sync()}
+              onPress={() => void syncNow()}
               className="w-full"
             />
             {!status.online ? (
@@ -138,7 +172,7 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
                   key={op.opId}
                   label={labelText(op.label)}
                   detail={refusal(op)}
-                  action={{ label: t('discard'), onPress: () => void offlineSync.discard(op.opId) }}
+                  action={{ label: t('discard'), onPress: () => discardOp(op) }}
                   secondary={op.entity === 'Transaction' && op.kind !== 'delete' ? { label: t('edit'), onPress: () => openRow(op) } : undefined}
                   danger
                 />
@@ -158,12 +192,12 @@ export function SyncSheet({ onClose }: { onClose: () => void }) {
                     job.status === 'ready'
                       ? { label: t('files.review'), onPress: () => review(job) }
                       : job.status === 'failed'
-                        ? { label: t('files.retry'), onPress: () => void fileQueue.retry(job.id) }
+                        ? { label: t('files.retry'), onPress: () => retryFile(job) }
                         : undefined
                   }
                   secondary={
                     job.status === 'waiting' || job.status === 'failed'
-                      ? { label: t('discard'), onPress: () => void fileQueue.discard(job.id) }
+                      ? { label: t('discard'), onPress: () => discardFile(job) }
                       : undefined
                   }
                 />

@@ -7,6 +7,9 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { showUpdateToast } from '@/components/shell/update-banner';
+import { toastUndoable } from '@/lib/feedback/toasts';
+import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { openSyncSheet } from '@/lib/offline/sync-sheet-bus';
 import { useToastPosition } from '@/lib/preferences/toast-position';
 
 /**
@@ -18,16 +21,19 @@ export function ToastDemoCard() {
   const t = useTranslations('dashboard.toastDemo');
   const tu = useTranslations('common.appUpdate');
   const ts = useTranslations('settings');
+  const to = useTranslations('offline.toasts');
+  const l = useLocalizer();
   const [position, setPosition] = useToastPosition();
 
   const buttons: { label: string; onPress: () => void }[] = [
     {
       label: t('success'),
-      onPress: () => toast.success(t('successTitle'), { description: t('successBody'), actions: [{ label: t('undo'), onPress: () => undefined }] }),
+      // A harmless undo: nothing to put back.
+      onPress: () => toastUndoable(t('successTitle'), async () => undefined, l.t, { description: t('successBody') }),
     },
     {
       label: t('error'),
-      onPress: () => toast.error(t('errorTitle'), { description: t('errorBody'), actions: [{ label: t('retry'), onPress: () => undefined }] }),
+      onPress: () => toast.error(t('errorTitle'), { description: t('errorBody') }),
     },
     { label: t('warning'), onPress: () => toast.warning(t('warningTitle'), { description: t('warningBody') }) },
     { label: t('info'), onPress: () => toast.info(t('infoTitle')) },
@@ -41,7 +47,12 @@ export function ToastDemoCard() {
     },
     {
       label: t('sync'),
-      onPress: () => toast.error(t('syncTitle'), { description: t('syncBody'), actions: [{ label: t('review'), onPress: () => undefined }] }),
+      onPress: () =>
+        toast.error(to('rejected', { count: 2 }), {
+          id: 'sync-rejected',
+          description: t('syncBody'),
+          actions: [{ label: to('review'), onPress: openSyncSheet }],
+        }),
     },
   ];
 

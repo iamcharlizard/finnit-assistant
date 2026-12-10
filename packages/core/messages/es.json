@@ -840,7 +840,32 @@
       "creating": "Creando…",
       "doneTitle": "Agregamos {name}",
       "termsFailed": "La cuenta quedó creada, pero no pudimos guardar el corte y el pago ({error}). Agrégalos desde Editar.",
-      "viewAccount": "Ver cuenta"
+      "viewAccount": "Ver cuenta",
+      "msi": {
+        "title": "Compras a meses en curso",
+        "hint": "Compras a meses que ya tienes en esta tarjeta. Las registramos para que cada corte cobre su mensualidad.",
+        "add": "Agregar compra a meses",
+        "remove": "Quitar",
+        "name": "Concepto",
+        "namePlaceholder": "Ej. Pantalla Liverpool",
+        "monthly": "Mensualidad",
+        "totalMonths": "Meses en total",
+        "monthsLeft": "Meses que faltan",
+        "monthsLeftHint": "Cuenta también la de este mes si todavía no se carga.",
+        "included": "Mi deuda actual ya incluye lo que falta de estas compras",
+        "includedHint": "Apágalo si tu deuda actual no las trae: sumaremos lo que falta a tu deuda.",
+        "remaining": "Lo que falta: {amount}",
+        "preview": "Sin meses: {amount}",
+        "totalDebt": "Deuda total: {amount}",
+        "plansFailed": "La tarjeta se creó, pero no pudimos guardar estas compras a meses: {names}. Agrégalas desde Deudas.",
+        "errors": {
+          "nameRequired": "Escribe el concepto.",
+          "nameTooLong": "El concepto puede tener hasta 100 caracteres.",
+          "monthly": "Escribe una mensualidad mayor a 0.",
+          "totalMonths": "Escribe de 1 a 60 meses.",
+          "monthsLeft": "Escribe de 1 al total de meses."
+        }
+      }
     },
     "design": {
       "title": "Diseño",
@@ -905,7 +930,9 @@
       "nicknameLength": "El apodo puede tener hasta 40 caracteres.",
       "hex": "Usa el formato #RRGGBB.",
       "duplicateName": "Ya tienes una cuenta con ese nombre.",
-      "notFound": "No encontramos esta cuenta."
+      "notFound": "No encontramos esta cuenta.",
+      "msiRows": "Revisa las compras a meses.",
+      "msiAboveDebt": "Lo que falta de tus compras a meses es más que tu deuda actual. Revisa los montos o apaga el interruptor."
     },
     "stackLabel": "Tus cuentas y tarjetas",
     "detail": {
@@ -2630,6 +2657,20 @@
       "nothingToReceive": "No hay otro pago pendiente de {name} al que pasar {amount}.",
       "submit": "Reabrir y mover",
       "saving": "Moviendo…"
+    },
+    "cardBalance": {
+      "question": "¿Lo que falta ya está en el saldo de la tarjeta?",
+      "included": "Sí, ya está",
+      "add": "No, agrégalo",
+      "hint": "Si tu deuda de la tarjeta ya incluye lo que falta de esta compra, elige «Sí». Si no, lo sumamos a la deuda de la tarjeta.",
+      "banner": "¿Ya está en el saldo?",
+      "bannerBody": "Dinos si lo que falta de esta compra ya está en la deuda de la tarjeta para no contarlo dos veces.",
+      "bannerIncluded": "Listo: lo que falta ya cuenta en el saldo de la tarjeta.",
+      "bannerAdd": "Listo: sumamos lo que falta a la deuda de la tarjeta.",
+      "errors": {
+        "required": "Elige si lo que falta ya está en el saldo.",
+        "notAllowed": "Esta compra ya está en el saldo de la tarjeta o su banco la trae."
+      }
     }
   },
   "analytics": {
@@ -2991,7 +3032,10 @@
     "pause": "Pausar sincronización",
     "resume": "Reanudar sincronización",
     "pausedNotice": "Pausaste este banco: no lo sincronizamos hasta que lo reanudes. Tus movimientos ya importados se quedan.",
-    "unavailable": "La sincronización con bancos está apagada por ahora. Tus movimientos ya importados siguen aquí; volverán a llegar los nuevos en cuanto se encienda."
+    "unavailable": "La sincronización con bancos está apagada por ahora. Tus movimientos ya importados siguen aquí; volverán a llegar los nuevos en cuanto se encienda.",
+    "unavailableTitle": "La conexión con bancos no está disponible",
+    "unavailableBody": "Por ahora no puedes conectar bancos. Agrega tus cuentas a mano con su saldo de hoy y registra tus movimientos.",
+    "goToAccounts": "Ir a Cuentas"
   },
   "bankConnect": {
     "consent": {
@@ -5353,7 +5397,9 @@
       },
       "money": {
         "title": "Registra o conecta tu banco",
-        "body": "Conecta tu banco para traer saldos y movimientos, o regístralos tú: gasto, ingreso, transferencia, foto de un ticket o captura de tu banco."
+        "body": "Conecta tu banco para traer saldos y movimientos, o regístralos tú: gasto, ingreso, transferencia, foto de un ticket o captura de tu banco.",
+        "titleManual": "Registra tus movimientos",
+        "bodyManual": "Agrega tus cuentas con su saldo de hoy y registra gastos, ingresos y transferencias. También puedes tomarle foto a un ticket, subir una captura de tu banco o tu estado de cuenta en PDF."
       },
       "calendar": {
         "title": "Tus pagos, a tiempo",
@@ -5399,6 +5445,218 @@
       "title": "Ver el tutorial de nuevo",
       "description": "Repite la bienvenida y el recorrido por la app.",
       "section": "Ayuda"
+    },
+    "checklist": {
+      "title": "Configura tu cuenta",
+      "subtitle": "Unos pasos para que Finnit refleje tu dinero real.",
+      "progress": "{done} de {total}",
+      "hide": "Ocultar",
+      "show": "Mostrar",
+      "expand": "Ver pasos",
+      "collapse": "Ocultar pasos",
+      "completedTitle": "¡Listo, tu cuenta está configurada!",
+      "completedBody": "Ya tienes lo esencial. Las guías siguen en Configuración → Ayuda por si las necesitas.",
+      "close": "Cerrar",
+      "skipDebts": "No tengo deudas",
+      "skipRecurring": "Lo haré después",
+      "skipped": "Omitido",
+      "undoSkip": "Deshacer",
+      "hiddenToast": "Ocultamos «Configura tu cuenta». Puedes volver a mostrarlo en Configuración → Ayuda.",
+      "steps": {
+        "accounts": {
+          "title": "Agrega tus cuentas",
+          "hint": "Débito, ahorro y tarjetas de crédito con su saldo de hoy."
+        },
+        "movements": {
+          "title": "Registra un movimiento",
+          "hint": "Un gasto, un ingreso o una transferencia."
+        },
+        "recurring": {
+          "title": "Agrega tus pagos recurrentes",
+          "hint": "Suscripciones, servicios, renta: lo que pagas cada mes."
+        },
+        "debts": {
+          "title": "Registra tus deudas",
+          "hint": "Préstamos y compras a meses que ya estás pagando."
+        },
+        "categories": {
+          "title": "Ajusta tus categorías",
+          "hint": "Crea las tuyas, oculta las que no usas y nombra tus movimientos."
+        },
+        "settings": {
+          "title": "Conoce Configuración",
+          "hint": "Notificaciones, PIN, ocultar montos y más."
+        },
+        "advisor": {
+          "title": "Prueba el Asesor",
+          "hint": "Pregúntale sobre tu dinero con tus propios números."
+        }
+      }
+    },
+    "guides": {
+      "common": {
+        "next": "Siguiente",
+        "back": "Atrás",
+        "doItNow": "Hacerlo ahora",
+        "close": "Cerrar",
+        "pageOf": "{current} de {total}"
+      },
+      "accounts": {
+        "title": "Tus cuentas",
+        "summary": "Débito, ahorro, efectivo y tarjetas de crédito.",
+        "cta": "Agregar una cuenta",
+        "pages": {
+          "types": {
+            "title": "Débito, ahorro y efectivo",
+            "body": "Agrega cada cuenta con el saldo que tiene hoy. Ese saldo se guarda como saldo inicial, no como ingreso, así que no infla tus números del mes. «Efectivo» ya viene creada."
+          },
+          "cards": {
+            "title": "Tarjetas de crédito",
+            "body": "En «Deuda actual» pon lo que debes hoy en la tarjeta. Agrega su límite y tus días de corte y de pago: con ellos Finnit calcula cuánto pagar en cada periodo y te avisa antes de la fecha límite."
+          },
+          "msi": {
+            "title": "Compras a meses en curso",
+            "body": "Si ya tienes compras a meses en la tarjeta, agrégalas en «Compras a meses en curso» con su mensualidad y los meses que faltan. Deja prendido «Mi deuda actual ya incluye lo que falta de estas compras» si tu deuda ya las trae; así no se cuentan dos veces."
+          },
+          "bank": {
+            "title": "O conecta tu banco",
+            "body": "Si tu banco está disponible, conéctalo y Finnit traerá tus saldos y movimientos solo. Puedes combinar cuentas conectadas y manuales."
+          }
+        }
+      },
+      "movements": {
+        "title": "Tus movimientos",
+        "summary": "Gastos, ingresos, transferencias y cómo capturarlos rápido.",
+        "cta": "Registrar un gasto",
+        "pages": {
+          "entries": {
+            "title": "Gastos e ingresos",
+            "body": "Toca + para registrar un gasto o un ingreso: monto, concepto, categoría y cuenta. Finnit te sugiere la categoría y la cuenta según lo que ya registraste."
+          },
+          "transfers": {
+            "title": "Transferencias y pago de tarjeta",
+            "body": "Mover dinero entre tus cuentas es una transferencia, no un gasto. Pagar tu tarjeta también: elige la cuenta de donde sale y la tarjeta como destino."
+          },
+          "imports": {
+            "title": "Fotos, capturas y estados de cuenta",
+            "body": "Tómale foto a un ticket y Finnit llena el gasto por ti. Sube una captura de la app de tu banco para agregar varios movimientos a la vez, o tu estado de cuenta en PDF desde «Estados de cuenta»."
+          },
+          "bank": {
+            "title": "Con tu banco conectado",
+            "body": "Los movimientos de las cuentas conectadas llegan solos. Solo revisa «Por clasificar» de vez en cuando para confirmar sus categorías."
+          }
+        }
+      },
+      "recurring": {
+        "title": "Pagos recurrentes",
+        "summary": "Suscripciones y servicios que pagas cada mes.",
+        "cta": "Agregar un pago recurrente",
+        "pages": {
+          "what": {
+            "title": "Lo que pagas seguido",
+            "body": "Netflix, la luz, el internet, la renta o el gimnasio: agrégalos una vez y Finnit los pone en tu calendario de pagos."
+          },
+          "tracking": {
+            "title": "Frecuencia y seguimiento",
+            "body": "Elige cada cuánto se paga (semanal, mensual, anual…) y desde qué cuenta. Cuando registras el gasto, el pago se marca como pagado; si no llega, te avisamos."
+          },
+          "suggestions": {
+            "title": "Sugerencias",
+            "body": "En la pestaña «Sugeridos» Finnit te propone pagos que se repiten en tus movimientos. Acéptalos con un toque o descártalos."
+          }
+        }
+      },
+      "debts": {
+        "title": "Tus deudas",
+        "summary": "Préstamos y compras a meses, también las que ya vas pagando.",
+        "cta": "Agregar una deuda",
+        "secondaryCta": "Agregar una compra a meses",
+        "pages": {
+          "loans": {
+            "title": "Préstamos",
+            "body": "Registra préstamos del banco, préstamos personales (de un familiar o amigo) y financiamientos de compras, con su monto, plazo e intereses. Finnit arma su calendario de pagos."
+          },
+          "msi": {
+            "title": "Compras a meses",
+            "body": "Una compra a meses con o sin intereses vive en su tarjeta: cada corte cobra una mensualidad. Regístrala para ver cuánto te falta y no llevarte sorpresas en tu estado de cuenta."
+          },
+          "inProgress": {
+            "title": "Las que ya vas pagando",
+            "body": "Si ya hiciste pagos, indícalos al registrarla (pagos ya hechos). Finnit solo te mostrará lo que falta, sin contarlos como gastos de este mes."
+          },
+          "paying": {
+            "title": "Pagarlas",
+            "body": "Cuando pagues, márcalo desde la deuda o en «Pagos»: puedes registrar el gasto en ese momento o ligar uno que ya tengas. El saldo de la deuda baja solo."
+          }
+        }
+      },
+      "categories": {
+        "title": "Categorías",
+        "summary": "Hazlas a tu medida y nombra tus movimientos.",
+        "cta": "Ver categorías",
+        "secondaryCta": "Nombres automáticos",
+        "pages": {
+          "own": {
+            "title": "Tus propias categorías",
+            "body": "Crea categorías y subcategorías para ordenar tus gastos como tú piensas en ellos, por ejemplo «Mascotas» con «Veterinario» y «Comida»."
+          },
+          "hide": {
+            "title": "Oculta o deja fuera",
+            "body": "Oculta las categorías que no usas para que no estorben. Si una categoría tuya no debe contar en tus totales (por ejemplo, dinero que solo pasa por tu cuenta), márcala para dejarla fuera."
+          },
+          "aliases": {
+            "title": "Nombres automáticos",
+            "body": "Los bancos ponen textos raros como «CARGO 123 OXXO». Con un nombre automático todos los movimientos parecidos se llaman «Oxxo» y toman su categoría."
+          }
+        }
+      },
+      "settings": {
+        "title": "Configuración",
+        "summary": "Dónde está cada cosa para que Finnit funcione a tu manera.",
+        "cta": "Ir a Configuración",
+        "pages": {
+          "banks": {
+            "title": "Bancos",
+            "body": "En «Bancos» conectas tu banco, ves cuándo se actualizó y pausas una conexión si lo necesitas."
+          },
+          "movements": {
+            "title": "Movimientos",
+            "body": "En «Movimientos» están tus categorías, los nombres automáticos y cómo se ven las transferencias."
+          },
+          "privacy": {
+            "title": "Notificaciones y seguridad",
+            "body": "Elige qué avisos te llegan en «Notificaciones». En «Seguridad» pon un PIN para tus movimientos privados, y con «Ocultar montos» nadie ve tus cifras sobre tu hombro."
+          },
+          "account": {
+            "title": "Tu cuenta y la app",
+            "body": "En «Cuenta» cambias tu contraseña y tus formas de entrar. En «Apariencia», el tema y el modo oscuro. En «Ayuda» vuelves a ver estas guías."
+          }
+        }
+      },
+      "advisor": {
+        "title": "Asesor",
+        "summary": "Pregúntale a Finnit sobre tu dinero.",
+        "cta": "Abrir el Asesor",
+        "pages": {
+          "what": {
+            "title": "Tu asesor financiero",
+            "body": "Pregunta cosas como «¿me alcanza para un viaje en diciembre?» o «¿en qué gasto más?». El Asesor responde con tus cuentas, pagos y deudas."
+          },
+          "numbers": {
+            "title": "Números de Finnit",
+            "body": "Antes de empezar te pedimos tu permiso. Las cifras las calcula Finnit con tus datos, no la IA, y nunca compartimos tus números de cuenta ni los nombres de tus contactos."
+          },
+          "limit": {
+            "title": "Mensajes por día",
+            "body": "Tienes un límite de mensajes al día y al mes. Las respuestas con opciones no cuentan. Si el Asesor propone un cambio, tú lo confirmas."
+          }
+        }
+      }
+    },
+    "help": {
+      "guidesSection": "Guías",
+      "guidesDescription": "Cómo configurar cada parte de Finnit.",
+      "showChecklist": "Mostrar «Configura tu cuenta» en Inicio"
     }
   },
   "widget": {

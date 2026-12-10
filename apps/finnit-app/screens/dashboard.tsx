@@ -37,6 +37,7 @@ import { DashboardHealth } from '@/components/dashboard/dashboard-health';
 import { DashboardStats } from '@/components/dashboard/dashboard-stats';
 import { DashboardUpcoming } from '@/components/dashboard/dashboard-upcoming';
 import { DashboardWelcome } from '@/components/dashboard/dashboard-welcome';
+import { SetupChecklistCard } from '@/components/dashboard/setup-checklist-card';
 import { Screen } from '@/components/shell/screen';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCanConnectBank } from '@/lib/banks/bank-sync-available';
@@ -46,8 +47,8 @@ import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 
 /**
- * Home: the available balance (tap: Cuentas; the eye hides every amount),
- * the analytics in a sideways row, the accounts, budget, upcoming payments
+ * Home: "Configura tu cuenta" while the user sets up, the available
+ * balance (tap: Cuentas; the eye hides every amount), the analytics in a sideways row, the accounts, budget, upcoming payments
  * and debts.
  */
 /** The budget card leads to Presupuestos, hidden on mobile for now. */
@@ -116,7 +117,8 @@ export function DashboardScreen() {
         onRefresh={onRefresh}
       >
         <TourTarget id="balance">
-          <DashboardWelcome />
+          {/* "Configura tu cuenta"; the welcome card once it's hidden. */}
+          <SetupChecklistCard fallback={<DashboardWelcome />} />
         </TourTarget>
       </Screen>
     );
@@ -133,6 +135,7 @@ export function DashboardScreen() {
     >
       {view ? (
         <TwView className="gap-4">
+          <SetupChecklistCard />
           {view.balance ? (
             <TourTarget id="balance">
               <BalanceSummary balance={view.balance} />

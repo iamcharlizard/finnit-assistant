@@ -26,6 +26,7 @@ import {
   withClientId,
 } from '../../common/sync/versioning';
 import {
+  CardPlanBalanceError,
   DebtOverpaymentError,
   NotFoundError,
   ValidationError,
@@ -57,6 +58,7 @@ import {
 import {
   AcceptSuggestionAsLoanInput,
   AddDebtChargeInput,
+  CardPlanBalance,
   CreateDebtInput,
   Debt,
   MAX_ANNUAL_RATE,
@@ -69,6 +71,11 @@ import {
 import { DEBT_INCLUDE, DebtRow, DebtsService } from './debts.service';
 import { LenderPaymentsService } from './lender-payments.service';
 import { InstallmentsReversalService } from './installments-reversal.service';
+import { CardInstallmentsService } from './card-installments.service';
+import {
+  addPlanToCardBalance,
+  assertCardPlanBalance,
+} from './card-plan-balance';
 import {
   balanceOf,
   createMovement,
@@ -158,6 +165,7 @@ export class LoansService {
     private readonly contacts: ContactsService,
     private readonly lenderPayments: LenderPaymentsService,
     private readonly reversals: InstallmentsReversalService,
+    private readonly cardPlans: CardInstallmentsService,
   ) {}
 
   private readonly logger = new Logger(LoansService.name);
@@ -174,6 +182,17 @@ export class LoansService {
       (await claimClientId(this.prisma, 'Debt', sync.id, userId)) === 'exists'
     ) {
       return this.debts.findById(sync.id!, userId);
+    }
+    // A card plan without its charge on a manual card, put in the card's
+    // balance (already in it, or added by an adjustment).
+    const cardBalance = input.cardBalance ?? null;
+    if (cardBalance) {
+      if (input.mergeIntoDebtId || fromSuggestion) {
+        throw new CardPlanBalanceError(
+          "Only a new card purchase in installments goes in the card's balance",
+        );
+      }
+      await assertCardPlanBalance(this.prisma, userId, input);
     }
     // "Agregar ahí": the new purchase or amount joins a loan already there.
     if (input.mergeIntoDebtId && !fromSuggestion) {
@@ -439,6 +458,7 @@ export class LoansService {
           reversalTransactionId: isCardInstallments
             ? (input.reversalTransactionId ?? null)
             : null,
+          cardBalanceFrom: cardBalance ? localToday() : null,
         },
       });
 
@@ -497,6 +517,15 @@ export class LoansService {
       }
       if (payments.length > 0) {
         await tx.debtPayment.createMany({ data: payments });
+      }
+      if (cardBalance === CardPlanBalance.add) {
+        // What is left of the purchase joins the card's debt now.
+        await addPlanToCardBalance(tx, {
+          userId,
+          accountId: input.linkedAccountId!,
+          amount: terms.totalToRepay - paid,
+          date: localToday(),
+        });
       }
       await fromSuggestion?.afterCreate(tx);
       return debt;
@@ -569,11 +598,17 @@ export class LoansService {
         await materializeCardSchedule(tx, debtId!, cardSchedule);
         await syncDebtStatus(tx, debtId!);
       }
+      // In the card's balance: the card bills what is already due.
+      if (cardBalance) {
+        await this.cardPlans.billInstallments(tx, debtId!, localToday());
+      }
     });
     if (initialTerms) {
       return this.applyInitialTerms(userId, debtId!, initialTerms);
     }
-    if (isCardInstallments) await this.linkReversal(userId, debtId!, input);
+    if (isCardInstallments && !cardBalance) {
+      await this.linkReversal(userId, debtId!, input);
+    }
     return this.debts.findById(debtId!, userId);
   }
 

@@ -114,6 +114,38 @@ export function installmentDays(
   return days;
 }
 
+/**
+ * A purchase day whose installments, on the card's cut-offs, had billed
+ * exactly `billed` of them by `today`: the first day of the cycle of the
+ * first one (never after today). For a purchase already running whose
+ * date the user doesn't know (a card's "Compras a meses en curso": "me
+ * faltan 8 de 12"). Without the card's terms, `billed` months before today.
+ * With nothing billed on a cut-off day the purchase stays today (that
+ * cut-off would bill it; the input's `installmentsPaid` says 0 anyway).
+ */
+export function purchaseDayFor({
+  billed,
+  terms,
+  today,
+}: {
+  billed: number;
+  terms: CardCutTerms | null;
+  today: DayKey;
+}): DayKey {
+  const count = Math.max(0, Math.floor(billed));
+  if (!terms) {
+    const { year, month, day } = parseDayKey(today);
+    return dayOfMonth(year, month - count, day);
+  }
+  if (count === 0) return today;
+  const running = statementOn(today, terms);
+  const lastCut =
+    running === today ? today : previousStatement(running, terms);
+  const { year, month } = parseDayKey(lastCut);
+  const firstCut = dayOfMonth(year, month - (count - 1), terms.statementDay);
+  return addDays(previousStatement(firstCut, terms), 1);
+}
+
 /** Installments already billed on `today` (their cut-off came). */
 export function billedInstallments(
   purchase: DayKey,
@@ -179,6 +211,38 @@ export interface CardInstallmentForm {
    * total, months, date, card or interest starts them over.
    */
   schedule: ScheduleRow[] | null;
+  /**
+   * Manual cards, a purchase without its expense or reversal: whether what's
+   * left of it is already in the card's balance ('included') or must be
+   * added to it ('add'); null/absent: not asked (billed month by month).
+   * See `askCardBalance`.
+   */
+  cardBalance?: CardPlanBalance | null;
+}
+
+/** `CreateDebtInput.cardBalance` / `setCardPlanBalance`'s mode. */
+export type CardPlanBalance = 'included' | 'add';
+
+/**
+ * Whether the form asks "¿Lo que falta ya está en el saldo de la
+ * tarjeta?": a purchase without its expense or reversal on a card no bank
+ * connection brought in (`bankLinkedAccountIds` from
+ * `@finnit/core/debts/card-plans` over `bankConnections`, revoked ones
+ * included, as the API checks). Send the answer as `form.cardBalance`.
+ */
+export function askCardBalance(
+  form: Pick<
+    CardInstallmentForm,
+    'accountId' | 'purchaseTransactionId' | 'reversalTransactionId'
+  >,
+  bankLinkedIds: ReadonlySet<string>,
+): boolean {
+  return (
+    Boolean(form.accountId) &&
+    !form.purchaseTransactionId &&
+    !form.reversalTransactionId &&
+    !bankLinkedIds.has(form.accountId)
+  );
 }
 
 export interface ScheduleRow {
@@ -248,6 +312,7 @@ export function newCardInstallmentForm(
     purchaseTransactionId: prefill.purchaseTransactionId ?? '',
     reversalTransactionId: prefill.reversalTransactionId ?? '',
     schedule: null,
+    cardBalance: null,
   };
 }
 
@@ -551,6 +616,15 @@ export function buildCardInstallmentInput(
   }
   if (form.reversalTransactionId) {
     input.reversalTransactionId = form.reversalTransactionId;
+  }
+  // Only a standalone purchase: with its expense or reversal the card
+  // already shows it.
+  if (
+    form.cardBalance &&
+    !form.purchaseTransactionId &&
+    !form.reversalTransactionId
+  ) {
+    input.cardBalance = form.cardBalance;
   }
   if (form.schedule) {
     input.installmentSchedule = form.schedule.map((r) => ({

@@ -29,6 +29,7 @@ import { DEFAULT_CURRENCY } from '@finnit/core/finance/money';
 import type { ApiAccount } from '@finnit/core/finance/types';
 import { accountOptions } from '@finnit/core/new-entry/options';
 import { useLocalizer } from '@/lib/i18n/client';
+import { CardBalanceQuestion } from '../components/card-balance-question';
 import { CardInstallmentInterest } from '../components/card-installment-interest';
 import { CardInstallmentSchedule } from '../components/card-installment-schedule';
 
@@ -48,6 +49,8 @@ export function CardInstallmentFields({
   updateRow,
   accounts,
   today,
+  askBalance = false,
+  balanceMissing = false,
 }: {
   form: CardInstallmentForm;
   errors: CardInstallmentErrors;
@@ -56,6 +59,9 @@ export function CardInstallmentFields({
   updateRow: (index: number, patch: Partial<ScheduleRow>) => void;
   accounts: ApiAccount[];
   today: DayKey;
+  /** A manual card's running purchase: ask whether what's left is in its balance (`askCardBalance`). */
+  askBalance?: boolean;
+  balanceMissing?: boolean;
 }) {
   const { t } = useLocalizer();
   const tf = useTranslations('debts.cardInstallments');
@@ -207,6 +213,14 @@ export function CardInstallmentFields({
           {tf('installmentsPaidHint')}
         </p>
       </div>
+
+      {askBalance ? (
+        <CardBalanceQuestion
+          value={form.cardBalance ?? null}
+          onChange={(cardBalance) => update({ cardBalance })}
+          missing={balanceMissing}
+        />
+      ) : null}
 
       {form.reversalTransactionId ? (
         <p className="rounded-input bg-track/60 p-3 text-xs text-on-background">

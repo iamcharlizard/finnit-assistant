@@ -17,6 +17,7 @@ import { buildLoanInput, type LoanForm } from '@finnit/core/debts/loan-form';
 import {
   buildCardInstallmentInput,
   type CardInstallmentForm,
+  type CardPlanBalance,
 } from '@finnit/core/debts/card-installments';
 import {
   LOAN_CANDIDATE_FIELDS,
@@ -42,6 +43,28 @@ import {
 } from '@finnit/core/debts/lender-payment';
 
 /** Debt mutations and the payoff plan, run from client components. */
+
+export const SET_CARD_PLAN_BALANCE_MUTATION = `mutation SetCardPlanBalance($debtId: ID!, $mode: CardPlanBalance!) { setCardPlanBalance(debtId: $debtId, mode: $mode) { id cardBalanceFrom } }`;
+
+/**
+ * "¿Ya está en el saldo?" for a running purchase in installments on a
+ * manual card: 'included' (what's left is in the card's balance) or 'add'
+ * (the API adds it). The API answers `cardPlanBalanceNotAllowed` for a
+ * purchase with its expense or reversal, or on a card a bank updates.
+ */
+export async function setCardPlanBalance(
+  debtId: string,
+  mode: CardPlanBalance,
+  run: GqlRunner,
+): Promise<{ id: string; cardBalanceFrom: string | null }> {
+  const data = await run<{
+    setCardPlanBalance: { id: string; cardBalanceFrom: string | null };
+  }>(SET_CARD_PLAN_BALANCE_MUTATION, { debtId, mode });
+  return data.setCardPlanBalance;
+}
+
+/** The API's reason for a `cardBalance` it doesn't take there. */
+export const CARD_PLAN_BALANCE_NOT_ALLOWED = 'cardPlanBalanceNotAllowed';
 
 export const CREATE_DEBT_MUTATION = `mutation CreateDebt($input: CreateDebtInput!) { createDebt(input: $input) { id } }`;
 

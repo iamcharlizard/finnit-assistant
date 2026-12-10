@@ -47,6 +47,8 @@ const KEYS = {
   features: 'features',
   /** Whether a bank can be connected, last answered: `{ userId, available }` (no flicker offline). */
   bankSync: 'bankSync',
+  /** "Configura tu cuenta": `{ userId, progress, queue }`, the last progress and the marks made offline. */
+  onboardingProgress: 'onboardingProgress',
 } as const;
 
 type Key = keyof typeof KEYS;

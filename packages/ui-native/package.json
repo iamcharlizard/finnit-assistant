@@ -17,6 +17,7 @@
     "./components/navigation/*": "./src/components/navigation/*.tsx",
     "./components/settings/*": "./src/components/settings/*.tsx",
     "./components/tour/*": "./src/components/tour/*.tsx",
+    "./components/onboarding/*": "./src/components/onboarding/*.tsx",
     "./components/advisor/*": "./src/components/advisor/*.tsx",
     "./components/charts/*": "./src/components/charts/*.tsx"
   },

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 import { Landmark } from 'lucide-react-native';
 
@@ -48,6 +48,16 @@ export function AccountsScreen() {
   const l = useLocalizer();
   const [showArchived, setShowArchived] = React.useState(false);
   const [adding, setAdding] = React.useState(false);
+  // `?add=1` (a guide's "Agregar una cuenta"): opens the sheet, then the param goes.
+  const { add } = useLocalSearchParams<{ add?: string }>();
+  const [lastAdd, setLastAdd] = React.useState<string | undefined>(undefined);
+  if (add !== lastAdd) {
+    setLastAdd(add);
+    if (add === '1') setAdding(true);
+  }
+  React.useEffect(() => {
+    if (add === '1') router.setParams({ add: undefined });
+  }, [add, router]);
   // Where the content under the card deck starts (the screen's snap point).
   const [snapTo, setSnapTo] = React.useState<number | undefined>(undefined);
   const today = todayKey();

@@ -69,6 +69,7 @@ const PLAN_SELECT = {
   linkedAccountId: true,
   purchaseTransactionId: true,
   reversalTransactionId: true,
+  cardBalanceFrom: true,
   purchaseTransaction: {
     select: {
       id: true,
@@ -242,6 +243,12 @@ export class InstallmentsReversalService {
       select: PLAN_SELECT,
     });
     if (!plan) throw new NotFoundError('Purchase in installments not found');
+    if (plan.cardBalanceFrom) {
+      throw new LinkConflictError(
+        'purchaseAlreadyLinked',
+        "This purchase is already in the card's balance",
+      );
+    }
     const credit = await this.credit(userId, transactionId);
     if (credit.accountId !== plan.linkedAccountId) {
       throw new ValidationError(
@@ -434,6 +441,8 @@ export class InstallmentsReversalService {
         userId,
         loanType: LoanType.card_installments,
         reversalTransactionId: null,
+        // Put in the card's balance by the user: no reversal to find.
+        cardBalanceFrom: null,
         startDate: { not: null },
       },
       select: PLAN_SELECT,
@@ -608,6 +617,8 @@ export class InstallmentsReversalService {
       where: {
         linkedAccountId: accountId,
         loanType: LoanType.card_installments,
+        // Put in the card's balance by the user: never reversed.
+        cardBalanceFrom: null,
         startDate: { not: null },
         installmentsTotal: { not: null },
       },

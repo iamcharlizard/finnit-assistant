@@ -80,6 +80,21 @@ registerEnumType(DebtChargeDestination, {
     'deposit: the money went into an account; purchase: it paid for something directly',
 });
 
+/**
+ * A card purchase in installments without its charge, on a manual card:
+ * `included`, the card's balance already has what is left of it; `add`,
+ * an adjustment puts what is left in the balance now.
+ */
+export enum CardPlanBalance {
+  included = 'included',
+  add = 'add',
+}
+registerEnumType(CardPlanBalance, {
+  name: 'CardPlanBalance',
+  description:
+    "Card installments without a purchase charge on a manual card: included = the card's balance already has what is left of the purchase; add = record an adjustment that adds it. Either way the card bills the installments at its cut-offs from then on",
+});
+
 @ObjectType()
 export class Debt {
   @Field(() => Int, {
@@ -200,6 +215,13 @@ export class Debt {
       "Card installments: the bank's credit that reversed the purchase when it moved to installments (then each installment is billed with its own charge)",
   })
   reversalTransactionId?: string;
+
+  @Field({
+    nullable: true,
+    description:
+      "Card installments without a purchase charge on a manual card: the day what was left of the purchase was put in the card's balance (from then the card bills the installments at its cut-offs)",
+  })
+  cardBalanceFrom?: Date;
 
   @Field({
     description:
@@ -756,6 +778,15 @@ export class CreateDebtInput {
   @IsOptional()
   @IsString()
   reversalTransactionId?: string;
+
+  @Field(() => CardPlanBalance, {
+    nullable: true,
+    description:
+      "Card installments without a purchase charge or reversal, on a card with no bank connection: whether what is left is already in the card's balance (included) or should be added with an adjustment (add)",
+  })
+  @IsOptional()
+  @IsEnum(CardPlanBalance)
+  cardBalance?: CardPlanBalance;
 
   @Field({ nullable: true })
   @IsOptional()

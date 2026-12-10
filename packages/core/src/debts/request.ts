@@ -53,9 +53,21 @@ export interface DebtDetailResult {
 export const NEW_DEBT_FORM_QUERY = `query NewDebtForm {
   accounts(first: 100) { edges { node { ${ACCOUNT_FIELDS} } } }
   categories { id name parentId key kind icon }
+  bankConnections { accounts { accountId } }
 }`;
+
+/** The accounts a bank connection brought in (for `askCardBalance`). */
+export const BANK_LINKED_ACCOUNTS_QUERY = `query BankLinkedAccounts {
+  bankConnections { accounts { accountId } }
+}`;
+
+export interface BankLinkedAccountsResult {
+  bankConnections: { accounts: { accountId: string | null }[] }[];
+}
 
 export interface NewDebtFormResult {
   accounts: Connection<ApiAccount>;
   categories: BudgetCategory[];
+  /** Cards a bank brings in don't ask "¿Ya está en el saldo?" (`bankLinkedAccountIds`). */
+  bankConnections?: { accounts: { accountId: string | null }[] }[];
 }

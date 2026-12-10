@@ -131,7 +131,8 @@ async function figures(reader: Reader, ctx: LocalContext, card: CardContext, cyc
     count: num(debt.installmentsTotal),
     totalToRepay: num(debt.totalToRepay ?? debt.principal),
     installmentAmount: num(debt.installmentAmount ?? 0),
-    purchaseChargedOn: purchase ? dayOf(purchase.txnDate) : null,
+    // A standalone plan the user put in the balance counts like its purchase.
+    purchaseChargedOn: purchase ? dayOf(purchase.txnDate) : debt.cardBalanceFrom ? dayOf(debt.cardBalanceFrom) : null,
     // The bank's reversal when it moved to installments (not cancelled).
     purchaseReversedOn: reversal && !reversal.cancelledAt ? dayOf(reversal.txnDate) : null,
     schedule: occurrences.map((o) => ({ day: dayOf(o.dueDate), amount: num(o.expectedAmount) })),
@@ -286,10 +287,13 @@ export const cardQueries: Record<string, RootResolver> = {
     const reader = readerOf(ctx);
     const account = await reader.get('Account', String(args.accountId));
     if (!account || account.userId !== ctx.userId || account.type !== 'credit') return null;
-    const usage = (await cardPlans(reader, ctx, account.id)).map(({ purchase, reversal, occurrences }) => ({
-      // Reversed by the bank (paso a meses): billed month by month.
+    const usage = (await cardPlans(reader, ctx, account.id)).map(({ debt, purchase, reversal, occurrences }) => ({
+      // Reversed by the bank (paso a meses): billed month by month. Without
+      // its expense, the whole purchase is in the balance when the user
+      // said so (cardBalanceFrom).
       charged:
-        Boolean(purchase && !purchase.cancelledAt && dayOf(purchase.txnDate) <= ctx.today) &&
+        (Boolean(purchase && !purchase.cancelledAt && dayOf(purchase.txnDate) <= ctx.today) ||
+          Boolean(!purchase && debt.cardBalanceFrom && dayOf(debt.cardBalanceFrom) <= ctx.today)) &&
         !(reversal && !reversal.cancelledAt && dayOf(reversal.txnDate) <= ctx.today),
       remaining: occurrences.filter((o) => dayOf(o.dueDate) > ctx.today).reduce((sum, o) => sum + num(o.expectedAmount), 0),
     }));

@@ -10,7 +10,7 @@ Screen and tab names are the app's own labels (in Spanish).
 - **Reviewed** — **you** mark it, with the date (`✅ 2026-12-05`), when you test it on the device or the browser and you're happy with it. Claude doesn't touch it. If a screen changes a lot after being reviewed, Claude adds "review again" to its pending items.
 - **Pending** — what's missing or the bugs you find on that screen, separated by `·`. What isn't about a single screen goes in [General pending items](#general-pending-items).
 
-Last updated: December 7, 2026 (AI advisor, the financial health card on Inicio and the admin "Funciones" page; "paso a meses" in the movement and loan details; a card period's "Gastos" tab, fixed tabs and sticky day titles; converting a bank adjustment into a transfer).
+Last updated: December 9, 2026 ("Configura tu cuenta" on Inicio and the guides, welcome slides once per user, Bancos with bank sync off, running card purchases in installments already in the card's balance). Before: December 7, 2026 (AI advisor, the financial health card on Inicio and the admin "Funciones" page; "paso a meses" in the movement and loan details; a card period's "Gastos" tab, fixed tabs and sticky day titles; converting a bank adjustment into a transfer).
 
 ## Mobile app (`apps/finnit-app`)
 
@@ -19,8 +19,10 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Screen | Built | Reviewed | Pending |
 |---|---|---|---|
 | Login (password, Google, Apple, "Mantener sesión iniciada") | ✅ | ⏳ | Google and Apple untested on a device · Password recovery by email (Resend) and the reset link opening the app need Resend configured and a new native build; untested |
-| Welcome and guided tour | ✅ | ⏳ | Untested on a device |
+| Welcome and guided tour (once per user: this device or the server's `welcomeSeenAt`; manual money slide while bank sync isn't on) | ✅ | ⏳ | Untested on a device · Seen on one phone, not shown on another: untested |
 | Inicio (balance, analytics, accounts, Próximos pagos with Lista / Calendario, debts) | ✅ | ⏳ | — |
+| Inicio: "Configura tu cuenta" (steps ticked from the data, "{done} de {total}", "No tengo deudas" / "Lo haré después" with "Deshacer", "Ocultar", folded for existing users, "¡Listo, tu cuenta está configurada!") | ✅ | ⏳ | Untested on a device (online and offline) · Web doesn't have it |
+| Guide (`/guide/[key]` form sheet: 2–4 pages, "Hacerlo ahora" and a second way in for some; bank pages only with bank sync on) | ✅ | ⏳ | Untested on a device · Each "Hacerlo ahora" landing on its flow untested |
 | Inicio: financial health card (score, level, factors in an InfoHint, "Pregúntale al asesor" with the advisor on) | ✅ | ⏳ | Untested on a device · Offline: last value in memory or "Necesitas conexión para calcularla" |
 | Asesor: conversations (`/advisor`: list, "Nueva conversación", "Cambiar nombre", "Borrar", "Borrar todas") | ✅ | ⏳ | Untested on a device · Hidden and redirected when the `advisor` flag is off |
 | Asesor: chat (`/advisor/[id]`: consent "Antes de empezar", suggestions, streamed answer with tool progress, "Detener", question chips, blocks, action cards with "Confirmar" / "Descartar", quota hint; "Sin conexión" offline) | ✅ | ⏳ | Untested on a device with a real model · Follow [advisor-test-plan.md](../testing/advisor-test-plan.md) |
@@ -30,8 +32,8 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | New movement (expense, income, transfer, card payment, "Es el pago de…", "¿Es el pago de…?"; amount → name → category → account → date → note, with category, account and payment suggested from the name, also offline) | ✅ | ⏳ | Attach a receipt when creating · Transfer: propose movements already recorded · Suggestions untested on a device (online, offline, AI) |
 | Scan receipt | ✅ | ⏳ | Pending receipts · "¿Es este?" with the receipt's matches |
 | Import bank screenshot | 🟡 | ⏳ | Check status (features.md marks it pending, but the screen and the offline queue already exist) |
-| Cuentas y tarjetas | 🟡 | ⏳ | Card design when adding it · "Actualizar saldo" · Daily balance chart |
-| Account detail ("Ver movimientos"; "Pagar tarjeta" and "Editar" where the subtitle was, no "Editar" on Efectivo; edit sheet: display name, design (swatches, hex, gradient), credit limit, cut-off and payment days and rate, bank and last digits of manual accounts, Archivar / Desarchivar; credit card with fixed tabs Resumen, Periodos and Pagos a meses; Resumen with figures in two columns) | 🟡 | ⏳ | Same as Cuentas y tarjetas · Edit sheet untested on a device (online and offline) |
+| Cuentas y tarjetas (new credit card: "Compras a meses en curso" rows and "Mi deuda actual ya incluye lo que falta de estas compras") | 🟡 | ⏳ | Card design when adding it · "Actualizar saldo" · Daily balance chart · "Compras a meses en curso" untested on a device |
+| Account detail (Pagos a meses: "¿Ya está en el saldo?" over unanswered plans of a manual card; "Ver movimientos"; "Pagar tarjeta" and "Editar" where the subtitle was, no "Editar" on Efectivo; edit sheet: display name, design (swatches, hex, gradient), credit limit, cut-off and payment days and rate, bank and last digits of manual accounts, Archivar / Desarchivar; credit card with fixed tabs Resumen, Periodos and Pagos a meses; Resumen with figures in two columns) | 🟡 | ⏳ | Same as Cuentas y tarjetas · Edit sheet untested on a device (online and offline) · "¿Ya está en el saldo?" banner untested on a device |
 | A card period's detail (from "Ir a detalles del periodo": compact summary with "Pagar este periodo" and tabs "Gastos" (only charges), "Pagos al periodo" (also refunds and bank adjustments), "Pagos a meses" fixed under the header; only the day list scrolls, with sticky day titles) | ✅ | ⏳ | Untested on a device |
 | Connect bank | 🟡 | ⏳ | Old screen, not migrated to `@finnit/ui-native` |
 | Pagos (Pagos with calendar and filters, Recurrentes, Sugeridos, Resumen; a personal loan's payment opens "Pagar a <persona>", partly paid ones show "Pagado $X de $Y" and a bar) | 🟡 | ⏳ | Calendar only in month view · Sugeridos: adjust a suggestion before adding it and save it as a loan · "Coincidencia por confirmar" untested · Personal-loan payments untested on a device |
@@ -40,13 +42,13 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Presupuestos | ✅ | ⏳ | — |
 | Deudas | 🟡 | ⏳ | Payment plan · Delete loans |
 | Debt detail (personal loans: "Registrar pago" opens "Pagar a <persona>"; "Agregar dinero" asks "¿Cómo te prestó?" and "¿Cuándo hay que pagarlo?"; schedule rows with "Pagado $X de $Y" and a bar; tabs Detalles · Préstamos · Pagos (Programados | Registrados); amounts lent show "Pagado" or "Falta $X" with a bar, paid ones behind "Mostrar pagados"; a card purchase in installments says whether the bank returned it when it moved to installments) | 🟡 | ⏳ | Bank movement candidates · Untested on a device with data · Deadlines and lender payments untested on a device |
-| New debt (personal: "¿Cómo te prestó?" and "¿Cuándo hay que pagarlo?": "Sin fecha límite", "En una fecha", "A meses") | ✅ | ⏳ | Deadlines untested on a device |
+| New debt (personal: "¿Cómo te prestó?" and "¿Cuándo hay que pagarlo?": "Sin fecha límite", "En una fecha", "A meses"; Compra a meses on a manual card: "¿Lo que falta ya está en el saldo de la tarjeta?") | ✅ | ⏳ | Deadlines untested on a device · The card balance question untested on a device |
 | "Pagar a <persona>" sheet (everything owed to a lender grouped by loan, "Falta $X", "Vencido", progress bars, "Sobran $X. ¿A qué pago lo aplicamos?", abono when nothing is ticked) | ✅ | ⏳ | Untested on a device (online and offline) |
 | Goals and goal detail | ✅ | ⏳ | Projection with an editable contribution |
 | Simulator | 🟡 | ⏳ | Monthly expenses and one-off movements in the scenario |
 | Statements and detail | 🟡 | ⏳ | Reconcile lines (link, ignore, create) and confirm |
 | Notifications | ✅ | ⏳ | — |
-| Settings: main screen with the profile, one row per module and "Cerrar sesión"; each module is its own screen (`settings/banks` (hidden while bank sync is off), `movements`, `notifications`, `security` (PIN, "Olvidé mi PIN"), `account` (Contraseña, Google, Apple, privacy, support, delete account), `appearance` (Idioma, Modo de color, Tema), `help`); footer with the version | ✅ | ⏳ | Edit profile and photo · New module screens untested on a device · Notificaciones and push need a new native build; untested on a device |
+| Settings: main screen with the profile, one row per module and "Cerrar sesión"; each module is its own screen (`settings/banks` (hidden while bank sync is off; opened anyway, "La conexión con bancos no está disponible" with "Ir a Cuentas"), `movements`, `notifications`, `security` (PIN, "Olvidé mi PIN"), `account` (Contraseña, Google, Apple, privacy, support, delete account), `appearance` (Idioma, Modo de color, Tema), `help`, with "Guías" and "Mostrar «Configura tu cuenta» en Inicio"); footer with the version | ✅ | ⏳ | Edit profile and photo · New module screens untested on a device · Ayuda's guides untested on a device · Notificaciones and push need a new native build; untested on a device |
 | Profile (avatar sheet: theme, sign out) | ✅ | ⏳ | — |
 | Categories (create, edit and delete own ones, subcategories, icon, "No cuenta en sumas"; moving what a deleted one has) | ✅ | ⏳ | Untested on a device |
 | Automatic names (create and edit with live preview, AI pattern suggestion online, category, "Va a mi cuenta", privacy and PIN protection) | ✅ | ⏳ | Learned category rules aren't shown · Untested on a device |
@@ -75,7 +77,7 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Análisis | ✅ | ⏳ | — |
 | Presupuestos | ✅ | ⏳ | — |
 | Debts and detail (personal loans: "Registrar pago" opens "Pagar a <persona>"; "Agregar dinero" asks "¿Cómo te prestó?" and "¿Cuándo hay que pagarlo?"; schedule rows with "Pagado $X de $Y" and a bar; tabs Programados and Registrados (other loans: "Registrados"); amounts lent show "Pagado" or "Falta $X" with a bar, paid ones behind "Mostrar pagados") | ✅ | ⏳ | Deadlines and lender payments untested in the browser · Paid amounts and new tabs untested in the browser |
-| New debt (personal: "¿Cuándo hay que pagarlo?": "Sin fecha límite", "En una fecha", "A meses") | ✅ | ⏳ | Untested in the browser |
+| New debt (personal: "¿Cuándo hay que pagarlo?": "Sin fecha límite", "En una fecha", "A meses"; Compra a meses on a manual card: "¿Lo que falta ya está en el saldo de la tarjeta?") | ✅ | ⏳ | Untested in the browser · The card balance question and the card's "¿Ya está en el saldo?" notice untested in the browser |
 | "Pagar a <persona>" dialog (`components/debts/payment-dialog/`: everything owed to a lender grouped by loan, progress bars, leftover to a chosen payment) | ✅ | ⏳ | Untested in the browser |
 | Loans and detail (`/planning/loans`; a card purchase in installments says whether the bank returned it when it moved to installments) | ✅ | ⏳ | Check whether it's still used or Deudas already covers it |
 | Goals | ✅ | ⏳ | — |

@@ -171,6 +171,22 @@ function debtRow(ctx: LocalContext, id: string, input: Input, extra: RowData = {
   };
 }
 
+/**
+ * `cardBalance` is only for a card purchase in installments without its
+ * expense or reversal, on a card no bank connection updates (the API's
+ * `cardPlanBalanceNotAllowed`).
+ */
+async function checkCardBalance(draft: Draft, input: Input) {
+  const card = input.linkedAccountId ? await draft.get('Account', String(input.linkedAccountId)) : null;
+  const allowed =
+    input.loanType === 'card_installments' &&
+    card?.type === 'credit' &&
+    !input.purchaseTransactionId &&
+    !input.reversalTransactionId &&
+    (await draft.list('LinkedAccount', { accountId: card.id })).length === 0;
+  if (!allowed) throw new LocalRuleError('cardPlanBalanceNotAllowed');
+}
+
 function validateRate(rate: unknown) {
   if (rate !== null && rate !== undefined && !(num(rate) >= 0 && num(rate) <= MAX_ANNUAL_RATE)) {
     throw new LocalRuleError(`The annual interest rate must be between 0 and ${MAX_ANNUAL_RATE}`);
@@ -596,10 +612,20 @@ export const debtCommands: Record<string, RootResolver> = {
     } else if (input.kind !== 'loan') {
       throw new LocalRuleError('Only loans have a loan type');
     }
+    // "¿Lo que falta ya está en el saldo de la tarjeta?" (a standalone card
+    // purchase in installments on a manual card): 'included' only marks
+    // the day; 'add' also records the card's adjustment, which is the
+    // server's.
+    const extra: RowData = {};
+    if (input.cardBalance) {
+      if (input.cardBalance !== 'included') throw new Error('OFFLINE_UNSUPPORTED');
+      await checkCardBalance(draft, input);
+      extra.cardBalanceFrom = dayIso(ctx.today);
+    }
     const id = ctx.uuid();
     // A loan's schedule, charges and deposit are the server's: the device
     // shows the loan with what it owes until the next sync brings them.
-    draft.put('Debt', id, debtRow(ctx, id, input));
+    draft.put('Debt', id, debtRow(ctx, id, input, extra));
     await record(ctx, draft, {
       entity: 'Debt',
       kind: 'create',

@@ -36,14 +36,27 @@ export function onOnboardingSeen(listener: () => void): () => void {
  */
 let resetOnLaunch = __DEV__ && process.env.EXPO_PUBLIC_RESET_ONBOARDING === '1';
 
-/** What to do on this device (see `onboardingDecision`). */
-export function decideOnboarding() {
+/**
+ * What to do for this user on this device (see `onboardingDecision`):
+ * `welcomeSeenAt` is the server's (seen on any device). Seen elsewhere
+ * counts as seen here too (what waits for the slides, like the push
+ * prompt, goes on).
+ */
+export function decideOnboarding(welcomeSeenAt: string | null = null) {
   if (resetOnLaunch) {
     resetOnLaunch = false;
     void writeItem('onboarding', null);
     return 'show' as const;
   }
-  return onboardingDecision({ stored: readItem('onboarding') });
+  const stored = readItem('onboarding');
+  const decision = onboardingDecision({ stored, welcomeSeenAt });
+  if (decision === 'none' && onboardingDecision({ stored }) === 'show') void markOnboardingSeen();
+  return decision;
+}
+
+/** What the device alone says, without the server (and without side effects). */
+export function deviceOnboardingDecision() {
+  return resetOnLaunch ? ('show' as const) : onboardingDecision({ stored: readItem('onboarding') });
 }
 
 /*

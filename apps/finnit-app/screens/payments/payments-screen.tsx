@@ -54,6 +54,15 @@ export function PaymentsScreen() {
   const [summaryKind, setSummaryKind] = React.useState(ALL);
   const [form, setForm] = React.useState<ExpenseFormSubject | null>(null);
   const paymentActions = usePaymentActions({ today });
+  // `?new=1` (a guide's "Agregar un pago recurrente"): opens the form, then the param goes.
+  const [lastNew, setLastNew] = React.useState<string | undefined>(undefined);
+  if (params.new !== lastNew) {
+    setLastNew(params.new);
+    if (params.new === '1') setForm({ mode: 'create' });
+  }
+  React.useEffect(() => {
+    if (params.new === '1') router.setParams({ new: undefined });
+  }, [params.new, router]);
   const { hidden } = useAmountsVisibility();
 
   const changed = () => {

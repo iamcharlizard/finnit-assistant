@@ -24,6 +24,7 @@ import { Select } from '@finnit/ui-native/components/ui/select';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
+import { CardBalanceQuestion } from './card-installments/card-balance-question';
 import { CardInterestSection } from './card-installments/interest-section';
 import { MonthsField } from './card-installments/months-field';
 import { CardScheduleSection } from './card-installments/schedule-section';
@@ -40,6 +41,8 @@ export function CardInstallmentFields({
   updateRow,
   accounts,
   today,
+  askBalance = false,
+  balanceError,
 }: {
   form: CardInstallmentForm;
   errors: CardInstallmentErrors;
@@ -48,6 +51,9 @@ export function CardInstallmentFields({
   updateRow: (index: number, patch: Partial<ScheduleRow>) => void;
   accounts: ApiAccount[];
   today: DayKey;
+  /** A manual card's running purchase: ask whether what's left is in its balance (`askCardBalance`). */
+  askBalance?: boolean;
+  balanceError?: string;
 }) {
   const l = useLocalizer();
   const { t, locale } = l;
@@ -116,7 +122,6 @@ export function CardInstallmentFields({
         error={errorText(errors.principal)}
       />
 
-
       <MonthsField {...section} />
       <CardInterestSection {...section} accounts={accounts} hasTerms={Boolean(terms)} />
       {rows ? <CardScheduleSection {...section} rows={rows} terms={terms} updateRow={updateRow} /> : null}
@@ -134,6 +139,14 @@ export function CardInstallmentFields({
           {tf('installmentsPaidHint')}
         </Text>
       </TwView>
+
+      {askBalance ? (
+        <CardBalanceQuestion
+          value={form.cardBalance ?? null}
+          onChange={(cardBalance) => update({ cardBalance })}
+          error={balanceError}
+        />
+      ) : null}
 
       {form.purchaseTransactionId ? (
         <Text className="rounded-2xl bg-track p-3 text-xs">

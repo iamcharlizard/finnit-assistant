@@ -23,6 +23,27 @@ describe('onboardingDecision', () => {
   it('shows a newer version to anyone who saw an older one', () => {
     assert.equal(onboardingDecision({ stored: 'v0' }), 'show');
   });
+
+  it('does nothing on a new device when the server says it was seen', () => {
+    assert.equal(
+      onboardingDecision({
+        stored: null,
+        welcomeSeenAt: '2026-12-01T10:00:00.000Z',
+      }),
+      'none',
+    );
+  });
+
+  it('shows it while neither the device nor the server saw it', () => {
+    assert.equal(
+      onboardingDecision({ stored: null, welcomeSeenAt: null }),
+      'show',
+    );
+    assert.equal(
+      onboardingDecision({ stored: ONBOARDING_VERSION, welcomeSeenAt: null }),
+      'none',
+    );
+  });
 });
 
 describe('tour geometry', () => {

@@ -330,6 +330,13 @@ model User {
   advisorConsentAt         DateTime? // accepted that the advisor sends their finances to an AI provider
   advisorDailyMessages     Int? // advisor quota override; null: GlobalSettings' default, 0: blocked
   advisorMonthlyMessages   Int? // advisor quota override; null: GlobalSettings' default, 0: blocked
+  // Onboarding ("Configura tu cuenta"): guides the user opened or skipped
+  // (keys of OnboardingGuide), when they hid the checklist on Inicio and
+  // when they first saw the welcome slides (on any device).
+  onboardingGuidesSeen        String[]  @default([])
+  onboardingGuidesSkipped     String[]  @default([])
+  onboardingChecklistHiddenAt DateTime?
+  onboardingWelcomeSeenAt     DateTime?
   invitedById              String?
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
@@ -1229,6 +1236,11 @@ model Debt {
   // card_installments: the bank's credit that reversed the purchase when it
   // moved to installments (it is not a card payment).
   reversalTransactionId     String?                @unique
+  // card_installments without a purchase or reversal on a manual card: the
+  // day the whole remaining purchase was put in the card's balance (the
+  // opening debt already had it, or an adjustment added it); from then the
+  // card bills the plan month by month like a linked purchase.
+  cardBalanceFrom           DateTime?              @db.Date
   // What the borrowed money was for (informative: the expense is the payments).
   purposeCategoryId         String?
   // Personal loans: the contact who lent it (lenderName keeps their name).

@@ -1,3 +1,12 @@
+import {
+  MAX_MONTHS,
+  newCardInstallmentForm,
+  purchaseDayFor,
+  type CardCutTerms,
+  type CardInstallmentForm,
+} from '../debts/card-installments';
+import { NAME_MAX } from '../debts/form';
+import type { DayKey } from '../finance/dates';
 import { roundCents } from '../finance/money';
 import type { AccountType } from '../finance/types';
 import { OTHER_BANK } from './banks';
@@ -108,7 +117,9 @@ export type ErrorCode =
   | 'day'
   | 'rate'
   | 'nicknameLength'
-  | 'hex';
+  | 'hex'
+  | 'msiRows'
+  | 'msiAboveDebt';
 
 // ---------------------------------------------------------------------------
 // Wizard (new manual account)
@@ -132,6 +143,138 @@ export interface ManualAccountForm {
   /** Optional, percent per year. */
   interestRate: string;
   design: DesignValue;
+  /**
+   * Credit: "Compras a meses en curso", purchases in installments already
+   * running on the card. Each becomes a card purchase in installments
+   * (`card_installments` debt) once the card exists (`msiRowToCardInstallmentForm`).
+   */
+  msiRows?: MsiRow[];
+  /**
+   * Credit: "Mi deuda actual ya incluye lo que falta de estas compras"
+   * (default true). Off: what's left of them is added to the opening debt.
+   */
+  msiIncluded?: boolean;
+}
+
+/** One running purchase in installments, as typed. */
+export interface MsiRow {
+  name: string;
+  /** Each installment. */
+  monthly: string;
+  totalMonths: string;
+  /** Installments still to be billed (this month's included). */
+  monthsLeft: string;
+}
+
+/** Problems in a row; each code is `accounts.wizard.msi.errors.<code>`. */
+export type MsiErrorCode =
+  | 'nameRequired'
+  | 'nameTooLong'
+  | 'monthly'
+  | 'totalMonths'
+  | 'monthsLeft';
+
+export type MsiRowErrors = Partial<Record<keyof MsiRow, MsiErrorCode>>;
+
+export function emptyMsiRow(): MsiRow {
+  return { name: '', monthly: '', totalMonths: '', monthsLeft: '' };
+}
+
+const wholeNumber = (text: string): number | null =>
+  /^\d+$/.test(text.trim()) ? Number(text.trim()) : null;
+
+export function validateMsiRow(row: MsiRow): MsiRowErrors {
+  const errors: MsiRowErrors = {};
+  const name = row.name.trim();
+  if (!name) errors.name = 'nameRequired';
+  else if (name.length > NAME_MAX) errors.name = 'nameTooLong';
+  const monthly = parseAmount(row.monthly);
+  if (monthly === null || monthly <= 0) errors.monthly = 'monthly';
+  const total = wholeNumber(row.totalMonths);
+  if (!total || total < 1 || total > MAX_MONTHS) {
+    errors.totalMonths = 'totalMonths';
+  }
+  const left = wholeNumber(row.monthsLeft);
+  if (!left || left < 1 || (total && left > total)) {
+    errors.monthsLeft = 'monthsLeft';
+  }
+  return errors;
+}
+
+/** Each row's problems, by index (empty objects for good rows). */
+export function validateMsiRows(rows: ReadonlyArray<MsiRow>): MsiRowErrors[] {
+  return rows.map(validateMsiRow);
+}
+
+/** What's left to bill of one row (monthly × months left); 0 while invalid. */
+export function msiRowRemaining(row: MsiRow): number {
+  const monthly = parseAmount(row.monthly);
+  const left = wholeNumber(row.monthsLeft);
+  return monthly && monthly > 0 && left ? roundCents(monthly * left) : 0;
+}
+
+/** What's left of every row. */
+export function msiRemaining(rows: ReadonlyArray<MsiRow> = []): number {
+  return roundCents(rows.reduce((sum, r) => sum + msiRowRemaining(r), 0));
+}
+
+export interface MsiPreview {
+  /** What's left of the running purchases. */
+  remaining: number;
+  /** The card's debt without them ("Sin meses: $X"). */
+  withoutMsi: number;
+  /** The debt the card opens with (what `openingBalance` stores, positive). */
+  total: number;
+}
+
+/**
+ * The debt split for the preview: with "incluye" on, the typed debt is the
+ * total and "Sin meses" is the debt minus what's left of the purchases;
+ * off, the typed debt is without them and the total adds them. Null
+ * without rows.
+ */
+export function msiPreview(
+  form: Pick<ManualAccountForm, 'debt' | 'msiRows' | 'msiIncluded'>,
+): MsiPreview | null {
+  if (!form.msiRows?.length) return null;
+  const debt = Math.abs(parseAmount(form.debt || '0') ?? 0);
+  const remaining = msiRemaining(form.msiRows);
+  return (form.msiIncluded ?? true)
+    ? { remaining, withoutMsi: roundCents(debt - remaining), total: debt }
+    : { remaining, withoutMsi: debt, total: roundCents(debt + remaining) };
+}
+
+/**
+ * A row as the card purchase in installments it becomes on the new card
+ * (`accountId`): no interest, the whole purchase = monthly × months, the
+ * installments already billed = months − months left, and a purchase day
+ * that bills exactly those on the card's cut-offs (`purchaseDayFor`). It
+ * is created with `cardBalance: 'included'`: the card's opening debt has
+ * what's left of it either way (typed in it, or added by `openingBalance`).
+ * Validate it with `validateCardInstallmentForm` and send it with
+ * `buildCardInstallmentInput`.
+ */
+export function msiRowToCardInstallmentForm(
+  row: MsiRow,
+  {
+    accountId,
+    terms,
+    today,
+  }: { accountId: string; terms: CardCutTerms | null; today: DayKey },
+): CardInstallmentForm {
+  const monthly = parseAmount(row.monthly) ?? 0;
+  const total = wholeNumber(row.totalMonths) ?? 0;
+  const left = wholeNumber(row.monthsLeft) ?? 0;
+  const billed = Math.max(0, total - left);
+  return {
+    ...newCardInstallmentForm(today, { name: row.name.trim(), accountId }),
+    principal: roundCents(monthly * total).toFixed(2),
+    months: String(total),
+    purchaseDate: purchaseDayFor({ billed, terms, today }),
+    installmentsPaid: String(billed),
+    paidTouched: true,
+    cardBalance: 'included',
+  };
 }
 
 export function emptyManualAccountForm(): ManualAccountForm {
@@ -149,6 +292,8 @@ export function emptyManualAccountForm(): ManualAccountForm {
     paymentDueDay: '',
     interestRate: '',
     design: designValueOf(null),
+    msiRows: [],
+    msiIncluded: true,
   };
 }
 
@@ -255,6 +400,17 @@ export function validateWizardStep(
         else if (limit === null) errors.creditLimit = 'amount';
         else if (limit <= 0) errors.creditLimit = 'positive';
         validateTerms(form, errors);
+        const rows = form.msiRows ?? [];
+        if (validateMsiRows(rows).some((e) => Object.keys(e).length > 0)) {
+          errors.msi = 'msiRows';
+        } else if (
+          (form.msiIncluded ?? true) &&
+          debt !== null &&
+          msiRemaining(rows) > Math.abs(debt) + 0.001
+        ) {
+          // What's left of the purchases can't be more than the whole debt.
+          errors.msi = 'msiAboveDebt';
+        }
       } else {
         const balance = parseAmount(form.balance || '0');
         if (balance === null) errors.balance = 'amount';
@@ -327,12 +483,16 @@ export interface CreateAccountInput {
 
 /**
  * Opening balance as the API stores it. A credit card's balance is negative
- * when it owes, so a debt of 12,450 opens at -12,450.
+ * when it owes, so a debt of 12,450 opens at -12,450. With "Compras a meses
+ * en curso" whose rest isn't in the typed debt (`msiIncluded` false), it
+ * is added: 10,000 + 500 × 12 left opens at -16,000.
  */
 export function openingBalance(form: ManualAccountForm): number {
   if (form.type === 'credit') {
-    const debt = parseAmount(form.debt || '0') ?? 0;
-    return debt === 0 ? 0 : -Math.abs(debt);
+    const debt = Math.abs(parseAmount(form.debt || '0') ?? 0);
+    const extra = (form.msiIncluded ?? true) ? 0 : msiRemaining(form.msiRows);
+    const total = roundCents(debt + extra);
+    return total === 0 ? 0 : -total;
   }
   return parseAmount(form.balance || '0') ?? 0;
 }

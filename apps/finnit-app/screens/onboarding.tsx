@@ -1,10 +1,4 @@
 import * as React from 'react';
-import {
-  FlatList,
-  useWindowDimensions,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslations } from 'use-intl';
@@ -18,10 +12,12 @@ import {
 
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
-import { Icon } from '@finnit/ui-native/components/ui/icon';
-import { Text } from '@finnit/ui-native/components/ui/text';
+import { GuidePage } from '@finnit/ui-native/components/onboarding/guide-page';
+import { Pager } from '@finnit/ui-native/components/onboarding/pager';
 
+import { useBankSyncState } from '@/lib/banks/bank-sync-available';
 import { markOnboardingSeen, requestTour } from '@/lib/onboarding/onboarding';
+import { useOnboardingProgress } from '@/lib/onboarding/progress-store';
 
 interface Slide {
   key: 'welcome' | 'money' | 'calendar' | 'privacy';
@@ -58,33 +54,32 @@ const DISMISS_DELAY = 450;
 
 /**
  * First-run welcome: four slides about what Finnit does, then the choice
- * of a guided tour over the real screens. Seen once per device (also
- * when skipped); Ajustes can show it again.
+ * of a guided tour over the real screens. Seen once per user (this
+ * device and the server; also when skipped); Ajustes can show it again.
  */
 export function OnboardingScreen() {
   const t = useTranslations('onboarding');
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const list = React.useRef<FlatList<Slide>>(null);
+  const { mark } = useOnboardingProgress();
+  // Bank sync not surely on: the money slide doesn't talk about banks.
+  const manual = useBankSyncState() !== 'on';
   const [index, setIndex] = React.useState(0);
   const last = index === SLIDES.length - 1;
 
   const close = (tour: boolean) => {
     void markOnboardingSeen();
+    // The server too, so other devices don't show it again (queued offline).
+    mark({ kind: 'welcome' });
     if (router.canGoBack()) router.back();
     else router.replace('/dashboard');
     if (tour) setTimeout(requestTour, DISMISS_DELAY);
   };
 
-  const goTo = (next: number) => {
-    list.current?.scrollToIndex({ index: next, animated: true });
-    setIndex(next);
-  };
-
-  const onScrollEnd = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-    setIndex(Math.round(event.nativeEvent.contentOffset.x / width));
-  };
+  const textOf = (slide: Slide) =>
+    slide.key === 'money' && manual
+      ? { title: t('slides.money.titleManual'), body: t('slides.money.bodyManual') }
+      : { title: t(`slides.${slide.key}.title`), body: t(`slides.${slide.key}.body`) };
 
   return (
     <TwView
@@ -102,70 +97,24 @@ export function OnboardingScreen() {
         )}
       </TwView>
 
-      <FlatList
-        ref={list}
-        data={SLIDES}
-        keyExtractor={(slide) => slide.key}
-        horizontal
-        pagingEnabled
-        bounces={false}
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={onScrollEnd}
-        getItemLayout={(_, i) => ({
-          length: width,
-          offset: width * i,
-          index: i,
-        })}
-        renderItem={({ item }) => (
-          <TwView
-            style={{ width }}
-            className="flex-1 items-center justify-center gap-8 px-8"
-          >
-            <TwView
-              className={`size-32 items-center justify-center rounded-full ${item.circle}`}
-            >
-              <Icon icon={item.icon} size={60} color={item.tone} />
-            </TwView>
-            <TwView className="gap-3">
-              <Text
-                accessibilityRole="header"
-                weight="bold"
-                className="text-center text-[28px]"
-                style={{ lineHeight: 36 }}
-              >
-                {t(`slides.${item.key}.title`)}
-              </Text>
-              <Text
-                className="text-center text-base text-on-surface-variant"
-                style={{ lineHeight: 24 }}
-              >
-                {t(`slides.${item.key}.body`)}
-              </Text>
-            </TwView>
-          </TwView>
+      <Pager
+        pages={SLIDES}
+        keyOf={(slide) => slide.key}
+        onIndexChange={setIndex}
+        size="lg"
+        stepLabel={(current, total) => t('stepOf', { current, total })}
+        backLabel={t('back')}
+        nextLabel={t('next')}
+        renderPage={(slide) => (
+          <GuidePage
+            size="lg"
+            icon={slide.icon}
+            tone={slide.tone}
+            circleClassName={slide.circle}
+            {...textOf(slide)}
+          />
         )}
-      />
-
-      <TwView className="gap-6 px-6 pt-4">
-        <TwView
-          className="flex-row justify-center gap-2"
-          accessibilityLabel={t('stepOf', {
-            current: index + 1,
-            total: SLIDES.length,
-          })}
-        >
-          {SLIDES.map((slide, i) => (
-            <TwView
-              key={slide.key}
-              className={
-                i === index
-                  ? 'h-2 w-6 rounded-full bg-brand-ink'
-                  : 'size-2 rounded-full bg-outline'
-              }
-            />
-          ))}
-        </TwView>
-        {last ? (
+        lastSlot={
           <TwView className="gap-2">
             <Button
               size="lg"
@@ -178,32 +127,8 @@ export function OnboardingScreen() {
               onPress={() => close(false)}
             />
           </TwView>
-        ) : (
-          // Equal halves: react-native-css's flex-1 keeps a content basis,
-          // so each button sits in a flex: 1 cell.
-          <TwView className="flex-row gap-3">
-            {index > 0 ? (
-              <TwView style={{ flex: 1 }}>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  label={t('back')}
-                  className="w-full"
-                  onPress={() => goTo(index - 1)}
-                />
-              </TwView>
-            ) : null}
-            <TwView style={{ flex: 1 }}>
-              <Button
-                size="lg"
-                label={t('next')}
-                className="w-full"
-                onPress={() => goTo(index + 1)}
-              />
-            </TwView>
-          </TwView>
-        )}
-      </TwView>
+        }
+      />
     </TwView>
   );
 }

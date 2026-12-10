@@ -3,7 +3,8 @@ import { Redirect, Stack, useRouter } from 'expo-router';
 
 import { LenderPaymentHost } from '@/components/debts/lender-payment/lender-payment-host';
 import { useAuth } from '@/contexts/AuthContext';
-import { decideOnboarding } from '@/lib/onboarding/onboarding';
+import { decideOnboarding, deviceOnboardingDecision } from '@/lib/onboarding/onboarding';
+import { useOnboardingProgress, useOnboardingProgressSync } from '@/lib/onboarding/progress-store';
 import { FeaturesProvider } from '@/lib/features/features-provider';
 import { AmountsVisibilityProvider } from '@/lib/privacy/amounts-visibility';
 import { DisplayPreferencesProvider } from '@/lib/preferences/display-preferences';
@@ -42,6 +43,9 @@ const PUSHED_ROUTES = [
 /** Corners of the sheets that fit their content (iOS 26 floats them, rounder suits them). */
 const FIT_SHEET_RADIUS = 52;
 
+/** How long the welcome slides wait for the server's onboarding progress (ms). */
+const PROGRESS_WAIT = 1500;
+
 export default function AppLayout() {
   const { status, user } = useAuth();
   const router = useRouter();
@@ -54,12 +58,26 @@ export default function AppLayout() {
   // Pushes: this device registered while signed in, taps open their screen.
   usePushNotifications(status === 'signedIn' && Boolean(user));
 
-  // First sign-in on this device: the welcome slides (then the tour),
-  // checked once per user and app start.
+  // "Configura tu cuenta": the progress loads (and marks made offline go) here.
+  useOnboardingProgressSync();
+  const { progress } = useOnboardingProgress();
+  // Without this user's server progress yet, wait a moment for it before
+  // trusting the device alone (they may have seen the slides elsewhere).
+  const [waited, setWaited] = React.useState(false);
+  React.useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), PROGRESS_WAIT);
+    return () => clearTimeout(timer);
+  }, [user?.id]);
+  const welcomeSeenAt = progress?.welcomeSeenAt ?? null;
+  const progressKnown = progress !== null;
+
+  // First sign-in (on this device and the server): the welcome slides
+  // (then the tour), checked once per user and app start.
   const checked = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (status !== 'signedIn' || !user || checked.current === user.id) return;
-    if (decideOnboarding() !== 'show') {
+    if (!progressKnown && !waited && deviceOnboardingDecision() === 'show') return;
+    if (decideOnboarding(welcomeSeenAt) !== 'show') {
       checked.current = user.id;
       return;
     }
@@ -70,7 +88,7 @@ export default function AppLayout() {
       router.push('/onboarding');
     }, 300);
     return () => clearTimeout(timer);
-  }, [status, user, router]);
+  }, [status, user, router, welcomeSeenAt, progressKnown, waited]);
 
   // AnimatedSplash covers the screen meanwhile.
   if (status === 'loading') return null;
@@ -164,6 +182,17 @@ export default function AppLayout() {
                 }}
               />
             ))}
+            <Stack.Screen
+              name="guide/[key]"
+              options={{
+                // A "Configura tu cuenta" guide: its pages need a fixed height.
+                presentation: 'formSheet',
+                sheetAllowedDetents: [0.8],
+                sheetGrabberVisible: true,
+                sheetCornerRadius: 28,
+                contentStyle: { backgroundColor: fitSheetBackground },
+              }}
+            />
             <Stack.Screen
               name="advisor-block"
               options={{

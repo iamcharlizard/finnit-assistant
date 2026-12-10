@@ -160,6 +160,18 @@ describe('FinanceInputsService', () => {
     });
   });
 
+  it("leaves a card's purchases in installments out: the card bills them", async () => {
+    const { prisma, service } = setup();
+    await service.overdue('u1', 'MXN', '2026-12-07');
+    const [[args]] = prisma.recurringOccurrence.findMany.mock.calls as [
+      [{ where: { recurringExpense: unknown } }],
+    ];
+    expect(args.where.recurringExpense).toMatchObject({
+      userId: 'u1',
+      NOT: { debt: { is: { loanType: 'card_installments' } } },
+    });
+  });
+
   it("uses the user's card limit before the bank's", async () => {
     const { prisma, cards, service } = setup();
     prisma.account.findMany.mockResolvedValue([

@@ -118,6 +118,8 @@ export function NewDebtDialog({
                 updateRow={state.updateCardRow}
                 accounts={state.accounts}
                 today={today}
+                askBalance={state.card.askBalance}
+                balanceMissing={state.card.balanceMissing}
               />
             ) : null}
             {kind === 'other' ? (

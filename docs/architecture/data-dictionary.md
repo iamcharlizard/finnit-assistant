@@ -34,6 +34,10 @@ updated_at | timestamptz | ✔ | Last update | Set by server
 advisor_consent_at | timestamptz | — | When the user accepted how the AI advisor uses their data | Null = not yet; the advisor refuses messages (`consent_required`)
 advisor_daily_messages | int | — | The user's own advisor messages per day | Null = `global_settings` default; 0 = blocked
 advisor_monthly_messages | int | — | The user's own advisor messages per month | Null = default; 0 = blocked
+onboarding_guides_seen | text[] | ✔ | "Configura tu cuenta" guides the user opened (`accounts`, `movements`, `recurring`, `debts`, `categories`, `settings`, `advisor`) | Default `{}`; each key once (`markOnboardingGuide`)
+onboarding_guides_skipped | text[] | ✔ | Guides whose checklist step the user skipped ("No tengo deudas", "Lo haré después") | Default `{}`; `reset` removes a key from both lists
+onboarding_checklist_hidden_at | timestamptz | — | When the user hid the checklist on Inicio | Null = shown; keeps the first time (`setOnboardingChecklistHidden`)
+onboarding_welcome_seen_at | timestamptz | — | When the user first saw the welcome slides, on any device | Null = not yet; backfilled with `created_at` for existing users (`markOnboardingWelcomeSeen`)
 
 ---
 
@@ -227,6 +231,7 @@ destination | enum | — | Where the money went | `deposit|purchase`
 disbursement_transaction_id | uuid | — | Deposit of the money into an account | FK→transaction.id, unique
 purchase_transaction_id | uuid | — | Card purchases in installments: the card's charge of the whole purchase, when recorded | FK→transaction.id (set null), unique
 reversal_transaction_id | uuid | — | Card purchases in installments (`card_installments`): the bank's credit that reversed the whole purchase when it moved to installments ("paso a meses") | FK→transaction.id (set null), unique; not a card payment; the linked purchase (`purchase_transaction_id`) leaves the totals while its installments count
+card_balance_from | date | — | Card purchases in installments without a purchase charge or reversal, on a card no bank updates: the day what was left joined the card's balance | Null = not in it (or never asked); set by `CreateDebtInput.cardBalance` / `setCardPlanBalance` (`included`, or `add` with an adjustment "MSI pending balance"); from then the card bills its installments at its cut-offs like a linked purchase
 purpose_category_id | uuid | — | What the borrowed money was for | FK→category.id (set null); informative only, the expense is the payments
 lender_contact_id | uuid | — | Personal loans: who lent it | FK→contact.id (set null); lender_name keeps the name
 lending_method | enum | — | Personal loans: how the initial amount was lent | `cash|transfer|credit_card|debit_card|other`

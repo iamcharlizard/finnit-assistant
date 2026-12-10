@@ -205,6 +205,22 @@ export class LinkConflictError extends ConflictError {
   }
 }
 
+/**
+ * A card purchase in installments can't be put in the card's balance
+ * (`cardBalance` / setCardPlanBalance): it has a purchase charge or a
+ * reversal, isn't a card plan, is on a bank-connected card or already is in
+ * the balance. Code VALIDATION_ERROR + `extensions.reason`
+ * `cardPlanBalanceNotAllowed`.
+ */
+export class CardPlanBalanceError extends ValidationError {
+  readonly reason = 'cardPlanBalanceNotAllowed';
+  constructor(message: string) {
+    super(message);
+    (this.extensions as Record<string, unknown>).reason =
+      'cardPlanBalanceNotAllowed';
+  }
+}
+
 /** Reopen a personal loan's payment with reopenLenderPayment (see ErrorCode.LENDER_REOPEN_REQUIRED). */
 export class LenderReopenRequiredError extends FinnitGraphQLError {
   constructor(

@@ -11,6 +11,7 @@ import {
 } from '@finnit/database';
 import { PrismaService } from '../../services/prisma.service';
 import {
+  CardPlanBalanceError,
   NotFoundError,
   ValidationError,
   LinkConflictError,
@@ -33,7 +34,12 @@ import {
   scheduleError,
 } from './card-installments';
 import { ensureCardSchedule, refreshCardPlan } from './card-schedule';
-import { UpdateCardInstallmentInput } from './dto/debt.dto';
+import { CardPlanBalance, UpdateCardInstallmentInput } from './dto/debt.dto';
+import {
+  addPlanToCardBalance,
+  assertCardPlanBalance,
+} from './card-plan-balance';
+import { balanceOf } from './debt-ledger';
 import { toDateOnly } from '../recurring-expenses/schedule.util';
 
 type Client = Prisma.TransactionClient | PrismaService;
@@ -49,6 +55,7 @@ const PLAN_SELECT = {
   totalToRepay: true,
   purchaseTransactionId: true,
   reversalTransactionId: true,
+  cardBalanceFrom: true,
   linkedAccount: {
     select: {
       creditCardTerms: { select: { statementDay: true, paymentDueDay: true } },
@@ -179,6 +186,9 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
         const occurrences = plan.recurringExpense?.occurrences ?? [];
         const withMovement = occurrences.some((o) => o.transactionId);
         const purchaseLinked = Boolean(plan.purchaseTransactionId);
+        // Put in the card's balance by the user (no charge of its own):
+        // like a linked purchase, the card bills its installments.
+        const inBalance = purchaseLinked || Boolean(plan.cardBalanceFrom);
         // The bank reversed the purchase (moved to installments): the card
         // bills it month by month, each installment with its charge.
         const reversed = Boolean(plan.reversalTransactionId);
@@ -192,7 +202,7 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
           new Set(),
         );
         const installments =
-          purchaseLinked && !reversed
+          inBalance && !reversed
             ? []
             : occurrences
                 .filter(
@@ -221,7 +231,7 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
                           : 'open',
                   };
                 });
-        const canLinkPurchase = !purchaseLinked && (!withMovement || reversed);
+        const canLinkPurchase = !inBalance && (!withMovement || reversed);
         const score =
           (nameMatches ? 4 : 0) +
           (canLinkPurchase && purchaseFits ? 3 : 0) +
@@ -443,6 +453,12 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
         'This purchase already has its charge; unlink it first',
       );
     }
+    if (plan.cardBalanceFrom) {
+      throw new LinkConflictError(
+        'purchaseAlreadyLinked',
+        "This purchase is already in the card's balance",
+      );
+    }
     if (
       !plan.reversalTransactionId &&
       plan.recurringExpense?.occurrences.some((o) => o.transactionId)
@@ -511,9 +527,63 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
   }
 
   /**
+   * An existing plan without its charge on a manual card goes in the card's
+   * balance: `included`, the balance already has what is left of it; `add`,
+   * an adjustment adds what is left now. Either way the card bills its
+   * installments from today (those already due are billed now).
+   */
+  async setCardPlanBalance(
+    userId: string,
+    debtId: string,
+    mode: CardPlanBalance,
+  ): Promise<Debt> {
+    const plan = await this.prisma.debt.findFirst({
+      where: { id: debtId, userId },
+      select: {
+        id: true,
+        loanType: true,
+        linkedAccountId: true,
+        purchaseTransactionId: true,
+        reversalTransactionId: true,
+        cardBalanceFrom: true,
+      },
+    });
+    if (!plan) throw new NotFoundError('Purchase in installments not found');
+    await assertCardPlanBalance(this.prisma, userId, plan);
+    const today = localToday();
+    await this.prisma.$transaction(async (tx) => {
+      // Claimed in the write: a second call finds the date set.
+      const claimed = await tx.debt.updateMany({
+        where: { id: debtId, cardBalanceFrom: null },
+        data: { cardBalanceFrom: today },
+      });
+      if (claimed.count === 0) {
+        throw new CardPlanBalanceError(
+          "This purchase is already in the card's balance",
+        );
+      }
+      if (mode === CardPlanBalance.add) {
+        const debt = await tx.debt.findUniqueOrThrow({
+          where: { id: debtId },
+          include: { charges: true, payments: true },
+        });
+        await addPlanToCardBalance(tx, {
+          userId,
+          accountId: plan.linkedAccountId!,
+          amount: balanceOf(debt),
+          date: today,
+        });
+      }
+      await this.billInstallments(tx, debtId, today);
+    });
+    return this.debts.findById(debtId, userId);
+  }
+
+  /**
    * The installments a card already billed of purchases whose charge is on
-   * the card: paid without a movement (the purchase was the spending) up to
-   * `today`. Every such plan when no id is given (the daily job).
+   * the card, or that the user put in the card's balance (cardBalanceFrom):
+   * paid without a movement (the purchase was the spending) up to `today`.
+   * Every such plan when no id is given (the daily job).
    */
   async billInstallments(
     client: Client,
@@ -524,7 +594,10 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
       where: {
         ...(debtId ? { id: debtId } : {}),
         loanType: LoanType.card_installments,
-        purchaseTransactionId: { not: null },
+        OR: [
+          { purchaseTransactionId: { not: null } },
+          { cardBalanceFrom: { not: null } },
+        ],
         // Reversed when it moved to installments: billed month by month.
         reversalTransactionId: null,
         status: DebtStatus.active,
@@ -629,6 +702,8 @@ export class CardInstallmentsService implements OnApplicationBootstrap {
     const plans = (await this.plansOf(this.prisma, userId, accountId)).filter(
       (p) =>
         !p.purchaseTransactionId &&
+        // Already in the card's balance: no charge of its own to find.
+        !p.cardBalanceFrom &&
         (Boolean(p.reversalTransactionId) ||
           !p.recurringExpense?.occurrences.some((o) => o.transactionId)),
     );

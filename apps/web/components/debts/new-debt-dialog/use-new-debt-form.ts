@@ -12,6 +12,7 @@ import {
   saveLoan,
 } from '@finnit/core/debts/api';
 import {
+  askCardBalance,
   newCardInstallmentForm,
   validateCardInstallmentForm,
   withCardInstallmentChange,
@@ -21,6 +22,7 @@ import {
   type CardInstallmentPrefill,
   type ScheduleRow,
 } from '@finnit/core/debts/card-installments';
+import { bankLinkedAccountIds } from '@finnit/core/debts/card-plans';
 import { addsToBalanceByDefault } from '@finnit/core/debts/charge-form';
 import {
   hasErrors,
@@ -41,7 +43,9 @@ import {
   type LoanFormErrors,
 } from '@finnit/core/debts/loan-form';
 import {
+  BANK_LINKED_ACCOUNTS_QUERY,
   NEW_DEBT_FORM_QUERY,
+  type BankLinkedAccountsResult,
   type NewDebtFormResult,
 } from '@finnit/core/debts/request';
 import {
@@ -115,6 +119,12 @@ export function useNewDebtForm({
     ),
   );
   const [cardErrors, setCardErrors] = React.useState<CardInstallmentErrors>({});
+  // Cards a bank brings in (null until known): only manual ones ask
+  // "¿Lo que falta ya está en el saldo de la tarjeta?".
+  const [linkedIds, setLinkedIds] = React.useState<ReadonlySet<string> | null>(
+    null,
+  );
+  const [balanceMissing, setBalanceMissing] = React.useState(false);
   const [otherForm, setOtherForm] = React.useState<DebtForm>(() => ({
     ...newDebtForm(),
     kind: 'other',
@@ -133,6 +143,7 @@ export function useNewDebtForm({
       .then((data) => {
         if (!active) return;
         setLoaded(data);
+        setLinkedIds(bankLinkedAccountIds(data.bankConnections));
         const all = data.accounts.edges.map((e) => e.node);
         // The billed installments follow the card's cut-offs.
         setCardForm((current) =>
@@ -146,6 +157,22 @@ export function useNewDebtForm({
       active = false;
     };
   }, [givenAccounts, t, today]);
+
+  React.useEffect(() => {
+    if (!givenAccounts) return;
+    let active = true;
+    gql<BankLinkedAccountsResult>(BANK_LINKED_ACCOUNTS_QUERY)
+      .then((data) => {
+        if (active) setLinkedIds(bankLinkedAccountIds(data.bankConnections));
+      })
+      // Unknown: the question isn't asked (the API keeps the old behavior).
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [givenAccounts]);
+
+  const askBalance = linkedIds !== null && askCardBalance(cardForm, linkedIds);
 
   React.useEffect(() => {
     if (!fingerprint) return;
@@ -203,6 +230,7 @@ export function useNewDebtForm({
       withCardInstallmentChange(current, patch, { accounts, today }),
     );
     setCardErrors((current) => clearFieldErrors(current, patch));
+    if ('cardBalance' in patch) setBalanceMissing(false);
   }
 
   function updateCardRow(index: number, patch: Partial<ScheduleRow>) {
@@ -250,10 +278,16 @@ export function useNewDebtForm({
     if (kind === 'card_installments') {
       const found = validateCardInstallmentForm(cardForm, { today });
       setCardErrors(found);
-      if (hasErrors(found)) return;
+      const missing = askBalance && !cardForm.cardBalance;
+      setBalanceMissing(missing);
+      if (hasErrors(found) || missing) return;
       const name = cardForm.name.trim();
+      const input = {
+        ...cardForm,
+        cardBalance: askBalance ? cardForm.cardBalance : null,
+      };
       await save(async () => ({
-        id: await saveCardInstallments(cardForm, gql),
+        id: await saveCardInstallments(input, gql),
         name,
       }));
       return;
@@ -299,14 +333,22 @@ export function useNewDebtForm({
     categories,
     loan: { form, errors, update },
     merge,
-    card: { form: cardForm, errors: cardErrors, update: updateCard },
+    card: {
+      form: cardForm,
+      errors: cardErrors,
+      update: updateCard,
+      askBalance,
+      balanceMissing,
+    },
     updateCardRow,
     other: { form: otherForm, errors: otherErrors, update: updateOther },
     draft,
     loading,
     saving,
     submitError,
-    hasFieldErrors: hasErrors(shownErrors),
+    hasFieldErrors:
+      hasErrors(shownErrors) ||
+      (kind === 'card_installments' && balanceMissing),
     submit,
   };
 }

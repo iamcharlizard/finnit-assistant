@@ -240,6 +240,101 @@ describe('CreditCardsService', () => {
     });
   });
 
+  describe('a plan without its charge put in the balance (manual card)', () => {
+    // "Deuda actual" 10,000 already has an MSI with 12 × 500 left.
+    const cuts = [
+      '2026-12-07',
+      '2027-01-07',
+      '2027-02-07',
+      '2027-03-07',
+      '2027-04-07',
+      '2027-05-07',
+      '2027-06-07',
+      '2027-07-07',
+      '2027-08-07',
+      '2027-09-07',
+      '2027-10-07',
+      '2027-11-07',
+    ];
+    const occurrences = cuts.map((c) => ({
+      dueDate: day(c),
+      expectedAmount: 500,
+    }));
+    const plan = {
+      id: 'debt-1',
+      name: 'Pantalla',
+      startDate: day('2026-11-28'),
+      installmentsTotal: 12,
+      installmentAmount: 500,
+      totalToRepay: 6000,
+      principal: 6000,
+      cardBalanceFrom: day('2026-11-28'),
+      purchaseTransaction: null,
+      reversalTransaction: null,
+      recurringExpense: { occurrences },
+    };
+
+    beforeEach(() => {
+      prisma.debt.findMany.mockResolvedValue([plan] as never);
+      // The opening balance, recorded today.
+      prisma.transaction.findMany.mockResolvedValue([
+        {
+          id: 'opening',
+          type: 'adjustment',
+          amount: 10000,
+          balanceEffect: -10000,
+          isPending: false,
+          txnDate: day('2026-11-28'),
+          categoryId: null,
+        },
+      ] as never);
+      // Its first installment, still without a movement.
+      prisma.recurringOccurrence.findMany.mockResolvedValue([
+        {
+          dueDate: day('2026-12-07'),
+          expectedAmount: 500,
+          recurringExpense: { debtId: 'debt-1' },
+        },
+      ] as never);
+    });
+
+    it("the cycle's no-interest payment leaves the installments to come out", async () => {
+      prisma.account.findFirst.mockResolvedValue(
+        card({ balanceCurrent: -10000 }) as never,
+      );
+      const period = await service.period('user-1', 'card-1', '2026-12-07');
+      expect(period?.balanceAtStatement).toBe(10000);
+      expect(period?.pendingInstallments).toBe(0);
+      expect(period?.deferredInstallments).toBe(5500);
+      expect(period?.noInterestPayment).toBe(4500);
+    });
+
+    it('creditUsage: what is left is inside the 10,000 used', async () => {
+      prisma.account.findFirst.mockResolvedValue({
+        balanceCurrent: -10000,
+      } as never);
+      const usage = await service.creditUsage('user-1', 'card-1');
+      expect(usage).toMatchObject({
+        used: 10000,
+        installments: 6000,
+        oneOff: 4000,
+        outside: 0,
+        plans: 1,
+      });
+    });
+
+    it('creditUsage: from a later day it is still outside', async () => {
+      prisma.account.findFirst.mockResolvedValue({
+        balanceCurrent: -10000,
+      } as never);
+      prisma.debt.findMany.mockResolvedValue([
+        { ...plan, cardBalanceFrom: day('2026-12-01') },
+      ] as never);
+      const usage = await service.creditUsage('user-1', 'card-1');
+      expect(usage).toMatchObject({ used: 10000, outside: 6000 });
+    });
+  });
+
   it('notices interest recorded in the next cycle', async () => {
     prisma.account.findFirst.mockResolvedValue(card() as never);
     prisma.transaction.findMany.mockResolvedValue([

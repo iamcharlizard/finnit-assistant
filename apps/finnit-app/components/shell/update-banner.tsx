@@ -31,12 +31,19 @@ function PendingUpdateToast() {
   React.useEffect(() => {
     if (!isUpdatePending || shownFor.current === updateId) return;
     shownFor.current = updateId;
-    showUpdateToast({
-      title: t('ready'),
-      description: t('readyBody'),
-      restart: t('restart'),
-      later: t('later'),
-    });
+    showUpdateToast(
+      {
+        title: t('ready'),
+        description: t('readyBody'),
+        restart: t('restart'),
+        later: t('later'),
+      },
+      () =>
+        void Updates.reloadAsync().catch(() =>
+          // Rare (the update can't load): it still applies on the next cold start.
+          toast.error(t('restartFailed'), { description: t('restartFailedHint') }),
+        ),
+    );
   }, [isUpdatePending, updateId, t]);
 
   return null;

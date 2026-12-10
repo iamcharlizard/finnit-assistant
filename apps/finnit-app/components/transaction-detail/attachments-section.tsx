@@ -8,6 +8,7 @@ import { useTranslations } from 'use-intl';
 import { Camera, CloudOff, File as FileIcon, FileText, Image as ImageIcon, Paperclip, RotateCcw, Trash2, X } from 'lucide-react-native';
 
 import { uploadErrorKey } from '@finnit/core/new-entry/errors';
+import type { Translate } from '@finnit/core/i18n/translator';
 import { removeAttachment, transactionErrorMessage } from '@finnit/core/transaction-detail/api';
 import type { AttachmentView } from '@finnit/core/transaction-detail/view';
 import { TwPressable, TwView } from '@finnit/ui-native/lib/tw';
@@ -19,6 +20,8 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { API_ORIGIN } from '@/lib/api/config';
+import { cameraAllowed } from '@/lib/feedback/camera-permission';
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { UploadError, uploadFile, type LocalFile } from '@/lib/files/upload';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
@@ -34,17 +37,14 @@ function imageFile(asset: ImagePicker.ImagePickerAsset): LocalFile {
   return { uri: asset.uri, name: asset.fileName ?? `photo.${mimeType.split('/')[1] ?? 'jpg'}`, mimeType };
 }
 
-async function pickFile(source: Source): Promise<LocalFile | null> {
+async function pickFile(source: Source, t: Translate): Promise<LocalFile | null> {
   if (source === 'document') {
     const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true });
     const asset = result.canceled ? null : result.assets[0];
     return asset ? { uri: asset.uri, name: asset.name, mimeType: asset.mimeType ?? 'application/pdf' } : null;
   }
   const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8, exif: false };
-  if (source === 'camera') {
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
-    if (!permission.granted) return null;
-  }
+  if (source === 'camera' && !(await cameraAllowed(t))) return null;
   const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   const asset = result.canceled ? null : result.assets[0];
   return asset ? imageFile(asset) : null;
@@ -99,27 +99,27 @@ export function AttachmentsSection({
   async function queue(file: LocalFile) {
     try {
       await fileQueue.enqueue('attachment', file, { transactionId });
-      toast.info(t('mobile.queued'));
+      toast.warning(tt('toasts.attachmentQueued'), { description: t('mobile.queued') });
       if (offlineSync.getStatus().online) void fileQueue.process();
     } catch {
-      toast.error(l.t('newEntry.errors.uploadFailed'));
+      toast.error(tt('toasts.attachmentUploadFailed'), { description: l.t('newEntry.errors.uploadFailed') });
     }
   }
 
   async function add(source: Source) {
     setChoosing(false);
-    const file = await pickFile(source);
+    const file = await pickFile(source, l.t);
     if (!file) return;
     if (!sync.online || madeOffline) return queue(file);
     setUploading(true);
     try {
       await uploadFile(`/transactions/${transactionId}/attachments`, file, {}, { 'Idempotency-Key': Crypto.randomUUID() });
-      toast.success(tt('toasts.attachmentUploaded'));
+      toastSaved(tt('toasts.attachmentUploaded'), l.t);
       onChanged();
     } catch (error) {
       const status = error instanceof UploadError ? error.status : 0;
       if (status === 0) await queue(file);
-      else toast.error(l.t(`newEntry.errors.${uploadErrorKey(status)}`));
+      else toast.error(tt('toasts.attachmentUploadFailed'), { description: l.t(`newEntry.errors.${uploadErrorKey(status)}`) });
     } finally {
       setUploading(false);
     }
@@ -131,7 +131,7 @@ export function AttachmentsSection({
       const file = await download(attachment);
       await file.preview();
     } catch {
-      toast.error(t('mobile.openFailed'));
+      toast.error(tt('toasts.openFileFailed'), { description: t('mobile.openFailedHint') });
     } finally {
       setBusyId(null);
     }
@@ -147,10 +147,10 @@ export function AttachmentsSection({
           setBusyId(attachment.id);
           removeAttachment(attachment.id, gql)
             .then(() => {
-              toast.success(tt('toasts.attachmentRemoved'));
+              toastSaved(tt('toasts.attachmentRemoved'), l.t);
               onChanged();
             })
-            .catch((error: unknown) => toast.error(transactionErrorMessage(error, l.t)))
+            .catch((error: unknown) => toastError(tt('toasts.attachmentRemoveFailed'), error, l.t, transactionErrorMessage))
             .finally(() => setBusyId(null));
         },
       },
@@ -218,6 +218,30 @@ export function AttachmentsSection({
 /** One file waiting in the offline queue for this movement. */
 function QueuedRow({ job }: { job: FileJob }) {
   const t = useTranslations('transaction.attachments');
+  const to = useTranslations('offline');
+  const tc = useTranslations('common');
+
+  function retry() {
+    toast.info(to('toasts.retrying'));
+    void fileQueue.retry(job.id);
+  }
+
+  // The copy on the phone goes: ask first.
+  function discard() {
+    Alert.alert(to('toasts.discardFileConfirmTitle'), to('toasts.discardFileConfirmBody'), [
+      { text: tc('cancel'), style: 'cancel' },
+      {
+        text: to('discard'),
+        style: 'destructive',
+        onPress: () =>
+          void fileQueue.discard(job.id).then(
+            () => toast.success(to('toasts.fileDiscarded')),
+            () => undefined,
+          ),
+      },
+    ]);
+  }
+
   const tint = useToken('--brand-ink');
   const failed = job.status === 'failed';
   return (
@@ -232,7 +256,7 @@ function QueuedRow({ job }: { job: FileJob }) {
         </Text>
       </TwView>
       {failed && (job.error === 'failed' || job.error === null) ? (
-        <Button variant="ghost" size="icon-sm" icon={RotateCcw} label={t('mobile.retry', { name: job.name })} onPress={() => void fileQueue.retry(job.id)} />
+        <Button variant="ghost" size="icon-sm" icon={RotateCcw} label={t('mobile.retry', { name: job.name })} onPress={retry} />
       ) : null}
       {job.status !== 'uploading' ? (
         <Button
@@ -240,7 +264,7 @@ function QueuedRow({ job }: { job: FileJob }) {
           size="icon-sm"
           icon={failed ? Trash2 : X}
           label={t('mobile.discard', { name: job.name })}
-          onPress={() => void fileQueue.discard(job.id)}
+          onPress={discard}
         />
       ) : null}
     </TwView>

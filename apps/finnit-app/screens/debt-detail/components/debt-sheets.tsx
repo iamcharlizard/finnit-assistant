@@ -10,6 +10,7 @@ import { ChargeSheet } from '@/components/debts/charge-sheet';
 import { LoanEditSheet } from '@/components/debts/loan-edit-sheet';
 import { LenderPaymentSheet } from '@/components/debts/lender-payment/lender-payment-sheet';
 import { PaymentSheet } from '@/components/debts/payment-sheet';
+import { toastSaved } from '@/lib/feedback/toasts';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
 import type { ChargeScheduleView, DebtDetailView } from '../use-debt-detail';
@@ -58,7 +59,7 @@ export function DebtSheets({
         onSaved={() => {
           onClose();
           // The sheet already reloaded lists and the widget.
-          toast.success(l.t('debts.toasts.paid', { name: view.name }));
+          toastSaved(l.t('debts.toasts.paid', { name: view.name }), l.t);
         }}
       />
     );

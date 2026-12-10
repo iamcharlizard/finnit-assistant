@@ -21,6 +21,7 @@ import { ExpenseFormSheet, type ExpenseFormSubject } from '@/components/recurrin
 import { usePaymentActions } from '@/components/recurring/use-payment-actions';
 import { HeaderAddButton } from '@/components/shell/header-add-button';
 import { Screen } from '@/components/shell/screen';
+import { toastSaved } from '@/lib/feedback/toasts';
 import { useView } from '@/lib/graphql/use-view';
 import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { emitTransactionsChanged, useOnTransactionsChanged } from '@/lib/transactions/events';
@@ -188,7 +189,7 @@ export function PaymentsScreen() {
             const created = form.mode === 'create';
             setForm(null);
             if (!saved) return toast.info(t('recurring.toasts.noChanges'));
-            toast.success(t(created ? 'recurring.toasts.created' : 'recurring.toasts.updated', { name }));
+            toastSaved(t(created ? 'recurring.toasts.created' : 'recurring.toasts.updated', { name }), t);
             changed();
           }}
         />

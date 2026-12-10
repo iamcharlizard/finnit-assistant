@@ -45,10 +45,10 @@ import {
   legChoice,
   type TransferLegCandidates,
 } from '@finnit/core/transfers/legs';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { openLenderPaymentAfterClose } from '@/components/debts/lender-payment/lender-payment-host';
 import type { LegPicks } from '@/components/new-entry/transfer-form';
+import { toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { fileQueue } from '@/lib/offline/file-queue';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
@@ -93,15 +93,19 @@ export function useNewEntrySubmit({
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState<CreateTransactionPayload | null>(null);
 
-  const finish = (message: string) => {
-    toast.success(message);
+  const finish = (message: string, description?: string) => {
+    toastSaved(message, t, { description });
     emitTransactionsChanged();
     router.back();
   };
 
-  /** Closes the form without a toast ("Pagar a …" takes over). */
-  const leave = () => {
+  /**
+   * Closes the form ("Pagar a …" takes over); `saved` when the expense was
+   * already saved, so it says so.
+   */
+  const leave = (saved?: string) => {
     setBusy(null);
+    if (saved) toastSaved(saved, t);
     emitTransactionsChanged();
     router.back();
   };
@@ -177,8 +181,7 @@ export function useNewEntrySubmit({
       });
       setBusy(null);
       await fileQueue.reviewed(current.id);
-      toast.success(t('receipts.toasts.created'));
-      finish(t('newEntry.toasts.expense'));
+      finish(t('newEntry.toasts.expense'), t('receipts.toasts.created'));
     });
 
   async function submitEntry() {
@@ -219,7 +222,7 @@ export function useNewEntrySubmit({
           if (option.debtId) await linkLoanPayment(option.occurrenceId, transactionId, gql);
           else await payWithExpense(option.occurrenceId, transactionId, gql);
         } catch (error) {
-          if (await lenderInsteadOfLink(error, option, transactionId, { gql, close: leave })) return;
+          if (await lenderInsteadOfLink(error, option, transactionId, { gql, close: () => leave() })) return;
           throw error;
         }
         setBusy(null);
@@ -243,13 +246,13 @@ export function useNewEntrySubmit({
   async function answerMatch(link: boolean) {
     if (step.name !== 'matchAsk') return;
     if (!link) return finish(step.saved);
-    const { option, transactionId } = step;
+    const { option, transactionId, saved } = step;
     await saving(async () => {
       try {
         await linkExpenseToPayment(option, transactionId, gql);
       } catch (error) {
         // The expense is saved; another amount than the payment's is split in "Pagar a …".
-        if (await lenderInsteadOfLink(error, option, transactionId, { gql, close: leave })) return;
+        if (await lenderInsteadOfLink(error, option, transactionId, { gql, close: () => leave(saved) })) return;
         throw error;
       }
       setBusy(null);

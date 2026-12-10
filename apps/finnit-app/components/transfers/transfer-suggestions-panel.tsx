@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 import { ArrowLeftRight, UserRound, X } from 'lucide-react-native';
 
-import { requestErrorMessage } from '@finnit/core/graphql/request';
 import {
   RESOLVE_TRANSFER_SUGGESTION_MUTATION,
   maskTransferSuggestion,
@@ -14,8 +13,8 @@ import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
@@ -49,10 +48,10 @@ export function TransferSuggestionsPanel({
     setBusy(s.id);
     gql(RESOLVE_TRANSFER_SUGGESTION_MUTATION, { id: s.id, input })
       .then(() => {
-        toast.success(done);
+        toastSaved(done, l.t);
         emitTransactionsChanged(null);
       })
-      .catch((e: unknown) => toast.error(requestErrorMessage(e, l.t)))
+      .catch((e: unknown) => toastError(t('toasts.resolveFailed'), e, l.t))
       .finally(() => setBusy(null));
   }
 
@@ -108,7 +107,7 @@ export function TransferSuggestionsPanel({
                         counterpartTransactionId: s.counterpartTransactionId,
                         remember: false,
                       },
-                      out ? t('toAccount') : t('fromAccount'),
+                      out ? t('toasts.toAccount') : t('toasts.fromAccount'),
                     )
                   }
                 />
@@ -128,7 +127,7 @@ export function TransferSuggestionsPanel({
                       categoryId: null,
                       remember: false,
                     },
-                    out ? t('toSomeone') : t('fromSomeone'),
+                    out ? t('toasts.toSomeone') : t('toasts.fromSomeone'),
                   )
                 }
               />

@@ -5,7 +5,6 @@ import { BellOff, CheckCheck, CloudOff } from 'lucide-react-native';
 
 import { todayKey } from '@finnit/core/finance/dates';
 import type { Connection } from '@finnit/core/finance/types';
-import { requestErrorMessage } from '@finnit/core/graphql/request';
 import { isAdminHref } from '@finnit/core/nav/sections';
 import {
   MARK_ALL_READ_MUTATION,
@@ -24,10 +23,10 @@ import { Button } from '@finnit/ui-native/components/ui/button';
 import { EmptyState } from '@finnit/ui-native/components/ui/empty-state';
 import { Skeleton } from '@finnit/ui-native/components/ui/skeleton';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { NotificationRow } from '@/components/notifications/notification-row';
 import { FormSheetScreen } from '@/components/shell/form-sheet';
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
@@ -73,7 +72,7 @@ export function NotificationsScreen() {
         await gql(MARK_READ_MUTATION, { id: item.id });
         emitNotificationsChanged();
       } catch (e) {
-        toast.error(requestErrorMessage(e, l.t));
+        toastError(t('toasts.markReadFailed'), e, l.t);
       }
     }
     // Admin panel links (support requests) only open on the web.
@@ -89,10 +88,10 @@ export function NotificationsScreen() {
     try {
       await gql(MARK_ALL_READ_MUTATION);
       setItems((current) => markedRead(current, 'all'));
-      toast.success(t('allRead'));
+      toastSaved(t('allRead'), l.t);
       emitNotificationsChanged();
     } catch (e) {
-      toast.error(requestErrorMessage(e, l.t));
+      toastError(t('toasts.markAllReadFailed'), e, l.t);
     } finally {
       setMarkingAll(false);
     }
@@ -110,7 +109,7 @@ export function NotificationsScreen() {
       setItems((current) => [...current, ...next.items]);
       setPage({ endCursor: next.endCursor, hasNextPage: next.hasNextPage, totalCount: next.totalCount });
     } catch (e) {
-      toast.error(requestErrorMessage(e, l.t));
+      toastError(t('toasts.loadMoreFailed'), e, l.t);
     } finally {
       setLoadingMore(false);
     }

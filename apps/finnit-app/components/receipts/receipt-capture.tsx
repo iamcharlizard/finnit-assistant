@@ -11,6 +11,8 @@ import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import type { LocalFile } from '@/lib/files/upload';
+import { cameraAllowed } from '@/lib/feedback/camera-permission';
+import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import type { ReceiptReaderState } from '@/lib/receipts/use-receipt-reader';
 
 /** The photo as the upload takes it (compressed by the picker). */
@@ -37,13 +39,11 @@ export function ReceiptCapture({
 }) {
   const t = useTranslations('receipts');
   const tint = useToken('--brand-ink');
+  const l = useLocalizer();
 
   async function pick(source: 'camera' | 'library') {
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.7, exif: false };
-    if (source === 'camera') {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) return;
-    }
+    if (source === 'camera' && !(await cameraAllowed(l.t))) return;
     const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     if (!result.canceled && result.assets[0]) onPick(toFile(result.assets[0]));
   }

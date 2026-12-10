@@ -9,10 +9,11 @@ import { CARD_PERIODS_PAGE, CARD_PERIODS_QUERY, type CardPeriodsResult } from '@
 import type { AccountSummary } from '@finnit/core/accounts/view';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { BalanceUpdateSheet } from '@/components/accounts/balance-update-sheet';
 import { EditAccountSheet } from '@/components/accounts/edit-account/edit-account-sheet';
+import { toastSaved } from '@/lib/feedback/toasts';
+import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged, useOnTransactionsChanged } from '@/lib/transactions/events';
 import { requestWidgetSync } from '@/lib/widget/sync';
 
@@ -25,6 +26,7 @@ import { requestWidgetSync } from '@/lib/widget/sync';
  */
 export function AccountActionsRow({ account, holderName }: { account: AccountSummary; holderName: string }) {
   const t = useTranslations();
+  const l = useLocalizer();
   const router = useRouter();
   const [editing, setEditing] = React.useState(false);
   const [updating, setUpdating] = React.useState(false);
@@ -82,6 +84,7 @@ export function AccountActionsRow({ account, holderName }: { account: AccountSum
           onClose={() => setUpdating(false)}
           onSaved={() => {
             setUpdating(false);
+            toastSaved(t('accounts.toasts.balanceSaved'), l.t);
             emitTransactionsChanged();
             requestWidgetSync();
           }}
@@ -92,9 +95,10 @@ export function AccountActionsRow({ account, holderName }: { account: AccountSum
           account={account}
           holderName={holderName}
           onClose={() => setEditing(false)}
-          onSaved={() => {
+          onSaved={(change) => {
             setEditing(false);
-            toast.success(t('accounts.editDialog.saved'));
+            // Archiving or unarchiving says so itself (with its undo).
+            if (!change) toastSaved(t('accounts.editDialog.saved'), l.t);
             emitTransactionsChanged();
             requestWidgetSync();
           }}

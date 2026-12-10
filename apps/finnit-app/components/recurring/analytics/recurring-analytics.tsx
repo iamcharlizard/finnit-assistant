@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 import { ListChecks, RefreshCw, Sparkles } from 'lucide-react-native';
 
-import { requestErrorMessage } from '@finnit/core/graphql/request';
 import { LEVEL_COLOR, type RecurringAnalytics as Analytics } from '@finnit/core/recurring/analytics';
 import { classifyEssentials, type EssentialAnswers } from '@finnit/core/recurring/essentials';
 import { TwView } from '@finnit/ui-native/lib/tw';
@@ -16,6 +15,7 @@ import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { DonutChart } from '@/components/charts/donut-chart';
+import { toastError } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { EssentialsQuestionnaireSheet } from './essentials-questionnaire-sheet';
@@ -41,11 +41,11 @@ export function RecurringAnalytics({ analytics, answers, onChanged }: { analytic
     setRunning(true);
     try {
       const run = await classifyEssentials(onlyMissing, gql);
-      if (run.aiUnavailable) toast.error(t('aiUnavailable'));
+      if (run.aiUnavailable) toast.warning(t('aiUnavailable'));
       else toast.success(t('analyzed', { count: run.classified }));
       onChanged();
     } catch (error) {
-      toast.error(requestErrorMessage(error, l.t));
+      toastError(l.t('recurring.toasts.analyzeFailed'), error, l.t);
     } finally {
       setRunning(false);
     }

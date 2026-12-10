@@ -48,7 +48,7 @@ export function ScreenshotPreview({ id }: { id: string }) {
     try {
       await state.file.preview();
     } catch {
-      toast.error(t('openFailed'));
+      toast.error(t('openFailed'), { description: t('openFailedHint') });
     }
   }
 

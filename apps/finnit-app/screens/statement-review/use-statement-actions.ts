@@ -15,6 +15,7 @@ import {
 import { lineCounts } from '@finnit/core/statements/view';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { openApiFile } from '@/lib/files/open-api-file';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
@@ -35,23 +36,29 @@ export function useStatementActions(statementId: string, reload: () => Promise<b
   const gql = useGql();
   const [busy, setBusy] = React.useState<string | null>(null);
 
-  const fail = (error: unknown) => toast.error(statementErrorMessage(error, l.t));
+  const fail = (failed: string, error: unknown) => toastError(failed, error, l.t, statementErrorMessage);
 
-  async function run(key: string, action: () => Promise<unknown>) {
+  /** Runs `action` and reloads; `failed` is what the error toast says didn't work. */
+  async function run(key: string, failed: string, action: () => Promise<unknown>) {
     setBusy(key);
     try {
       await action();
       await reload();
     } catch (error) {
-      fail(error);
+      fail(failed, error);
     } finally {
       setBusy(null);
     }
   }
 
-  const changeLine = (id: string, change: LineChange) => run(id, () => updateLine(id, change, gql));
+  const changeLine = (id: string, change: LineChange) =>
+    run(id, t('toasts.lineFailed'), () => updateLine(id, change, gql));
 
-  const reprocess = (parser: ReprocessParser) => run('statement', () => reprocessStatement(statementId, parser, gql));
+  const reprocess = (parser: ReprocessParser) =>
+    run('statement', t('toasts.reprocessFailed'), async () => {
+      await reprocessStatement(statementId, parser, gql);
+      toast.info(t('toasts.reprocessing'), { description: t('processingHint') });
+    });
 
   function askConfirm(pending: number, account: string) {
     Alert.alert(t('confirmTitle'), t('confirmDescription', { count: pending, account }), [
@@ -59,10 +66,10 @@ export function useStatementActions(statementId: string, reload: () => Promise<b
       {
         text: t('confirm'),
         onPress: () =>
-          void run('statement', async () => {
+          void run('statement', t('toasts.confirmFailed'), async () => {
             const confirmed = await confirmStatement(statementId, gql);
             const counts = lineCounts(confirmed.lines ?? []);
-            toast.success(t('confirmed', { created: counts.created, matched: counts.matched }));
+            toastSaved(t('confirmed', { created: counts.created, matched: counts.matched }), l.t);
             emitTransactionsChanged();
             requestWidgetSync();
           }),
@@ -80,12 +87,12 @@ export function useStatementActions(statementId: string, reload: () => Promise<b
           setBusy('statement');
           deleteStatement(statementId, gql)
             .then(() => {
-              toast.success(t('deleted'));
+              toastSaved(t('deleted'), l.t);
               if (router.canGoBack()) router.back();
               else router.replace('/statements');
             })
             .catch((error: unknown) => {
-              fail(error);
+              fail(t('toasts.deleteFailed'), error);
               setBusy(null);
             });
         },
@@ -98,7 +105,7 @@ export function useStatementActions(statementId: string, reload: () => Promise<b
     try {
       await openApiFile(`/statements/${encodeURIComponent(statementId)}/file`, 'statements', `${statementId}.pdf`);
     } catch {
-      toast.error(l.t('transaction.attachments.mobile.openFailed'));
+      toast.error(t('toasts.openFailed'), { description: l.t('transaction.attachments.mobile.openFailedHint') });
     } finally {
       setBusy(null);
     }

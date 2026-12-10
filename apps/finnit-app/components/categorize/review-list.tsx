@@ -40,6 +40,7 @@ import { LabelSm } from '@finnit/ui-native/components/ui/typography';
 
 import { MoveBar } from '@/components/categorize/move-sheet';
 import { useOnScrollEnd } from '@/components/shell/screen-scroll';
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { ReviewRow } from './review-row';
@@ -144,58 +145,64 @@ export function ReviewList({
       transactions: mergeTransactions(current.transactions, updates),
     }));
 
-  async function run(kind: Exclude<Busy, null>, action: () => Promise<void>) {
+  /** Runs `action`; `failed` is what the error toast says didn't work. */
+  async function run(kind: Exclude<Busy, null>, failed: string, action: () => Promise<void>) {
     if (busy) return;
     setBusy(kind);
     try {
       await action();
     } catch (e) {
-      toast.error(categorizeErrorMessage(e, t));
+      toastError(failed, e, t, categorizeErrorMessage);
     } finally {
       setBusy(null);
     }
   }
 
   const move = (categoryId: string, remember: boolean) =>
-    run('move', async () => {
+    run('move', t('categorize.toasts.categorizeFailed'), async () => {
       const changed = await categorize(
         selectedIds(rows, selected),
         categoryId,
         remember,
         gql,
       );
-      toast.success(t('categorize.toasts.categorized', { count: changed }));
       setSelection(new Set());
       await reload();
+      toastSaved(t('categorize.toasts.categorized', { count: changed }), t);
     });
 
   const suggest = () =>
-    run('suggest', async () => {
+    run('suggest', t('categorize.toasts.suggestFailed'), async () => {
       const { ids, truncated } = suggestionTargets(rows, selected);
-      if (truncated) toast.info(t('categorize.tooMany', { max: SUGGEST_MAX }));
       const returned = await suggestCategories(ids, gql);
       merge(returned);
       const outcome = suggestionOutcome(ids, returned);
-      if (outcome.unavailable) toast.info(t('categorize.aiUnavailable'));
-      else
-        toast.success(
-          t('categorize.toasts.suggested', { count: outcome.suggested }),
-        );
+      // One toast: only the first ones were sent, or the AI is out.
+      const tooMany = truncated ? t('categorize.tooMany', { max: SUGGEST_MAX }) : undefined;
+      if (outcome.unavailable) toast.warning(t('categorize.aiUnavailable'));
+      else if (tooMany)
+        toast.warning(t('categorize.toasts.suggested', { count: outcome.suggested }), { description: tooMany });
+      else toast.success(t('categorize.toasts.suggested', { count: outcome.suggested }));
     });
 
   const reviewMany = (action: 'accept' | 'reject', ids: string[]) =>
-    run('review', async () => {
-      const count = await reviewSuggestions(action, ids, gql);
-      toast.success(
-        t(
-          action === 'accept'
-            ? 'categorize.toasts.accepted'
-            : 'categorize.toasts.rejected',
-          { count },
-        ),
-      );
-      await reload();
-    });
+    run(
+      'review',
+      t(action === 'accept' ? 'categorize.toasts.acceptFailed' : 'categorize.toasts.rejectFailed'),
+      async () => {
+        const count = await reviewSuggestions(action, ids, gql);
+        await reload();
+        toastSaved(
+          t(
+            action === 'accept'
+              ? 'categorize.toasts.accepted'
+              : 'categorize.toasts.rejected',
+            { count },
+          ),
+          t,
+        );
+      },
+    );
 
   // Infinite scroll, like the history.
   useOnScrollEnd(() => void loadMore());
@@ -210,7 +217,7 @@ export function ReviewList({
         transactions: appendPage(current.transactions, next.transactions),
       }));
     } catch (e) {
-      toast.error(categorizeErrorMessage(e, t));
+      toastError(t('categorize.toasts.loadMoreFailed'), e, t, categorizeErrorMessage);
     } finally {
       setLoadingMore(false);
     }

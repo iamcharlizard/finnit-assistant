@@ -2,7 +2,6 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
 import { formatMoney } from '@finnit/core/finance/money';
-import { requestErrorMessage } from '@finnit/core/graphql/request';
 import {
   DIRECTION_NAME_MAX,
   DIRECTION_PATTERN_MAX,
@@ -20,8 +19,8 @@ import { Input } from '@finnit/ui-native/components/ui/input';
 import { Sheet } from '@finnit/ui-native/components/ui/sheet';
 import { Switch } from '@finnit/ui-native/components/ui/switch';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useMaskMoney } from '@/lib/privacy/use-masked';
@@ -62,10 +61,10 @@ export function DirectionSheet({
     try {
       const more = await changeDirection(buildDirectionInput(change, form), gql);
       const done = td(income ? 'doneIncome' : 'doneExpense');
-      toast.success(more > 0 ? `${done}. ${td('doneMore', { count: more })}` : done);
+      toastSaved(done, t, more > 0 ? { description: td('doneMore', { count: more }) } : {});
       onChanged();
     } catch (error) {
-      toast.error(requestErrorMessage(error, t));
+      toastError(t('transaction.toasts.directionFailed'), error, t);
       setSaving(false);
     }
   }

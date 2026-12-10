@@ -26,6 +26,7 @@ import { toast } from '@finnit/ui-native/components/ui/toaster';
 import { GoalStatusBadge, ProgressRing } from '@/components/goals/goal-parts';
 import { GoalSheet } from '@/components/goals/goal-sheet';
 import { Screen } from '@/components/shell/screen';
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGoals } from '@/lib/goals/use-goals';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
@@ -53,11 +54,11 @@ export function GoalDetailScreen() {
     setAdding(true);
     try {
       await addContribution(goalId, form, gql);
-      toast.success(t('goals.toasts.contributionAdded'));
+      toastSaved(t('goals.toasts.contributionAdded'), l.t);
       setForm(newContributionForm(today));
       await reload();
     } catch (e) {
-      toast.error(goalErrorMessage(e, l.t));
+      toastError(t('goals.toasts.contributionFailed'), e, l.t, goalErrorMessage);
     } finally {
       setAdding(false);
     }
@@ -73,10 +74,10 @@ export function GoalDetailScreen() {
           setBusyId(id);
           try {
             await removeContribution(id, gql);
-            toast.success(t('goals.toasts.contributionRemoved', { amount }));
+            toastSaved(t('goals.toasts.contributionRemoved', { amount }), l.t);
             await reload();
           } catch (e) {
-            toast.error(goalErrorMessage(e, l.t));
+            toastError(t('goals.toasts.removeContributionFailed'), e, l.t, goalErrorMessage);
           } finally {
             setBusyId(null);
           }
@@ -106,10 +107,10 @@ export function GoalDetailScreen() {
                 if (!hasContributionsError(e)) throw e;
                 await deleteGoalWithContributions(card.id, gql);
               }
-              toast.success(t('goals.toasts.deleted', { name: card.name }));
+              toastSaved(t('goals.toasts.deleted', { name: card.name }), l.t);
               router.back();
             } catch (e) {
-              toast.error(goalErrorMessage(e, l.t));
+              toastError(t('goals.toasts.deleteFailed'), e, l.t, goalErrorMessage);
               setBusyId(null);
             }
           },
@@ -235,7 +236,7 @@ export function GoalDetailScreen() {
                   toast.info(t('goals.toasts.noChanges'));
                   return;
                 }
-                toast.success(t('goals.toasts.updated', { name }));
+                toastSaved(t('goals.toasts.updated', { name }), l.t);
                 void reload();
               }}
             />

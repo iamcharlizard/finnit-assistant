@@ -20,6 +20,7 @@ import { Button } from '@finnit/ui-native/components/ui/button';
 import { Input } from '@finnit/ui-native/components/ui/input';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
 import { Text } from '@finnit/ui-native/components/ui/text';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { AccountCardVisual } from '@/components/accounts/account-card-visual';
 import { DesignEditor } from '@/components/accounts/design-editor';
@@ -45,7 +46,7 @@ export function EditAccountSheet({
   account: AccountSummary;
   holderName: string;
   onClose: () => void;
-  /** After saving or (un)archiving: refresh the data. */
+  /** After saving or (un)archiving (it toasts that itself): refresh the data. */
   onSaved: (change?: { archived: boolean }) => void;
 }) {
   const l = useLocalizer();
@@ -76,7 +77,10 @@ export function EditAccountSheet({
     if (Object.keys(found).length) return;
     const metadata = buildMetadataPatch(form, initial);
     const terms = buildTermsChange(form, initial);
-    if (!metadata && !terms) return onClose();
+    if (!metadata && !terms) {
+      toast.info(t('accounts.toasts.noChanges'));
+      return onClose();
+    }
     setSaving(true);
     setSubmitError(null);
     try {

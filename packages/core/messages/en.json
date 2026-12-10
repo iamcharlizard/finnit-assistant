@@ -1,5 +1,13 @@
 {
   "common": {
+    "permissionDenied": {
+      "camera": "Finnit can't use the camera",
+      "cameraHint": "Turn it on in Settings to take the photo.",
+      "openSettings": "Open Settings"
+    },
+    "undo": "Undo",
+    "undone": "Done, it was undone.",
+    "undoFailed": "Couldn't undo",
     "toast": {
       "close": "Close notice",
       "expand": "Show more",
@@ -17,16 +25,19 @@
     "comingSoon": "Coming soon",
     "back": "Back",
     "refresh": {
+      "failedHint": "Check your connection and try again.",
       "done": "Up to date",
       "offline": "Offline: showing what's saved on the phone",
-      "failed": "Couldn't refresh. Try again",
+      "failed": "Couldn't refresh",
       "slow": "Still refreshing in the background"
     },
     "appUpdate": {
       "readyBody": "Restart the app to use the new version; otherwise it applies the next time you open it.",
       "ready": "Update ready",
       "restart": "Restart",
-      "later": "Later"
+      "later": "Later",
+      "restartFailed": "Couldn't restart",
+      "restartFailedHint": "The new version will apply the next time you open Finnit."
     }
   },
   "metadata": {
@@ -464,11 +475,7 @@
       "warningTitle": "Check this payment",
       "warningBody": "The amount differs from previous months.",
       "infoTitle": "You have movements to categorize",
-      "syncTitle": "2 changes couldn't be saved",
-      "syncBody": "The server refused these changes. Open them to edit or discard them.",
-      "retry": "Retry",
-      "review": "Review",
-      "undo": "Undo"
+      "syncBody": "The server refused these changes. Open them to edit or discard them."
     },
     "noAccountsTitle": "You don't have any accounts yet",
     "noAccountsDescription": "Connect your bank to see your balances here.",
@@ -1098,6 +1105,15 @@
         "hours": "{count} h ago",
         "days": "{count} d ago"
       }
+    },
+    "toasts": {
+      "archived": "Account archived",
+      "unarchived": "Account unarchived",
+      "balanceSaved": "Balance updated",
+      "noChanges": "No changes",
+      "inTotalFailed": "Couldn't change whether the account adds to the total",
+      "plansFailed": "Some installment purchases weren't saved",
+      "periodsFailed": "Couldn't load more periods"
     }
   },
   "recurring": {
@@ -1186,7 +1202,20 @@
       "linked": "We linked the expense to the {name} payment",
       "payRegistered": "We recorded the expense and marked {name} as paid",
       "confirm": "We linked the charge to the {name} payment",
-      "dismiss": "We dismissed that charge for {name}"
+      "dismiss": "We dismissed that charge for {name}",
+      "pauseFailed": "Couldn't pause the payment",
+      "resumeFailed": "Couldn't resume the payment",
+      "deleteFailed": "Couldn't delete the recurring payment",
+      "acceptFailed": "Couldn't add the suggestion",
+      "dismissFailed": "Couldn't dismiss the suggestion",
+      "payFailed": "Couldn't mark it as paid",
+      "skipFailed": "Couldn't skip the payment",
+      "reopenFailed": "Couldn't reopen the payment",
+      "confirmFailed": "Couldn't link the charge",
+      "dismissMatchFailed": "Couldn't dismiss the charge",
+      "lenderFailed": "Couldn't open the loan payment",
+      "analyzeFailed": "Couldn't analyze your payments",
+      "answersFailed": "Couldn't save your answers"
     },
     "cardDates": {
       "statement": "{name} statement",
@@ -1546,7 +1575,9 @@
       "created": "{month} budget created",
       "updated": "{month} budget updated",
       "copied": "Your budget was copied to {month}",
-      "deleted": "{month} budget deleted"
+      "deleted": "{month} budget deleted",
+      "copyFailed": "Couldn't copy the budget",
+      "deleteFailed": "Couldn't delete the budget"
     },
     "overview": {
       "title": "Spent this month",
@@ -1700,7 +1731,10 @@
       "updated": "{name} updated",
       "deleted": "{name} deleted",
       "paid": "Payment to {name} recorded",
-      "noChanges": "Nothing changed"
+      "noChanges": "Nothing changed",
+      "deleteFailed": "Couldn't delete the debt",
+      "deleteChargeFailed": "Couldn't remove the amount",
+      "deletePaymentFailed": "Couldn't remove the payment"
     },
     "form": {
       "createTitle": "New debt",
@@ -2698,6 +2732,9 @@
       "errors": {
         "required": "Choose whether what's left is already in the balance.",
         "notAllowed": "This purchase is already in the card's balance or its bank brings it."
+      },
+      "toasts": {
+        "saveFailed": "Couldn't save your answer"
       }
     }
   },
@@ -2966,7 +3003,11 @@
       "enable": "Turn on",
       "offline": "You're offline: you can change them once you're back online.",
       "loadError": "We couldn't load your notifications.",
-      "saveError": "We couldn't save the change. Try again."
+      "saveError": "We couldn't save the change. Try again.",
+      "toasts": {
+        "saveFailed": "Couldn't save the notifications change",
+        "registerFailed": "Couldn't turn on notifications"
+      }
     },
     "account": {
       "section": "Account",
@@ -3045,7 +3086,19 @@
         "doneMessage": "We'll erase your account and data on {date}. If you change your mind, sign in before then.",
         "error": "We couldn't delete your account. Check your connection and try again.",
         "deleting": "Deleting…"
+      },
+      "toasts": {
+        "appleLinkFailed": "Couldn't connect Apple",
+        "appleUnlinkFailed": "Couldn't remove Apple",
+        "googleLinkFailed": "Couldn't connect Google",
+        "googleUnlinkFailed": "Couldn't remove Google",
+        "deleteFailed": "Couldn't delete your account"
       }
+    },
+    "toasts": {
+      "languageFailed": "Couldn't change the language",
+      "positionTop": "Notices will appear at the top",
+      "positionBottom": "Notices will appear at the bottom"
     }
   },
   "banks": {
@@ -3640,6 +3693,11 @@
     },
     "rename": "Edit name",
     "toasts": {
+      "categorizeFailed": "Couldn't categorize the movements",
+      "suggestFailed": "Couldn't get suggestions",
+      "acceptFailed": "Couldn't accept the suggestion",
+      "rejectFailed": "Couldn't reject the suggestion",
+      "loadMoreFailed": "Couldn't load more movements",
       "categorized": "{count, plural, one {# transaction categorized} other {# transactions categorized}}",
       "accepted": "{count, plural, one {# suggestion accepted} other {# suggestions accepted}}",
       "rejected": "{count, plural, one {# suggestion rejected} other {# suggestions rejected}}",
@@ -3808,7 +3866,10 @@
       "deleted": "Automatic name deleted",
       "activated": "Automatic name turned on",
       "deactivated": "Automatic name turned off",
-      "ruleDeleted": "Rule deleted"
+      "ruleDeleted": "Rule deleted",
+      "activateFailed": "Couldn't turn on the automatic name",
+      "deactivateFailed": "Couldn't turn off the automatic name",
+      "deleteFailed": "Couldn't delete the automatic name"
     },
     "errors": {
       "duplicate": "You already have an automatic name with that text.",
@@ -3922,6 +3983,21 @@
       "dateInFuture": "The date can't be in the future."
     },
     "toasts": {
+      "cancelFailed": "Couldn't mark it as cancelled",
+      "restoreFailed": "Couldn't restore the movement",
+      "deleteFailed": "Couldn't delete the movement",
+      "deleteTransferFailed": "Couldn't delete the transfer",
+      "undoTransferFailed": "Couldn't undo the transfer",
+      "unlinkRecurringFailed": "Couldn't unlink the payment",
+      "markAppliedFailed": "Couldn't mark it as applied",
+      "recalculateFailed": "Couldn't recalculate the difference",
+      "directionFailed": "Couldn't change the movement",
+      "attachmentUploadFailed": "Couldn't attach the file",
+      "attachmentRemoveFailed": "Couldn't delete the file",
+      "attachmentQueued": "File waiting",
+      "openFileFailed": "Couldn't open the file",
+      "lenderLoadFailed": "Couldn't open the loan's payment",
+      "partialSaved": "We saved the movement, but not its name",
       "saved": "Movement updated",
       "noChanges": "Nothing changed",
       "renamed": "Name saved",
@@ -3953,6 +4029,7 @@
       "upload": "Attach",
       "uploading": "Uploading… {percent}%",
       "mobile": {
+        "openFailedHint": "Check your connection and try again.",
         "add": "Attach a file",
         "camera": "Take a photo",
         "library": "Choose from your photos",
@@ -4198,9 +4275,22 @@
       "bank_sync": "Bank update",
       "import_ready": "File ready",
       "support_request": "Support"
+    },
+    "toasts": {
+      "markReadFailed": "Couldn't mark it as read",
+      "markAllReadFailed": "Couldn't mark them all as read",
+      "loadMoreFailed": "Couldn't load more notifications"
     }
   },
   "statements": {
+    "toasts": {
+      "lineFailed": "Couldn't save the change",
+      "reprocessing": "Reading the statement again",
+      "reprocessFailed": "Couldn't read the statement again",
+      "confirmFailed": "Couldn't confirm the statement",
+      "deleteFailed": "Couldn't delete the statement",
+      "openFailed": "Couldn't open the PDF"
+    },
     "title": "Card statements",
     "subtitle": "Upload your card's PDF to review and record its movements.",
     "uploadFromAccount": "Upload statement",
@@ -4477,7 +4567,11 @@
       "deleted": "You deleted {name}",
       "initialFailed": "The goal was created, but we couldn't save what you'd already saved: {error}",
       "contributionAdded": "Contribution added",
-      "contributionRemoved": "Removed the {amount} contribution"
+      "contributionRemoved": "Removed the {amount} contribution",
+      "initialSaveFailed": "We couldn't save what you'd already saved: {error}",
+      "contributionFailed": "Couldn't add the contribution",
+      "removeContributionFailed": "Couldn't remove the contribution",
+      "deleteFailed": "Couldn't delete the goal"
     },
     "errors": {
       "duplicateName": "You already have a goal with that name.",
@@ -4665,6 +4759,7 @@
       "checkHint": "Marked movements have details we couldn't read for sure. Tap one to confirm or fix them; once you save it, it's no longer marked.",
       "checkEditHint": "We're not sure we read the marked fields right. Confirm or fix them.",
       "preview": {
+        "openFailedHint": "Try again in a moment.",
         "title": "Your screenshot",
         "hint": "Tap it to see it full screen and compare each movement.",
         "open": "See the screenshot full screen",
@@ -4820,7 +4915,10 @@
     "search": "Search or add…",
     "loading": "Loading…",
     "empty": "No contacts yet. Type a name to add it.",
-    "add": "Add \"{name}\""
+    "add": "Add \"{name}\"",
+    "toasts": {
+      "createFailed": "Couldn't add the contact"
+    }
   },
   "transfers": {
     "cardPayment": {
@@ -4869,6 +4967,13 @@
       "done": "Transfer undone"
     },
     "suggestions": {
+      "toasts": {
+        "toAccount": "Recorded as a transfer to your account",
+        "fromAccount": "Recorded as a transfer from your account",
+        "toSomeone": "Kept as an expense",
+        "fromSomeone": "Kept as income",
+        "resolveFailed": "Couldn't resolve the suggestion"
+      },
       "title": "Possible transfers",
       "description": "They look like money you moved between your accounts. If they are, they stop counting as spending or income.",
       "count": "{count, plural, one {# to review} other {# to review}}",
@@ -4945,7 +5050,14 @@
     "toasts": {
       "created": "Category created",
       "saved": "Category saved",
-      "deleted": "Category deleted"
+      "deleted": "Category deleted",
+      "hidden": "Category hidden",
+      "shown": "Category shown again",
+      "hideFailed": "Couldn't hide the category",
+      "showFailed": "Couldn't show the category",
+      "excluded": "The category no longer counts in totals",
+      "included": "The category counts in totals again",
+      "excludeFailed": "Couldn't change whether the category counts in totals"
     },
     "errors": {
       "duplicate": "A category with that name already exists.",
@@ -5104,6 +5216,11 @@
       "invalidDescription": "Ask for a new one with “I forgot my PIN” in Settings → Security.",
       "doneTitle": "Done, you have a new PIN",
       "doneDescription": "Use it to unlock what's protected."
+    },
+    "toasts": {
+      "locked": "Protected content is locked",
+      "lockFailed": "Couldn't lock protected content",
+      "forgotFailed": "Couldn't send the email"
     }
   },
   "landing": {
@@ -5410,6 +5527,7 @@
       "next": "Next"
     },
     "toasts": {
+      "dismissFailed": "Couldn't dismiss the suggestion",
       "merged": "Movements merged",
       "dismissed": "Done, we won’t suggest them again"
     },
@@ -5532,7 +5650,9 @@
           "title": "Try the Advisor",
           "hint": "Ask about your money with your own numbers."
         }
-      }
+      },
+      "hiddenTitle": "We hid «Set up your account»",
+      "hiddenHint": "You can show it again in Settings → Help."
     },
     "guides": {
       "common": {
@@ -5697,7 +5817,8 @@
     "help": {
       "guidesSection": "Guides",
       "guidesDescription": "How to set up each part of Finnit.",
-      "showChecklist": "Show «Set up your account» on Home"
+      "showChecklist": "Show «Set up your account» on Home",
+      "checklistShown": "«Set up your account» is back on Home"
     }
   },
   "widget": {
@@ -5709,6 +5830,7 @@
     "signedOut": "Sign in to Finnit to see this month's payments"
   },
   "offline": {
+    "savedOnDevice": "Saved on your phone; it uploads when you are back online.",
     "button": "Sync",
     "title": "Sync",
     "offline": "Offline",
@@ -5969,7 +6091,31 @@
     },
     "acceptDeleted": "OK",
     "restoreNote": "It is created again with what you have here; what depended on the deleted one doesn't come back.",
-    "objectFields": "{count, plural, one {# value} other {# values}}"
+    "objectFields": "{count, plural, one {# value} other {# values}}",
+    "toasts": {
+      "rejected": "{count, plural, one {# change couldn't be saved} other {# changes couldn't be saved}}",
+      "rejectedHint": "The server didn't accept the change. Review it to edit or discard it.",
+      "conflict": "A change clashes with another device",
+      "fileFailed": "A file couldn't be uploaded",
+      "fileReady": "Your file has been read",
+      "review": "Review",
+      "resolve": "Resolve",
+      "retry": "Retry",
+      "retrying": "Retrying…",
+      "synced": "Everything is up to date",
+      "offline": "Offline",
+      "syncFailed": "Couldn't sync",
+      "syncFailedHint": "Your changes are still on your phone. We'll try again in a moment.",
+      "discarded": "Change discarded",
+      "fileDiscarded": "File discarded",
+      "discardFailed": "Couldn't discard",
+      "resolved": "Done, we kept your choice",
+      "resolveFailed": "Couldn't resolve the conflict",
+      "discardConfirmTitle": "Discard this change?",
+      "discardConfirmBody": "It will be deleted from your phone and can't be recovered.",
+      "discardFileConfirmTitle": "Discard this file?",
+      "discardFileConfirmBody": "The copy on your phone will be deleted and it won't be uploaded."
+    }
   },
   "payments": {
     "help": "Your recurring and loan payments: what's left to pay with its calendar, your recurring expenses, the ones we found in your movements and a summary of the month.",
@@ -6508,6 +6654,13 @@
         "answers": "Answers",
         "nextPayment": "Next payment"
       }
+    },
+    "toasts": {
+      "renamed": "Name saved",
+      "renameFailed": "Couldn't rename it",
+      "loadMoreFailed": "Couldn't load more conversations",
+      "deleteFailed": "Couldn't delete the conversation",
+      "deleteAllFailed": "Couldn't delete the conversations"
     }
   },
   "health": {

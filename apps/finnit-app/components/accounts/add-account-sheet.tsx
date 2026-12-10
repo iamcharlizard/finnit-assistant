@@ -106,7 +106,9 @@ export function AddAccountSheet({
       // The card terms or its purchases in installments failing is not
       // worth stopping for: the account exists.
       if (created.plansFailed?.length) {
-        toast.error(tw('msi.plansFailed', { names: created.plansFailed.join(', ') }));
+        toast.warning(l.t('accounts.toasts.plansFailed'), {
+          description: tw('msi.plansFailed', { names: created.plansFailed.join(', ') }),
+        });
       }
       emitTransactionsChanged();
       requestWidgetSync();

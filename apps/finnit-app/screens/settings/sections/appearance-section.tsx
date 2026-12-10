@@ -12,7 +12,8 @@ import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { ThemePicker } from '@/components/settings/theme-picker';
 import { useAuth } from '@/contexts/AuthContext';
-import { useLocale } from '@/lib/i18n/i18n-provider';
+import { toastError } from '@/lib/feedback/toasts';
+import { useLocale, useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useToastPosition } from '@/lib/preferences/toast-position';
 import { useAppearance, type AppearancePreference } from '@/lib/theme/appearance';
 
@@ -23,6 +24,7 @@ export function AppearanceSection() {
   const tpm = useTranslations('profileMenu');
   const { saveLocale } = useAuth();
   const { locale } = useLocale();
+  const l = useLocalizer();
   const { appearance, setAppearance } = useAppearance();
   const [toastPosition, setToastPosition] = useToastPosition();
 
@@ -30,8 +32,8 @@ export function AppearanceSection() {
     if (next === locale) return;
     try {
       await saveLocale(next);
-    } catch {
-      toast.error(t('languageError'));
+    } catch (error) {
+      toastError(t('toasts.languageFailed'), error, l.t);
     }
   }
 
@@ -79,7 +81,7 @@ export function AppearanceSection() {
           value={toastPosition}
           onValueChange={(next) => {
             setToastPosition(next);
-            toast.info(t(`toastPositions.${next}`));
+            toast.info(t(next === 'top' ? 'toasts.positionTop' : 'toasts.positionBottom'));
           }}
         />
       </TwView>

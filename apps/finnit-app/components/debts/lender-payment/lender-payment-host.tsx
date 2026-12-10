@@ -2,8 +2,8 @@ import * as React from 'react';
 
 import type { LenderDialogPrefill, LenderTarget } from '@finnit/core/debts/lender-payment';
 import { todayKey } from '@finnit/core/finance/dates';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastSaved } from '@/lib/feedback/toasts';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { LenderPaymentSheet } from './lender-payment-sheet';
 import type { LenderPaymentOrigin } from './use-lender-payment';
@@ -61,7 +61,7 @@ export function LenderPaymentHost() {
       onClose={() => setRequest(null)}
       onSaved={() => {
         // The sheet already reloaded lists and the widget.
-        toast.success(l.t('debts.toasts.paid', { name: request.name }));
+        toastSaved(l.t('debts.toasts.paid', { name: request.name }), l.t);
         setRequest(null);
       }}
     />

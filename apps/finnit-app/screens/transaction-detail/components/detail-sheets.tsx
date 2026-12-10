@@ -1,12 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
 
-import { loadDebtLender } from '@finnit/core/debts/api';
+import { debtErrorMessage, loadDebtLender } from '@finnit/core/debts/api';
 import type { LenderTarget } from '@finnit/core/debts/lender-payment';
 import type { DayKey } from '@finnit/core/finance/dates';
 import type { TransactionDetailData } from '@finnit/core/transaction-detail/request';
 import type { ConvertMode } from '@finnit/core/transfers/convert';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { LenderPaymentSheet } from '@/components/debts/lender-payment/lender-payment-sheet';
 import { MergeDuplicateSheet } from '@/components/duplicates/merge-duplicate-sheet';
@@ -16,6 +15,7 @@ import { LinkRecurringSheet } from '@/components/recurring-links/link-recurring-
 import { DirectionSheet } from '@/components/transaction-detail/direction-sheet';
 import { TransactionEditSheet } from '@/components/transaction-detail/transaction-edit-sheet';
 import { ConvertTransferSheet } from '@/components/transfers/convert-transfer-sheet';
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
@@ -68,7 +68,7 @@ export function DetailSheets({
   const { view, transaction } = data;
   const done = (message: string) => {
     onClose();
-    toast.success(message);
+    toastSaved(message, l.t);
     changed();
   };
 
@@ -80,7 +80,7 @@ export function DetailSheets({
           onClose={onClose}
           onMerged={(keptId) => {
             onClose();
-            toast.success(l.t('duplicates.toasts.merged'));
+            toastSaved(l.t('duplicates.toasts.merged'), l.t);
             emitTransactionsChanged(null);
             // This one may be the copy that went: show the one that stays.
             if (keptId === view.id) refresh();
@@ -140,7 +140,10 @@ export function DetailSheets({
           onLinked={(name) => done(tl('done', { name }))}
           onNeedsLender={(payment) =>
             void loadDebtLender(payment.debtId, gql)
-              .catch(() => null)
+              .catch((e: unknown) => {
+                toastError(t('toasts.lenderLoadFailed'), e, l.t, debtErrorMessage);
+                return null;
+              })
               .then((lender) => lender && open({ name: 'lenderLink', target: lender.target, payment }))
           }
         />
@@ -181,14 +184,10 @@ export function DetailSheets({
           imported={view.sourceKind !== 'manual'}
           today={today}
           onClose={onClose}
+          // The sheet says how it went (saved, renamed, nothing changed).
           onSaved={(didChange) => {
             onClose();
-            if (!didChange) {
-              toast.info(t('toasts.noChanges'));
-              return;
-            }
-            toast.success(t('toasts.saved'));
-            changed();
+            if (didChange) changed();
           }}
         />
       );

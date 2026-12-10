@@ -6,10 +6,10 @@ import {
   reviewSuggestions,
 } from '@finnit/core/categorize/api';
 import type { HistoryRow as Row } from '@finnit/core/history/view';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { SuggestionPill } from '@/components/categorize/suggestion-pill';
 import { TransactionListCard } from '@/components/finance/transaction-card';
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
 
@@ -24,17 +24,23 @@ export function HistoryRow({ row }: { row: Row }) {
     setBusy(true);
     try {
       const count = await reviewSuggestions(action, [row.id], gql);
-      toast.success(
+      toastSaved(
         t(
           action === 'accept'
             ? 'categorize.toasts.accepted'
             : 'categorize.toasts.rejected',
           { count },
         ),
+        t,
       );
       emitTransactionsChanged(row.id);
     } catch (e) {
-      toast.error(categorizeErrorMessage(e, t));
+      toastError(
+        t(action === 'accept' ? 'categorize.toasts.acceptFailed' : 'categorize.toasts.rejectFailed'),
+        e,
+        t,
+        categorizeErrorMessage,
+      );
     } finally {
       setBusy(false);
     }

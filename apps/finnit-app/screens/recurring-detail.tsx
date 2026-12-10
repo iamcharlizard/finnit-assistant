@@ -24,11 +24,13 @@ import { toast } from '@finnit/ui-native/components/ui/toaster';
 import { ExpenseFormSheet } from '@/components/recurring/expense-form-sheet';
 import { KindIcon } from '@/components/recurring/kind-icon';
 import { Screen } from '@/components/shell/screen';
+import { toastError, toastSaved, toastUndoable } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { emitTransactionsChanged, useOnTransactionsChanged } from '@/lib/transactions/events';
+import { requestWidgetSync } from '@/lib/widget/sync';
 import { useColor } from '@finnit/ui-native/theme/theme-root';
 
 const tabular = { fontVariant: ['tabular-nums' as const] };
@@ -68,10 +70,20 @@ export function RecurringDetailScreen() {
     setBusy(true);
     try {
       await setRecurringActive(item.id, !item.active, gql);
-      toast.success(t(item.active ? 'recurring.toasts.paused' : 'recurring.toasts.resumed', { name: item.name }));
-      emitTransactionsChanged();
+      const reload = () => {
+        emitTransactionsChanged();
+        requestWidgetSync();
+      };
+      // Exact reversal: the same switch back to what it was.
+      toastUndoable(
+        t(item.active ? 'recurring.toasts.paused' : 'recurring.toasts.resumed', { name: item.name }),
+        () => setRecurringActive(item.id, item.active, gql),
+        l.t,
+        { after: reload },
+      );
+      reload();
     } catch (e) {
-      toast.error(recurringErrorMessage(e, l.t));
+      toastError(t(item.active ? 'recurring.toasts.pauseFailed' : 'recurring.toasts.resumeFailed'), e, l.t, recurringErrorMessage);
     } finally {
       setBusy(false);
     }
@@ -88,11 +100,12 @@ export function RecurringDetailScreen() {
           setBusy(true);
           try {
             await deleteRecurring(item.id, gql);
-            toast.success(t('recurring.toasts.deleted', { name: item.name }));
+            toastSaved(t('recurring.toasts.deleted', { name: item.name }), l.t);
             emitTransactionsChanged();
+            requestWidgetSync();
             router.back();
           } catch (e) {
-            toast.error(recurringErrorMessage(e, l.t));
+            toastError(t('recurring.toasts.deleteFailed'), e, l.t, recurringErrorMessage);
             setBusy(false);
           }
         },
@@ -235,8 +248,9 @@ export function RecurringDetailScreen() {
           onSaved={(changed, name) => {
             setEditing(false);
             if (!changed) return toast.info(t('recurring.toasts.noChanges'));
-            toast.success(t('recurring.toasts.updated', { name }));
+            toastSaved(t('recurring.toasts.updated', { name }), l.t);
             emitTransactionsChanged();
+            requestWidgetSync();
           }}
         />
       ) : null}

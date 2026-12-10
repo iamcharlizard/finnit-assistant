@@ -5,6 +5,10 @@ import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Input } from '@finnit/ui-native/components/ui/input';
 import { Sheet, SheetBody } from '@finnit/ui-native/components/ui/sheet';
+import { toast } from '@finnit/ui-native/components/ui/toaster';
+
+import { toastError } from '@/lib/feedback/toasts';
+import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
 const MAX_TITLE = 80;
 
@@ -22,6 +26,7 @@ export function RenameSheet({
   onSave: (title: string) => Promise<void>;
 }) {
   const t = useTranslations('advisor.conversations');
+  const l = useLocalizer();
   const [title, setTitle] = React.useState(initial ?? '');
   const [saving, setSaving] = React.useState(false);
 
@@ -29,7 +34,11 @@ export function RenameSheet({
     setSaving(true);
     try {
       await onSave(title.trim());
+      toast.success(l.t('advisor.toasts.renamed'));
       onClose();
+    } catch (error) {
+      // The sheet stays open with what was typed.
+      toastError(l.t('advisor.toasts.renameFailed'), error, l.t);
     } finally {
       setSaving(false);
     }

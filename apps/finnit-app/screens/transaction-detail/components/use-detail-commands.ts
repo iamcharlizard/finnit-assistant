@@ -22,6 +22,7 @@ import { linkErrorMessage } from '@finnit/core/transaction-detail/link-errors';
 import { UNDO_TRANSFER_CONVERSION_MUTATION } from '@finnit/core/transfers/convert';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
@@ -51,18 +52,20 @@ export function useDetailCommands({
   const router = useRouter();
   const [busy, setBusy] = React.useState(false);
 
+  /** Runs `action`; `failed` is what the error toast says didn't work. */
   function run(
     action: () => Promise<unknown>,
     done: string,
-    errorText: (e: unknown) => string = (e) => transactionErrorMessage(e, l.t),
+    failed: string,
+    describe: (e: unknown, t: typeof l.t) => string = transactionErrorMessage,
   ) {
     setBusy(true);
     action()
       .then(() => {
-        toast.success(done);
+        toastSaved(done, l.t);
         changed();
       })
-      .catch((e: unknown) => toast.error(errorText(e)))
+      .catch((e: unknown) => toastError(failed, e, l.t, describe))
       .finally(() => setBusy(false));
   }
 
@@ -70,17 +73,18 @@ export function useDetailCommands({
   function runAndClose(
     action: () => Promise<unknown>,
     done: string,
+    failed: string,
     changedId: string | null,
   ) {
     setBusy(true);
     action()
       .then(() => {
-        toast.success(done);
+        toastSaved(done, l.t);
         emitTransactionsChanged(changedId);
         router.back();
       })
       .catch((e: unknown) => {
-        toast.error(transactionErrorMessage(e, l.t));
+        toastError(failed, e, l.t, transactionErrorMessage);
         setBusy(false);
       });
   }
@@ -90,12 +94,12 @@ export function useDetailCommands({
     setBusy(true);
     recalculateBankDifference(accountId, gql)
       .then((linked) => {
-        if (linked) toast.success(t('bankDifference.done'));
-        else toast.error(t('bankDifference.notLinked'));
+        if (linked) toastSaved(t('bankDifference.done'), l.t);
+        else toast.warning(t('bankDifference.notLinked'));
         emitTransactionsChanged(id);
         router.back();
       })
-      .catch((e: unknown) => toast.error(transactionErrorMessage(e, l.t)))
+      .catch((e: unknown) => toastError(t('toasts.recalculateFailed'), e, l.t, transactionErrorMessage))
       .finally(() => setBusy(false));
   }
 
@@ -108,7 +112,7 @@ export function useDetailCommands({
   }
 
   const cancelIt = (movementId: string) =>
-    run(() => cancelTransaction(movementId, gql), t('cancel.done'));
+    run(() => cancelTransaction(movementId, gql), t('cancel.done'), t('toasts.cancelFailed'));
 
   async function askCancel() {
     if (!view) return;
@@ -146,6 +150,7 @@ export function useDetailCommands({
           runAndClose(
             () => deleteTransaction(view.id, gql),
             t('toasts.deleted'),
+            t('toasts.deleteFailed'),
             id,
           ),
       },
@@ -163,6 +168,7 @@ export function useDetailCommands({
           runAndClose(
             () => deleteTransfer(transferId, gql),
             th('transferDeleted'),
+            t('toasts.deleteTransferFailed'),
             null,
           ),
       },
@@ -178,6 +184,7 @@ export function useDetailCommands({
           run(
             () => gql(UNDO_TRANSFER_CONVERSION_MUTATION, { transferId }),
             tx('undo.done'),
+            t('toasts.undoTransferFailed'),
           ),
       },
     ]);
@@ -192,7 +199,8 @@ export function useDetailCommands({
           run(
             () => runPaymentAction('reopen', occurrenceId, gql),
             t('unlinkRecurring.done'),
-            (e) => linkErrorMessage(e, l.t, recurringErrorMessage),
+            t('toasts.unlinkRecurringFailed'),
+            (e, tr) => linkErrorMessage(e, tr, recurringErrorMessage),
           ),
       },
     ]);
@@ -202,10 +210,11 @@ export function useDetailCommands({
     run(
       () => updateTransaction(movementId, { inProcess: false }, gql),
       t('markedApplied'),
+      t('toasts.markAppliedFailed'),
     );
 
   const restore = (movementId: string) =>
-    run(() => restoreTransaction(movementId, gql), t('cancel.restored'));
+    run(() => restoreTransaction(movementId, gql), t('cancel.restored'), t('toasts.restoreFailed'));
 
   return {
     busy,

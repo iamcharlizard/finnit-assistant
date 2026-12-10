@@ -15,9 +15,9 @@ import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { MergeDuplicateSheet } from '@/components/duplicates/merge-duplicate-sheet';
+import { toastError, toastSaved } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
@@ -57,10 +57,10 @@ export function DuplicateSuggestionsPanel() {
     setBusy(id);
     resolveDuplicate({ id, action: 'dismiss' }, gql)
       .then(() => {
-        toast.info(t('toasts.dismissed'));
+        toastSaved(t('toasts.dismissed'), l.t);
         reload();
       })
-      .catch((e: unknown) => toast.error(transactionErrorMessage(e, l.t)))
+      .catch((e: unknown) => toastError(t('toasts.dismissFailed'), e, l.t, transactionErrorMessage))
       .finally(() => setBusy(null));
   }
 
@@ -124,7 +124,7 @@ export function DuplicateSuggestionsPanel() {
           onClose={() => setMerging(null)}
           onMerged={() => {
             setMerging(null);
-            toast.success(t('toasts.merged'));
+            toastSaved(t('toasts.merged'), l.t);
             emitTransactionsChanged(null);
           }}
         />

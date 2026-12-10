@@ -8,8 +8,8 @@ import {
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Switch } from '@finnit/ui-native/components/ui/switch';
 import { Text } from '@finnit/ui-native/components/ui/text';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
+import { toastError } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
@@ -39,7 +39,7 @@ export function InTotalSwitch({
       emitTransactionsChanged();
     } catch (error) {
       setValue(!next);
-      toast.error(accountErrorMessage(error, l.t) || t('error'));
+      toastError(l.t('accounts.toasts.inTotalFailed'), error, l.t, (e, tr) => accountErrorMessage(e, tr) || t('error'));
     } finally {
       setSaving(false);
     }

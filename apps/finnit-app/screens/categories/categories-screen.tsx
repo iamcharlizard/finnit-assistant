@@ -10,9 +10,9 @@ import { todayKey } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { Segmented } from '@finnit/ui-native/components/ui/segmented';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import { Screen } from '@/components/shell/screen';
+import { toastError, toastSaved, toastUndoable } from '@/lib/feedback/toasts';
 import { useGql } from '@/lib/graphql/runner';
 import { useView } from '@/lib/graphql/use-view';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
@@ -42,21 +42,54 @@ export function CategoriesScreen() {
   const byId = React.useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const groups = React.useMemo(() => (view ? categoryTree(view.categories, kind, view.usage, l.locale) : []), [view, kind, l.locale]);
 
-  async function run(row: Row, variables: Record<string, unknown>, mutation: string) {
+  /** Runs a row's switch; `done` says it worked, `failed` is the error's title. */
+  async function run(row: Row, variables: Record<string, unknown>, mutation: string, done: () => void, failed: string) {
     setBusyId(row.id);
     try {
       await gql(mutation, variables);
+      done();
       refresh();
     } catch (e) {
-      toast.error(categoryErrorMessage(e, l.t));
+      toastError(failed, e, l.t, categoryErrorMessage);
     } finally {
       setBusyId(null);
     }
   }
 
+  // Hiding isn't undone from the toast: showing it again isn't an exact reversal.
+  function setHidden(item: Row, hidden: boolean) {
+    void run(
+      item,
+      { id: item.id },
+      hidden ? HIDE_CATEGORY_MUTATION : SHOW_CATEGORY_MUTATION,
+      () => toastSaved(t(hidden ? 'toasts.hidden' : 'toasts.shown'), l.t),
+      t(hidden ? 'toasts.hideFailed' : 'toasts.showFailed'),
+    );
+  }
+
+  function setExcluded(item: Row, excludeFromTotals: boolean) {
+    const save = (value: boolean) => gql(UPDATE_CATEGORY_MUTATION, { id: item.id, input: { excludeFromTotals: value } });
+    void run(
+      item,
+      { id: item.id, input: { excludeFromTotals } },
+      UPDATE_CATEGORY_MUTATION,
+      () => {
+        emitTransactionsChanged();
+        // Its previous value back: the same switch, the other way.
+        toastUndoable(t(excludeFromTotals ? 'toasts.excluded' : 'toasts.included'), () => save(!excludeFromTotals), l.t, {
+          after: () => {
+            refresh();
+            emitTransactionsChanged();
+          },
+        });
+      },
+      t('toasts.excludeFailed'),
+    );
+  }
+
   // Lists elsewhere show category names, icons and totals.
   function changed(message: string) {
-    toast.success(message);
+    toastSaved(message, l.t);
     refresh();
     emitTransactionsChanged();
   }
@@ -68,8 +101,8 @@ export function CategoriesScreen() {
       main={main}
       parent={parent}
       busy={busyId === item.id}
-      onHiddenChange={(hidden) => void run(item, { id: item.id }, hidden ? HIDE_CATEGORY_MUTATION : SHOW_CATEGORY_MUTATION)}
-      onExcludedChange={(excludeFromTotals) => void run(item, { id: item.id, input: { excludeFromTotals } }, UPDATE_CATEGORY_MUTATION)}
+      onHiddenChange={(hidden) => setHidden(item, hidden)}
+      onExcludedChange={(excludeFromTotals) => setExcluded(item, excludeFromTotals)}
       onEdit={() => {
         const category = byId.get(item.id);
         if (category) setEditing({ category });

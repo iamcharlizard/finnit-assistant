@@ -52,7 +52,7 @@ export function ResetPasswordScreen({ token }: { token: string | null }) {
     setSaving(true);
     try {
       await resetPassword(gql, token, form.next);
-      toast.success(t('doneTitle'));
+      toast.success(t('doneTitle'), { description: t('doneMessage') });
       router.replace('/login');
     } catch (e) {
       setProblem({ error: resetRequestError(e) });

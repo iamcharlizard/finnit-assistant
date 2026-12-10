@@ -12,7 +12,9 @@ import { Icon } from '@finnit/ui-native/components/ui/icon';
 import { Text } from '@finnit/ui-native/components/ui/text';
 
 import { FormSheetScreen } from '@/components/shell/form-sheet';
+import { cameraAllowed } from '@/lib/feedback/camera-permission';
 import type { LocalFile } from '@/lib/files/upload';
+import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useScreenshotReader } from '@/lib/screenshots/use-screenshot-reader';
 
 /** The screenshot as the upload takes it. */
@@ -31,6 +33,7 @@ export function ScreenshotImportScreen() {
   const t = useTranslations('screenshots');
   const router = useRouter();
   const tint = useToken('--brand-ink');
+  const l = useLocalizer();
   const { state, read, reset, keepWaiting } = useScreenshotReader();
 
   React.useEffect(() => {
@@ -40,10 +43,7 @@ export function ScreenshotImportScreen() {
   async function pick(source: 'camera' | 'library') {
     // The original pixels: the server reads small print.
     const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, exif: false };
-    if (source === 'camera') {
-      const permission = await ImagePicker.requestCameraPermissionsAsync();
-      if (!permission.granted) return;
-    }
+    if (source === 'camera' && !(await cameraAllowed(l.t))) return;
     const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
     if (!result.canceled && result.assets[0]) void read(toFile(result.assets[0]));
   }

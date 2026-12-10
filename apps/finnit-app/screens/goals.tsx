@@ -12,6 +12,7 @@ import { toast } from '@finnit/ui-native/components/ui/toaster';
 import { GoalCard, GoalsEmpty, GoalsSummary } from '@/components/goals/goal-parts';
 import { GoalSheet } from '@/components/goals/goal-sheet';
 import { Screen } from '@/components/shell/screen';
+import { toastSaved } from '@/lib/feedback/toasts';
 import { useGoals } from '@/lib/goals/use-goals';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
@@ -55,10 +56,12 @@ export function GoalsScreen() {
               onClose={() => setCreating(false)}
               onSaved={(result, name) => {
                 setCreating(false);
-                toast.success(t('goals.toasts.created', { name }));
+                // Created, but what was already saved didn't go in: one warning that says both.
                 if (result.initialFailed) {
-                  toast.error(t('goals.toasts.initialFailed', { error: goalErrorMessage(result.initialFailed, l.t) }));
-                }
+                  toast.warning(t('goals.toasts.created', { name }), {
+                    description: t('goals.toasts.initialSaveFailed', { error: goalErrorMessage(result.initialFailed, l.t) }),
+                  });
+                } else toastSaved(t('goals.toasts.created', { name }), l.t);
                 void reload();
                 if (result.goalId) open(result.goalId);
               }}

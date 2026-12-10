@@ -8,11 +8,11 @@ import { isCardInstallments, isLoanContainer } from '@finnit/core/debts/types';
 import { todayKey } from '@finnit/core/finance/dates';
 import { TwView } from '@finnit/ui-native/lib/tw';
 import { Segmented } from '@finnit/ui-native/components/ui/segmented';
-import { toast } from '@finnit/ui-native/components/ui/toaster';
 
 import type { MenuAction } from '@/components/shell/actions-menu';
 import { Screen } from '@/components/shell/screen';
 import { StickyGroup } from '@/components/shell/sticky';
+import { toastSaved } from '@/lib/feedback/toasts';
 import { useLocalizer } from '@/lib/i18n/i18n-provider';
 import { useAmountsVisibility } from '@/lib/privacy/amounts-visibility';
 import { emitTransactionsChanged } from '@/lib/transactions/events';
@@ -64,7 +64,7 @@ export function DebtDetailScreen() {
 
   // Reloads this screen too (it listens) and the lists that show movements.
   const changed = (message: string) => {
-    toast.success(message);
+    toastSaved(message, l.t);
     emitTransactionsChanged(null);
   };
   const { askDeleteCharge, askDeletePayment, askDeleteDebt } = useDebtDeletes(changed);

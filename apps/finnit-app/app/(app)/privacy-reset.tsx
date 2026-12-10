@@ -46,7 +46,7 @@ export default function PrivacyReset() {
     setError(null);
     try {
       await gql(RESET_PRIVACY_PIN_MUTATION, { token: validToken, pin });
-      toast.success(t('reset.doneTitle'));
+      toast.success(t('reset.doneTitle'), { description: t('reset.doneDescription') });
       close();
     } catch (e) {
       if (isPinResetLinkInvalid(e)) setLinkInvalid(true);

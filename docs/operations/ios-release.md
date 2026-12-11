@@ -26,10 +26,10 @@ Mark each item when it's done. Steps marked _(Claude)_ are code work in the repo
 **Build**
 
 - [ ] `eas build -p ios --profile production --auto-submit`; answer **Yes** to "Push Notifications" and accept "Sign in with Apple". It's the first build with `expo-updates` on the `production` channel: OTA updates only reach builds made after it (see "10. Over-the-air updates").
-- [ ] Merge the release pipeline (`apps/finnit-app/.eas/workflows/`) to `main`: `testers.yml` finds no `testflight` build for the fingerprint, so it makes the first one on the `testflight` channel and submits it to TestFlight (see "11. Release pipeline"). Testers move to it: from then on they get code only from `main`.
-- [ ] Merge a JavaScript-only change to `main`: `testers.yml` publishes it to the `testflight` channel. Check it arrives on the testflight build (up to two cold starts, or the "Reiniciar" banner), then run `release.yml` (or `pnpm update:promote`) and check the production build.
+- [ ] Merge the release pipeline (`.github/workflows/ios-testers.yml`, `release-app.yml`, `apps/finnit-app/scripts/ci/`) to `main`: "iOS TestFlight testers" finds no `testflight` build for the fingerprint, so it makes the first one on the `testflight` channel and submits it to TestFlight (see "11. Release pipeline"). Testers move to it: from then on they get code only from `main`.
+- [ ] Merge a JavaScript-only change to `main`: "iOS TestFlight testers" publishes it to the `testflight` channel. Check it arrives on the testflight build (up to two cold starts, or the "Reiniciar" banner), then run "Release app to the App Store" (or `pnpm update:promote`) and check the production build.
 - [ ] Send yourself a push from the app (e.g. a card reminder) and check it arrives on the TestFlight build.
-- [ ] Version bump after store releases ("11. Release pipeline" → "Versioning"): create the fine-grained GitHub token, store it as `GITHUB_DISPATCH_TOKEN` in EAS's `production` environment, and check that Actions can push to `testing`. Merge `.github/workflows/bump-app-version.yml` to `main` (repository_dispatch only runs workflows on the default branch).
+- [ ] Version bump after store releases ("11. Release pipeline" → "Versioning"): check that Actions can push to `testing` and merge `.github/workflows/bump-app-version.yml` to `main` (dispatched workflows only run once they are on the default branch).
 
 **TestFlight**
 
@@ -93,7 +93,7 @@ eas env:push --environment production --path .env.production
 
 - `eas.json` has four profiles:
   - `production`: `distribution: store`, `production` environment, `APP_VARIANT=production`, `autoIncrement`, update channel `production`. The build that goes to App Store review.
-  - `testflight`: extends `production` with update channel `testflight`. A store build too (same App Store Connect app), for TestFlight testers: they get every change from `main` before the store does. Built and submitted by the `testers.yml` workflow.
+  - `testflight`: extends `production` with update channel `testflight`. A store build too (same App Store Connect app), for TestFlight testers: they get every change from `main` before the store does. Built and submitted by the "iOS TestFlight testers" GitHub workflow.
   - `development`: dev client, internal distribution, `development` environment, `APP_VARIANT=development` (Finnit Dev).
   - `beta`: internal distribution, `preview` environment, `APP_VARIANT=beta` (Finnit Beta).
 
@@ -111,7 +111,7 @@ cd apps/finnit-app
 eas build -p ios --profile production --auto-submit   # or --profile testflight (channel testflight)
 ```
 
-Normally the workflows in "11. Release pipeline" run these builds; by hand is for the first setup or when the workflows can't.
+Normally the GitHub workflows in "11. Release pipeline" start these builds; by hand is for the first setup or when the workflows can't. To build without Expo's build servers, see "11. Release pipeline" → "Local build".
 
 The first time is interactive:
 
@@ -219,9 +219,9 @@ node -e "process.stdout.write(require('zlib').brotliDecompressSync(require('fs')
 
 ## 9. Later builds
 
-- **Native change** (a library with native code, `app.json`, `plugins/`, the SDK): merging it to `main` makes a new `testflight` build (`testers.yml`); running `release.yml` on the same commit makes the `production` one. Two builds per native change. By hand: `eas build -p ios --profile testflight --auto-submit` and `--profile production`. The build number goes up on its own.
+- **Native change** (a library with native code, `app.json`, `plugins/`, the SDK): merging it to `main` makes a new `testflight` build (`ios-testers.yml`); running "Release app to the App Store" afterwards makes the `production` one. Two builds per native change. By hand: `eas build -p ios --profile testflight --auto-submit` and `--profile production`. The build number goes up on its own.
 - **JavaScript, styles or assets only:** no build; publish an OTA update (next section).
-- **New visible version:** automatic after each store binary (`release.yml` → `bump_version`, see "11. Release pipeline" → "Versioning"); by hand, GitHub → Actions → **Bump app version**.
+- **New visible version:** automatic after each store binary (`release-app.yml` starts `bump-app-version.yml`, see "11. Release pipeline" → "Versioning"); by hand, GitHub → Actions → **Bump app version**.
 - **Variables:** if they changed, `eas env:push` before building.
 
 ## 10. Over-the-air updates (EAS Update)
@@ -234,9 +234,9 @@ The production variant ships with `expo-updates` (`app.config.ts` → `updates`,
 
 **Channels.** Each store build carries its channel, fixed at build time: the `testflight` profile → channel `testflight`, `production` → channel `production`. Each channel points to the EAS branch of the same name.
 
-**Testers on the testflight build.** Both profiles upload to the same App Store Connect app, so TestFlight shows both builds. Keep internal testers on testflight builds (add builds to their group by hand instead of automatic distribution, or install the testflight build number) and choose the production build for App Store review. Build both from the same commit, so they share the fingerprint and an update promoted from testflight fits production (`release.yml` run with `--ref` on that commit does it).
+**Testers on the testflight build.** Both profiles upload to the same App Store Connect app, so TestFlight shows both builds. Keep internal testers on testflight builds (add builds to their group by hand instead of automatic distribution, or install the testflight build number) and choose the production build for App Store review. Build both from the same native code, so they share the fingerprint and an update promoted from testflight fits production (`release-app.yml` builds `main`: run it before a later native change lands there).
 
-**Publishing.** Normally `testers.yml` publishes every change merged to `main` to the `testflight` channel and `release.yml` promotes it ("11. Release pipeline"). By hand (in `apps/finnit-app`; the scripts set `APP_VARIANT=production` and `--environment production` so the bundle gets the same variables and fingerprint as the store builds; iOS only for now):
+**Publishing.** Normally `ios-testers.yml` publishes every change merged to `main` to the `testflight` channel and `release-app.yml` promotes it ("11. Release pipeline"). By hand (in `apps/finnit-app`; the scripts set `APP_VARIANT=production` and `--environment production` so the bundle gets the same variables and fingerprint as the store builds; iOS only for now):
 
 ```bash
 pnpm update:testflight --message "Fix the payments calendar"   # 1. publish to the testflight branch
@@ -250,71 +250,78 @@ pnpm update:promote                                            # 3. republish th
 
 **Debugging an update that doesn't arrive:** check that the update and the build share the platform and runtime version (Expo dashboard → the build and the update show the fingerprint), that the build has the expected channel (`eas build:list`), the channel→branch mapping (`eas channel:view production`), and close the app completely twice.
 
-## 11. Release pipeline (EAS Workflows)
+## 11. Release pipeline (GitHub Actions)
 
 Four apps, one flow. Testers get code only from `main`, after the production API deployed it; pushes to `testing` start nothing for the app.
 
 | App | Variant | Build profile | Built | OTA channel | EAS environment | API |
 |---|---|---|---|---|---|---|
-| Finnit (App Store) | `production` | `production` | EAS, released by hand (`release.yml`) | `production` | `production` | production |
-| Finnit (TestFlight testers, "staging") | `production` | `testflight` | EAS, automatic from `main` (`testers.yml`) | `testflight` | `production` | production |
+| Finnit (App Store) | `production` | `production` | EAS, released by hand (`release-app.yml`) | `production` | `production` | production |
+| Finnit (TestFlight testers, "staging") | `production` | `testflight` | EAS, automatic from `main` (`ios-testers.yml`) | `testflight` | `production` | production |
 | Finnit Beta | `beta` | `beta` | local Release (`pnpm app:install`) | — | `preview` | production by default |
 | Finnit Dev | `development` | `development` | local Debug + Metro | — | `development` | `.env.development` |
 
-The workflows live in `apps/finnit-app/.eas/workflows/` and run on Expo's servers (the GitHub repository is connected in expo.dev with base directory `apps/finnit-app`). Check one after editing it with `npx eas-cli workflow:validate .eas/workflows/<file>.yml`.
+GitHub Actions orchestrates everything; only the build itself runs on EAS (it spends build credits, not Expo's CI/CD minutes, whose free 60 minutes the old EAS Workflows used up), and OTA updates are exported on the GitHub runner. The workflows are `.github/workflows/ios-testers.yml` and `.github/workflows/release-app.yml`, with their helper scripts in `apps/finnit-app/scripts/ci/`. Both need the GitHub secret `EXPO_TOKEN` in the `production` environment: in expo.dev → karlhub → Access tokens → Robot users, create one (e.g. `github-actions`, role **Developer**) and its token; keep it apart from the API's push `EXPO_ACCESS_TOKEN`, so revoking one never breaks the other. The repository's GitHub integration in expo.dev is no longer needed for this (there is no `.eas/workflows/`); disconnecting it is optional.
 
-**`testers.yml`** runs on every push to `main` that touches `apps/finnit-app/`, `packages/core/`, `packages/ui-native/`, `packages/rules/`, `packages/bank-connect/` or `pnpm-lock.yaml`:
+**`ios-testers.yml`** ("iOS TestFlight testers") runs on every push to `main` that touches `apps/finnit-app/`, `packages/core/`, `packages/ui-native/`, `packages/rules/`, `packages/bank-connect/` or `pnpm-lock.yaml`:
 
-1. `wait_api`: finds the last commit up to the pushed one that touched the API (the paths `.github/workflows/deploy-api.yml` deploys on) and polls the production API's `GET /health` every 30 s until its `commit` is that one (or a later one that contains it). The API's address comes from `EXPO_PUBLIC_GRAPHQL_URL` in EAS's `production` environment; `/health` reports the image's `GIT_SHA`, which `deploy-api.yml` passes as a build argument. It fails after 30 minutes: check the Deploy API run on GitHub, then re-run the workflow from the Expo dashboard.
-2. `fingerprint` (iOS, `production` environment) → `get_build`: a `testflight` build with that fingerprint.
-3. None (native code changed): `build` with the `testflight` profile, then `submit` with the `testflight` submit profile (TestFlight). Otherwise: `update` on channel `testflight` (`production` environment).
+1. Waits for the production API (`scripts/ci/wait-for-api.sh`, run through `eas env:exec production` for `EXPO_PUBLIC_GRAPHQL_URL`): finds the last commit up to the pushed one that touched the API (the paths `.github/workflows/deploy-api.yml` deploys on) and polls the production API's `GET /health` every 30 s until its `commit` is that one (or a later one that contains it). `/health` reports the image's `GIT_SHA`, which `deploy-api.yml` passes as a build argument. It fails after 30 minutes: check the Deploy API run, then re-run this one.
+2. Computes the iOS fingerprint and looks for a `testflight` build with it (`scripts/ci/find-build.sh testflight`: `eas fingerprint:generate` + `eas build:list --fingerprint-hash`).
+3. None (native code changed): `eas build -p ios --profile testflight --auto-submit --no-wait` (EAS builds it and submits it to TestFlight; the run links the build in its summary). Otherwise: `eas update --channel testflight --environment production`.
 
-It also runs by hand: **Actions → Build for TestFlight → Run workflow** (`.github/workflows/build-testflight.yml`, same `EXPO_TOKEN` secret as below). "Force a native build" (checked by default) passes `mode=build`: a new `testflight` build and its submission even when an OTA update would do (e.g. to give testers a fresh binary). Unchecked (`mode=auto`) it behaves like a push. From a terminal: `eas workflow:run .eas/workflows/testers.yml --ref main -F mode=build`.
+It also runs by hand: **Actions → iOS TestFlight testers → Run workflow**. Unchecked it behaves like a push; **"Force a native build"** makes a new `testflight` build and its submission even when an OTA update would do (e.g. to give testers a fresh binary).
 
-**`release.yml`** publishes what the testers approved. It only runs by hand, usually from GitHub: **Actions → Release app to the App Store → Run workflow** (`.github/workflows/release-app.yml`: pick the version bump; it runs `release.yml` on `main` and links the EAS run in the summary). It needs the GitHub secret `EXPO_TOKEN` in the `production` environment: in expo.dev → karlhub → Access tokens → Robot users, create one (e.g. `github-actions`, role **Developer**) and its token; keep it apart from the API's push `EXPO_ACCESS_TOKEN`, so revoking one never breaks the other. From a terminal:
+**`release-app.yml`** ("Release app to the App Store") publishes what the testers approved. It only runs by hand: **Actions → Release app to the App Store → Run workflow** (pick the version bump). It checks out `main`, computes the fingerprint and looks for a `production` build with it (`scripts/ci/find-build.sh production`):
 
-```bash
-cd apps/finnit-app
-eas workflow:run .eas/workflows/release.yml --ref main   # or --ref <the commit the testers have>
-```
+- None (native code changed since the last store build): `eas build -p ios --profile production --auto-submit --wait` (submitted to App Store Connect; send it to review there by hand, "7. Ready for App Store review"), then it starts `bump-app-version.yml` ("Versioning"). Run it while `main` still has the testers' native code, so the store build matches theirs.
+- One exists: it republishes the latest `testflight` update for that runtime to channel `production` (`scripts/ci/promote-update.sh`: `eas update:republish --group <id> --destination-channel production`): the same bundle testers have, no new export. With no `testflight` update for that runtime, there is nothing to promote and it ends. `pnpm update:promote` does the same by hand and lets you pick the update.
 
-`--ref` runs it on that branch, tag or commit as it is in GitHub (without it, EAS uploads the local folder). It computes the fingerprint and looks for a `production` build with it:
-
-- None (native code changed since the last store build): `build` with the `production` profile and `submit` to App Store Connect. Send it to review there by hand ("7. Ready for App Store review"). Run it on the commit the testers' build came from, so the store build has exactly their native code.
-- One exists: it republishes the latest `testflight` update for that runtime to channel `production` (`eas update:republish --group <id> --destination-channel production`): the same bundle testers have, no new export. With no `testflight` update for that runtime, there is nothing to promote and it ends. `pnpm update:promote` does the same by hand and lets you pick the update.
-
-To ship a new store binary even when the native code didn't change, check **"Force a native build"** in the GitHub form (or add `-F mode=build`): it builds and submits instead of promoting the update, then bumps the version like any new binary.
+To ship a new store binary even when the native code didn't change, check **"Force a native build"**: it builds and submits instead of promoting the update, then bumps the version like any new binary.
 
 So a native change costs two builds (testflight, then production), and an OTA update goes to testers first and reaches the store unchanged.
 
-**First run.** The first merge to `main` with this pipeline finds no `testflight` build (the profile is new), so it builds one and submits it: testers move to the `testflight` channel by installing that build. Updates published to the old `preview` channel no longer reach anyone new; the `preview` channel and branch can be deleted in the Expo dashboard once no tester uses an old preview build. The same merge redeploys the API (the Dockerfile and `deploy-api.yml` changed), so `/health` reports `commit` from then on; until it does, `wait_api` keeps waiting.
+**First run.** The first merge to `main` with this pipeline finds no `testflight` build (the profile is new), so it builds one and submits it: testers move to the `testflight` channel by installing that build. Updates published to the old `preview` channel no longer reach anyone new; the `preview` channel and branch can be deleted in the Expo dashboard once no tester uses an old preview build. Until the API redeploys with `GIT_SHA`, `/health` reports no `commit` and the wait keeps waiting.
 
 **Names.** EAS's `preview` **environment** is Finnit Beta's (its local Release builds and the `beta` profile); no build profile or channel is called `preview` anymore.
+
+### Local build
+
+To build a store binary on the Mac instead of Expo's build servers (no CI minutes and no build credits; needs Xcode, CocoaPods, `eas login` and the credentials EAS manages, which it downloads):
+
+```bash
+cd apps/finnit-app
+pnpm app:store                                   # asks TestFlight or App Store, and whether to upload it
+pnpm app:store --profile testflight --submit     # the same without questions
+```
+
+`scripts/store-build.mjs` runs `eas build --local` with the variables of EAS's `production` environment (never local `.env` files), leaves the `.ipa` in `dist/` and, if asked, uploads it with `eas submit`. By hand:
+
+```bash
+eas build -p ios --profile testflight --local --output ./finnit-testflight.ipa   # or --profile production
+eas submit -p ios --profile testflight --path ./finnit-testflight.ipa           # or upload it with Apple's Transporter app
+```
+
+The build number still comes from EAS (`appVersionSource: remote`) and the binary carries its profile's update channel like a cloud build. A local build isn't listed in EAS, so the workflows don't see it: the next run with that native code still starts a cloud build, and a local `production` binary doesn't bump the version (run **Bump app version** by hand).
 
 ### Versioning
 
 iOS has two numbers: the **version** (`expo.version` in `apps/finnit-app/app.json`, what the App Store shows, e.g. `1.1.0`) and the **build number** (EAS keeps it remotely and bumps it on every build: `cli.appVersionSource: "remote"`). Once a version is released, App Store Connect rejects new builds with it, TestFlight builds included. So the version moves on right after each store binary:
 
-- **Who bumps, when:** `release.yml`, only when it took the native path (new `production` build submitted to the App Store). Its last job, `bump_version`, sends a `repository_dispatch` (`app-store-release`, payload `{ bump, version_released }`) to GitHub, and `.github/workflows/bump-app-version.yml` bumps `app.json` on **`testing`** and pushes `chore(mobile): bump app version to X.Y.Z` there. Promoting an OTA update bumps nothing (no new binary).
+- **Who bumps, when:** `release-app.yml`, only when it took the native path (new `production` build submitted to the App Store). Its last step starts `.github/workflows/bump-app-version.yml` with `gh workflow run` (inputs `bump`, `version_released`; the job's `GITHUB_TOKEN` has `actions: write`), which bumps `app.json` on **`testing`** and pushes `chore(mobile): bump app version to X.Y.Z` there. Promoting an OTA update bumps nothing (no new binary).
 - **Why `testing`:** `main` is reset to testing's commit on every release, so a commit made only on `main` would be lost. The bump reaches `main` with the next release merge.
-- **Which part:** minor by default (`1.0.0` → `1.1.0`). For another one: `eas workflow:run .eas/workflows/release.yml --ref main -F bump=patch` (or `major`). It's only used when a new binary is submitted.
+- **Which part:** minor by default (`1.0.0` → `1.1.0`). For another one, pick `patch` or `major` in the "Release app to the App Store" form. It's only used when a new binary is submitted.
 - **Twice for one release:** when `app.json` is already past the released version, the GitHub workflow does nothing. When it is behind it, it bumps from the released version.
-- **The released version** is `app.json`'s version at the commit `release.yml` built.
-- **The version is not part of the runtime fingerprint.** `@expo/fingerprint`'s default (`balanced`) preset leaves `version`, `ios.buildNumber` and `android.versionCode` out, and a check with only `version` changed gives the same hash. So the next push to `main` after a bump still sends an **OTA update** to the testers' existing build (which keeps showing the old version in Ajustes), and `release.yml` promotes it to the store without a new binary. The new version appears on the next native change: its `testflight` build and the next `production` build carry it. A store binary with only a new version (no native change) isn't something `release.yml` does; build it by hand (`eas build -p ios --profile production --auto-submit`).
+- **The released version** is `app.json`'s version at the commit `release-app.yml` built.
+- **The version is not part of the runtime fingerprint.** `@expo/fingerprint`'s default (`balanced`) preset leaves `version`, `ios.buildNumber` and `android.versionCode` out, and a check with only `version` changed gives the same hash. So the next push to `main` after a bump still sends an **OTA update** to the testers' existing build (which keeps showing the old version in Ajustes), and `release-app.yml` promotes it to the store without a new binary. The new version appears on the next native change: its `testflight` build and the next `production` build carry it. A store binary with only a new version (no native change) needs "Force a native build" in `release-app.yml`, or build it by hand (`eas build -p ios --profile production --auto-submit`).
 - **If the review rejects a binary** and a new one is needed, it is built with the already-bumped version: change the version of the App Store Connect version record to match before submitting it for review.
 - **Where to see it:** the app's Ajustes footer shows the binary's version and build (`1.1.0 (12)`) and the bundle it runs: "Actualización 3f2a1c · 5 dic" (a downloaded update, plus its channel when it isn't `production`), "Actualización incluida en la app" (the build's own bundle), or the local build / development for Finnit Beta and Finnit Dev.
 
 **Setup (once):**
 
-1. GitHub → Settings → Developer settings → Fine-grained personal access tokens → Generate new token: resource owner your account, **Only select repositories** → `finnit-assistant`, Repository permissions → **Contents: Read and write** (what `POST /repos/{owner}/{repo}/dispatches` requires; Metadata: read is added automatically). Pick an expiration and put a reminder to renew it.
-2. Store it in EAS's `production` environment as a secret (in `apps/finnit-app`):
+No token to create: `release-app.yml` starts the bump with its own `GITHUB_TOKEN` (`actions: write`). The EAS secret `GITHUB_DISPATCH_TOKEN` the old EAS workflow used is no longer needed; delete it from EAS's `production` environment (`eas env:delete`) and revoke the fine-grained token.
 
-   ```bash
-   eas env:set --environment production --name GITHUB_DISPATCH_TOKEN --value <token> --visibility secret
-   ```
+1. Let the workflow push to `testing`: Settings → Actions → General → Workflow permissions can stay read-only (the workflow asks for `contents: write` itself), but if `testing` has a branch protection rule or ruleset that blocks direct pushes, add **GitHub Actions** (the `github-actions[bot]` app) to its bypass list.
+2. Merge `.github/workflows/bump-app-version.yml` to `main`: GitHub only lists dispatched workflows that are on the default branch.
 
-3. Let the workflow push to `testing`: Settings → Actions → General → Workflow permissions can stay read-only (the workflow asks for `contents: write` itself), but if `testing` has a branch protection rule or ruleset that blocks direct pushes, add **GitHub Actions** (the `github-actions[bot]` app) to its bypass list.
-4. Merge `.github/workflows/bump-app-version.yml` to `main`: GitHub only runs `repository_dispatch` workflows from the default branch.
-
-**If the bump fails or the token is missing:** the store submission already happened; only `bump_version` fails, and its log says what to do. Bump by hand: GitHub → Actions → **Bump app version** → Run workflow, choose the part and type the released version (optional; with it, a bump that already happened isn't repeated). The same script runs locally: `node .github/scripts/bump-app-version.mjs minor 1.0.0` (`APP_JSON=<path>` for another file).
+**If the bump fails:** the store submission already happened; only the "Bump the app version on testing" step (or the Bump app version run) fails. Bump by hand: GitHub → Actions → **Bump app version** → Run workflow, choose the part and type the released version (optional; with it, a bump that already happened isn't repeated). The same script runs locally: `node .github/scripts/bump-app-version.mjs minor 1.0.0` (`APP_JSON=<path>` for another file).
 

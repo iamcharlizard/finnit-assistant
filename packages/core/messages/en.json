@@ -459,24 +459,6 @@
     "next": "Next month"
   },
   "dashboard": {
-    "toastDemo": {
-      "title": "Try notices (temporary)",
-      "success": "Success",
-      "error": "Error",
-      "warning": "Warning",
-      "info": "Info",
-      "update": "Update",
-      "sync": "Sync",
-      "position": "Position",
-      "successTitle": "Changes saved",
-      "successBody": "The movement was saved and your balances are up to date.",
-      "errorTitle": "Couldn't save",
-      "errorBody": "Check your connection and try again. If it keeps happening, tell us from Help and support so we can look into it.",
-      "warningTitle": "Check this payment",
-      "warningBody": "The amount differs from previous months.",
-      "infoTitle": "You have movements to categorize",
-      "syncBody": "The server refused these changes. Open them to edit or discard them."
-    },
     "noAccountsTitle": "You don't have any accounts yet",
     "noAccountsDescription": "Connect your bank to see your balances here.",
     "noAccountsDescriptionManual": "Add an account to see your balances here.",

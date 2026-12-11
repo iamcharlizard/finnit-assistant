@@ -63,8 +63,9 @@ jobs:
           platforms: linux/arm64
           load: true
           tags: finnit-api:ci
-          # GET /health reports it as `commit`; the app's EAS workflow
-          # (apps/finnit-app/.eas/workflows/testers.yml) waits for it.
+          # GET /health reports it as `commit`; the app's testers workflow
+          # (ios-testers.yml, apps/finnit-app/scripts/ci/wait-for-api.sh)
+          # waits for it.
           build-args: |
             GIT_SHA=${{ github.sha }}
           cache-from: type=gha,scope=finnit-api

@@ -24,7 +24,8 @@
 // version afterwards.
 
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, realpathSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { emitKeypressEvents } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -125,7 +126,21 @@ const ipa = join(APP_DIR, 'dist', `finnit-${profile}-${stamp}.ipa`);
 // Like the cloud build: the variables come from EAS's `production`
 // environment (eas.json), never from local .env files; pod install needs a
 // UTF-8 LANG.
-const env = { ...process.env, APP_VARIANT: 'production', EXPO_NO_DOTENV: '1', LANG: process.env.LANG?.includes('UTF-8') ? process.env.LANG : 'en_US.UTF-8' };
+// EAS copies the project to a working folder, by default under /var/folders.
+// /var is a symlink to /private/var and Xcode reports the project's folder
+// as /var/…, so the widget bundle (expo-widgets) imports widgets/*.tsx by
+// one path while Metro knows it by the other ("Unable to resolve module
+// …/widgets/payments-calendar.tsx"). A folder without symlinks avoids it.
+const workingDir = join(realpathSync(homedir()), 'Library', 'Caches', 'finnit-eas-build');
+rmSync(workingDir, { recursive: true, force: true });
+mkdirSync(workingDir, { recursive: true });
+const env = {
+  ...process.env,
+  APP_VARIANT: 'production',
+  EXPO_NO_DOTENV: '1',
+  LANG: process.env.LANG?.includes('UTF-8') ? process.env.LANG : 'en_US.UTF-8',
+  EAS_LOCAL_BUILD_WORKINGDIR: workingDir,
+};
 
 console.log(`\n\x1b[1mBuilding Finnit (${profile}) on this Mac\x1b[0m → ${relative(process.cwd(), ipa)}`);
 const built = await run([...eas, 'build', '-p', 'ios', '--profile', profile, '--local', '--output', ipa], env);

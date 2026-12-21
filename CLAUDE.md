@@ -213,6 +213,7 @@ Migrations with hand-edited SQL wrap their body in `BEGIN; … COMMIT;`: Prisma 
 | `docs/architecture/database-monorepo-integration.md` | DB ↔ API integration guide |
 | `docs/operations/deployment.md` | API deployment (Dokploy + GitHub Actions) and rollback |
 | `docs/operations/ios-release.md` | Publishing the iOS app with EAS: setup, build and submit to TestFlight, testers, App Store review readiness, reading failed build logs |
+| `docs/operations/android-release.md` | Publishing the Android app with EAS: Play Console, internal → closed testing (12 testers / 14 days), FCM push, signing keys and Google Sign-In, local/cloud/GitHub builds |
 | `docs/reviews/` | Pull request reviews, one file per PR (`pr-<n>-review.md`): findings by commit and severity, and how each was resolved |
 | `docs/product/screens.md` | Screen board: per screen (mobile and web) whether it's built (Claude marks it), reviewed by the user (only the user marks it, with a date) and what's pending; plus general pending items. Update "Built" and "Pending" when a screen changes; never "Reviewed" |
 | `docs/product/app-sitemap.md` | Mobile app sitemap for the pre-tester review: every screen/sheet with route, file, contents, actions, states and unfinished bits, plus a checklist (Ready / Missing / Extra are the user's). Update a screen's block when it changes |

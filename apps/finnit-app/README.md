@@ -125,6 +125,7 @@ Finnit Beta, Finnit Dev and the TestFlight app are three different apps: install
 ## Publishing to TestFlight (EAS)
 
 Full guide (prerequisites, testers, Apple review, what to do when a build fails): [`docs/operations/ios-release.md`](../../docs/operations/ios-release.md).
+Android (Google Play testing tracks, FCM, signing): [`docs/operations/android-release.md`](../../docs/operations/android-release.md).
 
 The TestFlight build is compiled in Expo's cloud (EAS Build) with the `production` profile in `eas.json` (the build for App Store review; `testflight` is the same build on the `testflight` update channel, for testers, see "Updates (OTA)"). It talks to the **production** API and takes its variables from EAS's `production` environment, not from the `.env` files (they aren't uploaded because they're in `.gitignore`). EAS keeps the build number and bumps it on its own.
 

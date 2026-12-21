@@ -30,6 +30,7 @@ Every document is in English (see the documentation rule in the root `CLAUDE.md`
 
 - [deployment.md](./operations/deployment.md) — API, OCR and web deployment (Dokploy, GitHub Actions, Vercel), database copies and rollback.
 - [ios-release.md](./operations/ios-release.md) — publishing the iOS app with EAS: TestFlight, testers, App Store review, failed build logs.
+- [android-release.md](./operations/android-release.md) — publishing the Android app with EAS: Google Play internal and closed testing, FCM push, signing and Google Sign-In, production access.
 
 ## testing/ — on-device test plans
 

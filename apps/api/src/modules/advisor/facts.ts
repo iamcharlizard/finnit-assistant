@@ -96,7 +96,7 @@ export class FactRegistry {
 
   number(
     value: number,
-    unit?: 'months' | 'days' | 'count' | 'points',
+    unit?: 'months' | 'days' | 'count' | 'points' | 'mxnPerUsd',
   ): FactRef {
     return this.add({ kind: 'number', value, ...(unit ? { unit } : {}) });
   }

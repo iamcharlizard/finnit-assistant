@@ -27,7 +27,7 @@ flowchart LR
   T --> L[ConversationLoopService<br/>≤6 rounds, ≤6 tools/round, 90 s]
   L <-->|converse| AI[AiModelsService<br/>feature financial_advisor, fallbacks]
   AI <--> P[Anthropic · OpenAI · Gemini adapters]
-  L <-->|tool calls / results| R[AdvisorToolRegistry<br/>21 tools]
+  L <-->|tool calls / results| R[AdvisorToolRegistry<br/>22 tools]
   R --> S[FinancialHealthService · FinanceInputsService<br/>Budgets · Goals · CreditCards · Recurring · Essentials]
   R --> RU["@finnit/rules<br/>financial-health, affordability, payoff, ..."]
   R --> A[AdvisorActionsService<br/>proposals]
@@ -158,6 +158,7 @@ All tools run in the API, in the user's **primary currency** (other currencies a
 | `get_budget_status` | This month's budget per category: spent, left, % used | `BudgetsService.getBudgetSummary` | `table`, `bars` |
 | `get_goals_status` | Each goal's target, saved, needed per month, month reached at the current surplus and status | `GoalsService.findMany`, `goalFeasibility` | `table` |
 | `app_help(topic)` | How a part of Finnit works (accounts, movements, recurring, debts, cards, budgets, goals, bankSync, privacy, offline) | `help-topics.ts` (the apps show the same text as `advisor.help.<topic>`) | — |
+| `get_exchange_rate(kind?, date?, amount?, direction?)` | Banco de México's official peso-dollar rate, `dof` (default: published in the DOF, for obligations in dollars) or `fix`, on a day (default today; weekends and holidays take the last one published), and an amount converted (`usd_to_mxn` or `mxn_to_usd`; a figure from another tool goes in as its `v`). Not configured or not found → `unavailable`, no figure | `ExchangeRatesService.rateOn` (`apps/api/src/modules/exchange-rates/`) | `kpis` (rate as `number` with unit `mxnPerUsd`, 4 decimals) |
 | `propose_action(type, …)` | A change applied only on "Confirmar"; ends the turn | `AdvisorActionsService.propose` | `action` |
 
 Questions (`ask_user`): usage questions about a recurring expense (`used_this_month`, `shared`, `cheaper_plan`, `keep_priority`; need `recurringRef`) and affordability questions (`purchase_kind`, `purchase_need`). Options are fixed ids translated as `advisor.questions.<id>.*`; the model can't invent a question or an option. **Recurring cancellation flow:** unclassified expenses → `get_essentials_questionnaire` → `ask_user` one question at a time → saved and classified with the `recurring_essentials` AI feature → `list_recurring` → usage questions for dispensable / reducible items → `propose_action` pause or end with the monthly and yearly saving.
@@ -178,6 +179,10 @@ Questions (`ask_user`): usage questions about a recurring expense (`used_this_mo
 - **Health:** the score now and with the plan's spending (`financialHealth` with expenses = income − savings).
 
 The goal: GraphQL `savingsGoal` (`{ targetPct, suggestedPct, suggestedSource, currentPct, currency }`) and `setSavingsTarget(input: { targetPct })` (null clears it; `VALIDATION_ERROR` outside 1–80), JWT only, no flag; the advisor's `propose_action` `set_savings_target` saves it after the user confirms. Web: Ajustes → "Finanzas" → "Meta de ahorro"; mobile: Configuración → "Finanzas" (online only). Shared client code `@finnit/core/savings/goal`.
+
+### Exchange rates (Banxico)
+
+`ExchangeRatesService` (`apps/api/src/modules/exchange-rates/`) reads Banco de México's SIE API (`GET {BANXICO_API_URL}/series/SF60653,SF43718/datos/{from}/{to}`, header `Bmx-Token: BANXICO_TOKEN`, 15 s) and stores the figures in `ExchangeRate` (global; unique per series and day; not synced). Series: `SF60653` = the rate published in the DOF ("para solventar obligaciones denominadas en moneda extranjera", by publication date), `SF43718` = FIX (by determination date). It refreshes the last 10 days on start and on weekdays at 13:20 and 19:20 Mexico City; `rateOn(kind, day)` returns the latest stored figure on or before the day and, when the stored one is more than 4 days older (or there is none), fetches the 10 days before it once. Without `BANXICO_TOKEN` it only serves what is stored (nothing, normally) and never calls Banxico.
 
 ## Financial health ("termómetro")
 

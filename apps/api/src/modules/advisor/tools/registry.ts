@@ -10,6 +10,7 @@ import { CreditCardsService } from '../../credit-cards/credit-cards.service';
 import { BudgetsService } from '../../budgets/budgets.service';
 import { GoalsService } from '../../goals/goals.service';
 import { SpendingPlanService } from '../../financial-health/spending-plan.service';
+import { ExchangeRatesService } from '../../exchange-rates/exchange-rates.service';
 import { AdvisorActionsService } from '../actions/advisor-actions.service';
 import { proposeActionTool } from './actions.tool';
 import { affordabilityTool } from './affordability.tool';
@@ -19,6 +20,7 @@ import { cashCrunchTool } from './cash-crunch.tool';
 import { cashFlowTool } from './cash-flow.tool';
 import { debtsTool } from './debts.tool';
 import { emergencyTool } from './emergency.tool';
+import { exchangeRateTool } from './exchange-rate.tool';
 import { financialHealthTool } from './financial-health.tool';
 import { goalsTool } from './goals.tool';
 import { helpTool } from './help.tool';
@@ -55,6 +57,7 @@ export function buildTools(deps: ToolDeps): AdvisorTool[] {
     cashCrunchTool(deps),
     budgetsTool(deps),
     goalsTool(deps),
+    exchangeRateTool(deps),
     helpTool(),
     proposeActionTool(deps),
   ];
@@ -76,6 +79,7 @@ export class AdvisorToolRegistry {
     goals: GoalsService,
     actions: AdvisorActionsService,
     plans: SpendingPlanService,
+    rates: ExchangeRatesService,
   ) {
     this.tools = new Map(
       buildTools({
@@ -89,6 +93,7 @@ export class AdvisorToolRegistry {
         goals,
         actions,
         plans,
+        rates,
       }).map((t) => [t.name, t]),
     );
   }

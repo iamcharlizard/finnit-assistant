@@ -125,6 +125,16 @@ function setup(over: Partial<ToolContext> = {}) {
     goals: { findMany: jest.fn().mockResolvedValue([]) },
     actions: { propose: jest.fn() },
     plans: null as unknown as SpendingPlanService,
+    rates: {
+      configured: jest.fn().mockReturnValue(true),
+      rateOn: jest.fn().mockResolvedValue({
+        kind: 'dof',
+        series: 'SF60653',
+        currency: 'USD',
+        date: '2026-12-04',
+        rate: 17.8452,
+      }),
+    },
   };
   deps.plans = new SpendingPlanService(prisma as never, deps.health as never);
   const memo = new Map<string, Promise<unknown>>();
@@ -490,5 +500,43 @@ describe('advisor tools', () => {
     await expect(
       tool('get_spending_plan').run(ctx, { savingsRate: 95 }),
     ).rejects.toBeInstanceOf(ToolInputError);
+  });
+
+  it('get_exchange_rate gives the DOF rate and converts an amount', async () => {
+    const { tool, ctx, deps } = setup();
+    const out = await tool('get_exchange_rate').run(ctx, { amount: 100 });
+    const v = (ref: unknown) => ctx.facts.all()[(ref as { f: string }).f];
+    expect(deps.rates.rateOn).toHaveBeenCalledWith('dof', '2026-12-07');
+    expect(v(out.data.rate)).toEqual({
+      kind: 'number',
+      value: 17.8452,
+      unit: 'mxnPerUsd',
+    });
+    expect(v(out.data.converted)).toEqual({
+      kind: 'money',
+      amount: 1784.52,
+      currency: 'MXN',
+    });
+    // The asked day had none (a weekend): the last one before it.
+    expect(out.data.note).toBeDefined();
+
+    const back = await tool('get_exchange_rate').run(ctx, {
+      kind: 'fix',
+      amount: 1784.52,
+      direction: 'mxn_to_usd',
+    });
+    expect(v(back.data.converted)).toMatchObject({
+      amount: 100,
+      currency: 'USD',
+    });
+    await expect(
+      tool('get_exchange_rate').run(ctx, { date: '2026-12-08' }),
+    ).rejects.toBeInstanceOf(ToolInputError);
+
+    deps.rates.rateOn.mockResolvedValue(null);
+    deps.rates.configured.mockReturnValue(false);
+    const none = await tool('get_exchange_rate').run(ctx, {});
+    expect(none.data.unavailable).toMatch(/not set up/);
+    expect(none.blocks).toBeUndefined();
   });
 });

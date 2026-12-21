@@ -29,7 +29,7 @@ export const percent = (value: number): AdvisorValue => ({
 
 export const count = (
   value: number,
-  unit: 'months' | 'days' | 'count' | 'points' = 'count',
+  unit: 'months' | 'days' | 'count' | 'points' | 'mxnPerUsd' = 'count',
 ): AdvisorValue => ({ kind: 'number', value, unit });
 
 export const day = (value: string): AdvisorValue => ({ kind: 'date', value });

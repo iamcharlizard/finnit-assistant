@@ -41,6 +41,7 @@ export const ADVISOR_TITLE_KEYS = prefixed('advisor.blocks.titles', [
   'movements',
   'spendingPlan',
   'cardBudget',
+  'exchangeRate',
 ] as const);
 
 /** Notes under a block: `advisor.blocks.notes.<name>`. */
@@ -55,6 +56,8 @@ export const ADVISOR_NOTE_KEYS = prefixed('advisor.blocks.notes', [
   /** values: { categories } (names the user said, e.g. "Transferencias") */
   'excludedCategories',
   'spendingPlanEstimate',
+  'rateDof',
+  'rateFix',
 ] as const);
 
 /** Table column labels: `advisor.blocks.columns.<name>`. */
@@ -155,6 +158,10 @@ export const ADVISOR_METRIC_KEYS = prefixed('advisor.blocks.metrics', [
   'fixedPayments',
   'everydaySpending',
   'savingsTarget',
+  'exchangeRate',
+  'rateDate',
+  'amountToConvert',
+  'convertedAmount',
 ] as const);
 
 /** Chart series: `advisor.blocks.series.<name>`. */

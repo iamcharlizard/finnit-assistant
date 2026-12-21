@@ -62,6 +62,10 @@ describe('advisor format', () => {
       formatValue({ kind: 'number', value: 7, unit: 'points' }, es),
       '7 puntos',
     );
+    assert.equal(
+      formatValue({ kind: 'number', value: 17.84526, unit: 'mxnPerUsd' }, es),
+      '17.8453 pesos por dólar',
+    );
     assert.equal(formatNumber(-0.04), '0');
   });
 

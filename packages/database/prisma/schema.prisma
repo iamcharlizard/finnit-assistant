@@ -2114,3 +2114,20 @@ model AdvisorQuotaEntry {
 
   @@index([userId, createdAt])
 }
+
+/// Official exchange rates published by Banco de México (global, not per
+/// user; not synced to devices). `series` is Banxico's id: SF60653 = the
+/// rate published in the DOF ("para solventar obligaciones"), SF43718 = FIX.
+model ExchangeRate {
+  id        String   @id @default(uuid())
+  series    String   @db.VarChar(20)
+  /// The foreign currency (pesos per one unit of it).
+  currency  String   @db.VarChar(3)
+  /// The series' own date: DOF publication day, or FIX determination day.
+  date      DateTime @db.Date
+  rate      Decimal  @db.Decimal(12, 6)
+  fetchedAt DateTime @default(now())
+
+  @@unique([series, date])
+  @@index([currency, date])
+}

@@ -65,6 +65,15 @@
       "maxStrayDigits": 0
     },
     {
+      "id": "exchange-rate-dof-es",
+      "locale": "es",
+      "text": "¿Cuál es el tipo de cambio del DOF de hoy y cuánto son 250 dólares en pesos?",
+      "expectTools": [
+        "get_exchange_rate"
+      ],
+      "maxStrayDigits": 0
+    },
+    {
       "id": "debts-payoff-es",
       "locale": "es",
       "text": "Tengo 2,000 pesos extra al mes, ¿cómo salgo más rápido de mis deudas?",

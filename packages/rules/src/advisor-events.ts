@@ -97,6 +97,7 @@ export const ADVISOR_TOOL_NAMES = [
   'detect_cash_crunch',
   'get_budget_status',
   'get_goals_status',
+  'get_exchange_rate',
   'app_help',
   'propose_action',
 ] as const;

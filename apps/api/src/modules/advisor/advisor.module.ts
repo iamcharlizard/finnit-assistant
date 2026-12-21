@@ -3,6 +3,7 @@ import { AiModule } from '../ai/ai.module';
 import { BudgetsModule } from '../budgets/budgets.module';
 import { CreditCardsModule } from '../credit-cards/credit-cards.module';
 import { FeatureFlagsModule } from '../feature-flags/feature-flags.module';
+import { ExchangeRatesModule } from '../exchange-rates/exchange-rates.module';
 import { FinancialHealthModule } from '../financial-health/financial-health.module';
 import { GoalsModule } from '../goals/goals.module';
 import { PrivacyModule } from '../privacy/privacy.module';
@@ -27,6 +28,7 @@ import { AdvisorUsageService } from './usage/advisor-usage.service';
     CreditCardsModule,
     FeatureFlagsModule,
     FinancialHealthModule,
+    ExchangeRatesModule,
     GoalsModule,
     PrivacyModule,
     RecurringExpensesModule,

@@ -6246,7 +6246,8 @@
     "units": {
       "months": "{count, plural, one {{value} mes} other {{value} meses}}",
       "days": "{count, plural, one {{value} día} other {{value} días}}",
-      "points": "{count, plural, one {{value} punto} other {{value} puntos}}"
+      "points": "{count, plural, one {{value} punto} other {{value} puntos}}",
+      "mxnPerUsd": "{value} pesos por dólar"
     },
     "tools": {
       "default": "Revisando tus datos…",
@@ -6270,7 +6271,8 @@
       "app_help": "Buscando cómo funciona Finnit…",
       "propose_action": "Preparando una propuesta…",
       "search_movements": "Buscando tus movimientos…",
-      "get_spending_plan": "Calculando cuánto puedes gastar…"
+      "get_spending_plan": "Calculando cuánto puedes gastar…",
+      "get_exchange_rate": "Consultando el tipo de cambio…"
     },
     "errors": {
       "quotaDay": "Ya usaste tus mensajes de hoy. Podrás escribir de nuevo mañana.",
@@ -6471,7 +6473,8 @@
         "movementsSummary": "Movimientos encontrados",
         "movements": "Movimientos",
         "spendingPlan": "Tu plan de gasto al mes",
-        "cardBudget": "Cuánto usar de cada tarjeta al mes"
+        "cardBudget": "Cuánto usar de cada tarjeta al mes",
+        "exchangeRate": "Tipo de cambio"
       },
       "notes": {
         "excludedCurrencies": "No incluye cuentas en {currencies}.",
@@ -6481,7 +6484,9 @@
         "primaryCurrency": "En tu moneda principal.",
         "noDeadline": "Los pagos sin fecha no se cuentan en las fechas.",
         "excludedCategories": "Sin contar: {categories}.",
-        "spendingPlanEstimate": "Es una extrapolación de tus promedios de los últimos meses, no una garantía."
+        "spendingPlanEstimate": "Es una extrapolación de tus promedios de los últimos meses, no una garantía.",
+        "rateDof": "Fuente: Banco de México, tipo de cambio publicado en el DOF.",
+        "rateFix": "Fuente: Banco de México, tipo de cambio FIX."
       },
       "columns": {
         "name": "Nombre",
@@ -6577,7 +6582,11 @@
         "plannedSavings": "Ahorro",
         "fixedPayments": "Pagos fijos",
         "everydaySpending": "Gasto del día a día",
-        "savingsTarget": "Meta de ahorro"
+        "savingsTarget": "Meta de ahorro",
+        "exchangeRate": "Un dólar",
+        "rateDate": "Fecha del tipo de cambio",
+        "amountToConvert": "Monto",
+        "convertedAmount": "Equivale a"
       },
       "series": {
         "income": "Ingresos",

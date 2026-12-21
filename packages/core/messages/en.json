@@ -6246,7 +6246,8 @@
     "units": {
       "months": "{count, plural, one {{value} month} other {{value} months}}",
       "days": "{count, plural, one {{value} day} other {{value} days}}",
-      "points": "{count, plural, one {{value} point} other {{value} points}}"
+      "points": "{count, plural, one {{value} point} other {{value} points}}",
+      "mxnPerUsd": "{value} pesos per dollar"
     },
     "tools": {
       "default": "Checking your data…",
@@ -6270,7 +6271,8 @@
       "app_help": "Looking up how Finnit works…",
       "propose_action": "Preparing a proposal…",
       "search_movements": "Looking through your movements…",
-      "get_spending_plan": "Working out how much you can spend…"
+      "get_spending_plan": "Working out how much you can spend…",
+      "get_exchange_rate": "Checking the exchange rate…"
     },
     "errors": {
       "quotaDay": "You've used today's messages. You can write again tomorrow.",
@@ -6471,7 +6473,8 @@
         "movementsSummary": "Movements found",
         "movements": "Movements",
         "spendingPlan": "Your monthly spending plan",
-        "cardBudget": "How much to use on each card a month"
+        "cardBudget": "How much to use on each card a month",
+        "exchangeRate": "Exchange rate"
       },
       "notes": {
         "excludedCurrencies": "Doesn't include accounts in {currencies}.",
@@ -6481,7 +6484,9 @@
         "primaryCurrency": "In your main currency.",
         "noDeadline": "Payments without a date aren't counted in the dates.",
         "excludedCategories": "Not counting: {categories}.",
-        "spendingPlanEstimate": "An extrapolation of your averages over the last months, not a guarantee."
+        "spendingPlanEstimate": "An extrapolation of your averages over the last months, not a guarantee.",
+        "rateDof": "Source: Banco de México, rate published in the DOF.",
+        "rateFix": "Source: Banco de México, FIX rate."
       },
       "columns": {
         "name": "Name",
@@ -6577,7 +6582,11 @@
         "plannedSavings": "Savings",
         "fixedPayments": "Fixed payments",
         "everydaySpending": "Everyday spending",
-        "savingsTarget": "Savings goal"
+        "savingsTarget": "Savings goal",
+        "exchangeRate": "One dollar",
+        "rateDate": "Rate date",
+        "amountToConvert": "Amount",
+        "convertedAmount": "Equals"
       },
       "series": {
         "income": "Income",

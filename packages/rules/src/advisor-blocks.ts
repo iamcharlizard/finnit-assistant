@@ -24,7 +24,8 @@ export type AdvisorValue =
   | {
       kind: 'number';
       value: number;
-      unit?: 'months' | 'days' | 'count' | 'points';
+      /** mxnPerUsd: an exchange rate, pesos per dollar (4 decimals). */
+      unit?: 'months' | 'days' | 'count' | 'points' | 'mxnPerUsd';
     }
   /** `YYYY-MM-DD` (a local day) or `YYYY-MM` (a month). */
   | { kind: 'date'; value: string }

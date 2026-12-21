@@ -27,11 +27,7 @@ export function SecuritySection({ user }: { user: AuthUser }) {
 
   return (
     <>
-      <SettingsSection
-        title={t('security')}
-        icon={ShieldCheck}
-        iconColor="var(--tertiary)"
-      >
+      <SettingsSection title={t('security')} icon={ShieldCheck} iconColor="var(--tertiary)">
         <SettingRow
           label={tp(hasPin ? 'change' : 'create')}
           description={tp('hint')}

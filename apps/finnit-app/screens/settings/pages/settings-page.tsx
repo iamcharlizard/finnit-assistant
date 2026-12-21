@@ -17,13 +17,7 @@ export type SettingsModule =
   | 'help';
 
 /** A Configuración module's screen: back arrow, its title, its sections. */
-export function SettingsPage({
-  module,
-  children,
-}: {
-  module: SettingsModule;
-  children: React.ReactNode;
-}) {
+export function SettingsPage({ module, children }: { module: SettingsModule; children: React.ReactNode }) {
   const t = useTranslations('settings.modules');
   return (
     <Screen title={t(`${module}.title`)} back withBottomNav={false}>

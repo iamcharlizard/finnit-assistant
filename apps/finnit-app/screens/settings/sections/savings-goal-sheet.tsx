@@ -1,11 +1,7 @@
 import * as React from 'react';
 import { useTranslations } from 'use-intl';
 
-import {
-  parseSavingsTarget,
-  saveSavingsTarget,
-  type ApiSavingsGoal,
-} from '@finnit/core/savings/goal';
+import { parseSavingsTarget, saveSavingsTarget, type ApiSavingsGoal } from '@finnit/core/savings/goal';
 import { requestErrorMessage } from '@finnit/core/graphql/request';
 import { Button } from '@finnit/ui-native/components/ui/button';
 import { NumberInput } from '@finnit/ui-native/components/ui/number-input';
@@ -35,8 +31,7 @@ export function SavingsGoalSheet({
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const parsed = parseSavingsTarget(text, l.t);
-  const fieldError =
-    text !== '' && 'error' in parsed ? parsed.error : undefined;
+  const fieldError = text !== '' && 'error' in parsed ? parsed.error : undefined;
   const canSave = 'value' in parsed && parsed.value !== goal.targetPct;
 
   async function save(targetPct: number | null) {
@@ -44,14 +39,7 @@ export function SavingsGoalSheet({
     setError(null);
     try {
       const saved = await saveSavingsTarget(gql, targetPct);
-      toastSaved(
-        t(
-          targetPct === null
-            ? 'settings.savingsGoal.cleared'
-            : 'settings.savingsGoal.saved',
-        ),
-        l.t,
-      );
+      toastSaved(t(targetPct === null ? 'settings.savingsGoal.cleared' : 'settings.savingsGoal.saved'), l.t);
       onSaved(saved);
     } catch (e) {
       setError(requestErrorMessage(e, l.t));
@@ -68,11 +56,7 @@ export function SavingsGoalSheet({
       closeLabel={t('common.close')}
       footer={
         <Button
-          label={
-            saving
-              ? t('settings.savingsGoal.saving')
-              : t('settings.savingsGoal.save')
-          }
+          label={saving ? t('settings.savingsGoal.saving') : t('settings.savingsGoal.save')}
           onPress={() => 'value' in parsed && void save(parsed.value)}
           disabled={!canSave || saving}
           className="w-full"

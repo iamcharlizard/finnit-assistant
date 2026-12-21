@@ -21,14 +21,8 @@ export function GuidesSection() {
   const { ctx, progress, setHidden } = useOnboarding();
 
   return (
-    <SettingsSection
-      title={t('help.guidesSection')}
-      icon={BookOpen}
-      iconColor="var(--brand)"
-    >
-      <Text className="text-sm text-on-surface-variant">
-        {t('help.guidesDescription')}
-      </Text>
+    <SettingsSection title={t('help.guidesSection')} icon={BookOpen} iconColor="var(--brand)">
+      <Text className="text-sm text-on-surface-variant">{t('help.guidesDescription')}</Text>
       {availableGuides(ctx).map((guide) => (
         <SettingRow
           key={guide.key}

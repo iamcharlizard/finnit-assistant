@@ -2,11 +2,7 @@ import * as React from 'react';
 import { useTranslations } from 'use-intl';
 import { PiggyBank, Wallet } from 'lucide-react-native';
 
-import {
-  fetchSavingsGoal,
-  savingsGoalView,
-  type ApiSavingsGoal,
-} from '@finnit/core/savings/goal';
+import { fetchSavingsGoal, savingsGoalView, type ApiSavingsGoal } from '@finnit/core/savings/goal';
 import { SettingRow } from '@finnit/ui-native/components/settings/setting-row';
 import { SettingsSection } from '@finnit/ui-native/components/settings/settings-section';
 import { Text } from '@finnit/ui-native/components/ui/text';
@@ -38,22 +34,14 @@ export function FinancesSection() {
   const view = goal ? savingsGoalView(goal, l.t) : null;
 
   return (
-    <SettingsSection
-      title={t('finances')}
-      icon={Wallet}
-      iconColor="var(--income)"
-    >
+    <SettingsSection title={t('finances')} icon={Wallet} iconColor="var(--income)">
       <SettingRow
         label={t('savingsGoal.title')}
         description={failed ? t('savingsGoal.loadError') : view?.description}
         icon={PiggyBank}
         onPress={goal ? () => setEditing(true) : undefined}
       >
-        {view ? (
-          <Text className="text-[13px] font-medium text-highlight">
-            {view.value}
-          </Text>
-        ) : null}
+        {view ? <Text className="text-[13px] font-medium text-highlight">{view.value}</Text> : null}
       </SettingRow>
       {editing && goal && view ? (
         <SavingsGoalSheet

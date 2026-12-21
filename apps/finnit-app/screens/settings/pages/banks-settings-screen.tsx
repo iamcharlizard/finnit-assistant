@@ -21,10 +21,7 @@ export function BanksSettingsScreen() {
           icon={Landmark}
           title={t('unavailableTitle')}
           description={t('unavailableBody')}
-          action={{
-            label: t('goToAccounts'),
-            onPress: () => router.navigate('/accounts'),
-          }}
+          action={{ label: t('goToAccounts'), onPress: () => router.navigate('/accounts') }}
         />
       ) : (
         <BanksSection />

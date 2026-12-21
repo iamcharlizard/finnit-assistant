@@ -10,11 +10,7 @@ import { SettingsSection } from '@finnit/ui-native/components/settings/settings-
 import { Text } from '@finnit/ui-native/components/ui/text';
 import { toast } from '@finnit/ui-native/components/ui/toaster';
 
-import {
-  useAuth,
-  type AppleLinkOutcome,
-  type AuthUser,
-} from '@/contexts/AuthContext';
+import { useAuth, type AppleLinkOutcome, type AuthUser } from '@/contexts/AuthContext';
 import { isAppleSignInAvailable } from '@/lib/apple-signin';
 import { useLocale } from '@/lib/i18n/i18n-provider';
 
@@ -43,17 +39,10 @@ export function AccountSection({ user }: { user: AuthUser }) {
     void isAppleSignInAvailable().then(setAppleAvailable);
   }, []);
 
-  function showAppleOutcome(
-    outcome: AppleLinkOutcome,
-    done: 'linked_toast' | 'unlinked_toast',
-  ) {
+  function showAppleOutcome(outcome: AppleLinkOutcome, done: 'linked_toast' | 'unlinked_toast') {
     if (outcome.cancelled) return;
     if (outcome.error) {
-      const title = ta(
-        done === 'linked_toast'
-          ? 'toasts.appleLinkFailed'
-          : 'toasts.appleUnlinkFailed',
-      );
+      const title = ta(done === 'linked_toast' ? 'toasts.appleLinkFailed' : 'toasts.appleUnlinkFailed');
       toast.error(title, { description: ta(`apple.errors.${outcome.error}`) });
     } else toast.success(ta(`apple.${done}`));
   }
@@ -80,44 +69,29 @@ export function AccountSection({ user }: { user: AuthUser }) {
   }
 
   function confirmDeletion() {
-    Alert.alert(
-      ta('delete.confirmTitle'),
-      ta('delete.confirmMessage', { days: DELETION_GRACE_DAYS }),
-      [
-        { text: tc('cancel'), style: 'cancel' },
-        {
-          text: ta('delete.confirm'),
-          style: 'destructive',
-          onPress: async () => {
-            setDeleting(true);
-            const deletion = await requestAccountDeletion();
-            if (!deletion) {
-              setDeleting(false);
-              toast.error(ta('toasts.deleteFailed'), {
-                description: ta('delete.error'),
-              });
-              return;
-            }
-            // Signed out by now: the alert shows over the login screen.
-            const date = new Intl.DateTimeFormat(intlLocale(locale), {
-              dateStyle: 'long',
-            }).format(new Date(deletion.deleteAfter));
-            Alert.alert(
-              ta('delete.doneTitle'),
-              ta('delete.doneMessage', { date }),
-            );
-          },
+    Alert.alert(ta('delete.confirmTitle'), ta('delete.confirmMessage', { days: DELETION_GRACE_DAYS }), [
+      { text: tc('cancel'), style: 'cancel' },
+      {
+        text: ta('delete.confirm'),
+        style: 'destructive',
+        onPress: async () => {
+          setDeleting(true);
+          const deletion = await requestAccountDeletion();
+          if (!deletion) {
+            setDeleting(false);
+            toast.error(ta('toasts.deleteFailed'), { description: ta('delete.error') });
+            return;
+          }
+          // Signed out by now: the alert shows over the login screen.
+          const date = new Intl.DateTimeFormat(intlLocale(locale), { dateStyle: 'long' }).format(new Date(deletion.deleteAfter));
+          Alert.alert(ta('delete.doneTitle'), ta('delete.doneMessage', { date }));
         },
-      ],
-    );
+      },
+    ]);
   }
 
   return (
-    <SettingsSection
-      title={ta('section')}
-      icon={UserRound}
-      iconColor="var(--brand)"
-    >
+    <SettingsSection title={ta('section')} icon={UserRound} iconColor="var(--brand)">
       <PasswordRow user={user} />
       <GoogleRow user={user} />
       {appleAvailable || user.hasApple ? (
@@ -125,9 +99,7 @@ export function AccountSection({ user }: { user: AuthUser }) {
           label={ta('apple.label')}
           description={ta(user.hasApple ? 'apple.linked' : 'apple.notLinked')}
           icon={UserRound}
-          onPress={
-            appleBusy || !appleAvailable ? undefined : () => void toggleApple()
-          }
+          onPress={appleBusy || !appleAvailable ? undefined : () => void toggleApple()}
         >
           {user.hasApple ? (
             <Text weight="medium" className="text-[13px] text-income">

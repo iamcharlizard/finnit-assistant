@@ -13,18 +13,12 @@ export function BanksSection() {
   const router = useRouter();
   if (useBankSyncState() === 'off') return null;
   return (
-    <SettingsSection
-      title={t('banks')}
-      icon={Landmark}
-      iconColor="var(--brand)"
-    >
+    <SettingsSection title={t('banks')} icon={Landmark} iconColor="var(--brand)">
       <SettingRow
         label={t('connectedBanks')}
         description={t('connectedBanksDescription')}
         icon={Landmark}
-        onPress={() =>
-          router.push({ pathname: '/connect-bank', params: { from: 'banks' } })
-        }
+        onPress={() => router.push({ pathname: '/connect-bank', params: { from: 'banks' } })}
       />
     </SettingsSection>
   );

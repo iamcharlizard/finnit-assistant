@@ -55,23 +55,17 @@ export function SettingsScreen() {
   return (
     <Screen title={tpm('settings')}>
       <TwView className="gap-4">
-        <ProfileCard
-          name={user.name}
-          email={user.email}
-          avatarSource={avatarSource(user.avatar)}
-        />
+        <ProfileCard name={user.name} email={user.email} avatarSource={avatarSource(user.avatar)} />
         <TwView className="gap-2">
-          {MODULES.filter(({ key }) => key !== 'banks' || canConnectBank).map(
-            ({ key, icon }) => (
-              <SettingRow
-                key={key}
-                label={t(`modules.${key}.title`)}
-                description={t(`modules.${key}.description`)}
-                icon={icon}
-                onPress={() => router.push(`/settings/${key}` as Href)}
-              />
-            ),
-          )}
+          {MODULES.filter(({ key }) => key !== 'banks' || canConnectBank).map(({ key, icon }) => (
+            <SettingRow
+              key={key}
+              label={t(`modules.${key}.title`)}
+              description={t(`modules.${key}.description`)}
+              icon={icon}
+              onPress={() => router.push(`/settings/${key}` as Href)}
+            />
+          ))}
         </TwView>
         <Button
           variant="destructive"

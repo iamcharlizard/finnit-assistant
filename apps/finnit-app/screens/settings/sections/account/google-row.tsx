@@ -3,15 +3,8 @@ import { Alert } from 'react-native';
 import { useTranslations } from 'use-intl';
 import { Globe } from 'lucide-react-native';
 
-import {
-  linkGoogle,
-  signInMethodErrorKey,
-  unlinkGoogle,
-} from '@finnit/core/account/sign-in-methods';
-import {
-  GraphqlRequestError,
-  requestErrorMessage,
-} from '@finnit/core/graphql/request';
+import { linkGoogle, signInMethodErrorKey, unlinkGoogle } from '@finnit/core/account/sign-in-methods';
+import { GraphqlRequestError, requestErrorMessage } from '@finnit/core/graphql/request';
 import type { Translate } from '@finnit/core/i18n/translator';
 import { SettingRow } from '@finnit/ui-native/components/settings/setting-row';
 import { Text } from '@finnit/ui-native/components/ui/text';
@@ -25,11 +18,9 @@ import { useLocalizer } from '@/lib/i18n/i18n-provider';
 
 /** Why linking or unlinking failed: the API's reason, else the request's cause. */
 function describe(error: unknown, t: Translate): string {
-  if (!(error instanceof GraphqlRequestError))
-    return requestErrorMessage(error, t);
+  if (!(error instanceof GraphqlRequestError)) return requestErrorMessage(error, t);
   // FORBIDDEN: Google sign-in isn't configured on the API.
-  if (error.code === 'FORBIDDEN')
-    return t('settings.account.google.unavailable');
+  if (error.code === 'FORBIDDEN') return t('settings.account.google.unavailable');
   return t(signInMethodErrorKey(error));
 }
 
@@ -42,17 +33,13 @@ export function GoogleRow({ user }: { user: AuthUser }) {
   const { refreshUser } = useAuth();
   const [busy, setBusy] = React.useState(false);
 
+
   async function link() {
     const google = await requestGoogleIdToken();
     if (google.type === 'cancelled') return;
-    if (google.type === 'unavailable')
-      return toast.error(ta('toasts.googleLinkFailed'), {
-        description: ta('google.unavailable'),
-      });
+    if (google.type === 'unavailable') return toast.error(ta('toasts.googleLinkFailed'), { description: ta('google.unavailable') });
     if (google.type === 'error') {
-      return toast.error(ta('toasts.googleLinkFailed'), {
-        description: l.t('settings.account.signIn.errors.failed'),
-      });
+      return toast.error(ta('toasts.googleLinkFailed'), { description: l.t('settings.account.signIn.errors.failed') });
     }
     try {
       await linkGoogle(run, { idToken: google.idToken });
@@ -89,11 +76,7 @@ export function GoogleRow({ user }: { user: AuthUser }) {
     if (!user.hasGoogle) return void busyWhile(link);
     Alert.alert(ta('google.unlinkTitle'), ta('google.unlinkMessage'), [
       { text: tc('cancel'), style: 'cancel' },
-      {
-        text: ta('google.unlink'),
-        style: 'destructive',
-        onPress: () => void busyWhile(unlink),
-      },
+      { text: ta('google.unlink'), style: 'destructive', onPress: () => void busyWhile(unlink) },
     ]);
   }
 

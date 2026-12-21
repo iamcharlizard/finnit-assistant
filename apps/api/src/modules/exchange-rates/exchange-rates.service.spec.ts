@@ -1,4 +1,4 @@
-import { parseBanxicoSeries } from './banxico';
+import { dofPublication, parseBanxicoSeries } from './banxico';
 import {
   ExchangeRateUnavailableError,
   ExchangeRatesService,
@@ -35,6 +35,20 @@ describe('parseBanxicoSeries', () => {
   });
 });
 
+describe('dofPublication', () => {
+  it('dates a DOF rate the day before Banxico first files it', () => {
+    expect(
+      dofPublication([
+        { date: '2026-12-14', rate: 19.8703 },
+        { date: '2026-12-13', rate: 19.8703 },
+        { date: '2026-12-12', rate: 19.8703 },
+        { date: '2026-12-11', rate: 19.759 },
+      ]),
+    ).toEqual({ date: '2026-12-11', rate: 19.8703 });
+    expect(dofPublication([])).toBeNull();
+  });
+});
+
 describe('ExchangeRatesService', () => {
   const env = { ...process.env };
   let fetchMock: jest.Mock;
@@ -43,11 +57,12 @@ describe('ExchangeRatesService', () => {
     const stored = [...rows];
     const prisma = {
       exchangeRate: {
-        findFirst: jest.fn(
-          ({ where }: { where: { date: { lte: Date } } }) =>
+        findMany: jest.fn(
+          ({ where, take }: { where: { date: { lte: Date } }; take: number }) =>
             stored
               .filter((r) => r.date <= where.date.lte)
-              .sort((a, b) => b.date.getTime() - a.date.getTime())[0] ?? null,
+              .sort((a, b) => b.date.getTime() - a.date.getTime())
+              .slice(0, take),
         ),
         upsert: jest.fn(
           ({ create }: { create: { date: Date; rate: number } }) => {
@@ -76,17 +91,49 @@ describe('ExchangeRatesService', () => {
     process.env = { ...env };
   });
 
-  it('serves a stored rate without calling Banxico', async () => {
-    const { service } = setup([
-      { date: new Date('2026-12-18T00:00:00Z'), rate: 17.8452 },
-    ]);
-    // A Saturday: the Friday publication is in force.
-    await expect(service.rateOn('dof', '2026-12-19')).resolves.toEqual({
+  // SF60653 as Banxico answered it in December 2026: Friday 18's DOF
+  // (19.9257, FIX of the 17th) is filed from Saturday 19.
+  const settlement: [string, number][] = [
+    ['2026-12-15', 19.9222],
+    ['2026-12-16', 19.8735],
+    ['2026-12-17', 19.8737],
+    ['2026-12-18', 19.966],
+    ['2026-12-19', 19.9257],
+    ['2026-12-20', 19.9257],
+    ['2026-12-21', 19.9257],
+  ];
+  const settlementRows = settlement.map(([d, rate]) => ({
+    date: new Date(`${d}T00:00:00Z`),
+    rate,
+  }));
+
+  it('gives the DOF published that day, or the last one, without calling Banxico', async () => {
+    const { service } = setup(settlementRows);
+    const friday = {
       kind: 'dof',
       series: 'SF60653',
       currency: 'USD',
       date: '2026-12-18',
-      rate: 17.8452,
+      rate: 19.9257,
+    };
+    await expect(service.rateOn('dof', '2026-12-18')).resolves.toEqual(friday);
+    // Weekend: Friday's publication is still the last one.
+    await expect(service.rateOn('dof', '2026-12-20')).resolves.toEqual(friday);
+    await expect(service.rateOn('dof', '2026-12-17')).resolves.toMatchObject({
+      date: '2026-12-17',
+      rate: 19.966,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('gives the FIX determined on or before the day', async () => {
+    const { service } = setup([
+      { date: new Date('2026-12-18T00:00:00Z'), rate: 20.0927 },
+    ]);
+    await expect(service.rateOn('fix', '2026-12-19')).resolves.toMatchObject({
+      series: 'SF43718',
+      date: '2026-12-18',
+      rate: 20.0927,
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -94,10 +141,10 @@ describe('ExchangeRatesService', () => {
   it('fetches the days before a date it lacks, with the token in a header', async () => {
     const { service, prisma } = setup();
     const found = await service.rateOn('dof', '2026-12-19');
-    expect(found?.rate).toBe(17.8452);
+    expect(found).toMatchObject({ date: '2026-12-17', rate: 17.8452 });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(
-      'https://www.banxico.org.mx/SieAPIRest/service/v1/series/SF60653,SF43718/datos/2026-12-09/2026-12-19',
+      'https://www.banxico.org.mx/SieAPIRest/service/v1/series/SF60653,SF43718/datos/2026-12-09/2026-12-20',
     );
     expect(init.headers).toMatchObject({ 'Bmx-Token': 'token-1' });
     expect(prisma.exchangeRate.upsert).toHaveBeenCalledTimes(2);

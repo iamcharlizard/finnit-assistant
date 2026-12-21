@@ -8,6 +8,8 @@ import { PrismaService } from '../../services/prisma.service';
 import { addDays, localToday } from '../../common/utils/local-date.util';
 import {
   BANXICO_DEFAULT_URL,
+  DOF_LOOKBACK,
+  dofPublication,
   EXCHANGE_SERIES,
   RATE_KINDS,
   parseBanxicoSeries,
@@ -25,12 +27,18 @@ const REFRESH_DAYS = 10;
  */
 const GAP_DAYS = 4;
 
-/** The rate in force on a day: the series' latest figure on or before it. */
+/**
+ * The rate in force on a day: for `dof`, the one the DOF published that day
+ * or last before it; for `fix`, the latest determined on or before it.
+ */
 export interface ExchangeRateOn {
   kind: RateKind;
   series: string;
   currency: 'USD';
-  /** `YYYY-MM-DD` of the figure (may be before the asked day). */
+  /**
+   * `YYYY-MM-DD` the DOF published it (`dof`) or Banxico determined it
+   * (`fix`); may be before the asked day.
+   */
   date: string;
   /** Pesos per dollar. */
   rate: number;
@@ -80,7 +88,11 @@ export class ExchangeRatesService implements OnApplicationBootstrap {
 
   refreshRecent(now = new Date()): Promise<number> {
     const today = localToday(undefined, now);
-    return this.refresh(dayKey(addDays(today, -REFRESH_DAYS)), dayKey(today));
+    // Tomorrow too: today's DOF publication is filed under it.
+    return this.refresh(
+      dayKey(addDays(today, -REFRESH_DAYS)),
+      dayKey(addDays(today, 1)),
+    );
   }
 
   /** Fetches both series between two days (`YYYY-MM-DD`) and stores them. */
@@ -127,37 +139,44 @@ export class ExchangeRatesService implements OnApplicationBootstrap {
   }
 
   /**
-   * The rate in force on `day` (`YYYY-MM-DD`): the latest stored figure on
-   * or before it, fetching the days before it once when they look missing.
-   * Null when there is none.
+   * The rate in force on `day` (`YYYY-MM-DD`), fetching the days before it
+   * once when they look missing. Null when there is none.
    */
   async rateOn(kind: RateKind, day: string): Promise<ExchangeRateOn | null> {
     const series = EXCHANGE_SERIES[kind];
-    let row = await this.latest(series, day);
-    const gap = dayKey(addDays(dayDate(day), -GAP_DAYS));
-    if ((!row || dayKey(row.date) < gap) && this.configured()) {
+    // DOF figures are filed under the days they apply: the publication of
+    // `day` is under the next one.
+    const until = kind === 'dof' ? dayKey(addDays(dayDate(day), 1)) : day;
+    const take = kind === 'dof' ? DOF_LOOKBACK : 1;
+    let rows = await this.recent(series, until, take);
+    const gap = dayKey(addDays(dayDate(until), -GAP_DAYS));
+    if ((rows.length === 0 || rows[0].date < gap) && this.configured()) {
       try {
-        await this.refresh(dayKey(addDays(dayDate(day), -REFRESH_DAYS)), day);
-        row = await this.latest(series, day);
+        await this.refresh(dayKey(addDays(dayDate(day), -REFRESH_DAYS)), until);
+        rows = await this.recent(series, until, take);
       } catch (e) {
         this.logger.warn(`Exchange rate for ${day} not fetched: ${String(e)}`);
       }
     }
-    if (!row) return null;
+    const found = kind === 'dof' ? dofPublication(rows) : (rows[0] ?? null);
+    if (!found) return null;
     return {
       kind,
       series,
       currency: 'USD',
-      date: dayKey(row.date),
-      rate: Number(row.rate),
+      date: found.date,
+      rate: found.rate,
     };
   }
 
-  private latest(series: string, day: string) {
-    return this.prisma.exchangeRate.findFirst({
-      where: { series, date: { lte: dayDate(day) } },
+  /** The series' figures on or before `until`, newest first. */
+  private async recent(series: string, until: string, take: number) {
+    const rows = await this.prisma.exchangeRate.findMany({
+      where: { series, date: { lte: dayDate(until) } },
       orderBy: { date: 'desc' },
+      take,
       select: { date: true, rate: true },
     });
+    return rows.map((r) => ({ date: dayKey(r.date), rate: Number(r.rate) }));
   }
 }

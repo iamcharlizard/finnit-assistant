@@ -5,7 +5,11 @@
 
 /** pesos per US dollar: kind → Banxico series id. */
 export const EXCHANGE_SERIES = {
-  /** "Para solventar obligaciones… Fecha de liquidación": the DOF rate, by the day it applies. */
+  /**
+   * "Para solventar obligaciones… Fecha de liquidación": the DOF rate filed
+   * under the days it applies, every calendar day from the business day
+   * after the DOF publishes it (see `dofPublication`).
+   */
   dof: 'SF60653',
   /** "… Fecha de determinación (FIX)". */
   fix: 'SF43718',
@@ -55,4 +59,28 @@ export function parseBanxicoSeries(body: unknown): ParsedRate[] {
     }
   }
   return out;
+}
+
+/** How many settlement days are read back to find when a DOF rate began. */
+export const DOF_LOOKBACK = 15;
+
+/**
+ * The DOF publication in force on a day, from `SF60653` figures on or before
+ * the next day, newest first. Banxico files a DOF rate under every calendar
+ * day from the one after its publication, so the run of equal figures at the
+ * top began the day after it was published. Null without figures.
+ */
+export function dofPublication(
+  newestFirst: { date: string; rate: number }[],
+): { date: string; rate: number } | null {
+  const top = newestFirst[0];
+  if (!top) return null;
+  let first = top.date;
+  for (const row of newestFirst.slice(1)) {
+    if (row.rate !== top.rate) break;
+    first = row.date;
+  }
+  const day = new Date(`${first}T00:00:00.000Z`);
+  day.setUTCDate(day.getUTCDate() - 1);
+  return { date: day.toISOString().slice(0, 10), rate: top.rate };
 }

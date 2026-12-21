@@ -52,7 +52,7 @@ describe('advisor message keys', () => {
   it('builds the suggestions, consent and progress copy', () => {
     const t = testLocalizer('es');
     const suggestions = suggestionsView(t);
-    assert.equal(suggestions.length, 7);
+    assert.equal(suggestions.length, 9);
     assert.deepEqual(
       suggestions.find((s) => s.id === 'afford'),
       {

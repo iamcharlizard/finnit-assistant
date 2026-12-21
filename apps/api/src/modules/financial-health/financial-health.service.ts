@@ -37,6 +37,12 @@ export interface HealthInputs {
   input: FinancialHealthInput;
 }
 
+/** A what-if over the user's data (the advisor's income simulation). */
+export interface HealthScenario {
+  /** The monthly income to use instead of the average. */
+  monthlyIncome?: number;
+}
+
 export interface HealthReport {
   result: FinancialHealthResult;
   inputs: HealthInputs;
@@ -53,8 +59,16 @@ export interface HealthReport {
 export class FinancialHealthService {
   constructor(private readonly finance: FinanceInputsService) {}
 
-  async inputs(userId: string, today = todayKey()): Promise<HealthInputs> {
-    const baseline = await this.finance.baseline(userId);
+  async inputs(
+    userId: string,
+    today = todayKey(),
+    scenario: HealthScenario = {},
+  ): Promise<HealthInputs> {
+    const average = await this.finance.baseline(userId);
+    const baseline =
+      scenario.monthlyIncome === undefined
+        ? average
+        : { ...average, monthlyIncome: Math.max(0, scenario.monthlyIncome) };
     const currency = baseline.currency;
     const [liquidBalance, debts, cards, overdue, budgetAdherence] =
       await Promise.all([
@@ -96,6 +110,7 @@ export class FinancialHealthService {
 
     const input: FinancialHealthInput = {
       monthlyIncome: baseline.monthlyIncome,
+      ...(scenario.monthlyIncome === undefined ? {} : { incomeIsSet: true }),
       monthlyExpenses: baseline.monthlyExpenses,
       monthlyDebtPayments,
       liquidBalance,
@@ -130,8 +145,12 @@ export class FinancialHealthService {
     };
   }
 
-  async compute(userId: string, today?: string): Promise<HealthReport> {
-    const inputs = await this.inputs(userId, today);
+  async compute(
+    userId: string,
+    today?: string,
+    scenario?: HealthScenario,
+  ): Promise<HealthReport> {
+    const inputs = await this.inputs(userId, today, scenario);
     return {
       result: financialHealth(inputs.input),
       inputs,

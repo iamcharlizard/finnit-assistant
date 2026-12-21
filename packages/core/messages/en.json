@@ -2958,6 +2958,10 @@
         "title": "Banks",
         "description": "Connect your banks and check how they sync"
       },
+      "finances": {
+        "title": "Finances",
+        "description": "Your savings goal"
+      },
       "movements": {
         "title": "Movements",
         "description": "Categories, automatic names and how they look"
@@ -3099,7 +3103,29 @@
       "languageFailed": "Couldn't change the language",
       "positionTop": "Notices will appear at the top",
       "positionBottom": "Notices will appear at the bottom"
-    }
+    },
+    "savingsGoal": {
+      "title": "Savings goal",
+      "description": "How much of your income you want to save a month; the Advisor uses it to tell you how much you can spend.",
+      "pct": "{pct}%",
+      "suggestedValue": "{pct}% (suggested)",
+      "notSet": "Not set",
+      "suggested": "Suggested: {pct}%.",
+      "current": "You save {pct}% today.",
+      "noIncome": "Record your income to see how much you save.",
+      "edit": "Change",
+      "field": "Share of your income",
+      "invalid": "Enter a whole number from {min} to {max}.",
+      "save": "Save",
+      "saving": "Saving…",
+      "useSuggested": "Use the suggested one",
+      "saved": "Savings goal saved",
+      "cleared": "Using the suggested goal now",
+      "loadError": "Couldn't load your savings goal",
+      "saveError": "Couldn't save your savings goal",
+      "cancel": "Cancel"
+    },
+    "finances": "Finances"
   },
   "banks": {
     "title": "Connected banks",
@@ -6220,7 +6246,8 @@
     "units": {
       "months": "{count, plural, one {{value} month} other {{value} months}}",
       "days": "{count, plural, one {{value} day} other {{value} days}}",
-      "points": "{count, plural, one {{value} point} other {{value} points}}"
+      "points": "{count, plural, one {{value} point} other {{value} points}}",
+      "mxnPerUsd": "{value} pesos per dollar"
     },
     "tools": {
       "default": "Checking your data…",
@@ -6242,7 +6269,11 @@
       "get_budget_status": "Checking your budgets…",
       "get_goals_status": "Checking your goals…",
       "app_help": "Looking up how Finnit works…",
-      "propose_action": "Preparing a proposal…"
+      "propose_action": "Preparing a proposal…",
+      "search_movements": "Looking through your movements…",
+      "get_spending_plan": "Working out how much you can spend…",
+      "get_exchange_rate": "Checking the exchange rate…",
+      "set_income_scenario": "Simulating your income…"
     },
     "errors": {
       "quotaDay": "You've used today's messages. You can write again tomorrow.",
@@ -6324,6 +6355,14 @@
         "label": "How is my financial health?",
         "prompt": "How is my financial health?"
       },
+      "spendingPlan": {
+        "label": "How much can I spend a month?",
+        "prompt": "How much can I spend a month, and how much should I use on my cards, to save and keep my finances healthy?"
+      },
+      "savingsGoal": {
+        "label": "How much can I spend and still reach my savings goal?",
+        "prompt": "Work out how much I can spend a month to reach my savings goal (or the suggested rate if I don't have one), including how much to use on my cards."
+      },
       "debts": {
         "label": "How do I get out of debt faster?",
         "prompt": "How do I get out of debt faster?"
@@ -6348,6 +6387,13 @@
         "label": "How do I use Finnit?",
         "prompt": "How do I use Finnit?"
       }
+    },
+    "quickActions": {
+      "label": "Advisor shortcuts",
+      "options": "See options",
+      "optionsHint": "Shows the questions you can ask the advisor",
+      "savingsGoal": "Spending for my savings goal",
+      "savingsGoalHint": "Works out how much you can spend a month to reach your savings goal"
     },
     "questions": {
       "submit": "Send answer",
@@ -6412,8 +6458,6 @@
       "expand": "View full screen",
       "close": "Close",
       "percentPoints": "{value} pts",
-      "total": "Total",
-      "empty": "No data to show",
       "gone": "This block is no longer available. Go back to the conversation.",
       "titles": {
         "health": "Financial health",
@@ -6437,7 +6481,14 @@
         "emergencyFund": "Emergency fund",
         "cashCrunch": "Your balance in the coming days",
         "budgets": "Budgets",
-        "goals": "Goals"
+        "goals": "Goals",
+        "movementsSummary": "Movements found",
+        "movements": "Movements",
+        "spendingPlan": "Your monthly spending plan",
+        "cardBudget": "How much to use on each card a month",
+        "exchangeRate": "Exchange rate",
+        "incomeScenario": "Income simulation",
+        "incomeChanges": "Simulated income"
       },
       "notes": {
         "excludedCurrencies": "Doesn't include accounts in {currencies}.",
@@ -6445,7 +6496,13 @@
         "lowConfidence": "With less than two months of data, this is an estimate.",
         "estimate": "This is an estimate based on your current data.",
         "primaryCurrency": "In your main currency.",
-        "noDeadline": "Payments without a date aren't counted in the dates."
+        "noDeadline": "Payments without a date aren't counted in the dates.",
+        "excludedCategories": "Not counting: {categories}.",
+        "spendingPlanEstimate": "An extrapolation of your averages over the last months, not a guarantee.",
+        "rateDof": "Source: Banco de México, rate published in the DOF.",
+        "rateFix": "Source: Banco de México, FIX rate.",
+        "incomeScenario": "With the income you gave; expenses are your averages and your data does not change.",
+        "scenarioRateDof": "Dollars are converted at Banco de México's DOF rate."
       },
       "columns": {
         "name": "Name",
@@ -6494,7 +6551,18 @@
         "score": "Points",
         "weight": "Weight",
         "share": "Share",
-        "date": "Date"
+        "date": "Date",
+        "month": "Month",
+        "type": "Type",
+        "source": "Source",
+        "count": "Movements",
+        "moneyIn": "In",
+        "moneyOut": "Out",
+        "fixedPayments": "Fixed payments",
+        "recommended": "Recommended",
+        "maxMonthly": "Maximum",
+        "incomeSource": "Income",
+        "simulated": "Simulated"
       },
       "metrics": {
         "income": "Income",
@@ -6528,7 +6596,15 @@
         "spentSoFar": "Spent so far",
         "sameDaysLastMonth": "Same days last month",
         "budgetLeft": "Budget left",
-        "goalProgress": "Goal progress"
+        "goalProgress": "Goal progress",
+        "plannedSavings": "Savings",
+        "fixedPayments": "Fixed payments",
+        "everydaySpending": "Everyday spending",
+        "savingsTarget": "Savings goal",
+        "exchangeRate": "One dollar",
+        "rateDate": "Rate date",
+        "amountToConvert": "Amount",
+        "convertedAmount": "Equals"
       },
       "series": {
         "income": "Income",
@@ -6560,7 +6636,9 @@
         "avalanche": "Highest rate first",
         "snowball": "Smallest debt first",
         "current": "As you're going",
-        "withExtra": "With an extra payment"
+        "withExtra": "With an extra payment",
+        "plan": "With the plan",
+        "simulated": "Simulation"
       },
       "markers": {
         "today": "Today",
@@ -6569,7 +6647,8 @@
         "belowZero": "Negative balance",
         "cutoff": "Cut-off",
         "dueDate": "Due date"
-      }
+      },
+      "simulated": "Simulation"
     },
     "values": {
       "privateMovements": "Private transactions",
@@ -6596,7 +6675,23 @@
       "msi": "Installments",
       "loan": "Loan",
       "debit": "Debit",
-      "credit": "Credit"
+      "credit": "Credit",
+      "cash": "Cash",
+      "savings": "Savings",
+      "ewallet": "E-wallet",
+      "income": "Income",
+      "expense": "Expense",
+      "transfer": "Transfer",
+      "adjustment": "Adjustment",
+      "confirmed": "Applied",
+      "inProcess": "In process",
+      "cancelled": "Cancelled",
+      "manual": "By hand",
+      "bank": "From the bank",
+      "receipt": "From a receipt",
+      "sms": "From a text message",
+      "statement": "From a statement",
+      "unnamed": "No name of its own"
     },
     "verdicts": {
       "comfortable": "You can comfortably afford it",
@@ -6630,7 +6725,8 @@
         "end_recurring": "End a recurring payment",
         "create_budget": "Create a budget",
         "add_goal_contribution": "Contribute to a goal",
-        "save_essentials_answers": "Save your answers"
+        "save_essentials_answers": "Save your answers",
+        "set_savings_target": "Change your savings goal"
       },
       "summaries": {
         "pause_recurring": "Pause {name}",
@@ -6638,7 +6734,9 @@
         "end_recurring": "End {name}",
         "create_budget": "Create a budget for {category}",
         "add_goal_contribution": "Contribute to {goal}",
-        "save_essentials_answers": "Save your questionnaire answers"
+        "save_essentials_answers": "Save your questionnaire answers",
+        "set_savings_target": "Save {pct}% of your income",
+        "clear_savings_target": "Use the suggested savings"
       },
       "details": {
         "name": "Name",
@@ -6652,7 +6750,9 @@
         "goal": "Goal",
         "account": "Account",
         "answers": "Answers",
-        "nextPayment": "Next payment"
+        "nextPayment": "Next payment",
+        "savingsTarget": "New savings goal",
+        "previousTarget": "Current goal"
       }
     },
     "toasts": {

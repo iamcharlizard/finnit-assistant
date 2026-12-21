@@ -1808,13 +1808,15 @@ The first mapping found these gaps; all of them were worked on the same day, on 
 - **Extra:** 
 - **File:** `screens/advisor/advisor-chat-screen.tsx` (+ `components/`, `blocks/`)
 - **Contents:**
-  - Empty: "¿En qué te ayudo?" with 7 suggestions.
-  - Bubbles with rich text, blocks and progress.
+  - Empty: "¿En qué te ayudo?" with 9 suggestions (among them "¿Cuánto puedo gastar al mes?" and "¿Cuánto puedo gastar para cumplir mi meta de ahorro?").
+  - Bubbles with rich text, blocks and progress; message text at 16 pt (`text-base`), the composer too.
+  - Once the chat has messages, a row of shortcuts over the composer (`components/quick-actions.tsx`): "Ver opciones" (a sheet "Puedes preguntarme" with the same suggestions) and "Gasto para mi meta de ahorro" (asks for the monthly spending plan at the user's savings goal, or the suggested rate).
   - Notes: "Detuviste la respuesta.", "No pude terminar la respuesta.", "Esta respuesta aún se está escribiendo…".
   - Error box with "Reintentar" / "Cancelar".
   - Composer "Escribe tu pregunta…" with "Enviar" / "Detener" and the disclaimer.
 - **Actions:**
   - Send, stop and retry.
+  - "Ver opciones" opens the suggestions again; picking one sends it (or fills the composer for "¿Puedo comprar algo de $X?").
   - Blocks: open full screen, "Ver todo (N)".
   - Question chips.
   - Actions: "Confirmar" / "Descartar", and "Ver" afterwards.
@@ -1822,6 +1824,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
   - Offline: composer disabled.
   - Quota: "Te quedan N mensajes…"; when used up, disabled with the reset date.
   - "Ocultar montos" and the locked PIN mask the blocks.
+  - Income simulation ("¿y si Howdy me paga 4,000 USD?", "¿si perdiera mi trabajo?"): a "Simulación de ingreso" block (Hoy vs Simulación) and "Ingresos simulados"; until the user asks for their actual figures, blocks built on the simulated income carry a "Simulación" pill.
 
 #### Block full screen — `/advisor-block?key=`
 

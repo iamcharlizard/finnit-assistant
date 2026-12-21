@@ -59,6 +59,7 @@ describe('advisor block views', () => {
       id: 'b1',
       title: 'Ingresos y gastos',
       note: null,
+      simulated: null,
       expandable: false,
       kind: 'kpis',
       items: [
@@ -70,6 +71,16 @@ describe('advisor block views', () => {
         },
       ],
     });
+  });
+
+  it('marks blocks with simulated figures', () => {
+    const block: KpisBlock = {
+      id: 'b2',
+      kind: 'kpis',
+      simulated: true,
+      items: [],
+    };
+    assert.equal(kpisView(block, ctx).simulated, 'Simulación');
   });
 
   it('table: inline cut to 5 rows with "Ver todo", full shows all', () => {

@@ -147,6 +147,11 @@ function BlockFrame({
           ) : null}
         </div>
       ) : null}
+      {view.simulated ? (
+        <span className="self-start rounded-full bg-brand/10 px-2 py-0.5 text-[11px] font-medium text-brand-ink">
+          {view.simulated}
+        </span>
+      ) : null}
       {children}
       {view.note && view.kind !== 'health' ? (
         <p className="text-[11px] leading-4 text-on-surface-variant">

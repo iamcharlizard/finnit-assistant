@@ -69,6 +69,8 @@ function textOf(operation: Operation): string {
 const ONLINE_ONLY_ROOTS: ReadonlySet<string> = new Set<string>([
   ...ADVISOR_ROOT_FIELDS,
   'financialHealth',
+  'savingsGoal',
+  'setSavingsTarget',
   'myFeatures',
 ]);
 

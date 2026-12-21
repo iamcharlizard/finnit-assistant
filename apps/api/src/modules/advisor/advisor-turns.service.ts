@@ -24,6 +24,7 @@ import { ConversationLoopService } from './conversation-loop.service';
 import { FactRegistry, knownIds, lastIds, RefRegistry } from './facts';
 import { userText } from './guardrails';
 import { isValidQuestionAnswer } from './questions';
+import { scenarioFromHistory } from './tools/income-scenario';
 import { todayKey } from '../financial-health/finance-inputs.service';
 
 export const MAX_TEXT_LENGTH = 2000;
@@ -408,6 +409,7 @@ export class AdvisorTurnsService {
         known: knownIds(before),
         refs,
         answers,
+        scenario: scenarioFromHistory(before),
         signal: turn.controller.signal,
         emit: safeEmit,
       });

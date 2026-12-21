@@ -19,6 +19,12 @@ import { cents, clamp, interpolate, round1 } from './advisor-math';
 export interface FinancialHealthInput {
   /** Average monthly income (primary currency). */
   monthlyIncome: number;
+  /**
+   * The income is a figure the user gave (a simulation), not an average:
+   * 0 then means no income (savings and debt-to-income score as the worst),
+   * not an unknown one left out.
+   */
+  incomeIsSet?: boolean;
   /** Average monthly spending, debt payments included. */
   monthlyExpenses: number;
   /** Monthly debt payments (loans, card installments, personal loans). */
@@ -168,9 +174,20 @@ function factorStates(input: FinancialHealthInput): FactorState[] {
     };
   };
 
+  // Spending or debt payments with a stated income of 0: the bottom of the line.
+  const noIncome = income <= 0 && input.incomeIsSet === true;
   const savingsRate =
-    income > 0 ? ((income - input.monthlyExpenses) / income) * 100 : null;
-  const dti = income > 0 ? (input.monthlyDebtPayments / income) * 100 : null;
+    income > 0
+      ? ((income - input.monthlyExpenses) / income) * 100
+      : noIncome && input.monthlyExpenses > 0
+        ? -100
+        : null;
+  const dti =
+    income > 0
+      ? (input.monthlyDebtPayments / income) * 100
+      : noIncome && input.monthlyDebtPayments > 0
+        ? 100
+        : null;
   const essential =
     input.essentialMonthlySpend && input.essentialMonthlySpend > 0
       ? input.essentialMonthlySpend

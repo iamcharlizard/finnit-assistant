@@ -2,6 +2,7 @@ import type { AdvisorLabel, AdvisorValue } from '@finnit/rules/advisor-blocks';
 import { cents } from '@finnit/rules/advisor-math';
 import type { HealthReport } from '../../financial-health/financial-health.service';
 import { ADVISOR_NOTE_KEYS } from '../labels';
+import { scenarioHealthReport } from './income-scenario';
 import type { ToolContext, ToolDeps } from './tool.types';
 
 export const key = (
@@ -29,7 +30,7 @@ export const percent = (value: number): AdvisorValue => ({
 
 export const count = (
   value: number,
-  unit: 'months' | 'days' | 'count' | 'points' = 'count',
+  unit: 'months' | 'days' | 'count' | 'points' | 'mxnPerUsd' = 'count',
 ): AdvisorValue => ({ kind: 'number', value, unit });
 
 export const day = (value: string): AdvisorValue => ({ kind: 'date', value });
@@ -48,12 +49,15 @@ export function excludedNote(currencies: string[]): AdvisorLabel | undefined {
     : undefined;
 }
 
-/** The health report, computed once per turn. */
+/**
+ * The health report, computed once per turn: under the conversation's
+ * income simulation when one is set (`set_income_scenario`).
+ */
 export function healthReport(
   ctx: ToolContext,
   deps: ToolDeps,
 ): Promise<HealthReport> {
-  return ctx.memo('health', () => deps.health.compute(ctx.userId, ctx.today));
+  return scenarioHealthReport(ctx, deps);
 }
 
 /** Months as `YYYY-MM`, newest last, ending at `today`'s month. */

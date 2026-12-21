@@ -153,7 +153,8 @@ export function formatValue(
     }
     case 'number': {
       if (!Number.isFinite(value.value)) return '—';
-      const text = `${options.sign === 'always' && value.value > 0 ? '+' : ''}${formatNumber(value.value, 1)}`;
+      const decimals = value.unit === 'mxnPerUsd' ? 4 : 1;
+      const text = `${options.sign === 'always' && value.value > 0 ? '+' : ''}${formatNumber(value.value, decimals)}`;
       if (!value.unit || value.unit === 'count') return text;
       const { t } = dynamicT(localizer);
       // Plural by the whole number; the figure itself goes preformatted so

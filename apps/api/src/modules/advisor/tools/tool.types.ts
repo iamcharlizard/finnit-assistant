@@ -12,6 +12,9 @@ import type { BudgetsService } from '../../budgets/budgets.service';
 import type { GoalsService } from '../../goals/goals.service';
 import type { FactRegistry, RefRegistry } from '../facts';
 import type { AdvisorActionsService } from '../actions/advisor-actions.service';
+import type { SpendingPlanService } from '../../financial-health/spending-plan.service';
+import type { ExchangeRatesService } from '../../exchange-rates/exchange-rates.service';
+import type { IncomeScenario } from './income-scenario';
 
 /** What a tool knows about the turn it runs in. */
 export interface ToolContext {
@@ -29,6 +32,13 @@ export interface ToolContext {
   /** Answers to question blocks in this conversation, by question id (latest wins). */
   answers: Map<string, string[]>;
   signal: AbortSignal;
+  /**
+   * The conversation's income simulation (`set_income_scenario`), shared by
+   * the turn's tool calls; null or empty: none.
+   */
+  scenario?: { value: IncomeScenario | null };
+  /** This tool call read simulated figures: its blocks are marked. */
+  call?: { simulated: boolean };
   /** Per-turn memo (e.g. the health inputs several tools read). */
   memo<T>(key: string, load: () => Promise<T>): Promise<T>;
 }
@@ -61,6 +71,8 @@ export interface ToolDeps {
   budgets: BudgetsService;
   goals: GoalsService;
   actions: AdvisorActionsService;
+  plans: SpendingPlanService;
+  rates: ExchangeRatesService;
 }
 
 /** An object schema with only optional or required flat properties. */

@@ -9,6 +9,8 @@ import { RecurringEssentialsService } from '../../recurring-expenses/essentials/
 import { CreditCardsService } from '../../credit-cards/credit-cards.service';
 import { BudgetsService } from '../../budgets/budgets.service';
 import { GoalsService } from '../../goals/goals.service';
+import { SpendingPlanService } from '../../financial-health/spending-plan.service';
+import { ExchangeRatesService } from '../../exchange-rates/exchange-rates.service';
 import { AdvisorActionsService } from '../actions/advisor-actions.service';
 import { proposeActionTool } from './actions.tool';
 import { affordabilityTool } from './affordability.tool';
@@ -18,8 +20,10 @@ import { cashCrunchTool } from './cash-crunch.tool';
 import { cashFlowTool } from './cash-flow.tool';
 import { debtsTool } from './debts.tool';
 import { emergencyTool } from './emergency.tool';
+import { exchangeRateTool } from './exchange-rate.tool';
 import { financialHealthTool } from './financial-health.tool';
 import { goalsTool } from './goals.tool';
+import { incomeScenarioTool } from './income-scenario.tool';
 import { helpTool } from './help.tool';
 import { msiTool } from './msi.tool';
 import { payoffTool } from './payoff.tool';
@@ -28,6 +32,8 @@ import { priceChangesTool } from './price-changes.tool';
 import { askUserTool, essentialsTool } from './questions.tool';
 import { recurringTool } from './recurring.tool';
 import { spendingTool } from './spending.tool';
+import { spendingPlanTool } from './spending-plan.tool';
+import { movementsSearchTool } from './movements-search.tool';
 import type { AdvisorTool, ToolDeps } from './tool.types';
 
 /** Every tool, in the order the model sees them. */
@@ -35,7 +41,9 @@ export function buildTools(deps: ToolDeps): AdvisorTool[] {
   return [
     financialHealthTool(deps),
     cashFlowTool(deps),
+    spendingPlanTool(deps),
     spendingTool(deps),
+    movementsSearchTool(deps),
     debtsTool(deps),
     payoffTool(deps),
     cardsTool(deps),
@@ -50,6 +58,8 @@ export function buildTools(deps: ToolDeps): AdvisorTool[] {
     cashCrunchTool(deps),
     budgetsTool(deps),
     goalsTool(deps),
+    exchangeRateTool(deps),
+    incomeScenarioTool(deps),
     helpTool(),
     proposeActionTool(deps),
   ];
@@ -70,6 +80,8 @@ export class AdvisorToolRegistry {
     budgets: BudgetsService,
     goals: GoalsService,
     actions: AdvisorActionsService,
+    plans: SpendingPlanService,
+    rates: ExchangeRatesService,
   ) {
     this.tools = new Map(
       buildTools({
@@ -82,6 +94,8 @@ export class AdvisorToolRegistry {
         budgets,
         goals,
         actions,
+        plans,
+        rates,
       }).map((t) => [t.name, t]),
     );
   }

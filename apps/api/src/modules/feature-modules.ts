@@ -40,6 +40,7 @@ import { FeatureFlagsModule } from './feature-flags/feature-flags.module';
 import { FinancialHealthModule } from './financial-health/financial-health.module';
 import { AdvisorModule } from './advisor/advisor.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
+import { ExchangeRatesModule } from './exchange-rates/exchange-rates.module';
 
 export const FEATURE_MODULES = [
   AuthModule,
@@ -78,4 +79,5 @@ export const FEATURE_MODULES = [
   FinancialHealthModule,
   AdvisorModule,
   OnboardingModule,
+  ExchangeRatesModule,
 ];

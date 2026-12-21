@@ -80,7 +80,7 @@ export function MessageList({
       ) : null}
       {error ? (
         <TwView accessibilityLiveRegion="assertive" className="gap-2 rounded-input bg-expense-10 p-3">
-          <Text className="text-sm">{advisorErrorText(error, format.localizer)}</Text>
+          <Text className="text-base">{advisorErrorText(error, format.localizer)}</Text>
           {canRetry(error) ? (
             <TwView className="flex-row gap-2">
               <Button size="sm" variant="outline" label={t('retry')} onPress={onRetry} />

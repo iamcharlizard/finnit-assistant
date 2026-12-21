@@ -3254,6 +3254,9 @@ type Mutation {
   """Creates or changes the privacy PIN; ends every unlock"""
   setPrivacyPin(input: SetPrivacyPinInput!): Boolean!
 
+  """Sets the monthly savings target (null clears it)"""
+  setSavingsTarget(input: SetSavingsTargetInput!): SavingsGoal!
+
   """The account the screenshot is about; its lines start over"""
   setScreenshotAccount(accountId: String!, id: ID!): ScreenshotImport!
 
@@ -4021,6 +4024,7 @@ type Query {
   """
   recurringSuggestions(accountId: ID): [RecurringSuggestion!]!
   rootCategories(includeHidden: Boolean = false): [Category!]!
+  savingsGoal: SavingsGoal!
 
   """Poll it after uploading (POST /screenshots) to follow the status"""
   screenshotImport(id: ID!): ScreenshotImport!
@@ -4598,6 +4602,28 @@ input ResolveTransferSuggestionInput {
   remember: Boolean = false
 }
 
+"""
+The share of income the user wants to save each month, and what Finnit suggests from their habits (no AI)
+"""
+type SavingsGoal {
+  """The primary currency of the averages"""
+  currency: String!
+
+  """What they save now (income − spending, 6-month average), %"""
+  currentPct: Float
+
+  """What the spending plan suggests, %; null without income"""
+  suggestedPct: Int
+
+  """
+  Why: keep_current (already saves that much), step_up (one step over what they save now, 10–20 %) or fixed_costs_limit (fixed payments leave no more)
+  """
+  suggestedSource: String
+
+  """The user's own target, %; null: the suggested one is used"""
+  targetPct: Int
+}
+
 """A screenshot of a bank app with movements"""
 type ScreenshotImport {
   account: Account
@@ -4753,6 +4779,11 @@ input SetPrivacyPinInput {
 
   """4 to 8 digits"""
   pin: String!
+}
+
+input SetSavingsTargetInput {
+  """Whole %, 1–80; null clears it (back to the suggested one)"""
+  targetPct: Int
 }
 
 input SetUserPasswordInput {

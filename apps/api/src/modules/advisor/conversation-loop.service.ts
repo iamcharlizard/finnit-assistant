@@ -20,6 +20,7 @@ import {
   type ToolResultPart,
 } from '../ai/providers/ai-provider';
 import type { AppLocale } from '../translation/locale';
+import type { IncomeScenario } from './tools/income-scenario';
 import { systemPrompt } from './advisor-prompt';
 import { FactRegistry, RefRegistry, ToolInputError } from './facts';
 import { dropUnknownPlaceholders, strayDigits } from './guardrails';
@@ -51,6 +52,8 @@ export interface LoopInput {
   known?: { facts: ReadonlySet<string>; blocks: ReadonlySet<string> };
   refs: RefRegistry;
   answers: Map<string, string[]>;
+  /** The income simulation the conversation is under (`set_income_scenario`). */
+  scenario?: IncomeScenario | null;
   /** Aborted by /cancel. */
   signal: AbortSignal;
   emit: (event: AdvisorEvent) => void;
@@ -120,6 +123,7 @@ export class ConversationLoopService {
       facts: input.facts,
       refs: input.refs,
       answers: input.answers,
+      scenario: { value: input.scenario ?? null },
       signal,
       memo<T>(key: string, load: () => Promise<T>): Promise<T> {
         let value = memo.get(key) as Promise<T> | undefined;
@@ -273,7 +277,12 @@ export class ConversationLoopService {
         const tool = this.tools.get(call.name);
         try {
           if (!tool) throw new ToolInputError(`Unknown tool ${call.name}`);
-          const output = await tool.run(ctx, call.input ?? {});
+          // Its own flag: whether the blocks show simulated figures.
+          const callCtx: ToolContext = { ...ctx, call: { simulated: false } };
+          const output = await tool.run(callCtx, call.input ?? {});
+          if (callCtx.call?.simulated) {
+            for (const block of output.blocks ?? []) block.simulated = true;
+          }
           emit({
             type: 'tool.end',
             callId: call.id,

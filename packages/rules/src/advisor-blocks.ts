@@ -24,7 +24,8 @@ export type AdvisorValue =
   | {
       kind: 'number';
       value: number;
-      unit?: 'months' | 'days' | 'count' | 'points';
+      /** mxnPerUsd: an exchange rate, pesos per dollar (4 decimals). */
+      unit?: 'months' | 'days' | 'count' | 'points' | 'mxnPerUsd';
     }
   /** `YYYY-MM-DD` (a local day) or `YYYY-MM` (a month). */
   | { kind: 'date'; value: string }
@@ -76,6 +77,11 @@ interface BlockBase {
   id: string;
   title?: AdvisorLabel;
   note?: AdvisorLabel;
+  /**
+   * Its figures come from the conversation's income simulation
+   * (`set_income_scenario`), not the user's actual income.
+   */
+  simulated?: boolean;
 }
 
 export interface HealthBlock extends BlockBase {
@@ -106,7 +112,11 @@ export interface TableColumn {
 export interface TableBlock extends BlockBase {
   kind: 'table';
   columns: TableColumn[];
-  rows: { id: string; cells: Record<string, AdvisorValue>; tone?: AdvisorTone }[];
+  rows: {
+    id: string;
+    cells: Record<string, AdvisorValue>;
+    tone?: AdvisorTone;
+  }[];
   totals?: Record<string, AdvisorValue>;
 }
 
@@ -122,7 +132,11 @@ export interface BarsBlock extends BlockBase {
   currency?: string;
   stacked: boolean;
   series: ChartSeries[];
-  points: { key: string; label: AdvisorLabel; values: Record<string, number> }[];
+  points: {
+    key: string;
+    label: AdvisorLabel;
+    values: Record<string, number>;
+  }[];
 }
 
 export interface DonutBlock extends BlockBase {
@@ -188,6 +202,7 @@ export const ADVISOR_ACTION_TYPES = [
   'create_budget',
   'add_goal_contribution',
   'save_essentials_answers',
+  'set_savings_target',
 ] as const;
 export type AdvisorActionType = (typeof ADVISOR_ACTION_TYPES)[number];
 

@@ -45,6 +45,13 @@ export const ADVISOR_TITLE_KEYS = prefixed('advisor.blocks.titles', [
   'cashCrunch',
   'budgets',
   'goals',
+  'movementsSummary',
+  'movements',
+  'spendingPlan',
+  'cardBudget',
+  'exchangeRate',
+  'incomeScenario',
+  'incomeChanges',
 ] as const);
 
 /** Notes under a block: `advisor.blocks.notes.<name>`. */
@@ -56,6 +63,13 @@ export const ADVISOR_NOTE_KEYS = prefixed('advisor.blocks.notes', [
   'estimate',
   'primaryCurrency',
   'noDeadline',
+  /** values: { categories } (names the user said, e.g. "Transferencias") */
+  'excludedCategories',
+  'spendingPlanEstimate',
+  'rateDof',
+  'rateFix',
+  'incomeScenario',
+  'scenarioRateDof',
 ] as const);
 
 /** Table column labels: `advisor.blocks.columns.<name>`. */
@@ -107,6 +121,17 @@ export const ADVISOR_COLUMN_KEYS = prefixed('advisor.blocks.columns', [
   'weight',
   'share',
   'date',
+  'month',
+  'type',
+  'source',
+  'count',
+  'moneyIn',
+  'moneyOut',
+  'fixedPayments',
+  'recommended',
+  'maxMonthly',
+  'incomeSource',
+  'simulated',
 ] as const);
 
 /** KPI labels and comparison row labels: `advisor.blocks.metrics.<name>`. */
@@ -143,6 +168,14 @@ export const ADVISOR_METRIC_KEYS = prefixed('advisor.blocks.metrics', [
   'sameDaysLastMonth',
   'budgetLeft',
   'goalProgress',
+  'plannedSavings',
+  'fixedPayments',
+  'everydaySpending',
+  'savingsTarget',
+  'exchangeRate',
+  'rateDate',
+  'amountToConvert',
+  'convertedAmount',
 ] as const);
 
 /** Chart series: `advisor.blocks.series.<name>`. */
@@ -179,6 +212,8 @@ export const ADVISOR_COMPARE_KEYS = prefixed('advisor.blocks.compare', [
   'snowball',
   'current',
   'withExtra',
+  'plan',
+  'simulated',
 ] as const);
 
 /** Line chart markers: `advisor.blocks.markers.<name>`. */
@@ -218,6 +253,22 @@ export const ADVISOR_VALUE_KEYS = prefixed('advisor.values', [
   'loan',
   'debit',
   'credit',
+  'cash',
+  'savings',
+  'ewallet',
+  'income',
+  'expense',
+  'transfer',
+  'adjustment',
+  'confirmed',
+  'inProcess',
+  'cancelled',
+  'manual',
+  'bank',
+  'receipt',
+  'sms',
+  'statement',
+  'unnamed',
 ] as const);
 
 /** Affordability verdicts: `advisor.verdicts.<level>` (the API sends the level; label optional). */
@@ -238,6 +289,8 @@ export const ADVISOR_ACTION_SUMMARY_KEYS = prefixed(
     'create_budget',
     'add_goal_contribution',
     'save_essentials_answers',
+    'set_savings_target',
+    'clear_savings_target',
   ] as const,
 );
 
@@ -255,6 +308,8 @@ export const ADVISOR_ACTION_DETAIL_KEYS = prefixed('advisor.actions.details', [
   'account',
   'answers',
   'nextPayment',
+  'savingsTarget',
+  'previousTarget',
 ] as const);
 
 /** Every key above, for the messages test. */

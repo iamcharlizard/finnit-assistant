@@ -82,6 +82,13 @@ export function AdvisorBlockView({
           ) : null}
         </TwView>
       ) : null}
+      {view.simulated ? (
+        <TwView className="self-start rounded-full bg-brand-10 px-2 py-0.5">
+          <Text weight="medium" className="text-xs text-brand-ink">
+            {view.simulated}
+          </Text>
+        </TwView>
+      ) : null}
       {content}
       {view.note ? <Text className="text-xs text-on-surface-variant">{view.note}</Text> : null}
     </TwView>

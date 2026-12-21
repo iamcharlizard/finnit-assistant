@@ -156,6 +156,25 @@ describe('financialHealth', () => {
     assert.equal(f.overduePayments!.contribution, 11.25);
   });
 
+  it('scores a stated income of 0 (a simulation) as the worst, not as missing', () => {
+    const input: FinancialHealthInput = {
+      ...solid,
+      monthlyIncome: 0,
+      incomeIsSet: true,
+    };
+    const factors = byKey(input);
+    assert.equal(factors.savingsRate.score, 0);
+    assert.deepEqual(factors.savingsRate.value, { kind: 'percent', value: -100 });
+    assert.equal(factors.debtToIncome.score, 0);
+    assert.ok(!financialHealth(input).missing.includes('savingsRate'));
+    // Unknown (no income recorded): still left out.
+    assert.ok(
+      financialHealth({ ...input, incomeIsSet: false }).missing.includes(
+        'savingsRate',
+      ),
+    );
+  });
+
   it('reweights missing factors (zero income, no cards, budgets or projection)', () => {
     const input: FinancialHealthInput = {
       ...solid,

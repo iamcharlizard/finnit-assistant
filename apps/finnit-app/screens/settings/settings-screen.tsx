@@ -7,6 +7,7 @@ import {
   Landmark,
   LogOut,
   Paintbrush,
+  PiggyBank,
   ShieldCheck,
   Tags,
   UserRound,
@@ -30,6 +31,7 @@ import { AboutFooter } from './sections/about-footer';
 /** Configuración's modules in order, each one a screen (`app/(app)/settings/<module>`). */
 const MODULES: { key: SettingsModule; icon: LucideIcon }[] = [
   { key: 'banks', icon: Landmark },
+  { key: 'finances', icon: PiggyBank },
   { key: 'movements', icon: Tags },
   { key: 'notifications', icon: Bell },
   { key: 'security', icon: ShieldCheck },

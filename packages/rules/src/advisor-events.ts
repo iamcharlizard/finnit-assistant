@@ -81,6 +81,8 @@ export const ADVISOR_TOOL_NAMES = [
   'get_financial_health',
   'get_cash_flow',
   'get_spending_by_category',
+  'search_movements',
+  'get_spending_plan',
   'get_debts_overview',
   'compare_payoff_strategies',
   'get_card_status',
@@ -95,6 +97,8 @@ export const ADVISOR_TOOL_NAMES = [
   'detect_cash_crunch',
   'get_budget_status',
   'get_goals_status',
+  'get_exchange_rate',
+  'set_income_scenario',
   'app_help',
   'propose_action',
 ] as const;

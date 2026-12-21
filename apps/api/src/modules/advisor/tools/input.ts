@@ -73,3 +73,48 @@ export function optionalDay(input: Input, key: string): string | undefined {
     throw new ToolInputError(`${key} must be a date YYYY-MM-DD`);
   return value;
 }
+
+/**
+ * A list of strings (an array, or one string with commas). With `values`,
+ * each must be one of them; empty → undefined.
+ */
+export function optionalStringList<T extends string = string>(
+  input: Input,
+  key: string,
+  { values, max = 20 }: { values?: readonly T[]; max?: number } = {},
+): T[] | undefined {
+  const raw = input[key];
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  const list =
+    typeof raw === 'string' ? raw.split(',') : Array.isArray(raw) ? raw : null;
+  if (!list || list.some((v) => typeof v !== 'string')) {
+    throw new ToolInputError(`${key} must be a list of strings`);
+  }
+  const clean = [
+    ...new Set((list as string[]).map((v) => v.trim()).filter(Boolean)),
+  ];
+  if (clean.length === 0) return undefined;
+  if (clean.length > max) {
+    throw new ToolInputError(`${key} takes at most ${max} items`);
+  }
+  if (values) {
+    const bad = clean.find((v) => !(values as readonly string[]).includes(v));
+    if (bad !== undefined) {
+      throw new ToolInputError(
+        `${key}: "${bad}" is not one of: ${values.join(', ')}`,
+      );
+    }
+  }
+  return clean as T[];
+}
+
+export function optionalBoolean(
+  input: Input,
+  key: string,
+): boolean | undefined {
+  const value = input[key];
+  if (value === undefined || value === null || value === '') return undefined;
+  if (typeof value === 'boolean') return value;
+  if (value === 'true' || value === 'false') return value === 'true';
+  throw new ToolInputError(`${key} must be true or false`);
+}

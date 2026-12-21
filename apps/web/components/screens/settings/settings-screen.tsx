@@ -16,6 +16,7 @@ import { ProfileDialog } from '@/components/settings/profile-dialog';
 import { avatarSrc } from '@/lib/profile/avatar';
 import { LanguageSelect } from '@/components/settings/language-select';
 import { ModeSegmented } from '@/components/mode-segmented';
+import { FinancesSection } from '@/components/screens/settings/components/finances-section';
 import { MovementsSection } from '@/components/screens/settings/components/movements-section';
 import { DevelopersSection } from '@/components/screens/settings/components/developers-section';
 import { NotificationsSection } from '@/components/screens/settings/components/notifications-section';
@@ -60,6 +61,7 @@ export function SettingsScreen() {
               icon={Landmark}
             />
           </SettingsSection>
+          <FinancesSection />
           <MovementsSection />
           <SecuritySection />
         </>

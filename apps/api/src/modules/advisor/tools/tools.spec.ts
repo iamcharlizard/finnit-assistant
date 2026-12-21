@@ -1,9 +1,11 @@
 import { financialHealth } from '@finnit/rules/financial-health';
 import type { HealthReport } from '../../financial-health/financial-health.service';
 import { FactRegistry, RefRegistry, ToolInputError } from '../facts';
+import { scenarioFromHistory, withChange } from './income-scenario';
 import { buildTools } from './registry';
 import type { AdvisorTool, ToolContext, ToolDeps } from './tool.types';
 import { ADVISOR_TOOL_NAMES } from '@finnit/rules/advisor-events';
+import { SpendingPlanService } from '../../financial-health/spending-plan.service';
 
 const baseline = {
   monthlyIncome: 20000,
@@ -94,8 +96,13 @@ function report(): HealthReport {
 
 function setup(over: Partial<ToolContext> = {}) {
   const prisma = {
-    transaction: { findMany: jest.fn().mockResolvedValue([]) },
+    transaction: {
+      findMany: jest.fn().mockResolvedValue([]),
+      groupBy: jest.fn().mockResolvedValue([]),
+    },
+    user: { findUnique: jest.fn().mockResolvedValue(null) },
     category: { findMany: jest.fn().mockResolvedValue([]) },
+    account: { findMany: jest.fn().mockResolvedValue([]) },
     recurringExpense: {
       findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
@@ -119,7 +126,19 @@ function setup(over: Partial<ToolContext> = {}) {
     budgets: { getBudgetSummary: jest.fn() },
     goals: { findMany: jest.fn().mockResolvedValue([]) },
     actions: { propose: jest.fn() },
+    plans: null as unknown as SpendingPlanService,
+    rates: {
+      configured: jest.fn().mockReturnValue(true),
+      rateOn: jest.fn().mockResolvedValue({
+        kind: 'dof',
+        series: 'SF60653',
+        currency: 'USD',
+        date: '2026-12-04',
+        rate: 17.8452,
+      }),
+    },
   };
+  deps.plans = new SpendingPlanService(prisma as never, deps.health as never);
   const memo = new Map<string, Promise<unknown>>();
   const ctx: ToolContext = {
     userId: 'u1',
@@ -439,5 +458,199 @@ describe('advisor tools', () => {
       'MXN',
     );
     expect(out.endsTurn).toBe(true);
+  });
+
+  it('get_spending_plan extrapolates savings, everyday spending and card amounts', async () => {
+    const { tool, ctx, prisma } = setup();
+    prisma.user.findUnique.mockResolvedValue({ savingsTargetPct: null });
+    prisma.recurringExpense.findMany.mockResolvedValue([
+      {
+        amount: 300,
+        frequency: 'monthly',
+        interval: 1,
+        accountId: 'card-1',
+      },
+    ]);
+    // 3 whole months on the card: 7,500 a month.
+    prisma.transaction.groupBy.mockResolvedValue([
+      { accountId: 'card-1', _sum: { amount: 22500 } },
+    ]);
+    const out = await tool('get_spending_plan').run(ctx, {});
+    const v = (ref: unknown) => ctx.facts.all()[(ref as { f: string }).f];
+    // Saves 25 % now (20,000 − 15,000): keep it, rounded down to 25 %.
+    expect(v(out.data.savingsRate)).toEqual({ kind: 'percent', value: 25 });
+    expect(out.data.savingsSource).toBe('keep_current');
+    expect(v(out.data.monthlySavings)).toMatchObject({ amount: 5000 });
+    // Fixed: 300 recurring + 3,000 debts; everyday: 20,000 − 5,000 − 3,300.
+    expect(v(out.data.fixedPayments)).toMatchObject({ amount: 3300 });
+    expect(v(out.data.everydayBudget)).toMatchObject({ amount: 11700 });
+    const card = (out.data.cards as Record<string, unknown>[])[0]!;
+    expect(card.ref).toBe('c1');
+    // Capped at 30 % of the 10,000 limit.
+    expect(v(card.recommendedMonthly)).toMatchObject({ amount: 3000 });
+    expect(card.maxLimitedBy).toBe('30 % of the limit');
+    expect(out.blocks?.map((b) => b.kind)).toEqual([
+      'kpis',
+      'comparison',
+      'table',
+    ]);
+
+    // A rate to try wins over the suggestion, and is not saved.
+    const tried = await tool('get_spending_plan').run(ctx, { savingsRate: 10 });
+    expect(v(tried.data.savingsRate)).toEqual({ kind: 'percent', value: 10 });
+    expect(tried.data.savingsSource).toBe('tried in this call');
+    await expect(
+      tool('get_spending_plan').run(ctx, { savingsRate: 95 }),
+    ).rejects.toBeInstanceOf(ToolInputError);
+  });
+
+  it('get_exchange_rate gives the DOF rate and converts an amount', async () => {
+    const { tool, ctx, deps } = setup();
+    const out = await tool('get_exchange_rate').run(ctx, { amount: 100 });
+    const v = (ref: unknown) => ctx.facts.all()[(ref as { f: string }).f];
+    expect(deps.rates.rateOn).toHaveBeenCalledWith('dof', '2026-12-07');
+    expect(v(out.data.rate)).toEqual({
+      kind: 'number',
+      value: 17.8452,
+      unit: 'mxnPerUsd',
+    });
+    expect(v(out.data.converted)).toEqual({
+      kind: 'money',
+      amount: 1784.52,
+      currency: 'MXN',
+    });
+    // The asked day had none (a weekend): the last one before it.
+    expect(out.data.note).toBeDefined();
+
+    const back = await tool('get_exchange_rate').run(ctx, {
+      kind: 'fix',
+      amount: 1784.52,
+      direction: 'mxn_to_usd',
+    });
+    expect(v(back.data.converted)).toMatchObject({
+      amount: 100,
+      currency: 'USD',
+    });
+    await expect(
+      tool('get_exchange_rate').run(ctx, { date: '2026-12-08' }),
+    ).rejects.toBeInstanceOf(ToolInputError);
+
+    deps.rates.rateOn.mockResolvedValue(null);
+    deps.rates.configured.mockReturnValue(false);
+    const none = await tool('get_exchange_rate').run(ctx, {});
+    expect(none.data.unavailable).toMatch(/not set up/);
+    expect(none.blocks).toBeUndefined();
+  });
+});
+
+describe('set_income_scenario', () => {
+  const howdy = (amount: number) => ({
+    amount,
+    categoryId: 'cat-salary',
+    accountId: 'acc-1',
+    aliasName: null,
+    merchantName: 'HOWDY COM SPEI',
+    description: 'Pago Howdy',
+    isPrivate: false,
+    alias: null,
+  });
+
+  it('swaps one income for another amount, dollars at the DOF rate, and keeps it for the conversation', async () => {
+    const scenario = { value: null };
+    const { tool, ctx, deps, prisma } = setup({ scenario });
+    // Six months of Howdy: 15,000 a month of the 20,000 average.
+    prisma.transaction.findMany.mockResolvedValue(
+      Array.from({ length: 6 }, () => howdy(15000)),
+    );
+    const out = await tool('set_income_scenario').run(ctx, {
+      source: 'Howdy',
+      monthlyAmount: 1000,
+      currency: 'USD',
+    });
+    // 20,000 − 15,000 + 1,000 × 17.8452.
+    expect(deps.health.compute).toHaveBeenLastCalledWith('u1', '2026-12-07', {
+      monthlyIncome: 22845.2,
+    });
+    expect(out.data).toMatchObject({
+      active: true,
+      scenario: {
+        changes: [{ source: 'Howdy', monthlyAmount: 1000, currency: 'USD' }],
+      },
+      changes: [{ source: 'Howdy', matchedBy: 'name', movements: 6 }],
+    });
+    expect(scenario.value).toEqual(out.data.scenario);
+    expect(out.blocks?.map((b) => b.kind)).toEqual(['comparison', 'table']);
+
+    // Later tools read the simulation and mark their blocks.
+    const call = { simulated: false };
+    const health = await tool('get_financial_health').run({ ...ctx, call }, {});
+    expect(call.simulated).toBe(true);
+    expect(health.blocks?.[0]?.kind).toBe('health');
+
+    const cleared = await tool('set_income_scenario').run(ctx, {
+      action: 'clear',
+    });
+    expect(cleared.data).toMatchObject({
+      active: false,
+      scenario: { changes: [] },
+    });
+    expect(scenario.value).toBeNull();
+  });
+
+  it('simulates losing the whole income and says when a source matches nothing', async () => {
+    const { tool, ctx, deps } = setup({ scenario: { value: null } });
+    await tool('set_income_scenario').run(ctx, { monthlyAmount: 0 });
+    expect(deps.health.compute).toHaveBeenLastCalledWith('u1', '2026-12-07', {
+      monthlyIncome: 0,
+    });
+    const out = await tool('set_income_scenario').run(ctx, {
+      source: 'Freelance',
+      monthlyAmount: 5000,
+    });
+    expect(out.data.changes).toEqual([
+      expect.objectContaining({ source: 'Freelance', matchedBy: 'none' }),
+    ]);
+    // A source replaces the whole-income change: 20,000 + 5,000.
+    expect(deps.health.compute).toHaveBeenLastCalledWith('u1', '2026-12-07', {
+      monthlyIncome: 25000,
+    });
+  });
+});
+
+describe('scenarioFromHistory', () => {
+  const result = (changes: unknown[]) => ({
+    parts: [
+      {
+        role: 'user',
+        parts: [
+          {
+            type: 'tool_result',
+            callId: 'tc_1',
+            name: 'set_income_scenario',
+            content: { scenario: { changes } },
+          },
+        ],
+      },
+    ],
+  });
+  const change = { source: 'Howdy', monthlyAmount: 4000, currency: 'USD' };
+
+  it('reads the latest simulation; a cleared one ends it', () => {
+    expect(scenarioFromHistory([{ parts: null }, result([change])])).toEqual({
+      changes: [change],
+    });
+    expect(scenarioFromHistory([result([change]), result([])])).toBeNull();
+    expect(scenarioFromHistory([{ parts: [] }])).toBeNull();
+  });
+
+  it('withChange replaces the same source and the whole income alone', () => {
+    const one = withChange(null, change);
+    expect(
+      withChange(one, { ...change, source: 'howdy', monthlyAmount: 0 }).changes,
+    ).toEqual([{ ...change, source: 'howdy', monthlyAmount: 0 }]);
+    expect(
+      withChange(one, { source: null, monthlyAmount: 0, currency: 'MXN' })
+        .changes,
+    ).toEqual([{ source: null, monthlyAmount: 0, currency: 'MXN' }]);
   });
 });

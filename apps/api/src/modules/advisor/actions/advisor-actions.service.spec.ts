@@ -38,12 +38,17 @@ function setup() {
   };
   const budgets = { create: jest.fn(), update: jest.fn(), findById: jest.fn() };
   const goals = { addContribution: jest.fn() };
+  const plans = {
+    savingsTarget: jest.fn().mockResolvedValue(null),
+    setSavingsTarget: jest.fn(),
+  };
   const service = new AdvisorActionsService(
     prisma as never,
     recurring as never,
     essentials as never,
     budgets as never,
     goals as never,
+    plans as never,
   );
   const ctx = {
     userId: 'u1',
@@ -55,7 +60,7 @@ function setup() {
     refs: new RefRegistry({ r1: 'rec-1', g1: 'goal-1' }),
     answers: new Map(),
   } as unknown as ToolContext;
-  return { prisma, recurring, goals, service, ctx };
+  return { prisma, recurring, goals, plans, service, ctx };
 }
 
 const recurringRow = {
@@ -274,5 +279,73 @@ describe('AdvisorActionsService', () => {
       block: { status: 'rejected' },
     });
     expect(recurring.update).not.toHaveBeenCalled();
+  });
+
+  it('proposes a savings target and saves it on confirm', async () => {
+    const { service, ctx, prisma, plans } = setup();
+    plans.savingsTarget.mockResolvedValue(10);
+    const block = await service.propose(
+      ctx,
+      { type: 'set_savings_target', targetPct: 20 },
+      'MXN',
+      now,
+    );
+    expect(prisma.advisorAction.create.mock.calls[0][0].data).toMatchObject({
+      type: 'set_savings_target',
+      payload: { type: 'set_savings_target', targetPct: 20 },
+      targetId: null,
+      targetVersion: null,
+    });
+    expect(block.summary).toEqual({
+      key: 'advisor.actions.summaries.set_savings_target',
+      values: { pct: 20 },
+    });
+    expect(block.details.map((d) => d.value)).toEqual([
+      { kind: 'percent', value: 10 },
+      { kind: 'percent', value: 20 },
+    ]);
+
+    prisma.advisorAction.updateMany.mockResolvedValue({ count: 1 });
+    prisma.advisorAction.findFirst.mockResolvedValue(
+      proposed({
+        payload: { type: 'set_savings_target', targetPct: 20 },
+        targetVersion: null,
+      }),
+    );
+    prisma.advisorMessage.findUnique.mockResolvedValue({ blocks: [] });
+    const out = await service.confirm('u1', 'act-1', now);
+    expect(out.status).toBe('confirmed');
+    expect(plans.setSavingsTarget).toHaveBeenCalledWith('u1', 20);
+  });
+
+  it('clears the savings target and refuses invalid or unchanged ones', async () => {
+    const { service, ctx, plans } = setup();
+    for (const targetPct of [0, 81, 12.5, 'mucho']) {
+      await expect(
+        service.propose(ctx, { type: 'set_savings_target', targetPct }, 'MXN'),
+      ).rejects.toBeInstanceOf(ToolInputError);
+    }
+    await expect(
+      service.propose(ctx, { type: 'set_savings_target' }, 'MXN'),
+    ).rejects.toBeInstanceOf(ToolInputError);
+    // Nothing saved: nothing to clear.
+    await expect(
+      service.propose(
+        ctx,
+        { type: 'set_savings_target', clearTarget: true },
+        'MXN',
+      ),
+    ).rejects.toThrow('There is no savings target to clear');
+
+    plans.savingsTarget.mockResolvedValue(15);
+    const block = await service.propose(
+      ctx,
+      { type: 'set_savings_target', clearTarget: true },
+      'MXN',
+      now,
+    );
+    expect(block.summary).toEqual({
+      key: 'advisor.actions.summaries.clear_savings_target',
+    });
   });
 });

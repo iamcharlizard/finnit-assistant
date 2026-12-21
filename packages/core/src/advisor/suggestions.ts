@@ -8,6 +8,7 @@ import type { Localizer } from '../i18n/translator';
 export const ADVISOR_SUGGESTIONS = [
   { id: 'health', prefill: false },
   { id: 'spendingPlan', prefill: false },
+  { id: 'savingsGoal', prefill: false },
   { id: 'debts', prefill: false },
   { id: 'afford', prefill: true },
   { id: 'recurring', prefill: false },

@@ -7,6 +7,7 @@ import { useTranslations } from 'use-intl';
 import { advisorErrorText, quotaExhausted, quotaHint } from '@finnit/core/advisor/errors';
 import type { AdvisorQuota, AdvisorSendBody } from '@finnit/core/advisor/events';
 import { ADVISOR_STATUS_QUERY, type AdvisorStatus } from '@finnit/core/advisor/request';
+import type { AdvisorSuggestionView } from '@finnit/core/advisor/suggestions';
 import { isBusy } from '@finnit/core/advisor/turn-state';
 import { TwScrollView, TwTextInput, TwView } from '@finnit/ui-native/lib/tw';
 import { LogoSpinner } from '@finnit/ui-native/components/ui/logo-spinner';
@@ -21,6 +22,7 @@ import { Composer } from './components/composer';
 import { ConsentPanel } from './components/consent-panel';
 import { GateState } from './components/gate-state';
 import { MessageList } from './components/message-list';
+import { QuickActions } from './components/quick-actions';
 import { screenGate } from './components/use-advisor-gate';
 import { useAdvisorTurn } from './components/use-advisor-turn';
 
@@ -95,6 +97,12 @@ export function AdvisorChatScreen() {
     setText('');
     submit({ text: value });
   };
+  const pick = (s: AdvisorSuggestionView) => {
+    if (s.prefill) {
+      setText(s.text);
+      input.current?.focus();
+    } else submit({ text: s.text });
+  };
   const retry = () => {
     const failed = [...thread.messages].reverse().find((m) => m.role === 'user' && m.status === 'error');
     if (!failed) return turn.dismissError();
@@ -142,16 +150,12 @@ export function AdvisorChatScreen() {
             thread={thread}
             format={format}
             disabled={disabled || busy}
-            onSuggestion={(s) => {
-              if (s.prefill) {
-                setText(s.text);
-                input.current?.focus();
-              } else submit({ text: s.text });
-            }}
+            onSuggestion={pick}
             onRetry={retry}
             onDismissError={turn.dismissError}
           />
           <TwView style={{ paddingBottom: keyboard > 0 ? keyboard + 8 : Math.max(insets.bottom, 12) }}>
+            {thread.messages.length > 0 ? <QuickActions onPick={pick} disabled={disabled || busy} /> : null}
             <Composer
               value={text}
               onChangeText={setText}

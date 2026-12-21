@@ -19,7 +19,7 @@ export function ProgressLine({ label }: { label: string }) {
   return (
     <TwView accessibilityLiveRegion="polite" className="flex-row items-center gap-2">
       <ActivityIndicator size="small" color={color} />
-      <Text className="text-sm text-on-surface-variant">{label}</Text>
+      <Text className="text-base text-on-surface-variant">{label}</Text>
     </TwView>
   );
 }
@@ -43,9 +43,11 @@ export const MessageItem = React.memo(function MessageItem({
     return (
       <TwView className="gap-1">
         <ChatBubble role="user" pending={message.optimistic && message.status === 'pending'}>
-          {userMessageText(message, question, format)}
+          <Text className="text-base" style={{ lineHeight: 23 }}>
+            {userMessageText(message, question, format)}
+          </Text>
         </ChatBubble>
-        {message.status === 'error' ? <Text className="self-end text-[11px] text-expense">{t('failed')}</Text> : null}
+        {message.status === 'error' ? <Text className="self-end text-[13px] text-expense">{t('failed')}</Text> : null}
       </TwView>
     );
   }
@@ -71,7 +73,7 @@ export const MessageItem = React.memo(function MessageItem({
       <TwView className="gap-2.5">
         {nodes.length > 0 ? <RichText nodes={nodes} format={format} /> : null}
         {active && progress ? <ProgressLine label={progress} /> : null}
-        {note ? <Text className="text-xs text-on-surface-variant">{note}</Text> : null}
+        {note ? <Text className="text-sm text-on-surface-variant">{note}</Text> : null}
       </TwView>
     </ChatBubble>
   );

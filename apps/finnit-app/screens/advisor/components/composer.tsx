@@ -55,7 +55,7 @@ export function Composer({
           editable={!disabled}
           multiline
           maxLength={MAX_LENGTH}
-          className="font-ubuntu max-h-32 min-h-9 flex-1 py-2 text-sm text-on-background"
+          className="font-ubuntu max-h-36 min-h-10 flex-1 py-2 text-base text-on-background"
         />
         <TwPressable
           accessibilityRole="button"

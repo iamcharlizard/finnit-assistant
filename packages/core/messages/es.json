@@ -6358,6 +6358,10 @@
         "label": "¿Cuánto puedo gastar al mes?",
         "prompt": "¿Cuánto puedo gastar al mes, y cuánto usar de mis tarjetas, para ahorrar y mantener una buena salud financiera?"
       },
+      "savingsGoal": {
+        "label": "¿Cuánto puedo gastar para cumplir mi meta de ahorro?",
+        "prompt": "Calcula cuánto puedo gastar al mes para cumplir mi meta de ahorro (o la tasa sugerida si no tengo una), incluido cuánto usar de mis tarjetas."
+      },
       "debts": {
         "label": "¿Cómo salgo más rápido de mis deudas?",
         "prompt": "¿Cómo salgo más rápido de mis deudas?"
@@ -6382,6 +6386,13 @@
         "label": "¿Cómo uso Finnit?",
         "prompt": "¿Cómo uso Finnit?"
       }
+    },
+    "quickActions": {
+      "label": "Atajos del asesor",
+      "options": "Ver opciones",
+      "optionsHint": "Muestra las preguntas que puedes hacerle al asesor",
+      "savingsGoal": "Gasto para mi meta de ahorro",
+      "savingsGoalHint": "Calcula cuánto puedes gastar al mes para cumplir tu meta de ahorro"
     },
     "questions": {
       "submit": "Enviar respuesta",

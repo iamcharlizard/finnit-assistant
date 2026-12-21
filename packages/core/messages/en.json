@@ -6358,6 +6358,10 @@
         "label": "How much can I spend a month?",
         "prompt": "How much can I spend a month, and how much should I use on my cards, to save and keep my finances healthy?"
       },
+      "savingsGoal": {
+        "label": "How much can I spend and still reach my savings goal?",
+        "prompt": "Work out how much I can spend a month to reach my savings goal (or the suggested rate if I don't have one), including how much to use on my cards."
+      },
       "debts": {
         "label": "How do I get out of debt faster?",
         "prompt": "How do I get out of debt faster?"
@@ -6382,6 +6386,13 @@
         "label": "How do I use Finnit?",
         "prompt": "How do I use Finnit?"
       }
+    },
+    "quickActions": {
+      "label": "Advisor shortcuts",
+      "options": "See options",
+      "optionsHint": "Shows the questions you can ask the advisor",
+      "savingsGoal": "Spending for my savings goal",
+      "savingsGoalHint": "Works out how much you can spend a month to reach your savings goal"
     },
     "questions": {
       "submit": "Send answer",

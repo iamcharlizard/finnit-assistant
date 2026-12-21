@@ -6242,7 +6242,8 @@
       "get_budget_status": "Revisando tus presupuestos…",
       "get_goals_status": "Revisando tus metas…",
       "app_help": "Buscando cómo funciona Finnit…",
-      "propose_action": "Preparando una propuesta…"
+      "propose_action": "Preparando una propuesta…",
+      "search_movements": "Buscando tus movimientos…"
     },
     "errors": {
       "quotaDay": "Ya usaste tus mensajes de hoy. Podrás escribir de nuevo mañana.",
@@ -6412,8 +6413,6 @@
       "expand": "Ver en pantalla completa",
       "close": "Cerrar",
       "percentPoints": "{value} pts",
-      "total": "Total",
-      "empty": "Sin datos para mostrar",
       "gone": "Este bloque ya no está disponible. Vuelve a la conversación.",
       "titles": {
         "health": "Salud financiera",
@@ -6437,7 +6436,9 @@
         "emergencyFund": "Fondo de emergencia",
         "cashCrunch": "Tu saldo en los próximos días",
         "budgets": "Presupuestos",
-        "goals": "Metas"
+        "goals": "Metas",
+        "movementsSummary": "Movimientos encontrados",
+        "movements": "Movimientos"
       },
       "notes": {
         "excludedCurrencies": "No incluye cuentas en {currencies}.",
@@ -6445,7 +6446,8 @@
         "lowConfidence": "Con menos de dos meses de datos, es una estimación.",
         "estimate": "Es una estimación con tus datos actuales.",
         "primaryCurrency": "En tu moneda principal.",
-        "noDeadline": "Los pagos sin fecha no se cuentan en las fechas."
+        "noDeadline": "Los pagos sin fecha no se cuentan en las fechas.",
+        "excludedCategories": "Sin contar: {categories}."
       },
       "columns": {
         "name": "Nombre",
@@ -6494,7 +6496,13 @@
         "score": "Puntos",
         "weight": "Peso",
         "share": "Porcentaje",
-        "date": "Fecha"
+        "date": "Fecha",
+        "month": "Mes",
+        "type": "Tipo",
+        "source": "Origen",
+        "count": "Movimientos",
+        "moneyIn": "Entró",
+        "moneyOut": "Salió"
       },
       "metrics": {
         "income": "Ingresos",
@@ -6596,7 +6604,23 @@
       "msi": "A meses",
       "loan": "Préstamo",
       "debit": "Débito",
-      "credit": "Crédito"
+      "credit": "Crédito",
+      "cash": "Efectivo",
+      "savings": "Ahorro",
+      "ewallet": "Monedero electrónico",
+      "income": "Ingreso",
+      "expense": "Gasto",
+      "transfer": "Transferencia",
+      "adjustment": "Ajuste",
+      "confirmed": "Aplicado",
+      "inProcess": "En proceso",
+      "cancelled": "Cancelado",
+      "manual": "A mano",
+      "bank": "Del banco",
+      "receipt": "De un ticket",
+      "sms": "De un SMS",
+      "statement": "De un estado de cuenta",
+      "unnamed": "Sin nombre propio"
     },
     "verdicts": {
       "comfortable": "Te alcanza con holgura",

@@ -28,6 +28,7 @@ import { priceChangesTool } from './price-changes.tool';
 import { askUserTool, essentialsTool } from './questions.tool';
 import { recurringTool } from './recurring.tool';
 import { spendingTool } from './spending.tool';
+import { movementsSearchTool } from './movements-search.tool';
 import type { AdvisorTool, ToolDeps } from './tool.types';
 
 /** Every tool, in the order the model sees them. */
@@ -36,6 +37,7 @@ export function buildTools(deps: ToolDeps): AdvisorTool[] {
     financialHealthTool(deps),
     cashFlowTool(deps),
     spendingTool(deps),
+    movementsSearchTool(deps),
     debtsTool(deps),
     payoffTool(deps),
     cardsTool(deps),

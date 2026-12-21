@@ -27,7 +27,7 @@ flowchart LR
   T --> L[ConversationLoopService<br/>≤6 rounds, ≤6 tools/round, 90 s]
   L <-->|converse| AI[AiModelsService<br/>feature financial_advisor, fallbacks]
   AI <--> P[Anthropic · OpenAI · Gemini adapters]
-  L <-->|tool calls / results| R[AdvisorToolRegistry<br/>19 tools]
+  L <-->|tool calls / results| R[AdvisorToolRegistry<br/>20 tools]
   R --> S[FinancialHealthService · FinanceInputsService<br/>Budgets · Goals · CreditCards · Recurring · Essentials]
   R --> RU["@finnit/rules<br/>financial-health, affordability, payoff, ..."]
   R --> A[AdvisorActionsService<br/>proposals]
@@ -140,6 +140,7 @@ All tools run in the API, in the user's **primary currency** (other currencies a
 | `get_financial_health` | Score, level and the seven factors with what would raise each | `FinancialHealthService.compute` → `financialHealth` (`@finnit/rules/financial-health`) | `health` |
 | `get_cash_flow(period)` | Income, expenses, net and savings rate month by month, 6-month averages; `this_month` also against the same days of last month | Counted movements (`tools/movements.ts`), health inputs | `kpis`, `bars` |
 | `get_spending_by_category(period)` | Expenses by category with share, the 6-month average before it and unusual changes (spike, drop, new); private movements grouped | Counted movements, `spendingAnomalies` | `donut`, `table` |
+| `search_movements(…)` | Movements with any filter, added up: period or `from`/`to` (≤ 24 months), `types`, `statuses` (`confirmed`, `in_process`, `pending`, `cancelled`; default the two that count), categories and accounts by ref or by the name the user says (`categoryNames`, `excludeCategoryNames`, `accountNames`, `excludeAccountNames`; subcategories follow their parent; names that match nothing come back in `unmatched` with suggestions), `accountTypes`, `sources`, `categorized`, `minAmount`/`maxAmount`, `searchTerms`/`excludeSearchTerms` (in the movement's name, accents ignored), `countedOnly`, `currency`; totals in/out, monthly averages, per type, groups (`groupBy`: category, parent_category, account, account_type, month, type, status, source, name, search_term) and up to 50 movements | `tools/movement-filters.ts` (filters → Prisma `where`), `tools/name-match.ts` | `table` (groups), `table` (movements) |
 | `get_debts_overview` | Every open debt: balance, monthly payment, rate, projected payoff paying minimums; totals and debt-to-income; personal loans grouped by lender with generic labels, overdue and undated amounts | `FinanceInputsService.openDebts`, `comparePayoff`, occurrences | `table`, `line` |
 | `compare_payoff_strategies(extraMonthly)` | Avalanche vs snowball vs minimums: months to debt free, total interest, savings, order | `comparePayoff` (`@finnit/rules/payoff`) | `comparison`, `line` |
 | `get_card_status(cardRef?)` | Each card's owed amount, limit, utilization and current cycle (cut-off, due date, payment without interest, minimum, left, status, interest estimate) | `CreditCardsService.period`, `utilizationLevel` | `table` |
@@ -158,6 +159,10 @@ All tools run in the API, in the user's **primary currency** (other currencies a
 | `propose_action(type, …)` | A change applied only on "Confirmar"; ends the turn | `AdvisorActionsService.propose` | `action` |
 
 Questions (`ask_user`): usage questions about a recurring expense (`used_this_month`, `shared`, `cheaper_plan`, `keep_priority`; need `recurringRef`) and affordability questions (`purchase_kind`, `purchase_need`). Options are fixed ids translated as `advisor.questions.<id>.*`; the model can't invent a question or an option. **Recurring cancellation flow:** unclassified expenses → `get_essentials_questionnaire` → `ask_user` one question at a time → saved and classified with the `recurring_essentials` AI feature → `list_recurring` → usage questions for dispensable / reducible items → `propose_action` pause or end with the monthly and yearly saving.
+
+### Movement search: what is shown
+
+`search_movements` searches a movement's bank text (description, merchant) but never sends it: a movement's name is the user's own name for it, its automatic name, a manual movement's text or the merchant; otherwise `unnamed`. Private movements are left out of term searches while the PIN is locked (`privateNotSearched`) and grouped as private elsewhere. One currency at a time (default the primary one): movements in others are counted in `otherCurrencies`. Asking for categories turns `countedOnly` off by default, so a category left out of sums can still be looked at. Excluded categories show as a note under the table ("Sin contar: …").
 
 ## Financial health ("termómetro")
 

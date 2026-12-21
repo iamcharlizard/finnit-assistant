@@ -81,6 +81,7 @@ export const ADVISOR_TOOL_NAMES = [
   'get_financial_health',
   'get_cash_flow',
   'get_spending_by_category',
+  'search_movements',
   'get_debts_overview',
   'compare_payoff_strategies',
   'get_card_status',

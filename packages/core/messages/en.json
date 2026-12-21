@@ -6242,7 +6242,8 @@
       "get_budget_status": "Checking your budgets…",
       "get_goals_status": "Checking your goals…",
       "app_help": "Looking up how Finnit works…",
-      "propose_action": "Preparing a proposal…"
+      "propose_action": "Preparing a proposal…",
+      "search_movements": "Looking through your movements…"
     },
     "errors": {
       "quotaDay": "You've used today's messages. You can write again tomorrow.",
@@ -6412,8 +6413,6 @@
       "expand": "View full screen",
       "close": "Close",
       "percentPoints": "{value} pts",
-      "total": "Total",
-      "empty": "No data to show",
       "gone": "This block is no longer available. Go back to the conversation.",
       "titles": {
         "health": "Financial health",
@@ -6437,7 +6436,9 @@
         "emergencyFund": "Emergency fund",
         "cashCrunch": "Your balance in the coming days",
         "budgets": "Budgets",
-        "goals": "Goals"
+        "goals": "Goals",
+        "movementsSummary": "Movements found",
+        "movements": "Movements"
       },
       "notes": {
         "excludedCurrencies": "Doesn't include accounts in {currencies}.",
@@ -6445,7 +6446,8 @@
         "lowConfidence": "With less than two months of data, this is an estimate.",
         "estimate": "This is an estimate based on your current data.",
         "primaryCurrency": "In your main currency.",
-        "noDeadline": "Payments without a date aren't counted in the dates."
+        "noDeadline": "Payments without a date aren't counted in the dates.",
+        "excludedCategories": "Not counting: {categories}."
       },
       "columns": {
         "name": "Name",
@@ -6494,7 +6496,13 @@
         "score": "Points",
         "weight": "Weight",
         "share": "Share",
-        "date": "Date"
+        "date": "Date",
+        "month": "Month",
+        "type": "Type",
+        "source": "Source",
+        "count": "Movements",
+        "moneyIn": "In",
+        "moneyOut": "Out"
       },
       "metrics": {
         "income": "Income",
@@ -6596,7 +6604,23 @@
       "msi": "Installments",
       "loan": "Loan",
       "debit": "Debit",
-      "credit": "Credit"
+      "credit": "Credit",
+      "cash": "Cash",
+      "savings": "Savings",
+      "ewallet": "E-wallet",
+      "income": "Income",
+      "expense": "Expense",
+      "transfer": "Transfer",
+      "adjustment": "Adjustment",
+      "confirmed": "Applied",
+      "inProcess": "In process",
+      "cancelled": "Cancelled",
+      "manual": "By hand",
+      "bank": "From the bank",
+      "receipt": "From a receipt",
+      "sms": "From a text message",
+      "statement": "From a statement",
+      "unnamed": "No name of its own"
     },
     "verdicts": {
       "comfortable": "You can comfortably afford it",

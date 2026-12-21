@@ -45,6 +45,8 @@ export const ADVISOR_TITLE_KEYS = prefixed('advisor.blocks.titles', [
   'cashCrunch',
   'budgets',
   'goals',
+  'movementsSummary',
+  'movements',
 ] as const);
 
 /** Notes under a block: `advisor.blocks.notes.<name>`. */
@@ -56,6 +58,8 @@ export const ADVISOR_NOTE_KEYS = prefixed('advisor.blocks.notes', [
   'estimate',
   'primaryCurrency',
   'noDeadline',
+  /** values: { categories } (names the user said, e.g. "Transferencias") */
+  'excludedCategories',
 ] as const);
 
 /** Table column labels: `advisor.blocks.columns.<name>`. */
@@ -107,6 +111,12 @@ export const ADVISOR_COLUMN_KEYS = prefixed('advisor.blocks.columns', [
   'weight',
   'share',
   'date',
+  'month',
+  'type',
+  'source',
+  'count',
+  'moneyIn',
+  'moneyOut',
 ] as const);
 
 /** KPI labels and comparison row labels: `advisor.blocks.metrics.<name>`. */
@@ -218,6 +228,22 @@ export const ADVISOR_VALUE_KEYS = prefixed('advisor.values', [
   'loan',
   'debit',
   'credit',
+  'cash',
+  'savings',
+  'ewallet',
+  'income',
+  'expense',
+  'transfer',
+  'adjustment',
+  'confirmed',
+  'inProcess',
+  'cancelled',
+  'manual',
+  'bank',
+  'receipt',
+  'sms',
+  'statement',
+  'unnamed',
 ] as const);
 
 /** Affordability verdicts: `advisor.verdicts.<level>` (the API sends the level; label optional). */

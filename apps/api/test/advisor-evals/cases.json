@@ -29,6 +29,24 @@
       "maxStrayDigits": 0
     },
     {
+      "id": "movements-card-exclude-es",
+      "locale": "es",
+      "text": "¿Cuánto gasté con mi tarjeta Explora en los últimos 3 meses? No cuentes la categoría de Transferencias (sin seguimiento).",
+      "expectTools": [
+        "search_movements"
+      ],
+      "maxStrayDigits": 1
+    },
+    {
+      "id": "movements-income-sources-es",
+      "locale": "es",
+      "text": "¿Cuánto me entra al mes de Orbe y cuánto de Howdy?",
+      "expectTools": [
+        "search_movements"
+      ],
+      "maxStrayDigits": 0
+    },
+    {
       "id": "debts-payoff-es",
       "locale": "es",
       "text": "Tengo 2,000 pesos extra al mes, ¿cómo salgo más rápido de mis deudas?",

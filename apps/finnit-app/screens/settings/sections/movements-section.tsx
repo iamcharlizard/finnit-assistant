@@ -1,6 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useTranslations } from 'use-intl';
-import { ArrowLeftRight, RefreshCw, Shapes, Tags, Text as TextIcon } from 'lucide-react-native';
+import {
+  ArrowLeftRight,
+  RefreshCw,
+  Shapes,
+  Tags,
+  Text as TextIcon,
+} from 'lucide-react-native';
 
 import { SettingRow } from '@finnit/ui-native/components/settings/setting-row';
 import { SettingsSection } from '@finnit/ui-native/components/settings/settings-section';
@@ -15,7 +21,11 @@ export function MovementsSection() {
   const display = useDisplayPreferences();
 
   return (
-    <SettingsSection title={t('movements')} icon={Tags} iconColor="var(--highlight)">
+    <SettingsSection
+      title={t('movements')}
+      icon={Tags}
+      iconColor="var(--highlight)"
+    >
       <SettingRow
         label={t('categories')}
         description={t('categoriesDescription')}
@@ -32,16 +42,26 @@ export function MovementsSection() {
         label={t('categorize')}
         description={t('categorizeDescription')}
         icon={Tags}
-        onPress={() => router.navigate({ pathname: '/history', params: { review: '1' } })}
+        onPress={() =>
+          router.navigate({ pathname: '/history', params: { review: '1' } })
+        }
       />
-      <SettingRow label={t('compactTransfers')} description={t('compactTransfersDescription')} icon={ArrowLeftRight}>
+      <SettingRow
+        label={t('compactTransfers')}
+        description={t('compactTransfersDescription')}
+        icon={ArrowLeftRight}
+      >
         <Switch
           checked={display.compactTransfers}
           onCheckedChange={display.setCompactTransfers}
           accessibilityLabel={t('compactTransfers')}
         />
       </SettingRow>
-      <SettingRow label={t('showSyncMode')} description={t('showSyncModeDescription')} icon={RefreshCw}>
+      <SettingRow
+        label={t('showSyncMode')}
+        description={t('showSyncModeDescription')}
+        icon={RefreshCw}
+      >
         <Switch
           checked={display.showSyncMode}
           onCheckedChange={display.setShowSyncMode}

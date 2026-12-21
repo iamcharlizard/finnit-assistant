@@ -47,6 +47,24 @@
       "maxStrayDigits": 0
     },
     {
+      "id": "spending-plan-card-es",
+      "locale": "es",
+      "text": "Según mis ingresos, ¿cuánto puedo usar de mi tarjeta de crédito al mes para mantener una buena salud financiera y ahorrar?",
+      "expectTools": [
+        "get_spending_plan"
+      ],
+      "maxStrayDigits": 0
+    },
+    {
+      "id": "spending-plan-custom-rate-es",
+      "locale": "es",
+      "text": "Quiero ahorrar el 25 % de mis ingresos, ¿cuánto me queda para gastar al mes?",
+      "expectTools": [
+        "get_spending_plan"
+      ],
+      "maxStrayDigits": 0
+    },
+    {
       "id": "debts-payoff-es",
       "locale": "es",
       "text": "Tengo 2,000 pesos extra al mes, ¿cómo salgo más rápido de mis deudas?",

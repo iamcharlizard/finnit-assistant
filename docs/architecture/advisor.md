@@ -27,7 +27,7 @@ flowchart LR
   T --> L[ConversationLoopService<br/>≤6 rounds, ≤6 tools/round, 90 s]
   L <-->|converse| AI[AiModelsService<br/>feature financial_advisor, fallbacks]
   AI <--> P[Anthropic · OpenAI · Gemini adapters]
-  L <-->|tool calls / results| R[AdvisorToolRegistry<br/>20 tools]
+  L <-->|tool calls / results| R[AdvisorToolRegistry<br/>21 tools]
   R --> S[FinancialHealthService · FinanceInputsService<br/>Budgets · Goals · CreditCards · Recurring · Essentials]
   R --> RU["@finnit/rules<br/>financial-health, affordability, payoff, ..."]
   R --> A[AdvisorActionsService<br/>proposals]
@@ -48,6 +48,7 @@ API module: `apps/api/src/modules/advisor/` (`advisor.controller.ts` SSE, `advis
 | `renameAdvisorConversation(id, title)` | JWT + feature | 1–120 characters |
 | `deleteAdvisorConversation(id)` / `deleteAllAdvisorConversations` | JWT + feature | Deletes messages and actions; refused (`VALIDATION_ERROR`) while that conversation's answer is still being written; `deleteAll` skips those and returns how many it deleted |
 | `confirmAdvisorAction(id)` / `rejectAdvisorAction(id)` | JWT + feature (+ consent for confirm) | See [Actions](#actions-with-confirmation) |
+| `savingsGoal` / `setSavingsTarget(input)` | JWT only (a setting, not the chat) | See [Spending plan and savings goal](#spending-plan-and-savings-goal) |
 
 `src/auth-surface.spec.ts` fails if any `AdvisorResolver` / `AdvisorController` operation other than `advisorStatus` lacks `FeatureGuard` after the JWT guard with `@RequireFeature('advisor')`.
 
@@ -139,6 +140,7 @@ All tools run in the API, in the user's **primary currency** (other currencies a
 |---|---|---|---|
 | `get_financial_health` | Score, level and the seven factors with what would raise each | `FinancialHealthService.compute` → `financialHealth` (`@finnit/rules/financial-health`) | `health` |
 | `get_cash_flow(period)` | Income, expenses, net and savings rate month by month, 6-month averages; `this_month` also against the same days of last month | Counted movements (`tools/movements.ts`), health inputs | `kpis`, `bars` |
+| `get_spending_plan(savingsRate?, monthlyIncome?, cardRef?)` | "How much can I spend / use my card / save a month": income, the savings rate (the user's goal, else a suggested one), fixed payments, what is left for everyday spending and how much to cut, the emergency gap, the health score now vs following the plan, and per credit card the recommended and maximum monthly amount. An extrapolation of the user's own averages, never a refusal | `SpendingPlanService.plan` → `spendingPlan` (`@finnit/rules/spending-plan`) | `kpis`, `comparison`, `table` |
 | `get_spending_by_category(period)` | Expenses by category with share, the 6-month average before it and unusual changes (spike, drop, new); private movements grouped | Counted movements, `spendingAnomalies` | `donut`, `table` |
 | `search_movements(…)` | Movements with any filter, added up: period or `from`/`to` (≤ 24 months), `types`, `statuses` (`confirmed`, `in_process`, `pending`, `cancelled`; default the two that count), categories and accounts by ref or by the name the user says (`categoryNames`, `excludeCategoryNames`, `accountNames`, `excludeAccountNames`; subcategories follow their parent; names that match nothing come back in `unmatched` with suggestions), `accountTypes`, `sources`, `categorized`, `minAmount`/`maxAmount`, `searchTerms`/`excludeSearchTerms` (in the movement's name, accents ignored), `countedOnly`, `currency`; totals in/out, monthly averages, per type, groups (`groupBy`: category, parent_category, account, account_type, month, type, status, source, name, search_term) and up to 50 movements | `tools/movement-filters.ts` (filters → Prisma `where`), `tools/name-match.ts` | `table` (groups), `table` (movements) |
 | `get_debts_overview` | Every open debt: balance, monthly payment, rate, projected payoff paying minimums; totals and debt-to-income; personal loans grouped by lender with generic labels, overdue and undated amounts | `FinanceInputsService.openDebts`, `comparePayoff`, occurrences | `table`, `line` |
@@ -163,6 +165,19 @@ Questions (`ask_user`): usage questions about a recurring expense (`used_this_mo
 ### Movement search: what is shown
 
 `search_movements` searches a movement's bank text (description, merchant) but never sends it: a movement's name is the user's own name for it, its automatic name, a manual movement's text or the merchant; otherwise `unnamed`. Private movements are left out of term searches while the PIN is locked (`privateNotSearched`) and grouped as private elsewhere. One currency at a time (default the primary one): movements in others are counted in `otherCurrencies`. Asking for categories turns `countedOnly` off by default, so a category left out of sums can still be looked at. Excluded categories show as a note under the table ("Sin contar: …").
+
+### Spending plan and savings goal
+
+`spendingPlan(input)` in `packages/rules/src/spending-plan.ts` (no AI), fed by `SpendingPlanService` (`apps/api/src/modules/financial-health/spending-plan.service.ts`) in the primary currency:
+
+- **Inputs:** the 6-month averages of income and spending (`FinanceInputsService`), active recurring expenses (loans aside) as a monthly amount (`monthlyEquivalent`) per account, every open debt's monthly payment, liquid money, essential spending, and each credit card's limit and counted spending over the last 3 whole months (fewer for a newer user). Card purchases in installments count as fixed payments on their card.
+- **Savings rate:** the user's goal (`User.savingsTargetPct`, whole %, 1–80) when set; otherwise suggested from habits: who already saves 20 % or more keeps that (rounded down to 5 %, at most 50 %, `keep_current`); everyone else one 5 % step over what they save now, between 10 % and 20 % (`step_up`). Never more than the fixed payments leave (`fixed_costs_limit`).
+- **Everyday spending** = income − savings − fixed payments; `cutNeeded` compares it with everyday spending now (spending − fixed). `feasible` is false when fixed payments and savings take more than the income.
+- **Cards:** each keeps its share of everyday spending (from its habits) plus the fixed payments charged to it (`planned`); the recommendation is that, held at 30 % of the limit (the card factor's best); the maximum is all everyday spending on the card, held at the same 30 %.
+- **Emergency:** what is missing for 3 months of essential spending and the months the plan's savings take to reach it.
+- **Health:** the score now and with the plan's spending (`financialHealth` with expenses = income − savings).
+
+The goal: GraphQL `savingsGoal` (`{ targetPct, suggestedPct, suggestedSource, currentPct, currency }`) and `setSavingsTarget(input: { targetPct })` (null clears it; `VALIDATION_ERROR` outside 1–80), JWT only, no flag; the advisor's `propose_action` `set_savings_target` saves it after the user confirms. Web: Ajustes → "Finanzas" → "Meta de ahorro"; mobile: Configuración → "Finanzas" (online only). Shared client code `@finnit/core/savings/goal`.
 
 ## Financial health ("termómetro")
 
@@ -214,6 +229,7 @@ Verdict: `negative_balance` → `not_affordable` ("No te alcanza"); any of `heal
 | `create_budget` | A visible expense category; `amount` 1–100 000 000; `month` (`YYYY-MM`, default this month) from this month to 12 months ahead | Creates the month's budget, or replaces that category's cap in the existing one |
 | `add_goal_contribution` | The goal exists and isn't reached; `amount` 0.01–100 000 000 | `GoalsService.addContribution` (today) |
 | `save_essentials_answers` | Every essentials question answered in this conversation | `RecurringEssentialsService.saveProfile` |
+| `set_savings_target` | `targetPct` a whole % from 1 to 80, or `clearTarget: true` (back to the suggested rate); refused when it is already the goal or there is none to clear | `SpendingPlanService.setSavingsTarget` |
 
 - The model only names the type and its parameters (with short refs). The server validates, resolves the refs and builds the card (`summary`, `details`) from message keys and the validated payload; the card's text never comes from the model. An invalid proposal is a tool error the model reads.
 - Each proposal stores the target row's `version` (`targetVersion`) and expires after 24 h (`ACTION_TTL_MS`).
@@ -268,7 +284,7 @@ Foreign keys to `User` are `RESTRICT` (no destructive cascades). Deleting a conv
 
 ## Offline behaviour (mobile)
 
-- The advisor's root fields (`ADVISOR_ROOT_FIELDS` in `@finnit/core/advisor/request.ts`), `financialHealth` and `myFeatures` are in `ONLINE_ONLY_ROOTS` (`apps/finnit-app/lib/offline/exchange.ts`): never answered from the device nor kept in its cache; offline they fail as network errors.
+- The advisor's root fields (`ADVISOR_ROOT_FIELDS` in `@finnit/core/advisor/request.ts`), `financialHealth`, `savingsGoal` / `setSavingsTarget` and `myFeatures` are in `ONLINE_ONLY_ROOTS` (`apps/finnit-app/lib/offline/exchange.ts`): never answered from the device nor kept in its cache; offline they fail as network errors.
 - Advisor screens: offline without a status loaded show "Sin conexión" / "Necesitas conexión para usar el asesor."; with one, what was loaded stays visible and the composer is disabled. Signing out clears the full-screen block store.
 - The navigation entry follows the last `myFeatures` saved for that user (`FeaturesProvider`), so it doesn't flicker offline.
 - Inicio's health card keeps the value it had in memory or shows "Necesitas conexión para calcularla. Toca para reintentar."

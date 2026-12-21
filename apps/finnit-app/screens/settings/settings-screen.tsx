@@ -7,6 +7,7 @@ import {
   Landmark,
   LogOut,
   Paintbrush,
+  PiggyBank,
   ShieldCheck,
   Tags,
   UserRound,
@@ -30,6 +31,7 @@ import { AboutFooter } from './sections/about-footer';
 /** Configuración's modules in order, each one a screen (`app/(app)/settings/<module>`). */
 const MODULES: { key: SettingsModule; icon: LucideIcon }[] = [
   { key: 'banks', icon: Landmark },
+  { key: 'finances', icon: PiggyBank },
   { key: 'movements', icon: Tags },
   { key: 'notifications', icon: Bell },
   { key: 'security', icon: ShieldCheck },
@@ -53,17 +55,23 @@ export function SettingsScreen() {
   return (
     <Screen title={tpm('settings')}>
       <TwView className="gap-4">
-        <ProfileCard name={user.name} email={user.email} avatarSource={avatarSource(user.avatar)} />
+        <ProfileCard
+          name={user.name}
+          email={user.email}
+          avatarSource={avatarSource(user.avatar)}
+        />
         <TwView className="gap-2">
-          {MODULES.filter(({ key }) => key !== 'banks' || canConnectBank).map(({ key, icon }) => (
-            <SettingRow
-              key={key}
-              label={t(`modules.${key}.title`)}
-              description={t(`modules.${key}.description`)}
-              icon={icon}
-              onPress={() => router.push(`/settings/${key}` as Href)}
-            />
-          ))}
+          {MODULES.filter(({ key }) => key !== 'banks' || canConnectBank).map(
+            ({ key, icon }) => (
+              <SettingRow
+                key={key}
+                label={t(`modules.${key}.title`)}
+                description={t(`modules.${key}.description`)}
+                icon={icon}
+                onPress={() => router.push(`/settings/${key}` as Href)}
+              />
+            ),
+          )}
         </TwView>
         <Button
           variant="destructive"

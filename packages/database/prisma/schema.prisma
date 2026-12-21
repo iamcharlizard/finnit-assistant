@@ -301,35 +301,38 @@ enum ReceiptConfidence {
 // ---------------------- Models -----------------------
 
 model User {
-  id                       String    @id @default(uuid())
-  name                     String
-  email                    String    @unique
-  passwordHash             String? // null: signs in only with Google
-  role                     UserRole  @default(user)
-  isMaster                 Boolean   @default(false) // at most one (partial unique index in SQL)
-  googleSubject            String?   @unique // Google account id ("sub"), linked on first Google sign-in
-  appleSubject             String?   @unique // Apple account id ("sub"), linked on first Sign in with Apple or from settings
-  disabledAt               DateTime?
-  deletionRequestedAt      DateTime? // the user asked to delete the account: sessions closed, no bank sync; signing in cancels it
-  deleteAfter              DateTime? // when the purge job erases the account (30 days after the request)
-  pushCards                Boolean   @default(true) // push for card reminders (card_statement, card_due, card_unpaid)
-  pushPayments             Boolean   @default(true) // push for payments (debt_due, recurring, budget)
-  pushBanks                Boolean   @default(true) // push for banks (bank_sync, balance_mismatch, movement_cancelled)
-  pushMovements            Boolean   @default(true) // push for movements (uncategorized, import_ready, summary)
-  pushSupport              Boolean   @default(true) // push for new support requests (admins only: support_request)
-  lastLoginAt              DateTime?
-  tokenVersion             Int       @default(0) // bumped to revoke every open session
-  locale                   String    @default("es") @db.VarChar(5) // UI / data language: 'es' | 'en'
-  googlePictureUrl         String? // "picture" of the Google account, refreshed on each Google sign-in
-  avatarKey                String? // uploaded profile photo (S3 key, users/<id>/avatars/…); wins over Google's
-  avatarUpdatedAt          DateTime? // when the photo last changed (cache-busting version)
-  privacyPinHash           String? // scrypt hash of the privacy PIN (protected automatic names)
-  privacyPinVersion        Int       @default(0) // bumped when the PIN changes: ends every unlock
-  privacyPinFailedAttempts Int       @default(0)
-  privacyPinLockedUntil    DateTime? // too many wrong PINs: no attempts until then
-  advisorConsentAt         DateTime? // accepted that the advisor sends their finances to an AI provider
-  advisorDailyMessages     Int? // advisor quota override; null: GlobalSettings' default, 0: blocked
-  advisorMonthlyMessages   Int? // advisor quota override; null: GlobalSettings' default, 0: blocked
+  id                          String    @id @default(uuid())
+  name                        String
+  email                       String    @unique
+  passwordHash                String? // null: signs in only with Google
+  role                        UserRole  @default(user)
+  isMaster                    Boolean   @default(false) // at most one (partial unique index in SQL)
+  googleSubject               String?   @unique // Google account id ("sub"), linked on first Google sign-in
+  appleSubject                String?   @unique // Apple account id ("sub"), linked on first Sign in with Apple or from settings
+  disabledAt                  DateTime?
+  deletionRequestedAt         DateTime? // the user asked to delete the account: sessions closed, no bank sync; signing in cancels it
+  deleteAfter                 DateTime? // when the purge job erases the account (30 days after the request)
+  pushCards                   Boolean   @default(true) // push for card reminders (card_statement, card_due, card_unpaid)
+  pushPayments                Boolean   @default(true) // push for payments (debt_due, recurring, budget)
+  pushBanks                   Boolean   @default(true) // push for banks (bank_sync, balance_mismatch, movement_cancelled)
+  pushMovements               Boolean   @default(true) // push for movements (uncategorized, import_ready, summary)
+  pushSupport                 Boolean   @default(true) // push for new support requests (admins only: support_request)
+  lastLoginAt                 DateTime?
+  tokenVersion                Int       @default(0) // bumped to revoke every open session
+  locale                      String    @default("es") @db.VarChar(5) // UI / data language: 'es' | 'en'
+  googlePictureUrl            String? // "picture" of the Google account, refreshed on each Google sign-in
+  avatarKey                   String? // uploaded profile photo (S3 key, users/<id>/avatars/…); wins over Google's
+  avatarUpdatedAt             DateTime? // when the photo last changed (cache-busting version)
+  privacyPinHash              String? // scrypt hash of the privacy PIN (protected automatic names)
+  privacyPinVersion           Int       @default(0) // bumped when the PIN changes: ends every unlock
+  privacyPinFailedAttempts    Int       @default(0)
+  privacyPinLockedUntil       DateTime? // too many wrong PINs: no attempts until then
+  advisorConsentAt            DateTime? // accepted that the advisor sends their finances to an AI provider
+  advisorDailyMessages        Int? // advisor quota override; null: GlobalSettings' default, 0: blocked
+  advisorMonthlyMessages      Int? // advisor quota override; null: GlobalSettings' default, 0: blocked
+  // Share of income (%) to save each month, 1–80 (check constraint); null:
+  // the spending plan suggests one from the user's habits.
+  savingsTargetPct            Int?      @db.SmallInt
   // Onboarding ("Configura tu cuenta"): guides the user opened or skipped
   // (keys of OnboardingGuide), when they hid the checklist on Inicio and
   // when they first saw the welcome slides (on any device).
@@ -337,9 +340,9 @@ model User {
   onboardingGuidesSkipped     String[]  @default([])
   onboardingChecklistHiddenAt DateTime?
   onboardingWelcomeSeenAt     DateTime?
-  invitedById              String?
-  createdAt                DateTime  @default(now())
-  updatedAt                DateTime  @updatedAt
+  invitedById                 String?
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
 
   invitedBy           User?            @relation("UserInvitations", fields: [invitedById], references: [id], onDelete: SetNull)
   invitedUsers        User[]           @relation("UserInvitations")

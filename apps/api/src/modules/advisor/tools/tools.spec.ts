@@ -4,6 +4,7 @@ import { FactRegistry, RefRegistry, ToolInputError } from '../facts';
 import { buildTools } from './registry';
 import type { AdvisorTool, ToolContext, ToolDeps } from './tool.types';
 import { ADVISOR_TOOL_NAMES } from '@finnit/rules/advisor-events';
+import { SpendingPlanService } from '../../financial-health/spending-plan.service';
 
 const baseline = {
   monthlyIncome: 20000,
@@ -94,7 +95,11 @@ function report(): HealthReport {
 
 function setup(over: Partial<ToolContext> = {}) {
   const prisma = {
-    transaction: { findMany: jest.fn().mockResolvedValue([]) },
+    transaction: {
+      findMany: jest.fn().mockResolvedValue([]),
+      groupBy: jest.fn().mockResolvedValue([]),
+    },
+    user: { findUnique: jest.fn().mockResolvedValue(null) },
     category: { findMany: jest.fn().mockResolvedValue([]) },
     recurringExpense: {
       findMany: jest.fn().mockResolvedValue([]),
@@ -119,7 +124,9 @@ function setup(over: Partial<ToolContext> = {}) {
     budgets: { getBudgetSummary: jest.fn() },
     goals: { findMany: jest.fn().mockResolvedValue([]) },
     actions: { propose: jest.fn() },
+    plans: null as unknown as SpendingPlanService,
   };
+  deps.plans = new SpendingPlanService(prisma as never, deps.health as never);
   const memo = new Map<string, Promise<unknown>>();
   const ctx: ToolContext = {
     userId: 'u1',
@@ -439,5 +446,49 @@ describe('advisor tools', () => {
       'MXN',
     );
     expect(out.endsTurn).toBe(true);
+  });
+
+  it('get_spending_plan extrapolates savings, everyday spending and card amounts', async () => {
+    const { tool, ctx, prisma } = setup();
+    prisma.user.findUnique.mockResolvedValue({ savingsTargetPct: null });
+    prisma.recurringExpense.findMany.mockResolvedValue([
+      {
+        amount: 300,
+        frequency: 'monthly',
+        interval: 1,
+        accountId: 'card-1',
+      },
+    ]);
+    // 3 whole months on the card: 7,500 a month.
+    prisma.transaction.groupBy.mockResolvedValue([
+      { accountId: 'card-1', _sum: { amount: 22500 } },
+    ]);
+    const out = await tool('get_spending_plan').run(ctx, {});
+    const v = (ref: unknown) => ctx.facts.all()[(ref as { f: string }).f];
+    // Saves 25 % now (20,000 − 15,000): keep it, rounded down to 25 %.
+    expect(v(out.data.savingsRate)).toEqual({ kind: 'percent', value: 25 });
+    expect(out.data.savingsSource).toBe('keep_current');
+    expect(v(out.data.monthlySavings)).toMatchObject({ amount: 5000 });
+    // Fixed: 300 recurring + 3,000 debts; everyday: 20,000 − 5,000 − 3,300.
+    expect(v(out.data.fixedPayments)).toMatchObject({ amount: 3300 });
+    expect(v(out.data.everydayBudget)).toMatchObject({ amount: 11700 });
+    const card = (out.data.cards as Record<string, unknown>[])[0]!;
+    expect(card.ref).toBe('c1');
+    // Capped at 30 % of the 10,000 limit.
+    expect(v(card.recommendedMonthly)).toMatchObject({ amount: 3000 });
+    expect(card.maxLimitedBy).toBe('30 % of the limit');
+    expect(out.blocks?.map((b) => b.kind)).toEqual([
+      'kpis',
+      'comparison',
+      'table',
+    ]);
+
+    // A rate to try wins over the suggestion, and is not saved.
+    const tried = await tool('get_spending_plan').run(ctx, { savingsRate: 10 });
+    expect(v(tried.data.savingsRate)).toEqual({ kind: 'percent', value: 10 });
+    expect(tried.data.savingsSource).toBe('tried in this call');
+    await expect(
+      tool('get_spending_plan').run(ctx, { savingsRate: 95 }),
+    ).rejects.toBeInstanceOf(ToolInputError);
   });
 });

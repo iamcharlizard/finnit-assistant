@@ -2958,6 +2958,10 @@
         "title": "Banks",
         "description": "Connect your banks and check how they sync"
       },
+      "finances": {
+        "title": "Finances",
+        "description": "Your savings goal"
+      },
       "movements": {
         "title": "Movements",
         "description": "Categories, automatic names and how they look"
@@ -3099,7 +3103,29 @@
       "languageFailed": "Couldn't change the language",
       "positionTop": "Notices will appear at the top",
       "positionBottom": "Notices will appear at the bottom"
-    }
+    },
+    "savingsGoal": {
+      "title": "Savings goal",
+      "description": "How much of your income you want to save a month; the Advisor uses it to tell you how much you can spend.",
+      "pct": "{pct}%",
+      "suggestedValue": "{pct}% (suggested)",
+      "notSet": "Not set",
+      "suggested": "Suggested: {pct}%.",
+      "current": "You save {pct}% today.",
+      "noIncome": "Record your income to see how much you save.",
+      "edit": "Change",
+      "field": "Share of your income",
+      "invalid": "Enter a whole number from {min} to {max}.",
+      "save": "Save",
+      "saving": "Saving…",
+      "useSuggested": "Use the suggested one",
+      "saved": "Savings goal saved",
+      "cleared": "Using the suggested goal now",
+      "loadError": "Couldn't load your savings goal",
+      "saveError": "Couldn't save your savings goal",
+      "cancel": "Cancel"
+    },
+    "finances": "Finances"
   },
   "banks": {
     "title": "Connected banks",
@@ -6243,7 +6269,8 @@
       "get_goals_status": "Checking your goals…",
       "app_help": "Looking up how Finnit works…",
       "propose_action": "Preparing a proposal…",
-      "search_movements": "Looking through your movements…"
+      "search_movements": "Looking through your movements…",
+      "get_spending_plan": "Working out how much you can spend…"
     },
     "errors": {
       "quotaDay": "You've used today's messages. You can write again tomorrow.",
@@ -6324,6 +6351,10 @@
       "health": {
         "label": "How is my financial health?",
         "prompt": "How is my financial health?"
+      },
+      "spendingPlan": {
+        "label": "How much can I spend a month?",
+        "prompt": "How much can I spend a month, and how much should I use on my cards, to save and keep my finances healthy?"
       },
       "debts": {
         "label": "How do I get out of debt faster?",
@@ -6438,7 +6469,9 @@
         "budgets": "Budgets",
         "goals": "Goals",
         "movementsSummary": "Movements found",
-        "movements": "Movements"
+        "movements": "Movements",
+        "spendingPlan": "Your monthly spending plan",
+        "cardBudget": "How much to use on each card a month"
       },
       "notes": {
         "excludedCurrencies": "Doesn't include accounts in {currencies}.",
@@ -6447,7 +6480,8 @@
         "estimate": "This is an estimate based on your current data.",
         "primaryCurrency": "In your main currency.",
         "noDeadline": "Payments without a date aren't counted in the dates.",
-        "excludedCategories": "Not counting: {categories}."
+        "excludedCategories": "Not counting: {categories}.",
+        "spendingPlanEstimate": "An extrapolation of your averages over the last months, not a guarantee."
       },
       "columns": {
         "name": "Name",
@@ -6502,7 +6536,10 @@
         "source": "Source",
         "count": "Movements",
         "moneyIn": "In",
-        "moneyOut": "Out"
+        "moneyOut": "Out",
+        "fixedPayments": "Fixed payments",
+        "recommended": "Recommended",
+        "maxMonthly": "Maximum"
       },
       "metrics": {
         "income": "Income",
@@ -6536,7 +6573,11 @@
         "spentSoFar": "Spent so far",
         "sameDaysLastMonth": "Same days last month",
         "budgetLeft": "Budget left",
-        "goalProgress": "Goal progress"
+        "goalProgress": "Goal progress",
+        "plannedSavings": "Savings",
+        "fixedPayments": "Fixed payments",
+        "everydaySpending": "Everyday spending",
+        "savingsTarget": "Savings goal"
       },
       "series": {
         "income": "Income",
@@ -6568,7 +6609,8 @@
         "avalanche": "Highest rate first",
         "snowball": "Smallest debt first",
         "current": "As you're going",
-        "withExtra": "With an extra payment"
+        "withExtra": "With an extra payment",
+        "plan": "With the plan"
       },
       "markers": {
         "today": "Today",
@@ -6654,7 +6696,8 @@
         "end_recurring": "End a recurring payment",
         "create_budget": "Create a budget",
         "add_goal_contribution": "Contribute to a goal",
-        "save_essentials_answers": "Save your answers"
+        "save_essentials_answers": "Save your answers",
+        "set_savings_target": "Change your savings goal"
       },
       "summaries": {
         "pause_recurring": "Pause {name}",
@@ -6662,7 +6705,9 @@
         "end_recurring": "End {name}",
         "create_budget": "Create a budget for {category}",
         "add_goal_contribution": "Contribute to {goal}",
-        "save_essentials_answers": "Save your questionnaire answers"
+        "save_essentials_answers": "Save your questionnaire answers",
+        "set_savings_target": "Save {pct}% of your income",
+        "clear_savings_target": "Use the suggested savings"
       },
       "details": {
         "name": "Name",
@@ -6676,7 +6721,9 @@
         "goal": "Goal",
         "account": "Account",
         "answers": "Answers",
-        "nextPayment": "Next payment"
+        "nextPayment": "Next payment",
+        "savingsTarget": "New savings goal",
+        "previousTarget": "Current goal"
       }
     },
     "toasts": {

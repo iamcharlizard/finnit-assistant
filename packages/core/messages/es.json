@@ -2958,6 +2958,10 @@
         "title": "Bancos",
         "description": "Conecta tus bancos y revisa su sincronización"
       },
+      "finances": {
+        "title": "Finanzas",
+        "description": "Tu meta de ahorro"
+      },
       "movements": {
         "title": "Movimientos",
         "description": "Categorías, nombres automáticos y cómo se ven"
@@ -3099,7 +3103,29 @@
       "languageFailed": "No se pudo cambiar el idioma",
       "positionTop": "Los avisos aparecerán arriba",
       "positionBottom": "Los avisos aparecerán abajo"
-    }
+    },
+    "savingsGoal": {
+      "title": "Meta de ahorro",
+      "description": "Cuánto de tus ingresos quieres ahorrar al mes; el Asesor la usa para decirte cuánto puedes gastar.",
+      "pct": "{pct} %",
+      "suggestedValue": "{pct} % (sugerida)",
+      "notSet": "Sin definir",
+      "suggested": "Sugerida: {pct} %.",
+      "current": "Hoy ahorras {pct} %.",
+      "noIncome": "Registra tus ingresos para ver cuánto ahorras.",
+      "edit": "Cambiar",
+      "field": "Porcentaje de tus ingresos",
+      "invalid": "Escribe un número entero del {min} al {max}.",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "useSuggested": "Usar la sugerida",
+      "saved": "Meta de ahorro guardada",
+      "cleared": "Ahora se usa la meta sugerida",
+      "loadError": "No se pudo cargar tu meta de ahorro",
+      "saveError": "No se pudo guardar tu meta de ahorro",
+      "cancel": "Cancelar"
+    },
+    "finances": "Finanzas"
   },
   "banks": {
     "title": "Bancos conectados",
@@ -6243,7 +6269,8 @@
       "get_goals_status": "Revisando tus metas…",
       "app_help": "Buscando cómo funciona Finnit…",
       "propose_action": "Preparando una propuesta…",
-      "search_movements": "Buscando tus movimientos…"
+      "search_movements": "Buscando tus movimientos…",
+      "get_spending_plan": "Calculando cuánto puedes gastar…"
     },
     "errors": {
       "quotaDay": "Ya usaste tus mensajes de hoy. Podrás escribir de nuevo mañana.",
@@ -6324,6 +6351,10 @@
       "health": {
         "label": "¿Cómo está mi salud financiera?",
         "prompt": "¿Cómo está mi salud financiera?"
+      },
+      "spendingPlan": {
+        "label": "¿Cuánto puedo gastar al mes?",
+        "prompt": "¿Cuánto puedo gastar al mes, y cuánto usar de mis tarjetas, para ahorrar y mantener una buena salud financiera?"
       },
       "debts": {
         "label": "¿Cómo salgo más rápido de mis deudas?",
@@ -6438,7 +6469,9 @@
         "budgets": "Presupuestos",
         "goals": "Metas",
         "movementsSummary": "Movimientos encontrados",
-        "movements": "Movimientos"
+        "movements": "Movimientos",
+        "spendingPlan": "Tu plan de gasto al mes",
+        "cardBudget": "Cuánto usar de cada tarjeta al mes"
       },
       "notes": {
         "excludedCurrencies": "No incluye cuentas en {currencies}.",
@@ -6447,7 +6480,8 @@
         "estimate": "Es una estimación con tus datos actuales.",
         "primaryCurrency": "En tu moneda principal.",
         "noDeadline": "Los pagos sin fecha no se cuentan en las fechas.",
-        "excludedCategories": "Sin contar: {categories}."
+        "excludedCategories": "Sin contar: {categories}.",
+        "spendingPlanEstimate": "Es una extrapolación de tus promedios de los últimos meses, no una garantía."
       },
       "columns": {
         "name": "Nombre",
@@ -6502,7 +6536,10 @@
         "source": "Origen",
         "count": "Movimientos",
         "moneyIn": "Entró",
-        "moneyOut": "Salió"
+        "moneyOut": "Salió",
+        "fixedPayments": "Pagos fijos",
+        "recommended": "Recomendado",
+        "maxMonthly": "Máximo"
       },
       "metrics": {
         "income": "Ingresos",
@@ -6536,7 +6573,11 @@
         "spentSoFar": "Llevas gastado",
         "sameDaysLastMonth": "Mismos días del mes pasado",
         "budgetLeft": "Te queda del presupuesto",
-        "goalProgress": "Avance de la meta"
+        "goalProgress": "Avance de la meta",
+        "plannedSavings": "Ahorro",
+        "fixedPayments": "Pagos fijos",
+        "everydaySpending": "Gasto del día a día",
+        "savingsTarget": "Meta de ahorro"
       },
       "series": {
         "income": "Ingresos",
@@ -6568,7 +6609,8 @@
         "avalanche": "Tasa más alta primero",
         "snowball": "Deuda más chica primero",
         "current": "Como vas",
-        "withExtra": "Con pago extra"
+        "withExtra": "Con pago extra",
+        "plan": "Con el plan"
       },
       "markers": {
         "today": "Hoy",
@@ -6654,7 +6696,8 @@
         "end_recurring": "Terminar un pago recurrente",
         "create_budget": "Crear un presupuesto",
         "add_goal_contribution": "Aportar a una meta",
-        "save_essentials_answers": "Guardar tus respuestas"
+        "save_essentials_answers": "Guardar tus respuestas",
+        "set_savings_target": "Cambiar tu meta de ahorro"
       },
       "summaries": {
         "pause_recurring": "Pausar {name}",
@@ -6662,7 +6705,9 @@
         "end_recurring": "Terminar {name}",
         "create_budget": "Crear un presupuesto para {category}",
         "add_goal_contribution": "Aportar a {goal}",
-        "save_essentials_answers": "Guardar tus respuestas del cuestionario"
+        "save_essentials_answers": "Guardar tus respuestas del cuestionario",
+        "set_savings_target": "Ahorrar el {pct} % de tus ingresos",
+        "clear_savings_target": "Usar el ahorro sugerido"
       },
       "details": {
         "name": "Nombre",
@@ -6676,7 +6721,9 @@
         "goal": "Meta",
         "account": "Cuenta",
         "answers": "Respuestas",
-        "nextPayment": "Próximo pago"
+        "nextPayment": "Próximo pago",
+        "savingsTarget": "Nueva meta de ahorro",
+        "previousTarget": "Meta actual"
       }
     },
     "toasts": {

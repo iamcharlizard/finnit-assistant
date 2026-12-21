@@ -13,7 +13,11 @@ import { SettingsLink } from './settings-link';
 export function DevelopersSection() {
   const t = useTranslations('developers');
   return (
-    <SettingsSection title={t('title')} icon={Code} iconColor="var(--highlight)">
+    <SettingsSection
+      title={t('title')}
+      icon={Code}
+      iconColor="var(--highlight)"
+    >
       <SettingsLink
         href={DEVELOPERS_HREF}
         label={t('title')}

@@ -9,6 +9,7 @@ import { RecurringEssentialsService } from '../../recurring-expenses/essentials/
 import { CreditCardsService } from '../../credit-cards/credit-cards.service';
 import { BudgetsService } from '../../budgets/budgets.service';
 import { GoalsService } from '../../goals/goals.service';
+import { SpendingPlanService } from '../../financial-health/spending-plan.service';
 import { AdvisorActionsService } from '../actions/advisor-actions.service';
 import { proposeActionTool } from './actions.tool';
 import { affordabilityTool } from './affordability.tool';
@@ -28,6 +29,7 @@ import { priceChangesTool } from './price-changes.tool';
 import { askUserTool, essentialsTool } from './questions.tool';
 import { recurringTool } from './recurring.tool';
 import { spendingTool } from './spending.tool';
+import { spendingPlanTool } from './spending-plan.tool';
 import { movementsSearchTool } from './movements-search.tool';
 import type { AdvisorTool, ToolDeps } from './tool.types';
 
@@ -36,6 +38,7 @@ export function buildTools(deps: ToolDeps): AdvisorTool[] {
   return [
     financialHealthTool(deps),
     cashFlowTool(deps),
+    spendingPlanTool(deps),
     spendingTool(deps),
     movementsSearchTool(deps),
     debtsTool(deps),
@@ -72,6 +75,7 @@ export class AdvisorToolRegistry {
     budgets: BudgetsService,
     goals: GoalsService,
     actions: AdvisorActionsService,
+    plans: SpendingPlanService,
   ) {
     this.tools = new Map(
       buildTools({
@@ -84,6 +88,7 @@ export class AdvisorToolRegistry {
         budgets,
         goals,
         actions,
+        plans,
       }).map((t) => [t.name, t]),
     );
   }

@@ -48,7 +48,7 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Simulator | 🟡 | ⏳ | Monthly expenses and one-off movements in the scenario |
 | Statements and detail | 🟡 | ⏳ | Reconcile lines (link, ignore, create) and confirm |
 | Notifications | ✅ | ⏳ | — |
-| Settings: main screen with the profile, one row per module and "Cerrar sesión"; each module is its own screen (`settings/banks` (hidden while bank sync is off; opened anyway, "La conexión con bancos no está disponible" with "Ir a Cuentas"), `movements`, `notifications`, `security` (PIN, "Olvidé mi PIN"), `account` (Contraseña, Google, Apple, privacy, support, delete account), `appearance` (Idioma, Modo de color, Tema), `help`, with "Guías" and "Mostrar «Configura tu cuenta» en Inicio"); footer with the version | ✅ | ⏳ | Edit profile and photo · New module screens untested on a device · Ayuda's guides untested on a device · Notificaciones and push need a new native build; untested on a device |
+| Settings: main screen with the profile, one row per module and "Cerrar sesión"; each module is its own screen (`settings/banks` (hidden while bank sync is off; opened anyway, "La conexión con bancos no está disponible" with "Ir a Cuentas"), `finances` ("Meta de ahorro": a sheet with the % and "Usar la sugerida"; online only), `movements`, `notifications`, `security` (PIN, "Olvidé mi PIN"), `account` (Contraseña, Google, Apple, privacy, support, delete account), `appearance` (Idioma, Modo de color, Tema), `help`, with "Guías" and "Mostrar «Configura tu cuenta» en Inicio"); footer with the version | ✅ | ⏳ | Edit profile and photo · New module screens untested on a device · Finanzas (savings goal) untested on a device · Ayuda's guides untested on a device · Notificaciones and push need a new native build; untested on a device |
 | Profile (avatar sheet: theme, sign out) | ✅ | ⏳ | — |
 | Categories (create, edit and delete own ones, subcategories, icon, "No cuenta en sumas"; moving what a deleted one has) | ✅ | ⏳ | Untested on a device |
 | Automatic names (create and edit with live preview, AI pattern suggestion online, category, "Va a mi cuenta", privacy and PIN protection) | ✅ | ⏳ | Learned category rules aren't shown · Untested on a device |
@@ -84,7 +84,7 @@ Also updated December 6, 2026 (app): a card period's detail with tabs, "Pagar ta
 | Simulator | ✅ | ⏳ | — |
 | Statements and detail | ✅ | ⏳ | — |
 | Notifications | ✅ | ⏳ | — |
-| Settings (profile, appearance, PIN, display options, Cuenta: Contraseña (create or change), Conectar cuenta de Google, privacy notice, help and support, delete account) | ✅ | ⏳ | Contraseña and Conectar cuenta de Google untested in the browser · Delete account and the "cuenta restaurada" toast untested in the browser |
+| Settings (profile, Finanzas → "Meta de ahorro" (dialog with the %, "Usar la sugerida"), appearance, PIN, display options, Cuenta: Contraseña (create or change), Conectar cuenta de Google, privacy notice, help and support, delete account) | ✅ | ⏳ | Meta de ahorro untested in the browser · Contraseña and Conectar cuenta de Google untested in the browser · Delete account and the "cuenta restaurada" toast untested in the browser |
 | Reset privacy PIN | ✅ | ⏳ | — |
 | Desarrolladores (`/settings/developers`: API keys, sessions with their phones, "Enviar prueba", "Cerrar sesión" on other sessions, curl examples) | ✅ | ⏳ | Untested in the browser · Test push untested on a real phone |
 | Categories | ✅ | ⏳ | — |

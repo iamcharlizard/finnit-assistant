@@ -6,8 +6,10 @@ import { ReportsModule } from '../reports/reports.module';
 import { FinanceInputsService } from './finance-inputs.service';
 import { FinancialHealthResolver } from './financial-health.resolver';
 import { FinancialHealthService } from './financial-health.service';
+import { SpendingPlanResolver } from './spending-plan.resolver';
+import { SpendingPlanService } from './spending-plan.service';
 
-/** The financial health score (Inicio and the advisor) and the inputs behind it. */
+/** The financial health score (Inicio and the advisor), the inputs behind it and the spending plan. */
 @Module({
   imports: [
     ReportsModule,
@@ -19,7 +21,9 @@ import { FinancialHealthService } from './financial-health.service';
     FinanceInputsService,
     FinancialHealthService,
     FinancialHealthResolver,
+    SpendingPlanService,
+    SpendingPlanResolver,
   ],
-  exports: [FinanceInputsService, FinancialHealthService],
+  exports: [FinanceInputsService, FinancialHealthService, SpendingPlanService],
 })
 export class FinancialHealthModule {}

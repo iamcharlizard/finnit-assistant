@@ -11,7 +11,11 @@ export function TutorialSection() {
   const router = useRouter();
 
   return (
-    <SettingsSection title={to('section')} icon={CircleHelp} iconColor="var(--brand)">
+    <SettingsSection
+      title={to('section')}
+      icon={CircleHelp}
+      iconColor="var(--brand)"
+    >
       <SettingRow
         label={to('title')}
         description={to('description')}

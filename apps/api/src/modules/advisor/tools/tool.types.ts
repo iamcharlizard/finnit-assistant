@@ -12,6 +12,7 @@ import type { BudgetsService } from '../../budgets/budgets.service';
 import type { GoalsService } from '../../goals/goals.service';
 import type { FactRegistry, RefRegistry } from '../facts';
 import type { AdvisorActionsService } from '../actions/advisor-actions.service';
+import type { SpendingPlanService } from '../../financial-health/spending-plan.service';
 
 /** What a tool knows about the turn it runs in. */
 export interface ToolContext {
@@ -61,6 +62,7 @@ export interface ToolDeps {
   budgets: BudgetsService;
   goals: GoalsService;
   actions: AdvisorActionsService;
+  plans: SpendingPlanService;
 }
 
 /** An object schema with only optional or required flat properties. */

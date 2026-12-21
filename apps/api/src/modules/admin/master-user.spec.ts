@@ -39,6 +39,7 @@ const userRow = (overrides: Partial<UserRow> = {}): UserRow => ({
   advisorConsentAt: null,
   advisorDailyMessages: null,
   advisorMonthlyMessages: null,
+  savingsTargetPct: null,
   onboardingGuidesSeen: [],
   onboardingGuidesSkipped: [],
   onboardingChecklistHiddenAt: null,

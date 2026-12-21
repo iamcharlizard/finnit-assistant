@@ -22,11 +22,17 @@ import { RecurringEssentialsService } from '../../recurring-expenses/essentials/
 import { ESSENTIAL_QUESTIONS } from '../../recurring-expenses/essentials/recurring-essentials';
 import { BudgetsService } from '../../budgets/budgets.service';
 import { GoalsService } from '../../goals/goals.service';
+import {
+  SAVINGS_TARGET_MAX,
+  SAVINGS_TARGET_MIN,
+  SpendingPlanService,
+} from '../../financial-health/spending-plan.service';
 import { ToolInputError } from '../facts';
 import { safeName } from '../guardrails';
 import {
   ADVISOR_ACTION_DETAIL_KEYS,
   ADVISOR_ACTION_SUMMARY_KEYS,
+  ADVISOR_VALUE_KEYS,
 } from '../labels';
 import { essentialKeyOf } from '../questions';
 import {
@@ -35,6 +41,7 @@ import {
   dayOf,
   key,
   money,
+  percent,
   text,
   textValue,
 } from '../tools/common';
@@ -67,7 +74,9 @@ export type ActionPayload =
   | {
       type: 'save_essentials_answers';
       answers: { question: string; answer: string }[];
-    };
+    }
+  /** null: back to the suggested rate. */
+  | { type: 'set_savings_target'; targetPct: number | null };
 
 export interface ActionDecision {
   id: string;
@@ -101,6 +110,7 @@ export class AdvisorActionsService {
     private readonly essentials: RecurringEssentialsService,
     private readonly budgets: BudgetsService,
     private readonly goals: GoalsService,
+    private readonly plans: SpendingPlanService,
   ) {}
 
   /** Validates a proposal from the model, stores it and returns its card. */
@@ -161,6 +171,8 @@ export class AdvisorActionsService {
         return this.goalProposal(ctx, input);
       case 'save_essentials_answers':
         return this.essentialsProposal(ctx);
+      case 'set_savings_target':
+        return this.savingsTargetProposal(ctx, input);
     }
   }
 
@@ -396,6 +408,64 @@ export class AdvisorActionsService {
     };
   }
 
+  private async savingsTargetProposal(
+    ctx: ToolContext,
+    input: Record<string, unknown>,
+  ): Promise<Proposal> {
+    const clear = input.clearTarget === true;
+    const raw = input.targetPct;
+    if (!clear && (raw === undefined || raw === null)) {
+      throw new ToolInputError(
+        'Give targetPct (whole %, 1-80) or clearTarget: true',
+      );
+    }
+    let targetPct: number | null = null;
+    if (!clear) {
+      const pct = typeof raw === 'string' ? Number(raw) : raw;
+      if (
+        typeof pct !== 'number' ||
+        !Number.isInteger(pct) ||
+        pct < SAVINGS_TARGET_MIN ||
+        pct > SAVINGS_TARGET_MAX
+      ) {
+        throw new ToolInputError(
+          `targetPct must be a whole number from ${SAVINGS_TARGET_MIN} to ${SAVINGS_TARGET_MAX}`,
+        );
+      }
+      targetPct = pct;
+    }
+    const current = await this.plans.savingsTarget(ctx.userId);
+    if (current === targetPct) {
+      throw new ToolInputError(
+        targetPct === null
+          ? 'There is no savings target to clear'
+          : 'That is already the savings target',
+      );
+    }
+    const none = textValue(key(ADVISOR_VALUE_KEYS.none));
+    return {
+      payload: { type: 'set_savings_target', targetPct },
+      summary:
+        targetPct === null
+          ? key(ADVISOR_ACTION_SUMMARY_KEYS.clear_savings_target)
+          : key(ADVISOR_ACTION_SUMMARY_KEYS.set_savings_target, {
+              pct: targetPct,
+            }),
+      details: [
+        {
+          label: key(ADVISOR_ACTION_DETAIL_KEYS.previousTarget),
+          value: current === null ? none : percent(current),
+        },
+        {
+          label: key(ADVISOR_ACTION_DETAIL_KEYS.savingsTarget),
+          value: targetPct === null ? none : percent(targetPct),
+        },
+      ],
+      targetId: null,
+      targetVersion: null,
+    };
+  }
+
   async confirm(
     userId: string,
     id: string,
@@ -623,6 +693,9 @@ export class AdvisorActionsService {
         return;
       case 'save_essentials_answers':
         await this.essentials.saveProfile(userId, payload.answers);
+        return;
+      case 'set_savings_target':
+        await this.plans.setSavingsTarget(userId, payload.targetPct);
         return;
     }
   }

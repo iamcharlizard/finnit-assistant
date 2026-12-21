@@ -47,6 +47,8 @@ export const ADVISOR_TITLE_KEYS = prefixed('advisor.blocks.titles', [
   'goals',
   'movementsSummary',
   'movements',
+  'spendingPlan',
+  'cardBudget',
 ] as const);
 
 /** Notes under a block: `advisor.blocks.notes.<name>`. */
@@ -60,6 +62,7 @@ export const ADVISOR_NOTE_KEYS = prefixed('advisor.blocks.notes', [
   'noDeadline',
   /** values: { categories } (names the user said, e.g. "Transferencias") */
   'excludedCategories',
+  'spendingPlanEstimate',
 ] as const);
 
 /** Table column labels: `advisor.blocks.columns.<name>`. */
@@ -117,6 +120,9 @@ export const ADVISOR_COLUMN_KEYS = prefixed('advisor.blocks.columns', [
   'count',
   'moneyIn',
   'moneyOut',
+  'fixedPayments',
+  'recommended',
+  'maxMonthly',
 ] as const);
 
 /** KPI labels and comparison row labels: `advisor.blocks.metrics.<name>`. */
@@ -153,6 +159,10 @@ export const ADVISOR_METRIC_KEYS = prefixed('advisor.blocks.metrics', [
   'sameDaysLastMonth',
   'budgetLeft',
   'goalProgress',
+  'plannedSavings',
+  'fixedPayments',
+  'everydaySpending',
+  'savingsTarget',
 ] as const);
 
 /** Chart series: `advisor.blocks.series.<name>`. */
@@ -189,6 +199,7 @@ export const ADVISOR_COMPARE_KEYS = prefixed('advisor.blocks.compare', [
   'snowball',
   'current',
   'withExtra',
+  'plan',
 ] as const);
 
 /** Line chart markers: `advisor.blocks.markers.<name>`. */
@@ -264,6 +275,8 @@ export const ADVISOR_ACTION_SUMMARY_KEYS = prefixed(
     'create_budget',
     'add_goal_contribution',
     'save_essentials_answers',
+    'set_savings_target',
+    'clear_savings_target',
   ] as const,
 );
 
@@ -281,6 +294,8 @@ export const ADVISOR_ACTION_DETAIL_KEYS = prefixed('advisor.actions.details', [
   'account',
   'answers',
   'nextPayment',
+  'savingsTarget',
+  'previousTarget',
 ] as const);
 
 /** Every key above, for the messages test. */

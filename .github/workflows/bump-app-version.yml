@@ -4,13 +4,14 @@
 # that was already released. The version lives on `testing` because `main` is
 # reset to testing's commit on every release; a commit only on main is lost.
 #
-# Started by apps/finnit-app/.eas/workflows/release.yml (its `bump_version`
-# job, only when it built and submitted a new binary) through
-# repository_dispatch, or by hand: GitHub → Actions → Bump app version → Run
-# workflow. Details: docs/operations/ios-release.md → "Versioning".
+# Started by release-app.yml (with `gh workflow run`, only when it built and
+# submitted a new binary), or by hand: GitHub → Actions → Bump app version →
+# Run workflow. Details: docs/operations/ios-release.md → "Versioning".
+# repository_dispatch (`app-store-release`) still starts it too, but nothing
+# sends it anymore.
 #
-# repository_dispatch only runs workflows from the default branch (`main`):
-# this file must be on main for release.yml's dispatch to start it.
+# Dispatched workflows only show up once this file is on the default branch
+# (`main`).
 name: Bump app version
 
 on:

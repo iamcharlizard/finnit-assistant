@@ -1,0 +1,104 @@
+name: iOS TestFlight testers
+
+# Ships the app to the TestFlight testers from GitHub Actions (no EAS
+# Workflows, so no Expo CI/CD minutes: only the build itself runs on EAS).
+#   every push to main that touches the app or its packages:
+#     native code unchanged (a testflight build with this fingerprint exists)
+#       → OTA update on channel `testflight`
+#     native code changed → new `testflight` build on EAS, submitted to TestFlight
+#   by hand (Actions → iOS TestFlight testers → Run workflow): the same, or
+#     with "Force a native build" always a new build + submit
+# It first waits until the production API runs this commit's API (the app
+# talks to it). Needs the EXPO_TOKEN secret (an Expo robot user's token, role
+# Developer) in the `production` GitHub environment.
+# Details: docs/operations/ios-release.md → "Release pipeline".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/finnit-app/**
+      - packages/core/**
+      - packages/ui-native/**
+      - packages/rules/**
+      - packages/bank-connect/**
+      - pnpm-lock.yaml
+  workflow_dispatch:
+    inputs:
+      force_build:
+        description: Force a native build + submit even when an OTA update would do
+        type: boolean
+        default: false
+
+# One run at a time; a newer push waits (and replaces an older waiting one).
+concurrency:
+  group: ios-testers
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  ship:
+    name: Build or update for TestFlight
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 60
+    env:
+      APP_VARIANT: production
+      PUSHED_SHA: ${{ github.sha }}
+    defaults:
+      run:
+        working-directory: apps/finnit-app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The API's last commit and the deployed one need history.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install the app's dependencies
+        run: pnpm install --frozen-lockfile --filter finnit-app...
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Wait for the production API
+        # EXPO_PUBLIC_GRAPHQL_URL comes from EAS's production environment.
+        run: eas env:exec production "bash scripts/ci/wait-for-api.sh" --non-interactive
+
+      - name: Look for a testflight build with this native code
+        id: find
+        run: |
+          set -euo pipefail
+          build=$(bash scripts/ci/find-build.sh testflight)
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Existing testflight build with this fingerprint: ${build:-none}"
+
+      - name: New build, submitted to TestFlight
+        if: ${{ steps.find.outputs.build == '' || inputs.force_build }}
+        run: |
+          set -euo pipefail
+          eas build -p ios --profile testflight --auto-submit --non-interactive --no-wait | tee build.log
+          url=$(grep -Eo 'https://expo\.dev/[^ ]+/builds/[^ ]+' build.log | tail -1 || true)
+          {
+            echo "Started a **testflight** build on EAS; it is submitted to TestFlight when it finishes."
+            if [ -n "$url" ]; then echo "Follow it: $url"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: OTA update on channel testflight
+        if: ${{ steps.find.outputs.build != '' && !inputs.force_build }}
+        run: |
+          set -euo pipefail
+          message=$(git log -1 --format=%s "$PUSHED_SHA")
+          eas update --channel testflight --platform ios --environment production \
+            --message "$message" --non-interactive
+          echo "Published an OTA update on channel **testflight** (fingerprint ${{ steps.find.outputs.fingerprint }})." >> "$GITHUB_STEP_SUMMARY"

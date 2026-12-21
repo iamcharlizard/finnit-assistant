@@ -138,7 +138,7 @@ eas init                                     # links the project (writes project
 eas env:push --environment production --path .env.production
 ```
 
-Builds and updates normally come from the EAS workflows in `.eas/workflows/`: every push to `main` that touches the app reaches the TestFlight testers (`testers.yml`: a new `testflight` build when native code changed, otherwise an OTA update on channel `testflight`, after the production API runs the same commit), and `release.yml` (GitHub → Actions → "Release app to the App Store", or `eas workflow:run .eas/workflows/release.yml --ref main`) publishes what they tested to the App Store (a `production` build, or the same update republished to `production`). Details: `docs/operations/ios-release.md` → "Release pipeline".
+Builds and updates normally come from GitHub Actions (only the build itself runs on EAS): every push to `main` that touches the app reaches the TestFlight testers (`.github/workflows/ios-testers.yml`: a new `testflight` build when native code changed, otherwise an OTA update on channel `testflight`, after the production API runs the same commit), and `.github/workflows/release-app.yml` (GitHub → Actions → "Release app to the App Store", by hand) publishes what they tested to the App Store (a `production` build, or the same update republished to `production`). Their helper scripts are in `scripts/ci/`. Details: `docs/operations/ios-release.md` → "Release pipeline".
 
 A build by hand:
 
@@ -146,6 +146,8 @@ A build by hand:
 cd apps/finnit-app
 eas build -p ios --profile production --auto-submit   # or --profile testflight
 ```
+
+Or on this Mac, without Expo's build servers (no CI minutes, no build credits): `pnpm app:store` (asks TestFlight or App Store and whether to upload it; `.ipa` in `dist/`), which runs `eas build -p ios --profile testflight --local --output ./finnit-testflight.ipa`, then `eas submit -p ios --profile testflight --path ./finnit-testflight.ipa` (or Apple's Transporter app).
 
 The first time it asks for your Apple ID and creates the distribution certificate and the app's and widget's profiles, and for the upload an App Store Connect API key. Once done, the build takes 5 to 30 minutes to process in App Store Connect → TestFlight; internal testers get it automatically, external ones after Apple's review (first build of each version). To change the visible version, bump `version` in `app.json`. If you change a variable in `.env.production`, run `eas env:push` again.
 
@@ -156,7 +158,7 @@ The TestFlight build is the production variant (`com.karlhub.finnitapp`): it doe
 The store builds (production variant) receive over-the-air updates with EAS Update (`expo-updates`): JavaScript, styles and assets, without a new build. Finnit Beta and Finnit Dev (the local installs) have them turned off.
 
 - **Behaviour:** on launch the app checks and downloads in the background; the update applies on the next cold start. If it finishes while the app is open, a banner offers "Reiniciar" (`components/shell/update-banner.tsx`). The app never reloads by itself.
-- **Channels:** the `testflight` profile builds on channel `testflight` (testers in TestFlight), `production` on channel `production` (App Store). `testers.yml` publishes to `testflight` on every push to `main`; `release.yml` promotes to `production`.
+- **Channels:** the `testflight` profile builds on channel `testflight` (testers in TestFlight), `production` on channel `production` (App Store). `ios-testers.yml` publishes to `testflight` on every push to `main`; `release-app.yml` promotes to `production`.
 - **Publishing by hand** (the workflows do it; these skip the wait for the production API):
 
   ```bash

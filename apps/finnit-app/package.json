@@ -7,6 +7,7 @@
     "app:install": "node scripts/app.mjs install",
     "lint": "expo lint",
     "prebuild": "node scripts/app.mjs prebuild",
+    "app:store": "node scripts/store-build.mjs",
     "update:testflight": "APP_VARIANT=production eas update --channel testflight --environment production --platform ios",
     "update:production": "APP_VARIANT=production eas update --channel production --environment production --platform ios",
     "update:promote": "APP_VARIANT=production eas update:republish --channel testflight --destination-channel production --platform ios"

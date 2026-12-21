@@ -5,7 +5,7 @@
 
 /** pesos per US dollar: kind → Banxico series id. */
 export const EXCHANGE_SERIES = {
-  /** "Para solventar obligaciones… Fecha de publicación en el DOF". */
+  /** "Para solventar obligaciones… Fecha de liquidación": the DOF rate, by the day it applies. */
   dof: 'SF60653',
   /** "… Fecha de determinación (FIX)". */
   fix: 'SF43718',

@@ -27,7 +27,7 @@ flowchart LR
   T --> L[ConversationLoopService<br/>≤6 rounds, ≤6 tools/round, 90 s]
   L <-->|converse| AI[AiModelsService<br/>feature financial_advisor, fallbacks]
   AI <--> P[Anthropic · OpenAI · Gemini adapters]
-  L <-->|tool calls / results| R[AdvisorToolRegistry<br/>22 tools]
+  L <-->|tool calls / results| R[AdvisorToolRegistry<br/>23 tools]
   R --> S[FinancialHealthService · FinanceInputsService<br/>Budgets · Goals · CreditCards · Recurring · Essentials]
   R --> RU["@finnit/rules<br/>financial-health, affordability, payoff, ..."]
   R --> A[AdvisorActionsService<br/>proposals]
@@ -158,6 +158,7 @@ All tools run in the API, in the user's **primary currency** (other currencies a
 | `get_budget_status` | This month's budget per category: spent, left, % used | `BudgetsService.getBudgetSummary` | `table`, `bars` |
 | `get_goals_status` | Each goal's target, saved, needed per month, month reached at the current surplus and status | `GoalsService.findMany`, `goalFeasibility` | `table` |
 | `app_help(topic)` | How a part of Finnit works (accounts, movements, recurring, debts, cards, budgets, goals, bankSync, privacy, offline) | `help-topics.ts` (the apps show the same text as `advisor.help.<topic>`) | — |
+| `set_income_scenario(action?, source?, monthlyAmount?, currency?)` | An income simulation for the rest of the conversation (see "Income simulation" below): `set` a source (movement name, category or account as the user says it; omitted = the whole income) at a monthly amount (0 = it stops) in MXN or USD, `remove` one, `clear` all. Answers the month now vs simulated | `tools/income-scenario.ts`, `FinancialHealthService.compute(…, { monthlyIncome })` | `comparison` (now vs simulation: income, expenses, what is left, savings rate, lowest balance in 45 days, months the money lasts, health), `table` (each income, now and simulated) |
 | `get_exchange_rate(kind?, date?, amount?, direction?)` | Banco de México's official peso-dollar rate, `dof` (default: published in the DOF, for obligations in dollars) or `fix`, on a day (default today; weekends and holidays take the last one published), and an amount converted (`usd_to_mxn` or `mxn_to_usd`; a figure from another tool goes in as its `v`). Not configured or not found → `unavailable`, no figure | `ExchangeRatesService.rateOn` (`apps/api/src/modules/exchange-rates/`) | `kpis` (rate as `number` with unit `mxnPerUsd`, 4 decimals) |
 | `propose_action(type, …)` | A change applied only on "Confirmar"; ends the turn | `AdvisorActionsService.propose` | `action` |
 
@@ -179,6 +180,15 @@ Questions (`ask_user`): usage questions about a recurring expense (`used_this_mo
 - **Health:** the score now and with the plan's spending (`financialHealth` with expenses = income − savings).
 
 The goal: GraphQL `savingsGoal` (`{ targetPct, suggestedPct, suggestedSource, currentPct, currency }`) and `setSavingsTarget(input: { targetPct })` (null clears it; `VALIDATION_ERROR` outside 1–80), JWT only, no flag; the advisor's `propose_action` `set_savings_target` saves it after the user confirms. Web: Ajustes → "Finanzas" → "Meta de ahorro"; mobile: Configuración → "Finanzas" (online only). Shared client code `@finnit/core/savings/goal`.
+
+### Income simulation
+
+"¿Y si Howdy me paga 4,000 USD en vez de 4,500?", "¿si perdiera mi trabajo?". `set_income_scenario` sets the income the rest of the conversation works with; the user's data never changes.
+
+- **Changes.** Each is a source at a new monthly amount: a movement name (alias, merchant or text, accents ignored), else a category (with its subcategories), else an account, matched against the counted income of the last 6 months in the primary currency; its current monthly average is that sum over the baseline's months of data. Private movements aren't searched while the PIN is locked. Without a source the change is the whole monthly income (it replaces every other change; a source change drops it). Amounts in dollars are converted at today's DOF rate (`ExchangeRatesService`); other currencies are refused. Up to 6 changes; one per source (the same name replaces it). A source that matches nothing counts as a new income and the tool tells the model to ask which one the user means.
+- **State.** No table: the tool's result carries `scenario` (the changes as the user gave them) and is stored with the message's `parts`. At the start of each turn `scenarioFromHistory` reads the latest successful `set_income_scenario` result of the conversation (an empty one means it was cleared) into `ToolContext.scenario`; a call in the turn updates it for the tools after it.
+- **Effect.** `healthReport()` (every tool that reads income: health, cash flow, spending plan, affordability, emergency fund, cash crunch, debts, goals…) works under the simulation: the scenario is resolved once per turn and `FinancialHealthService.compute(userId, today, { monthlyIncome })` rebuilds the inputs, the 45-day projection and the score with that income (expenses stay the averages). A tool call that read simulated figures marks its blocks `simulated: true`, shown as a "Simulación" pill in both apps. With a stated income the health input has `incomeIsSet`, so an income of 0 scores savings and debt-to-income as the worst instead of leaving them out.
+- **Prompt.** Call it alone and first, once per source; never adjust figures by hand; say the figures are simulated; `clear` to go back.
 
 ### Exchange rates (Banxico)
 

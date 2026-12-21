@@ -1824,6 +1824,7 @@ The first mapping found these gaps; all of them were worked on the same day, on 
   - Offline: composer disabled.
   - Quota: "Te quedan N mensajes…"; when used up, disabled with the reset date.
   - "Ocultar montos" and the locked PIN mask the blocks.
+  - Income simulation ("¿y si Howdy me paga 4,000 USD?", "¿si perdiera mi trabajo?"): a "Simulación de ingreso" block (Hoy vs Simulación) and "Ingresos simulados"; until the user asks for their actual figures, blocks built on the simulated income carry a "Simulación" pill.
 
 #### Block full screen — `/advisor-block?key=`
 

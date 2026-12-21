@@ -312,7 +312,7 @@ export async function readMovementFilters(
 }
 
 /** The user's categories with every name they answer to, and their subcategories. */
-async function categoryCatalog(deps: ToolDeps, ctx: ToolContext) {
+export async function categoryCatalog(deps: ToolDeps, ctx: ToolContext) {
   const rows = await deps.prisma.category.findMany({
     where: visibleCategoryWhere(ctx.userId),
     select: {
@@ -371,7 +371,7 @@ async function categoryCatalog(deps: ToolDeps, ctx: ToolContext) {
 }
 
 /** The user's accounts (archived too: their history counts) by name. */
-async function accountCatalog(deps: ToolDeps, ctx: ToolContext) {
+export async function accountCatalog(deps: ToolDeps, ctx: ToolContext) {
   const rows = await deps.prisma.account.findMany({
     where: { userId: ctx.userId },
     select: { id: true, name: true },

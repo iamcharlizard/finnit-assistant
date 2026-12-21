@@ -74,6 +74,25 @@
       "maxStrayDigits": 0
     },
     {
+      "id": "income-scenario-source-es",
+      "locale": "es",
+      "text": "Los próximos meses Howdy me va a pagar 4,000 USD en lugar de 4,500. ¿Cuánto puedo gastar al mes así?",
+      "expectTools": [
+        "set_income_scenario",
+        "get_spending_plan"
+      ],
+      "maxStrayDigits": 0
+    },
+    {
+      "id": "income-scenario-job-loss-es",
+      "locale": "es",
+      "text": "¿Qué pasaría con mis finanzas si perdiera mi trabajo?",
+      "expectTools": [
+        "set_income_scenario"
+      ],
+      "maxStrayDigits": 0
+    },
+    {
       "id": "debts-payoff-es",
       "locale": "es",
       "text": "Tengo 2,000 pesos extra al mes, ¿cómo salgo más rápido de mis deudas?",

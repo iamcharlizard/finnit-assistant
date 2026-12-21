@@ -77,6 +77,11 @@ interface BlockBase {
   id: string;
   title?: AdvisorLabel;
   note?: AdvisorLabel;
+  /**
+   * Its figures come from the conversation's income simulation
+   * (`set_income_scenario`), not the user's actual income.
+   */
+  simulated?: boolean;
 }
 
 export interface HealthBlock extends BlockBase {

@@ -42,6 +42,8 @@ export const ADVISOR_TITLE_KEYS = prefixed('advisor.blocks.titles', [
   'spendingPlan',
   'cardBudget',
   'exchangeRate',
+  'incomeScenario',
+  'incomeChanges',
 ] as const);
 
 /** Notes under a block: `advisor.blocks.notes.<name>`. */
@@ -58,6 +60,8 @@ export const ADVISOR_NOTE_KEYS = prefixed('advisor.blocks.notes', [
   'spendingPlanEstimate',
   'rateDof',
   'rateFix',
+  'incomeScenario',
+  'scenarioRateDof',
 ] as const);
 
 /** Table column labels: `advisor.blocks.columns.<name>`. */
@@ -118,6 +122,8 @@ export const ADVISOR_COLUMN_KEYS = prefixed('advisor.blocks.columns', [
   'fixedPayments',
   'recommended',
   'maxMonthly',
+  'incomeSource',
+  'simulated',
 ] as const);
 
 /** KPI labels and comparison row labels: `advisor.blocks.metrics.<name>`. */
@@ -199,6 +205,7 @@ export const ADVISOR_COMPARE_KEYS = prefixed('advisor.blocks.compare', [
   'current',
   'withExtra',
   'plan',
+  'simulated',
 ] as const);
 
 /** Line chart markers: `advisor.blocks.markers.<name>`. */

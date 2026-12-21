@@ -6272,7 +6272,8 @@
       "propose_action": "Preparando una propuesta…",
       "search_movements": "Buscando tus movimientos…",
       "get_spending_plan": "Calculando cuánto puedes gastar…",
-      "get_exchange_rate": "Consultando el tipo de cambio…"
+      "get_exchange_rate": "Consultando el tipo de cambio…",
+      "set_income_scenario": "Simulando tu ingreso…"
     },
     "errors": {
       "quotaDay": "Ya usaste tus mensajes de hoy. Podrás escribir de nuevo mañana.",
@@ -6485,7 +6486,9 @@
         "movements": "Movimientos",
         "spendingPlan": "Tu plan de gasto al mes",
         "cardBudget": "Cuánto usar de cada tarjeta al mes",
-        "exchangeRate": "Tipo de cambio"
+        "exchangeRate": "Tipo de cambio",
+        "incomeScenario": "Simulación de ingreso",
+        "incomeChanges": "Ingresos simulados"
       },
       "notes": {
         "excludedCurrencies": "No incluye cuentas en {currencies}.",
@@ -6497,7 +6500,9 @@
         "excludedCategories": "Sin contar: {categories}.",
         "spendingPlanEstimate": "Es una extrapolación de tus promedios de los últimos meses, no una garantía.",
         "rateDof": "Fuente: Banco de México, tipo de cambio publicado en el DOF.",
-        "rateFix": "Fuente: Banco de México, tipo de cambio FIX."
+        "rateFix": "Fuente: Banco de México, tipo de cambio FIX.",
+        "incomeScenario": "Con el ingreso que indicaste; los gastos son tus promedios y tus datos no cambian.",
+        "scenarioRateDof": "Los dólares se convierten al tipo de cambio del DOF de Banco de México."
       },
       "columns": {
         "name": "Nombre",
@@ -6555,7 +6560,9 @@
         "moneyOut": "Salió",
         "fixedPayments": "Pagos fijos",
         "recommended": "Recomendado",
-        "maxMonthly": "Máximo"
+        "maxMonthly": "Máximo",
+        "incomeSource": "Ingreso",
+        "simulated": "Simulado"
       },
       "metrics": {
         "income": "Ingresos",
@@ -6630,7 +6637,8 @@
         "snowball": "Deuda más chica primero",
         "current": "Como vas",
         "withExtra": "Con pago extra",
-        "plan": "Con el plan"
+        "plan": "Con el plan",
+        "simulated": "Simulación"
       },
       "markers": {
         "today": "Hoy",
@@ -6639,7 +6647,8 @@
         "belowZero": "Saldo negativo",
         "cutoff": "Corte",
         "dueDate": "Fecha límite"
-      }
+      },
+      "simulated": "Simulación"
     },
     "values": {
       "privateMovements": "Movimientos privados",

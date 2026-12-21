@@ -1,6 +1,7 @@
 import { financialHealth } from '@finnit/rules/financial-health';
 import type { HealthReport } from '../../financial-health/financial-health.service';
 import { FactRegistry, RefRegistry, ToolInputError } from '../facts';
+import { scenarioFromHistory, withChange } from './income-scenario';
 import { buildTools } from './registry';
 import type { AdvisorTool, ToolContext, ToolDeps } from './tool.types';
 import { ADVISOR_TOOL_NAMES } from '@finnit/rules/advisor-events';
@@ -101,6 +102,7 @@ function setup(over: Partial<ToolContext> = {}) {
     },
     user: { findUnique: jest.fn().mockResolvedValue(null) },
     category: { findMany: jest.fn().mockResolvedValue([]) },
+    account: { findMany: jest.fn().mockResolvedValue([]) },
     recurringExpense: {
       findMany: jest.fn().mockResolvedValue([]),
       findFirst: jest.fn(),
@@ -538,5 +540,117 @@ describe('advisor tools', () => {
     const none = await tool('get_exchange_rate').run(ctx, {});
     expect(none.data.unavailable).toMatch(/not set up/);
     expect(none.blocks).toBeUndefined();
+  });
+});
+
+describe('set_income_scenario', () => {
+  const howdy = (amount: number) => ({
+    amount,
+    categoryId: 'cat-salary',
+    accountId: 'acc-1',
+    aliasName: null,
+    merchantName: 'HOWDY COM SPEI',
+    description: 'Pago Howdy',
+    isPrivate: false,
+    alias: null,
+  });
+
+  it('swaps one income for another amount, dollars at the DOF rate, and keeps it for the conversation', async () => {
+    const scenario = { value: null };
+    const { tool, ctx, deps, prisma } = setup({ scenario });
+    // Six months of Howdy: 15,000 a month of the 20,000 average.
+    prisma.transaction.findMany.mockResolvedValue(
+      Array.from({ length: 6 }, () => howdy(15000)),
+    );
+    const out = await tool('set_income_scenario').run(ctx, {
+      source: 'Howdy',
+      monthlyAmount: 1000,
+      currency: 'USD',
+    });
+    // 20,000 − 15,000 + 1,000 × 17.8452.
+    expect(deps.health.compute).toHaveBeenLastCalledWith('u1', '2026-12-07', {
+      monthlyIncome: 22845.2,
+    });
+    expect(out.data).toMatchObject({
+      active: true,
+      scenario: {
+        changes: [{ source: 'Howdy', monthlyAmount: 1000, currency: 'USD' }],
+      },
+      changes: [{ source: 'Howdy', matchedBy: 'name', movements: 6 }],
+    });
+    expect(scenario.value).toEqual(out.data.scenario);
+    expect(out.blocks?.map((b) => b.kind)).toEqual(['comparison', 'table']);
+
+    // Later tools read the simulation and mark their blocks.
+    const call = { simulated: false };
+    const health = await tool('get_financial_health').run({ ...ctx, call }, {});
+    expect(call.simulated).toBe(true);
+    expect(health.blocks?.[0]?.kind).toBe('health');
+
+    const cleared = await tool('set_income_scenario').run(ctx, {
+      action: 'clear',
+    });
+    expect(cleared.data).toMatchObject({
+      active: false,
+      scenario: { changes: [] },
+    });
+    expect(scenario.value).toBeNull();
+  });
+
+  it('simulates losing the whole income and says when a source matches nothing', async () => {
+    const { tool, ctx, deps } = setup({ scenario: { value: null } });
+    await tool('set_income_scenario').run(ctx, { monthlyAmount: 0 });
+    expect(deps.health.compute).toHaveBeenLastCalledWith('u1', '2026-12-07', {
+      monthlyIncome: 0,
+    });
+    const out = await tool('set_income_scenario').run(ctx, {
+      source: 'Freelance',
+      monthlyAmount: 5000,
+    });
+    expect(out.data.changes).toEqual([
+      expect.objectContaining({ source: 'Freelance', matchedBy: 'none' }),
+    ]);
+    // A source replaces the whole-income change: 20,000 + 5,000.
+    expect(deps.health.compute).toHaveBeenLastCalledWith('u1', '2026-12-07', {
+      monthlyIncome: 25000,
+    });
+  });
+});
+
+describe('scenarioFromHistory', () => {
+  const result = (changes: unknown[]) => ({
+    parts: [
+      {
+        role: 'user',
+        parts: [
+          {
+            type: 'tool_result',
+            callId: 'tc_1',
+            name: 'set_income_scenario',
+            content: { scenario: { changes } },
+          },
+        ],
+      },
+    ],
+  });
+  const change = { source: 'Howdy', monthlyAmount: 4000, currency: 'USD' };
+
+  it('reads the latest simulation; a cleared one ends it', () => {
+    expect(scenarioFromHistory([{ parts: null }, result([change])])).toEqual({
+      changes: [change],
+    });
+    expect(scenarioFromHistory([result([change]), result([])])).toBeNull();
+    expect(scenarioFromHistory([{ parts: [] }])).toBeNull();
+  });
+
+  it('withChange replaces the same source and the whole income alone', () => {
+    const one = withChange(null, change);
+    expect(
+      withChange(one, { ...change, source: 'howdy', monthlyAmount: 0 }).changes,
+    ).toEqual([{ ...change, source: 'howdy', monthlyAmount: 0 }]);
+    expect(
+      withChange(one, { source: null, monthlyAmount: 0, currency: 'MXN' })
+        .changes,
+    ).toEqual([{ source: null, monthlyAmount: 0, currency: 'MXN' }]);
   });
 });

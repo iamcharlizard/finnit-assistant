@@ -56,6 +56,8 @@ interface BlockViewBase {
   id: string;
   title: string | null;
   note: string | null;
+  /** "Simulación": figures under the conversation's income simulation. */
+  simulated: string | null;
   /** Can open full screen (`canExpand`). */
   expandable: boolean;
 }
@@ -199,6 +201,7 @@ function base(block: AdvisorBlock, ctx: BlockViewContext): BlockViewBase {
     id: block.id,
     title: labelText(block.title, ctx.localizer) || null,
     note: labelText(block.note, ctx.localizer) || null,
+    simulated: block.simulated ? ctx.localizer.t('advisor.blocks.simulated') : null,
     expandable: canExpand(block),
   };
 }

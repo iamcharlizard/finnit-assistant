@@ -23,6 +23,7 @@ import { emergencyTool } from './emergency.tool';
 import { exchangeRateTool } from './exchange-rate.tool';
 import { financialHealthTool } from './financial-health.tool';
 import { goalsTool } from './goals.tool';
+import { incomeScenarioTool } from './income-scenario.tool';
 import { helpTool } from './help.tool';
 import { msiTool } from './msi.tool';
 import { payoffTool } from './payoff.tool';
@@ -58,6 +59,7 @@ export function buildTools(deps: ToolDeps): AdvisorTool[] {
     budgetsTool(deps),
     goalsTool(deps),
     exchangeRateTool(deps),
+    incomeScenarioTool(deps),
     helpTool(),
     proposeActionTool(deps),
   ];

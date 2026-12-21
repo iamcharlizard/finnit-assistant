@@ -6272,7 +6272,8 @@
       "propose_action": "Preparing a proposal…",
       "search_movements": "Looking through your movements…",
       "get_spending_plan": "Working out how much you can spend…",
-      "get_exchange_rate": "Checking the exchange rate…"
+      "get_exchange_rate": "Checking the exchange rate…",
+      "set_income_scenario": "Simulating your income…"
     },
     "errors": {
       "quotaDay": "You've used today's messages. You can write again tomorrow.",
@@ -6485,7 +6486,9 @@
         "movements": "Movements",
         "spendingPlan": "Your monthly spending plan",
         "cardBudget": "How much to use on each card a month",
-        "exchangeRate": "Exchange rate"
+        "exchangeRate": "Exchange rate",
+        "incomeScenario": "Income simulation",
+        "incomeChanges": "Simulated income"
       },
       "notes": {
         "excludedCurrencies": "Doesn't include accounts in {currencies}.",
@@ -6497,7 +6500,9 @@
         "excludedCategories": "Not counting: {categories}.",
         "spendingPlanEstimate": "An extrapolation of your averages over the last months, not a guarantee.",
         "rateDof": "Source: Banco de México, rate published in the DOF.",
-        "rateFix": "Source: Banco de México, FIX rate."
+        "rateFix": "Source: Banco de México, FIX rate.",
+        "incomeScenario": "With the income you gave; expenses are your averages and your data does not change.",
+        "scenarioRateDof": "Dollars are converted at Banco de México's DOF rate."
       },
       "columns": {
         "name": "Name",
@@ -6555,7 +6560,9 @@
         "moneyOut": "Out",
         "fixedPayments": "Fixed payments",
         "recommended": "Recommended",
-        "maxMonthly": "Maximum"
+        "maxMonthly": "Maximum",
+        "incomeSource": "Income",
+        "simulated": "Simulated"
       },
       "metrics": {
         "income": "Income",
@@ -6630,7 +6637,8 @@
         "snowball": "Smallest debt first",
         "current": "As you're going",
         "withExtra": "With an extra payment",
-        "plan": "With the plan"
+        "plan": "With the plan",
+        "simulated": "Simulation"
       },
       "markers": {
         "today": "Today",
@@ -6639,7 +6647,8 @@
         "belowZero": "Negative balance",
         "cutoff": "Cut-off",
         "dueDate": "Due date"
-      }
+      },
+      "simulated": "Simulation"
     },
     "values": {
       "privateMovements": "Private transactions",
